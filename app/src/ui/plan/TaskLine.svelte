@@ -5,6 +5,7 @@
   import { flash } from '../lib/flash.ts';
   import { drag } from '../lib/drag.svelte.ts';
   import { openMenu, taskMenu } from '../lib/menus.ts';
+  import Ask from '../parts/Ask.svelte';
   import Icon from '../parts/Icon.svelte';
   import Stamp from '../parts/Stamp.svelte';
   import Tick from '../parts/Tick.svelte';
@@ -43,6 +44,7 @@
         {/if}
       </span>
     {/if}
+    {#if !done}<Ask taskId={task.id} />{/if}
   </div>
   <button type="button" class="icon more" aria-label="Seçenekler, {task.title}" title="Seçenekler" onclick={menu}><Icon name="dots" /></button>
   {#if task.projectId}

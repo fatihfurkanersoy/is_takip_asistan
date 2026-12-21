@@ -48,6 +48,11 @@ export function fmtSpan(minutes: number) {
   const h = Math.floor(minutes / 60), m = minutes % 60;
   return [h && `${h} saat`, (m || !h) && `${m} dk`].filter(Boolean).join(' ');
 }
+/** GitLab’a girilen süre, saniyeden: “2 saat / 8 saat”. */
+export function fmtSpent(spent: number, estimate: number) {
+  const span = (seconds: number) => fmtSpan(Math.round(seconds / 60));
+  return estimate ? `${span(spent)} / ${span(estimate)}` : span(spent);
+}
 export function parseClock(text: string): number | null {
   const m = /^(\d{1,2}):(\d{2})$/.exec(text.trim());
   if (!m) return null;

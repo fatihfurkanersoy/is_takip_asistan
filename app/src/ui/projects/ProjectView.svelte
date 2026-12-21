@@ -1,13 +1,12 @@
 <script lang="ts">
   import { meetingsBetween } from '../../core/calendar.ts';
-  import { addDays, dayName, fmtDay, instant, weekOf } from '../../core/dates.ts';
+  import { addDays, dayName, fmtDay, fmtSpent, instant, weekOf } from '../../core/dates.ts';
   import { byPos, type Project, type Task } from '../../core/model.ts';
   import { projectStatus } from '../../core/status.ts';
   import { art } from '../design/cizim.ts';
   import { a } from '../lib/app.svelte.ts';
   import { flash } from '../lib/flash.ts';
-  import { api } from '../lib/bridge.ts';
-  import { openMenu, projectMenu, sectionMenu } from '../lib/menus.ts';
+  import { openLink, openMenu, projectMenu, sectionMenu } from '../lib/menus.ts';
   import Entry from '../parts/Entry.svelte';
   import Event from '../parts/Event.svelte';
   import Icon from '../parts/Icon.svelte';
@@ -35,7 +34,6 @@
   /** Açık satır içi giriş: yeni başlık ya da adı değişen başlık. */
   let entry = $state<string | null>(null);
   const cancel = () => (entry = null);
-  const open = (url: string) => void api.openLink(url).catch((e: Error) => a.say(e.message, { warn: true }));
   const webUrl = (ref: string | null) => (ref && /^https?:\/\//i.test(ref) ? ref : null);
 </script>
 
@@ -121,9 +119,11 @@
           <div class="stack remarks">
             <div class="pair"><span class="row"><Icon name="git" /> GitLab</span><span class="count">Salt okunur</span></div>
             {#each issues as t (t.id)}
-              <button type="button" class="summary linkline" title="GitLab’da aç" onclick={() => open(t.link!.url)}>#{t.link!.iid} · {t.title}</button>
+              <button type="button" class="summary linkline" title="GitLab’da aç" onclick={() => openLink(t.link!.url)}>
+                <span class="flex ell">#{t.link!.iid} · {t.title}</span>{#if t.link!.spent}<span class="time" title="GitLab’a girilen süre">{fmtSpent(t.link!.spent, t.link!.estimate)}</span>{/if}
+              </button>
             {/each}
-            {#if project.wiki}<button type="button" class="summary linkline" onclick={() => open(project.wiki!)}>Proje wiki’si</button>{/if}
+            {#if project.wiki}<button type="button" class="summary linkline" onclick={() => openLink(project.wiki!)}>Proje wiki’si</button>{/if}
             {#if !issues.length && !project.wiki}<div class="summary muted">Bağlı iş yok.</div>{/if}
           </div>
         {/if}
@@ -140,7 +140,7 @@
                 oncontextmenu={(e) => openMenu(e, 'Mesaj', [{ icon: 'trash', label: 'Mesajı sil', danger: true, run: () => void a.run({ type: 'message.remove', id: m.id }) }])}>
                 “{m.text}”
                 <div class="time">
-                  {[m.author, fmtDay(m.day)].filter(Boolean).join(' · ')}{#if webUrl(m.ref)} · <button type="button" class="inline" onclick={() => open(m.ref!)}>Mesaja git</button>{:else if m.ref} · {m.ref}{/if}
+                  {[m.author, fmtDay(m.day)].filter(Boolean).join(' · ')}{#if webUrl(m.ref)} · <button type="button" class="inline" onclick={() => openLink(m.ref!)}>Mesaja git</button>{:else if m.ref} · {m.ref}{/if}
                 </div>
               </div>
             {:else}

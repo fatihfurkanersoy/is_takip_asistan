@@ -3,6 +3,7 @@ import { app, dialog, Menu } from 'electron';
 import { serveApi } from './api.ts';
 import { Desktop } from './desktop.ts';
 import { devServer, folder, now, QUICK, startWithDemo, testing } from './env.ts';
+import { Links } from './links.ts';
 import { log } from './log.ts';
 import { registerScheme, servePages } from './pages.ts';
 import { Records } from './records.ts';
@@ -35,11 +36,14 @@ function start() {
   servePages();
   if (process.platform !== 'darwin' && !devServer) Menu.setApplicationMenu(null);
 
-  const desktop = new Desktop(records);
-  serveApi(records, desktop);
+  const links = new Links(records), desktop = new Desktop(records, links);
+  serveApi(records, desktop, links);
   desktop.start();
   app.on('second-instance', (_, args) => (args.includes(QUICK) ? desktop.quick() : desktop.open()));
   app.on('activate', () => desktop.open());
-  app.on('will-quit', () => records.close());
+  app.on('will-quit', () => {
+    links.stop();
+    records.close();
+  });
   if (process.argv.includes(QUICK)) desktop.quick();
 }

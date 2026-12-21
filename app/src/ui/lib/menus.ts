@@ -2,11 +2,12 @@
 import { addDays, weekDays, weekOf, type Day } from '../../core/dates.ts';
 import type { Meeting, Project, Section, Step, StepGroup, Task, Wait } from '../../core/model.ts';
 import { planned } from '../../core/plan.ts';
-import { a, type MenuItem } from './app.svelte.ts';
+import { a, attempt, type MenuItem } from './app.svelte.ts';
 import { api } from './bridge.ts';
 
-const link = (url: string | null | undefined, label: string): MenuItem[] =>
-  url ? [{ icon: 'git', label, run: () => void api.openLink(url).catch((e: Error) => a.say(e.message, { warn: true })) }] : [];
+/** Adresi varsayılan tarayıcıda açar. */
+export const openLink = (url: string) => void attempt(() => api.openLink(url));
+const link = (url: string | null | undefined, label: string): MenuItem[] => (url ? [{ icon: 'git', label, run: () => openLink(url) }] : []);
 
 export function taskMenu(t: Task): MenuItem[] {
   const id = t.id, p = planned(t, a.today), now = weekOf(a.today), shown = weekOf(a.day);

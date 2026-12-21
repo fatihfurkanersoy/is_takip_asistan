@@ -12,12 +12,24 @@ export interface HistoryEntry { id: number; at: number; kind: 'do' | 'undo' | 'r
 /** Pencerenin doğrudan açması istenen yer, örneğin hatırlatılan toplantı. */
 export interface Place { day: Day; meeting: Id | null }
 
+/** İsteğe bağlı bir bağlantının durumu. Kimlik bilgisi içermez. */
+export interface LinkStatus {
+  /** Kullanılmaya hazır: anahtar var, model seçili ya da klasör yerinde. */
+  ready: boolean; busy: boolean;
+  /** Son başarılı çalışma. */
+  at: number | null;
+  problem: string | null; note: string | null;
+}
+
+export const noLink: LinkStatus = { ready: false, busy: false, at: null, problem: null, note: null };
+
 /** Ayarlar ekranının gösterdiği, kayıtlara girmeyen canlı bilgiler. */
 export interface Status {
   platform: string;
   /** Kısayolu başka bir program kullanıyorsa “taken”. */
   hotkey: 'ok' | 'taken' | 'off';
   backup: { last: string | null; failed: boolean };
+  gitlab: LinkStatus; ai: LinkStatus; mirror: LinkStatus;
 }
 export interface BackupInfo { name: string; projects: number; tasks: number; meetings: number }
 
@@ -57,6 +69,17 @@ export interface Api {
   /** Son seçilen yedeğe döner. */
   restore(): void;
   openFolder(): Promise<void>;
+
+  /** Adresi ve anahtarı sınar, bağlanır, ilk okumayı yapar. Anahtar boşsa kayıtlı olan kullanılır. */
+  connectGitLab(address: string, token: string): Promise<void>;
+  leaveGitLab(): Promise<void>;
+  readGitLab(): Promise<void>;
+  /** Yerel model sunucusunu sınar ve modellerini döndürür. */
+  connectAi(address: string): Promise<string[]>;
+  aiModels(): Promise<string[]>;
+  runAi(): Promise<void>;
+  /** Markdown kopyasının yazılacağı klasörü seçtirir. Vazgeçilirse hiçbir şey değişmez. */
+  pickMirror(): Promise<void>;
 
   cards(): CardView;
   card(key: string, action: CardAction): void;

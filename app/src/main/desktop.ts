@@ -5,6 +5,7 @@ import type { Card, CardAction, CardView, Place, Push, Status } from '../core/pr
 import { nextMeeting, nextMeetingLine } from '../core/reminders.ts';
 import type { Settings } from '../core/settings.ts';
 import { asset, HIDDEN, now, QUICK, quiet, shift, startHidden, testing } from './env.ts';
+import type { Links } from './links.ts';
 import { log } from './log.ts';
 import type { Records } from './records.ts';
 import { ReminderWatch } from './reminder.ts';
@@ -19,6 +20,7 @@ type Meeting = Extract<Card, { kind: 'meeting' }>;
 export class Desktop {
   leaving = false;
   #records: Records;
+  #links: Links;
   #watch: ReminderWatch;
   #main: BrowserWindow | null = null;
   #quick: BrowserWindow | null = null;
@@ -34,8 +36,10 @@ export class Desktop {
   #timer: NodeJS.Timeout | undefined;
   #notices = new Set<Notification>();
 
-  constructor(records: Records) {
+  constructor(records: Records, links: Links) {
     this.#records = records;
+    this.#links = links;
+    links.onStatus = () => this.report();
     this.#watch = new ReminderWatch({
       // Örnek veriler gezilirken de kullanıcının kendi toplantıları hatırlatılır.
       state: () => records.own.state, now, lead: () => records.settings.lead,
@@ -68,6 +72,7 @@ export class Desktop {
     this.#timer = setTimeout(this.#tick, 60_000 - (now() % 60_000) + 30);
     this.check();
     this.#backup();
+    this.#links.tick();
   };
   /** Dakika başında ve kayıtlar değişince. */
   check() {
@@ -114,7 +119,7 @@ export class Desktop {
   get status(): Status {
     return {
       platform: process.platform, hotkey: this.#hotkey,
-      backup: { last: this.#records.own.backups()[0]?.label ?? null, failed: this.#backupFailed },
+      backup: { last: this.#records.own.backups()[0]?.label ?? null, failed: this.#backupFailed }, ...this.#links.status,
     };
   }
   /** Ayarlar ekranındaki canlı bilgileri yeniler. */

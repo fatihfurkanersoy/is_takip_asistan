@@ -1,0 +1,170 @@
+// GitLab, yerel yapay zekâ ve Markdown kopyası. Hepsi bu bilgisayarda açılan sahte sunucularla denenir.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import type { Page } from 'playwright-core';
+import { ANAHTAR, sahteGitLab, sahteIs } from '../sahte-gitlab.ts';
+import { sahteModel } from '../sahte-model.ts';
+import { ac, cikti, dugme, grup, satir, type Uygulama } from './yardim.ts';
+
+const git = await sahteGitLab(), model = await sahteModel(), kasa = fs.mkdtempSync(path.join(os.tmpdir(), 'asistan-kasa-'));
+
+async function dene(ad: string, is: (u: Uygulama) => Promise<void>) {
+  await test(ad, async () => {
+    Object.assign(git, { istekler: [], isler: [], birlesenler: [], olaylar: [], araya: null });
+    Object.assign(model, { istekler: [], araya: null });
+    const u = await ac({ ornek: false });
+    try {
+      await is(u);
+      assert.deepEqual(u.hatalar, []);
+    } catch (hata) {
+      // Neyin takıldığı görüntüden anlaşılsın.
+      await cek(u.p, 'takilan').catch(() => {});
+      throw hata;
+    } finally {
+      await u.kapat();
+    }
+  });
+}
+const cek = (p: Page, ad: string) => p.screenshot({ path: path.join(cikti, `${ad}.png`) });
+async function projeEkle(p: Page, ad: string) {
+  await dugme(p, 'Projeler').click();
+  await dugme(p, 'Proje ekle').click();
+  await p.getByLabel('Proje adı').fill(ad);
+  await p.keyboard.press('Enter');
+  await p.getByRole('heading', { name: ad }).waitFor();
+}
+async function baglan(p: Page) {
+  await dugme(p, 'Ayarlar').click();
+  await p.getByLabel('İş listesinin adresi').fill(`${git.url}/ekip/isler/-/issues`);
+  await p.getByLabel('Erişim anahtarı').fill(ANAHTAR);
+  await p.getByLabel('Erişim anahtarı').press('Enter');
+  await p.getByText('Son okuma').waitFor();
+}
+const oneri = (p: Page) => p.locator('.offer');
+
+await dene('GitLab işi satır arasında önerilir, onaylanınca görev olur', async ({ p, klasor }) => {
+  await projeEkle(p, 'Motor ECU');
+  git.isler = [
+    sahteIs(git, 31, 'Motor ECU — Termokapül okuma', { due_date: '2026-12-24', description: '- [ ] Sürücüyü yaz\n- [ ] Değerleri karşılaştır', milestone: { title: 'Sürüm 2.4', due_date: null } }),
+    sahteIs(git, 32, 'PRJ-B — Hücre dengeleme'), sahteIs(git, 33, 'Motor ECU — Sayaç sıfırlama'), sahteIs(git, 34, 'PRJ-B — Isıl test'),
+  ];
+  await baglan(p);
+  await cek(p, 'ayarlar-gitlab');
+  await dugme(p, 'Planım').click();
+  assert.equal(await oneri(p).count(), 3);
+  await dugme(p, '1 öneri daha').click();
+  assert.equal(await oneri(p).count(), 4);
+  assert.equal(await grup(p, 'pool').locator('.line:not(.offer)').count(), 0, 'onaysız hiçbir iş eklenmez');
+  await cek(p, 'oneriler');
+  await dugme(p, 'Haftaya ekle, Termokapül okuma').click();
+  await grup(p, 'pool').locator('.line:not(.offer)', { hasText: 'Termokapül okuma' }).getByText('0/2').waitFor();
+  await dugme(p, 'Öneriyi geç, Sayaç sıfırlama').click();
+  await oneri(p).filter({ hasText: 'Sayaç' }).waitFor({ state: 'detached' });
+  // Projesi bilinmeyen iş: seçilen proje öğrenilir.
+  await oneri(p).filter({ hasText: 'Hücre dengeleme' }).getByText('Proje seç').click();
+  await p.getByRole('menuitem', { name: 'Motor ECU' }).click();
+  await p.getByText('bundan sonra Motor ECU projesi sayılacak').waitFor();
+  await satir(p, 'Hücre dengeleme').waitFor();
+  await cek(p, 'oneriler-sonra');
+  assert.ok(git.istekler.length && git.istekler.every((x) => x.yontem === 'GET'));
+  // Anahtar diskte açık durmaz.
+  const dosyalar = (fs.readdirSync(klasor, { recursive: true }) as string[]).map((ad) => path.join(klasor, ad)).filter((yol) => fs.statSync(yol).isFile());
+  assert.ok(dosyalar.some((yol) => yol.endsWith('gitlab.anahtar')));
+  for (const yol of dosyalar) {
+    let icerik = Buffer.alloc(0);
+    try { icerik = fs.readFileSync(yol); } catch { /* Chromium’un kilitli dosyası */ }
+    assert.ok(!icerik.includes(ANAHTAR), yol);
+  }
+});
+
+await dene('GitLab’da kapanan iş kendi satırında sorulur', async ({ p }) => {
+  await projeEkle(p, 'Motor ECU');
+  git.isler = [sahteIs(git, 31, 'Motor ECU — Termokapül okuma')];
+  await baglan(p);
+  await dugme(p, 'Planım').click();
+  await dugme(p, 'Haftaya ekle, Termokapül okuma').click();
+  await satir(p, 'Termokapül okuma').waitFor();
+  git.isler = [sahteIs(git, 31, 'Motor ECU — Termokapül okuma', { state: 'closed', closed_at: '2026-12-21T06:55:00Z', time_stats: { time_estimate: 28800, total_time_spent: 7200 } })];
+  await dugme(p, 'Ayarlar').click();
+  await dugme(p, 'Şimdi oku').click();
+  await dugme(p, 'Planım').click();
+  await satir(p, 'Termokapül okuma').getByText('GitLab’da kapatıldı, bitti mi?').waitFor();
+  await cek(p, 'bitti-mi');
+  await p.locator('.recent').click();
+  await p.locator('.solo + .ask').waitFor();
+  assert.equal(await p.locator('.linkline .time').textContent(), '2 saat / 8 saat');
+  await cek(p, 'bitti-mi-proje');
+  await dugme(p, 'Planım').click();
+  await dugme(p, 'Bitir, Termokapül okuma').click();
+  await p.getByRole('button', { name: 'Tamamlananlar (1)' }).waitFor();
+  await p.keyboard.press('Control+z');
+  await satir(p, 'Termokapül okuma').getByText('bitti mi?').waitFor();
+});
+
+await dene('yönlendiren ve yanlış anahtar isteyen sunucuda kısa bir açıklama çıkar', async ({ p }) => {
+  const oteki = await sahteGitLab();
+  try {
+    git.araya = (yol, yanit) => !!yanit.writeHead(302, { location: oteki.url + yol }).end();
+    await dugme(p, 'Ayarlar').click();
+    await p.getByLabel('İş listesinin adresi').fill(`${git.url}/ekip/isler`);
+    await p.getByLabel('Erişim anahtarı').fill(ANAHTAR);
+    await dugme(p, 'Bağlan').first().click();
+    await p.getByText('başka yere yönlendiriyor').waitFor();
+    assert.deepEqual(oteki.istekler, [], 'anahtar öteki sunucuya gitmez');
+    git.araya = null;
+    await p.getByLabel('Erişim anahtarı').fill('yanlis');
+    await dugme(p, 'Bağlan').first().click();
+    await p.getByText('Erişim anahtarı geçersiz').waitFor();
+    assert.equal(await p.getByText('Son okuma').count(), 0);
+  } finally {
+    await oteki.kapat();
+  }
+});
+
+await dene('yerel model son durumu tek cümleyle tamamlar', async ({ p }) => {
+  await projeEkle(p, 'Batarya');
+  await dugme(p, 'Görev ekle').first().click();
+  await p.keyboard.type('40 A testini yap');
+  await p.keyboard.press('Enter');
+  await dugme(p, 'Planım').click();
+  await dugme(p, 'Odaklan, 40 A testini yap').first().click();
+  await dugme(p, 'Adım ekle').click();
+  for (const adim of ['Probu bağla', 'Sınırı ölç', 'Eğriyi kaydet']) {
+    await p.keyboard.type(adim);
+    await p.keyboard.press('Enter');
+    await p.locator('.step', { hasText: adim }).waitFor();
+  }
+  await p.keyboard.press('Escape');
+  await p.locator('.step', { hasText: 'Probu bağla' }).click();
+  await p.locator('.step', { hasText: 'Sınırı ölç' }).click();
+  await p.getByText('2/3').first().waitFor();
+  model.cevap = () => '{"cumle":"Prob bağlandı, sınır ölçüldü; eğri kaldı."}';
+  await dugme(p, 'Ayarlar').click();
+  await p.getByLabel('Ollama ya da LM Studio adresi').fill(model.url);
+  await p.getByLabel('Ollama ya da LM Studio adresi').press('Enter');
+  await p.getByLabel('Model', { exact: true }).waitFor();
+  assert.equal(await p.getByLabel('Model', { exact: true }).inputValue(), 'kucuk:4b');
+  await dugme(p, 'Şimdi çalıştır').click();
+  await p.getByText('Son çalışma').waitFor();
+  await cek(p, 'ayarlar-yz');
+  await dugme(p, 'Planım').click();
+  await p.locator('.recent').getByText('Prob bağlandı, sınır ölçüldü; eğri kaldı.').waitFor();
+  await p.locator('.recent').getByText('Sonraki adım → Eğriyi kaydet').waitFor();
+  await cek(p, 'yz-ozet');
+});
+
+await dene('Markdown kopyası seçilen klasöre yazılır', async ({ p, app }) => {
+  await projeEkle(p, 'Ev taşıma');
+  await app.evaluate(({ dialog }, d) => { dialog.showOpenDialog = (async () => ({ canceled: false, filePaths: [d] })) as never; }, kasa);
+  await dugme(p, 'Ayarlar').click();
+  await dugme(p, 'Klasör seç').click();
+  await p.getByText(kasa).waitFor();
+  assert.match(fs.readFileSync(path.join(kasa, 'Asistan/Projeler/Ev taşıma.md'), 'utf8'), /# Ev taşıma/);
+});
+
+await git.kapat();
+await model.kapat();
+fs.rmSync(kasa, { recursive: true, force: true });

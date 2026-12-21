@@ -12,6 +12,7 @@ export class Records {
   readonly own: Store;
   settings: Settings;
   onChange: (changes: Change[]) => void = () => {};
+  onSettings: (settings: Settings) => void = () => {};
   #demo: Store | null = null;
   #folder: string;
   #now: () => number;
@@ -43,6 +44,7 @@ export class Records {
   saveSettings(patch: SettingsPatch) {
     this.settings = patchSettings(this.settings, patch);
     this.own.setMeta('settings', this.settings);
+    this.onSettings(this.settings);
     return this.settings;
   }
   /** Yedekteki kayıtlara ve ayarlara döner. Şimdiki hâl önce ayrıca yedeklenir. */

@@ -1,18 +1,11 @@
 <script lang="ts">
   import type { BackupInfo } from '../../core/protocol.ts';
-  import { a } from '../lib/app.svelte.ts';
+  import { a, attempt } from '../lib/app.svelte.ts';
   import { api } from '../lib/bridge.ts';
   import Icon from '../parts/Icon.svelte';
   import Row from './Row.svelte';
 
   let picked = $state.raw<BackupInfo | null>(null);
-  const attempt = async (work: () => Promise<void>) => {
-    try {
-      await work();
-    } catch (error) {
-      a.say((error as Error).message, { warn: true });
-    }
-  };
   const save = () => attempt(async () => {
     const name = await api.backup();
     if (name) a.say(`Yedek kaydedildi: ${name}`);
@@ -24,6 +17,7 @@
     a.say('Yedekteki kayıtlara dönüldü. Önceki hâlin de yedeklendi.');
   });
   const { last, failed } = $derived(a.status.backup);
+  const mirror = $derived(a.settings.mirror), copy = $derived(a.status.mirror);
 </script>
 
 <div class="panel spaced">
@@ -49,6 +43,12 @@
     {/if}
     <Row title="Veri klasörü" hint={a.info.folder}><button type="button" class="ghost" onclick={() => attempt(() => api.openFolder())}>Aç</button></Row>
     {#if !a.demo}
+      <Row title="Markdown kopyası" warn={!!copy.problem} hint={mirror.on ? (copy.problem ?? mirror.folder) : 'Haftan ve projelerin Obsidian’da da okunur'}>
+        <div class="row">
+          {#if mirror.on}<button type="button" class="ghost" onclick={() => a.set({ mirror: { on: false } })}>Kapat</button>{/if}
+          <button type="button" class="ghost" onclick={() => attempt(() => api.pickMirror())}>{mirror.on ? 'Değiştir' : 'Klasör seç'}</button>
+        </div>
+      </Row>
       <Row title="Örnek veriler" hint="Kendi kayıtlarına dokunmadan gez"><button type="button" class="ghost" onclick={() => api.demo(true)}>Örneği aç</button></Row>
     {/if}
   </div>

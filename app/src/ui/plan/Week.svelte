@@ -9,6 +9,7 @@
   import { drag } from '../lib/drag.svelte.ts';
   import { ms, receive, send } from '../lib/motion.ts';
   import Icon from '../parts/Icon.svelte';
+  import Offer from './Offer.svelte';
   import TaskLine from './TaskLine.svelte';
   import WaitLine from './WaitLine.svelte';
 
@@ -21,6 +22,9 @@
   // Yanıt alınanlar bu haftanın sonuna kadar altta görünür.
   const answered = $derived(Object.values(a.state.waits).filter((w) => w.doneAt && w.doneAt >= instant(weekOf(a.today))));
   const tab = $derived(a.settings.waits ? a.tab : 'tasks');
+  // Öneriler yalnız içinde bulunulan haftada, en çok üçü birden görünür.
+  const SHOWN = 3;
+  const offers = $derived(weekOf(a.day) !== weekOf(a.today) ? [] : a.allOffers ? a.offers : a.offers.slice(0, SHOWN));
   const move = { duration: () => ms(200) };
 
   /** Alt ve ok tuşlarıyla sıralama: sürüklemenin klavye karşılığı. */
@@ -93,6 +97,12 @@
         {:else}
           <div class="quiet">{plan.open.length ? 'Bu haftaki tüm işler seçili günde.' : 'Açık iş yok.'}</div>
         {/each}
+        {#each offers as offer (offer.id)}<Offer {offer} />{/each}
+        {#if a.offers.length > SHOWN && offers.length}
+          <button type="button" class="link moreoffers" aria-expanded={a.allOffers} onclick={() => (a.allOffers = !a.allOffers)}>
+            {a.allOffers ? 'Daha az öneri' : `${a.offers.length - SHOWN} öneri daha`} <Icon name={a.allOffers ? 'down' : 'right'} />
+          </button>
+        {/if}
       </div>
       {#if plan.done.length}
         <div class="completed" data-group="done">

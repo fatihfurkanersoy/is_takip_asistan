@@ -34,7 +34,8 @@ test('atanan iş onay bekleyen öneri olur, kendiliğinden göreve dönüşmez',
 
 test('zaten bağlı olan iş yeniden önerilmez, GitLab bilgisi güncellenir', () => {
   const s0 = ornek(), rapor = bul(s0, 'Dünkü testin raporunu yaz');
-  assert.deepEqual(linkedIssues(s0), new Map([['ekip/isler', [142, 187, 205, 212]]]));
+  assert.deepEqual(linkedIssues(s0, 'https://gitlab.ornek'), new Map([['ekip/isler', [142, 187, 205, 212]]]));
+  assert.deepEqual(linkedIssues(s0, 'https://baska.test'), new Map());
   const s = oku(s0, { issues: [isKaydi(142, 'Motor ECU — Rapor', { time_stats: { time_estimate: 28800, total_time_spent: 7200 } })] });
   assert.deepEqual(oneriler(s), []);
   assert.deepEqual([s.tasks[rapor.id]!.link!.spent, s.tasks[rapor.id]!.link!.estimate, s.tasks[rapor.id]!.title], [7200, 28800, rapor.title]);
@@ -173,4 +174,31 @@ test('adres kutusuna yapıştırılan her bağlantı biçimi anlaşılır', () =
   assert.deepEqual(parseAddress('https://sunucu.test/gitlab/'), { url: 'https://sunucu.test/gitlab', project: null });
   assert.equal(parseAddress('ftp://git.test'), null);
   assert.equal(parseAddress('  '), null);
+});
+
+test('projesi elle seçilen işin önündeki ad o projeye bağlanır, sonraki işler doğru projeye düşer', () => {
+  const kayit = { issues: [isKaydi(300, 'PRJ-X — Termokapül okuma'), isKaydi(301, 'PRJ-X — Kalibrasyon'), isKaydi(302, 'Adsız iş')] };
+  const s1 = oku(ornek(), kayit), motor = projeId(s1, 'Motor ECU'), oneri = (iid: number) => `gl:is:ekip/isler#${iid}`;
+  const r = yap(s1, { type: 'suggestion.take', id: oneri(300), projectId: motor });
+  assert.deepEqual([r.state.tasks[r.created!]!.title, r.state.tasks[r.created!]!.projectId], ['Termokapül okuma', motor]);
+  assert.deepEqual(r.state.projects[motor]!.labels, ['PRJ-X']);
+  assert.equal(r.notice, 'Eklendi. “PRJ-X” bundan sonra Motor ECU projesi sayılacak');
+  // Bekleyen öteki öneri hemen, sonra okunanlar da kendiliğinden doğru projeyi gösterir.
+  for (const s2 of [r.state, oku(r.state, kayit)]) {
+    const { title, projectId } = s2.suggestions[oneri(301)]!;
+    assert.deepEqual([title, projectId], ['Kalibrasyon', motor]);
+  }
+  assert.equal(r.state.suggestions[oneri(302)]!.projectId, null);
+  assert.deepEqual(yap(s1, { type: 'suggestion.take', id: oneri(302), projectId: motor }).state.projects[motor]!.labels, []);
+  assert.deepEqual(yap(s1, { type: 'suggestion.take', id: oneri(300) }).state.projects[motor]!.labels, [], 'proje seçilmediyse bir şey öğrenilmez');
+});
+
+test('elle yazılmış aynı iş varsa öneri çıkmaz, iki kayıt birbirine bağlanır', () => {
+  const s0 = ornek(), batarya = projeId(s0, 'Batarya');
+  const s1 = sirala(s0, { type: 'task.add', title: 'Hücre dengeleme', projectId: batarya }, { type: 'task.add', title: 'Kalibrasyon', projectId: projeId(s0, 'Motor ECU') });
+  const s = oku(s1, { issues: [isKaydi(300, 'Batarya — hücre dengeleme', { due_date: gun(3) }), isKaydi(301, 'Batarya — Kalibrasyon')] });
+  const is = bul(s, 'Hücre dengeleme');
+  assert.deepEqual([is.link!.iid, is.due], [300, gun(3)]);
+  assert.deepEqual(oneriler(s).map((o) => o.title), ['Kalibrasyon'], 'başka projedeki aynı adlı iş bağlanmaz');
+  assert.equal(bul(s, 'Kalibrasyon').link, null);
 });

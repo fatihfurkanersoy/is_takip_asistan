@@ -3,6 +3,8 @@
   import { a } from '../lib/app.svelte.ts';
   import { api } from '../lib/bridge.ts';
   import Switch from '../parts/Switch.svelte';
+  import AiPanel from './AiPanel.svelte';
+  import GitLabPanel from './GitLabPanel.svelte';
   import RecordsPanel from './RecordsPanel.svelte';
   import Row from './Row.svelte';
 
@@ -76,6 +78,8 @@
   </div>
   <div class="stack">
     <RecordsPanel />
+    <!-- Bağlantılar yalnız kullanıcının kendi kayıtlarıyla çalışır. -->
+    {#if !a.demo}<GitLabPanel /><AiPanel />{/if}
   </div>
 </div>
 <p class="small muted">Asistan {a.info.version} · Kayıtların yalnız bu bilgisayarda durur.</p>

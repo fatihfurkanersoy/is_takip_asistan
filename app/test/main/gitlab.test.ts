@@ -1,0 +1,211 @@
+import { after, beforeEach, test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { Refusal } from '../../src/core/commands.ts';
+import { GitLab } from '../../src/main/gitlab.ts';
+import { GitLabLink, type Vault } from '../../src/main/gitlab-link.ts';
+import { Records } from '../../src/main/records.ts';
+import { ANAHTAR, sahteGitLab, sahteIs } from '../sahte-gitlab.ts';
+import { an, gun, PZT } from '../core/yardim.ts';
+
+const s = await sahteGitLab(), temizlik: (() => void)[] = [];
+beforeEach(() => Object.assign(s, { istekler: [], isler: [], birlesenler: [], olaylar: [], araya: null }));
+after(async () => {
+  temizlik.forEach((is) => is());
+  await s.kapat();
+});
+const oku = (git: GitLab, bagli = new Map<string, number[]>()) => git.read('ekip/isler', bagli, gun(-14));
+const itiraz = (parca: RegExp) => (e: unknown) => e instanceof Refusal && parca.test(e.message);
+
+test('yalnız GET gönderilir, anahtar başlıkta gider, adreste görünmez', async () => {
+  s.isler = [sahteIs(s, 1, 'X — bir')];
+  s.olaylar = [{ project_id: 8, action_name: 'pushed', created_at: '2026-12-21T06:00:00Z', push_data: { commit_count: 1, ref: 'main', ref_type: 'branch', commit_title: 'c' } }];
+  await oku(new GitLab({ url: s.url, token: ANAHTAR }), new Map([['ekip/isler', [9]], ['gomulu/ecu', [4]]]));
+  assert.ok(s.istekler.length >= 6);
+  assert.deepEqual([...new Set(s.istekler.map((x) => x.yontem))], ['GET']);
+  assert.ok(s.istekler.every((x) => x.anahtar === ANAHTAR && !x.yol.includes(ANAHTAR)));
+  // Kaynakta da yazma yolu bulunmaz.
+  for (const dosya of ['gitlab.ts', 'gitlab-link.ts']) {
+    const metin = fs.readFileSync(path.join(import.meta.dirname, '../../src/main', dosya), 'utf8');
+    assert.doesNotMatch(metin, /POST|PUT|PATCH|DELETE|\bbody\b/);
+  }
+});
+
+test('bana atanmış açık işler sayfa sayfa, bağlı olanlar numarasıyla okunur', async () => {
+  s.isler = Array.from({ length: 130 }, (_, i) => sahteIs(s, i + 1, `İş ${i + 1}`)).concat(sahteIs(s, 500, 'Kapanan', { state: 'closed', closed_at: '2026-12-21T06:30:00Z' }));
+  const { reading } = await oku(new GitLab({ url: s.url, token: ANAHTAR }), new Map([['ekip/isler', [5, 500]]]));
+  assert.equal(reading.issues.length, 130);
+  assert.deepEqual(reading.linked.map((i) => [i.iid, i.state]), [[500, 'closed']], 'açık listede olan ikinci kez istenmez');
+  const ilk = new URL(s.istekler[0]!.yol, s.url).searchParams;
+  assert.deepEqual([ilk.get('scope'), ilk.get('state')], ['assigned_to_me', 'opened']);
+});
+
+test('gönderimin deposu numarasından bulunur ve bir kez sorulur', async () => {
+  const olay = (commit_title: string) => ({ project_id: 8, action_name: 'pushed', created_at: '2026-12-21T06:00:00Z', push_data: { commit_count: 1, ref: 'main', ref_type: 'branch', commit_title } });
+  s.olaylar = [olay('a'), olay('b')];
+  const git = new GitLab({ url: s.url, token: ANAHTAR });
+  const { reading } = await oku(git);
+  assert.deepEqual(reading.pushes.map((p) => [p.path, p.push_data.commit_title]), [['gomulu/ecu', 'a'], ['gomulu/ecu', 'b']]);
+  await oku(git);
+  assert.equal(s.istekler.filter((x) => x.yol === '/api/v4/projects/8').length, 1);
+});
+
+test('gönderim izni yoksa işler yine okunur, eksik söylenir', async () => {
+  s.isler = [sahteIs(s, 1, 'Bir')];
+  s.araya = (yol, yanit) => yol.startsWith('/api/v4/events') && !!yanit.writeHead(403, { 'content-type': 'application/json' }).end('{"error":"insufficient_scope"}');
+  const { reading, limited } = await oku(new GitLab({ url: s.url, token: ANAHTAR }));
+  assert.deepEqual([reading.issues.length, reading.pushes.length, limited], [1, 0, true]);
+});
+
+test('hatalar kullanıcının anlayacağı tek cümledir', async () => {
+  await assert.rejects(oku(new GitLab({ url: s.url, token: 'yanlis' })), itiraz(/anahtarı geçersiz/));
+  await assert.rejects(new GitLab({ url: s.url, token: ANAHTAR }).project('yok/boyle'), itiraz(/bulunamadı/));
+  await assert.rejects(oku(new GitLab({ url: 'http://127.0.0.1:9', token: ANAHTAR })), itiraz(/ulaşılamadı/));
+  s.araya = (_, yanit) => !!yanit.writeHead(200, { 'content-type': 'text/html' }).end('<html>Giriş</html>');
+  await assert.rejects(oku(new GitLab({ url: s.url, token: ANAHTAR })), itiraz(/GitLab bulunamadı/));
+  s.araya = (_, yanit) => !!yanit.writeHead(502).end();
+  await assert.rejects(oku(new GitLab({ url: s.url, token: ANAHTAR })), itiraz(/yanıt vermiyor/));
+});
+
+test('yönlendirme izlenmez, anahtar başka sunucuya gitmez', async () => {
+  const oteki = await sahteGitLab();
+  try {
+    s.araya = (yol, yanit) => !!yanit.writeHead(302, { location: oteki.url + yol }).end();
+    await assert.rejects(oku(new GitLab({ url: s.url, token: ANAHTAR })), itiraz(/yönlendiriyor/));
+    assert.deepEqual(oteki.istekler, []);
+  } finally {
+    await oteki.kapat();
+  }
+});
+
+test('beklenmeyen biçimdeki yanıt uygulamayı bozmaz', async () => {
+  s.isler = [{ project_id: 7, iid: 3, state: 'opened' }, { project_id: 7, iid: 'x' }, null as never];
+  const { reading } = await oku(new GitLab({ url: s.url, token: ANAHTAR }));
+  assert.deepEqual(reading.issues.map((i) => [i.iid, i.title, i.labels, i.description]), [[3, '', [], null]]);
+});
+
+// Kayıtlarla birlikte
+
+const bellek = (): Vault & { icerik: string | null } => ({
+  icerik: null,
+  async save(x) { this.icerik = x; return true; },
+  async load() { return this.icerik; },
+  async clear() { this.icerik = null; },
+});
+function kur(kasa = bellek(), klasor = fs.mkdtempSync(path.join(os.tmpdir(), 'asistan-git-'))) {
+  const saat = { simdi: an(PZT, '09:50') }, records = new Records(klasor, () => saat.simdi);
+  const git = new GitLabLink({ records, vault: kasa, now: () => saat.simdi });
+  temizlik.push(() => { records.close(); fs.rmSync(klasor, { recursive: true, force: true }); });
+  return { records, git, kasa, saat, klasor };
+}
+const oneriler = (r: Records) => Object.values(r.own.state.suggestions).filter((x) => x.state === 'open').map((x) => x.title);
+
+test('bağlanınca işler öneri olarak gelir, anahtar kayıtlara yazılmaz', async () => {
+  s.isler = [sahteIs(s, 12, 'X — Termokapül okuma')];
+  const { records, git, kasa, klasor } = kur();
+  await git.connect(`${s.url}/ekip/isler/-/issues`, ANAHTAR);
+  assert.deepEqual(oneriler(records), ['X — Termokapül okuma']);
+  assert.deepEqual(records.settings.gitlab, { on: true, url: s.url, project: 'ekip/isler' });
+  assert.deepEqual([git.status.ready, git.status.busy, git.status.problem, git.status.at], [true, false, null, an(PZT, '09:50')]);
+  assert.ok(kasa.icerik!.includes(ANAHTAR));
+  assert.equal(records.own.history().length, 0, 'okunan bilgi geçmişi doldurmaz');
+  records.own.backupTo(path.join(klasor, 'y.db'));
+  for (const ad of fs.readdirSync(klasor)) {
+    const yol = path.join(klasor, ad);
+    if (fs.statSync(yol).isFile()) assert.ok(!fs.readFileSync(yol).includes(ANAHTAR), ad);
+  }
+  assert.ok(!JSON.stringify(git.status).includes(ANAHTAR));
+});
+
+test('yanlış anahtar ya da adres hiçbir ayarı değiştirmez', async () => {
+  const { records, git, kasa } = kur();
+  await assert.rejects(git.connect(`${s.url}/ekip/isler`, 'yanlis'), itiraz(/geçersiz/));
+  await assert.rejects(git.connect(`${s.url}/ekip/isler`, 'kopyalanmış yanlış metin'), itiraz(/geçersiz/));
+  await assert.rejects(git.connect(s.url, ANAHTAR), itiraz(/iş listesinin adresini/));
+  await assert.rejects(git.connect(`${s.url}/ekip/isler`, ''), itiraz(/anahtarını yaz/));
+  assert.deepEqual([records.settings.gitlab.on, kasa.icerik], [false, null]);
+});
+
+test('kayıtlı anahtar yalnız verildiği sunucuya gönderilir', async () => {
+  const { records, git } = kur(), oteki = await sahteGitLab();
+  try {
+    await git.connect(`${s.url}/ekip/isler`, ANAHTAR);
+    await assert.rejects(git.connect(`${oteki.url}/ekip/isler`, ''), itiraz(/anahtarını yaz/));
+    records.saveSettings({ gitlab: { url: oteki.url } });
+    await git.read();
+    assert.deepEqual(oteki.istekler, []);
+    assert.equal(git.status.ready, false);
+    // Aynı sunucuda başka projeye geçmek için anahtarı yeniden yazmak gerekmez.
+    records.saveSettings({ gitlab: { url: s.url } });
+    await git.connect(`${s.url}/gomulu/ecu`, '');
+    assert.equal(records.settings.gitlab.project, 'gomulu/ecu');
+  } finally {
+    await oteki.kapat();
+  }
+});
+
+test('on beş dakikada bir okunur, uyarı verildiyse sunucunun dediği kadar beklenir', async () => {
+  const { git, saat } = kur();
+  await git.connect(`${s.url}/ekip/isler`, ANAHTAR);
+  const say = async (dakika: number) => {
+    s.istekler = [];
+    saat.simdi += dakika * 60_000;
+    await git.tick();
+    return s.istekler.length > 0;
+  };
+  assert.deepEqual([await say(1), await say(13), await say(1), await say(1)], [false, false, true, false]);
+  s.araya = (_, yanit) => !!yanit.writeHead(429, { 'retry-after': '3600' }).end();
+  assert.equal(await say(15), true);
+  assert.match(git.status.problem!, /bekletiyor/);
+  s.araya = null;
+  assert.deepEqual([await say(30), await say(31)], [false, true]);
+  assert.equal(git.status.problem, null);
+});
+
+test('yeniden açılınca anahtar kasadan gelir, okunamazsa yeniden istenir', async () => {
+  const ilk = kur();
+  await ilk.git.connect(`${s.url}/ekip/isler`, ANAHTAR);
+  const ikinci = new GitLabLink({ records: ilk.records, vault: ilk.kasa, now: () => ilk.saat.simdi });
+  s.isler = [sahteIs(s, 1, 'Yeni iş')];
+  await ikinci.read();
+  assert.deepEqual([ikinci.status.ready, oneriler(ilk.records)], [true, ['Yeni iş']]);
+  const bos = new GitLabLink({ records: ilk.records, vault: bellek(), now: () => ilk.saat.simdi });
+  s.istekler = [];
+  await bos.read();
+  assert.deepEqual([bos.status.ready, s.istekler.length], [false, 0]);
+});
+
+test('ulaşılamayınca eldeki öneriler durur, sorun yalnız durumda yazar', async () => {
+  s.isler = [sahteIs(s, 1, 'Bir')];
+  const { records, git } = kur();
+  await git.connect(`${s.url}/ekip/isler`, ANAHTAR);
+  s.araya = (_, yanit) => !!yanit.writeHead(503).end();
+  await git.read();
+  assert.deepEqual(oneriler(records), ['Bir']);
+  assert.match(git.status.problem!, /yanıt vermiyor/);
+  assert.equal(git.status.at, an(PZT, '09:50'), 'son başarılı okuma saati durur');
+});
+
+test('bağlantı kesilince anahtar ve öneriler silinir', async () => {
+  s.isler = [sahteIs(s, 1, 'Bir')];
+  const { records, git, kasa } = kur();
+  await git.connect(`${s.url}/ekip/isler`, ANAHTAR);
+  await git.leave();
+  assert.deepEqual([kasa.icerik, oneriler(records), records.settings.gitlab.on, git.status.ready], [null, [], false, false]);
+  s.istekler = [];
+  await git.tick();
+  assert.deepEqual(s.istekler, []);
+});
+
+test('okuma sürerken yapılan değişiklik ezilmez', async () => {
+  const { records, git } = kur();
+  await git.connect(`${s.url}/ekip/isler`, ANAHTAR);
+  s.isler = [sahteIs(s, 1, 'Bir')];
+  const okuma = git.read();
+  records.own.run({ type: 'task.add', title: 'Araya giren', projectId: null });
+  await okuma;
+  assert.deepEqual(Object.values(records.own.state.tasks).map((t) => t.title), ['Araya giren']);
+  assert.deepEqual(oneriler(records), ['Bir']);
+});

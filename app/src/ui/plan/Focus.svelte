@@ -4,6 +4,7 @@
   import { art } from '../design/cizim.ts';
   import { a, nameOf } from '../lib/app.svelte.ts';
   import { groupMenu, openMenu, stepMenu, taskMenu } from '../lib/menus.ts';
+  import Ask from '../parts/Ask.svelte';
   import Entry from '../parts/Entry.svelte';
   import Icon from '../parts/Icon.svelte';
   let { task }: { task: Task } = $props();
@@ -37,6 +38,7 @@
       <button type="button" class="solid" onclick={() => a.run({ type: 'task.done', id: task.id, done: true }).then((r) => r && a.leaveZoom())}><Icon name="check" />İşi bitir</button>
       <button type="button" class="ghost" onclick={() => a.release()}>Odağı bırak</button>
     </div>
+    <Ask taskId={task.id} />
   </div>
   <div class="inside zoominside">
     <div class="pair">

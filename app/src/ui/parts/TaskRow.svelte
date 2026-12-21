@@ -5,6 +5,7 @@
   import { a } from '../lib/app.svelte.ts';
   import { flash } from '../lib/flash.ts';
   import { openMenu, taskMenu, waitMenu } from '../lib/menus.ts';
+  import Ask from './Ask.svelte';
   import Icon from './Icon.svelte';
   import Stamp from './Stamp.svelte';
   import Tick from './Tick.svelte';
@@ -44,4 +45,5 @@
       {/if}
     {/if}
   </div>
+  {#if !t.doneAt}<Ask taskId={t.id} />{/if}
 {/snippet}

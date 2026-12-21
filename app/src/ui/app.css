@@ -35,6 +35,23 @@ body{overflow:hidden;user-select:none;-webkit-user-select:none}
 .iz .origin{color:var(--soft);--sz:13px}
 .iz .origin .ic{display:inline-block;vertical-align:-2px;margin-right:6px}
 
+/* Öneriler: kullanıcı ekleyene kadar kesikli ve soluk durur. */
+.iz .line.offer{border-top:1px dashed #ffffff1c}
+.iz .offer .offermark{color:var(--soft);--sz:15px;display:grid;place-items:center}
+.iz .offer :is(.plain,.namebtn){color:var(--sub);font-weight:460}
+.iz .offer .namebtn:hover{color:var(--ink)}
+.iz .offer .movejob{color:var(--hi)}
+.iz .offer .lineinfo{min-width:0}
+.iz .moreoffers{color:var(--soft);font-size:12px;padding:7px 0 7px 28px;--sz:12px}
+.iz .ask{display:flex;align-items:center;gap:6px;min-width:0;font-size:11.5px;color:var(--hi);--sz:12px;margin:1px 0 3px}
+.iz .ask .yes{font-size:11.5px;font-weight:600;padding:2px 8px;color:#b6f4e1;background:color-mix(in srgb,var(--hi),transparent 86%);border-radius:6px}
+.iz .ask .yes:hover{background:color-mix(in srgb,var(--hi),transparent 76%)}
+.iz .ask .icon{width:22px;height:22px;color:var(--soft)}
+.iz .solo+.ask{padding-left:28px}
+.iz .zoomhead .ask{margin:12px 0 0;font-size:12.5px;justify-content:flex-start}
+.iz .dayline{margin:-3px 0 13px;font-size:13px;color:var(--sub);--sz:13px}
+.iz .dayline .ic{color:var(--hi)}
+
 /* Üstte açılan paneller */
 .iz .dock{position:sticky;top:0;z-index:20;padding:clamp(17px,2.4cqw,26px) var(--pad) 0;max-height:100%;overflow:auto}
 .iz .dock .panel{box-shadow:0 14px 40px #000000b3}
@@ -105,11 +122,18 @@ body{overflow:hidden;user-select:none;-webkit-user-select:none}
 .iz .chip.deadline .ic{display:inline-block;vertical-align:-1px;margin-right:5px}
 
 /* Ayarlar ve geçmiş */
+.iz .fields{display:grid;gap:15px}
+.iz .stacked{display:grid;gap:7px;color:var(--sub);font-size:13px}
+.iz .small.warn{color:var(--warn)}
+.iz p.muted{color:var(--soft)}
+.iz form p.small{margin:0;line-height:1.45}
+.iz .link:disabled{opacity:.4}
 .iz .setting{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:10px 0;min-height:56px}
 .iz .setting+.setting,.iz .setting+.notice{border-top:1px solid #ffffff0d}
 .iz .setting b{display:block;font-size:13.5px;font-weight:510}
 .iz .setting .small{display:block;color:var(--soft);margin-top:2px;line-height:1.4}
 .iz .setting .small.warn{color:var(--warn)}
+.iz .setting+.foot{padding-top:12px;border-top:1px solid #ffffff0d}
 .iz .setting select.field{width:auto;min-width:154px}
 .iz .switch{flex:none;width:40px;height:23px;border-radius:12px;background:#2b3541;position:relative}
 .iz .switch:after{content:"";position:absolute;left:3px;top:3px;width:17px;height:17px;border-radius:50%;background:#aeb8c3;transition:transform .16s,background-color .16s}

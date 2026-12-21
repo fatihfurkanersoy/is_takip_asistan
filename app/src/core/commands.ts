@@ -3,8 +3,9 @@ import {
   allSteps, byPos, COLORS, Draft, ICONS,
   type Change, type Id, type IssueLink, type ProjectIcon, type Repeat, type State, type StepGroup, type TableName, type Tables,
 } from './model.ts';
+import { splitTitle } from './gitlab.ts';
 import { planned } from './plan.ts';
-import { clean, fold } from './text.ts';
+import { capitalize, clean, fold } from './text.ts';
 
 /** Kullanıcıya olduğu gibi gösterilebilecek ret nedeni. */
 export class Refusal extends Error {
@@ -433,10 +434,20 @@ const handlers: Handlers = {
     const s = need(d, 'suggestions', c.id);
     d.patch('suggestions', s.id, { state: 'taken' });
     if (s.kind === 'done') return handlers['task.done'](d, { type: 'task.done', id: s.taskId!, done: true }, ctx);
-    return handlers['task.add'](d, {
-      type: 'task.add', title: s.title, projectId: c.projectId === undefined ? s.projectId : c.projectId, day: c.day ?? null,
-      due: s.due, link: s.link, steps: s.steps,
+    const projectId = c.projectId === undefined ? s.projectId : c.projectId;
+    // Projesi bulunamayan işin projesini kullanıcı seçtiyse, başlığın önündeki ad o projeye bağlanır.
+    const { prefix, rest } = s.source === 'gitlab' && !s.projectId && projectId ? splitTitle(s.title) : { prefix: null, rest: s.title };
+    const added = handlers['task.add'](d, {
+      type: 'task.add', title: prefix ? capitalize(rest) : s.title, projectId, day: c.day ?? null, due: s.due, link: s.link, steps: s.steps,
     }, ctx);
+    if (!prefix) return added;
+    const p = need(d, 'projects', projectId!);
+    d.patch('projects', p.id, { labels: [...new Set([...p.labels, prefix])] });
+    for (const x of d.all('suggestions')) {
+      const name = x.state === 'open' && x.source === 'gitlab' && !x.projectId ? splitTitle(x.title) : null;
+      if (name?.prefix && fold(name.prefix) === fold(prefix)) d.patch('suggestions', x.id, { projectId: p.id, title: capitalize(name.rest) });
+    }
+    return { ...added, text: `Eklendi. “${prefix}” bundan sonra ${p.name} projesi sayılacak` };
   },
   'suggestion.skip'(d, c) {
     const s = need(d, 'suggestions', c.id);

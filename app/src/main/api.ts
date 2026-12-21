@@ -5,6 +5,7 @@ import { dayAt } from '../core/dates.ts';
 import type { Api, Push, Reply } from '../core/protocol.ts';
 import type { Desktop } from './desktop.ts';
 import { folder, now, shift } from './env.ts';
+import type { Links } from './links.ts';
 import { log } from './log.ts';
 import { isOurs } from './pages.ts';
 import type { Records } from './records.ts';
@@ -15,9 +16,10 @@ export function broadcast(event: Push) {
 }
 const FILTERS = [{ name: 'Asistan yedeği', extensions: ['db'] }];
 
-export function serveApi(records: Records, desktop: Desktop) {
+export function serveApi(records: Records, desktop: Desktop, links: Links) {
   let message = records.own.recovered;
   let picked: string | null = null;
+  records.onSettings = (settings) => broadcast({ type: 'settings', settings });
   records.onChange = (changes) => broadcast({ type: 'changes', rev: records.store.rev, changes, undo: records.store.undoInfo });
 
   const apiFor = (win: BrowserWindow | null): Api => ({
@@ -36,8 +38,8 @@ export function serveApi(records: Records, desktop: Desktop) {
     history: (query) => records.store.history(query),
     settings(patch) {
       const before = records.settings, settings = records.saveSettings(patch);
-      broadcast({ type: 'settings', settings });
       desktop.apply(before);
+      links.apply();
       return settings;
     },
     demo(on) {
@@ -74,11 +76,26 @@ export function serveApi(records: Records, desktop: Desktop) {
       records.restore(picked);
       picked = null;
       desktop.apply(before);
+      links.apply();
       broadcast({ type: 'reload' });
     },
     async openFolder() {
       const failed = await shell.openPath(folder);
       if (failed) throw new Refusal('Klasör açılamadı.');
+    },
+
+    connectGitLab: (address, token) => links.gitlab.connect(address, token),
+    leaveGitLab: () => links.gitlab.leave(),
+    readGitLab: () => links.gitlab.read(),
+    connectAi: (address) => links.ai.connect(address),
+    aiModels: () => links.ai.models(),
+    runAi: () => links.ai.run(),
+    async pickMirror() {
+      const { canceled, filePaths } = await dialog.showOpenDialog(win!, {
+        title: 'Markdown kopyası hangi klasöre yazılsın?', defaultPath: records.settings.mirror.folder || app.getPath('documents'),
+        properties: ['openDirectory', 'createDirectory'],
+      });
+      if (!canceled && filePaths[0]) links.mirror.connect(filePaths[0]);
     },
 
     cards: () => desktop.cards,

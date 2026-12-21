@@ -93,10 +93,12 @@ function mentions(m: RawMerge, link: IssueLink): boolean {
   return reference.test(`${m.title}\n${m.description ?? ''}`) || (here && m.source_branch.startsWith(`${link.iid}-`));
 }
 
-/** Kayıtlı ve hâlâ açık görevlerin bağlı olduğu işler, GitLab projesine göre. */
-export function linkedIssues(s: State): Map<string, number[]> {
+/** Hâlâ açık görevlerin bu sunucuda bağlı olduğu işler, GitLab projesine göre. */
+export function linkedIssues(s: State, server: string): Map<string, number[]> {
   const out = new Map<string, number[]>();
-  for (const { link, doneAt } of Object.values(s.tasks)) if (link && !doneAt) out.set(link.project, [...(out.get(link.project) ?? []), link.iid]);
+  for (const { link, doneAt } of Object.values(s.tasks)) {
+    if (link && !doneAt && link.url.startsWith(`${server}/`)) out.set(link.project, [...(out.get(link.project) ?? []), link.iid]);
+  }
   for (const list of out.values()) list.sort((a, b) => a - b);
   return out;
 }
@@ -133,7 +135,12 @@ export function absorb(s: State, r: Reading, ctx: Context): Change[] {
   for (const [name, issue] of opened) {
     const id = `gl:is:${name}`, old = s.suggestions[id];
     if (taken.has(name) || (old && old.state !== 'open')) continue;
-    d.put('suggestions', suggest(s, issue, id, old, ctx));
+    const offer = suggest(s, issue, id, old, ctx);
+    // Kullanıcı aynı işi elle yazdıysa ikincisi önerilmez, var olan göreve bağlanır.
+    const twin = d.all('tasks').find((t) => !t.link && !t.doneAt && t.projectId === offer.projectId && key(t.title) === key(offer.title));
+    if (twin) d.patch('tasks', twin.id, { link: offer.link, due: twin.due ?? offer.due });
+    if (twin) d.remove('suggestions', id);
+    else d.put('suggestions', offer);
   }
   for (const x of Object.values(s.suggestions)) if (x.id.startsWith('gl:is:') && !opened.has(x.id.slice(6))) d.remove('suggestions', x.id);
 
