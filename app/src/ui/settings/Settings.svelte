@@ -1,0 +1,81 @@
+<script lang="ts">
+  import { ACCENTS, HOTKEYS, type Settings } from '../../core/settings.ts';
+  import { a } from '../lib/app.svelte.ts';
+  import { api } from '../lib/bridge.ts';
+  import Switch from '../parts/Switch.svelte';
+  import RecordsPanel from './RecordsPanel.svelte';
+  import Row from './Row.svelte';
+
+  const s = $derived(a.settings);
+  const LEADS = [[0, 'Başlarken'], [5, '5 dk önce'], [10, '10 dk önce'], [15, '15 dk önce'], [30, '30 dk önce']] as const;
+  const keys = (hotkey: string) => hotkey.replace('Control', 'Ctrl').replace('Space', 'Boşluk').replaceAll('+', ' ');
+  const valueOf = (event: Event) => (event.currentTarget as HTMLSelectElement).value;
+  type Flag = { [K in keyof Settings]: Settings[K] extends boolean ? K : never }[keyof Settings];
+</script>
+
+{#snippet flag(name: Flag, label: string)}<Switch on={s[name]} {label} onchange={(on) => a.set({ [name]: on })} />{/snippet}
+
+<h1>Ayarlar</h1>
+<div class="board">
+  <div class="stack">
+    <div class="panel spaced">
+      <h2>Görünüm</h2>
+      <div>
+        <Row title="Vurgu rengi">
+          <div class="row" role="radiogroup" aria-label="Vurgu rengi">
+            {#each ACCENTS as c, i (c)}
+              <button type="button" class="swatch" role="radio" aria-checked={s.accent === c} aria-label="Renk {i + 1}" style:--pc={c} onclick={() => a.set({ accent: c })}></button>
+            {/each}
+          </div>
+        </Row>
+        <Row title="İşlemci çizimi">{@render flag('drawing', 'İşlemci çizimi')}</Row>
+        <Row title="Kaldığın yer kartları" hint="Planım’ın altındaki proje özetleri">{@render flag('recent', 'Kaldığın yer kartları')}</Row>
+      </div>
+    </div>
+    <div class="panel spaced">
+      <h2>Bölümler</h2>
+      <div>
+        <Row title="Bekleyenler" hint="Kapatınca kayıtlar silinmez, yalnız gizlenir">{@render flag('waits', 'Bekleyenler')}</Row>
+        <Row title="Rocket.Chat mesajları" hint="Projelerde elle sakladığın mesajlar">{@render flag('chat', 'Rocket.Chat mesajları')}</Row>
+      </div>
+    </div>
+    <div class="panel spaced">
+      <div class="pair"><h2>Hatırlatma</h2><button type="button" class="ghost" onclick={() => api.tryReminder()}>Dene</button></div>
+      <div>
+        <Row title="Toplantıdan ne kadar önce">
+          <select class="field" aria-label="Toplantıdan ne kadar önce" value={String(s.lead)} onchange={(e) => a.set({ lead: Number(valueOf(e)) })}>
+            {#each LEADS as [n, name] (n)}<option value={String(n)}>{name}</option>{/each}
+          </select>
+        </Row>
+        <Row title="Nasıl gösterilsin">
+          <select class="field" aria-label="Nasıl gösterilsin" value={s.remind} onchange={(e) => a.set({ remind: valueOf(e) as Settings['remind'] })}>
+            <option value="card">Asistan kartı</option>
+            <option value="system">{a.status.platform === 'win32' ? 'Windows bildirimi' : 'Sistem bildirimi'}</option>
+          </select>
+        </Row>
+        <Row title="Ses">{@render flag('sound', 'Ses')}</Row>
+      </div>
+    </div>
+    <div class="panel spaced">
+      <h2>Pencere</h2>
+      <div>
+        <Row title="Kapatınca arkada çalışsın" hint="Saatin yanında bekler, toplantıları hatırlatır">{@render flag('tray', 'Kapatınca arkada çalışsın')}</Row>
+        {#if a.status.platform !== 'linux'}
+          <Row title="Bilgisayar açılınca başlasın">{@render flag('autostart', 'Bilgisayar açılınca başlasın')}</Row>
+        {/if}
+        <Row
+          title="Her yerden hızlı ekle" warn={a.status.hotkey === 'taken'}
+          hint={a.status.hotkey === 'taken' ? 'Bu kısayolu başka bir program kullanıyor' : 'Başka bir programdayken de çalışır'}>
+          <select class="field" aria-label="Her yerden hızlı ekle" value={s.hotkey} onchange={(e) => a.set({ hotkey: valueOf(e) })}>
+            {#each HOTKEYS as k (k)}<option value={k}>{keys(k)}</option>{/each}
+            <option value="">Kapalı</option>
+          </select>
+        </Row>
+      </div>
+    </div>
+  </div>
+  <div class="stack">
+    <RecordsPanel />
+  </div>
+</div>
+<p class="small muted">Asistan {a.info.version} · Kayıtların yalnız bu bilgisayarda durur.</p>

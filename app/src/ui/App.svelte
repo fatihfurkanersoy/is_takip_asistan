@@ -2,12 +2,15 @@
   import { a } from './lib/app.svelte.ts';
   import Calendar from './calendar/Calendar.svelte';
   import Dock from './dialogs/Dock.svelte';
+  import History from './history/History.svelte';
+  import { api } from './lib/bridge.ts';
   import Mast from './parts/Mast.svelte';
   import Menu from './parts/Menu.svelte';
   import Notice from './parts/Notice.svelte';
   import Today from './plan/Today.svelte';
   import Board from './projects/Board.svelte';
   import ProjectView from './projects/ProjectView.svelte';
+  import Settings from './settings/Settings.svelte';
   const project = $derived(a.nav === 'projects' ? a.project(a.projectId) : undefined);
   let scroller = $state<HTMLElement>();
   function shortcut(event: KeyboardEvent) {
@@ -46,10 +49,15 @@
   {#if a.ready}
     <div class="shell">
       <Mast />
+      {#if a.demo}
+        <div class="demobar" role="note">Örnek verilerle geziyorsun, kendi kayıtların ayrı duruyor.<button type="button" onclick={() => api.demo(false)}>Kendi kayıtlarıma dön</button></div>
+      {/if}
       <main class="scroll" bind:this={scroller}>
         <Dock />
         <div class="page">
           {#if a.nav === 'calendar'}<Calendar />
+          {:else if a.nav === 'history'}<History />
+          {:else if a.nav === 'settings'}<Settings />
           {:else if project}{#key project.id}<ProjectView {project} />{/key}
           {:else if a.nav === 'projects'}<Board />
           {:else}<Today />{/if}

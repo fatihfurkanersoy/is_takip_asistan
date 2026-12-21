@@ -104,6 +104,26 @@ body{overflow:hidden;user-select:none;-webkit-user-select:none}
 .iz .chip.deadline{background:none;color:#d3b381;--sz:11px}
 .iz .chip.deadline .ic{display:inline-block;vertical-align:-1px;margin-right:5px}
 
+/* Ayarlar ve geçmiş */
+.iz .setting{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:10px 0;min-height:56px}
+.iz .setting+.setting,.iz .setting+.notice{border-top:1px solid #ffffff0d}
+.iz .setting b{display:block;font-size:13.5px;font-weight:510}
+.iz .setting .small{display:block;color:var(--soft);margin-top:2px;line-height:1.4}
+.iz .setting .small.warn{color:var(--warn)}
+.iz .setting select.field{width:auto;min-width:154px}
+.iz .switch{flex:none;width:40px;height:23px;border-radius:12px;background:#2b3541;position:relative}
+.iz .switch:after{content:"";position:absolute;left:3px;top:3px;width:17px;height:17px;border-radius:50%;background:#aeb8c3;transition:transform .16s,background-color .16s}
+.iz .switch:hover{background:#354150}
+.iz .switch[aria-checked=true]{background:var(--hi)}
+.iz .switch[aria-checked=true]:after{transform:translateX(17px);background:#0b241e}
+.iz .past{display:flex;align-items:center;gap:14px;min-height:39px;font-size:13.5px}
+.iz .past+.past{border-top:1px solid #ffffff0d}
+.iz .past .mini{opacity:0;flex:none}
+.iz .past:is(:hover,:focus-within) .mini{opacity:1}
+.iz .ghost:disabled{opacity:.4;background:none}
+.iz .demobar{flex:none;display:flex;flex-wrap:wrap;justify-content:center;gap:3px 14px;padding:8px var(--pad);font-size:12.5px;color:#b6f4e1;background:#142624;border-bottom:1px solid #21403b}
+.iz .demobar button{color:var(--hi);font-weight:580;text-decoration:underline;text-underline-offset:3px}
+
 /* Bildirim: liste yerinden oynamasın diye altta durur. */
 .iz .toast{position:absolute;inset:auto 0 22px;display:flex;justify-content:center;padding:0 16px;pointer-events:none;z-index:30}
 .iz .toast .notice{pointer-events:auto;max-width:640px;border:1px solid #2c5049;box-shadow:0 12px 34px #0009;padding-block:7px;padding-right:8px;--sz:16px}

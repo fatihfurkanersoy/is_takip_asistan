@@ -63,6 +63,8 @@ class Asistan {
 
   plan = $derived(planView(this.state, this.day, this.today));
   focus = $derived(focused(this.state));
+  /** Kullanıcı daha hiçbir şey eklemedi. */
+  blank = $derived(!this.demo && (['projects', 'tasks', 'meetings', 'waits'] as const).every((t) => !Object.keys(this.state[t]).length));
 
   #rev = 0;
   #shift = 0;

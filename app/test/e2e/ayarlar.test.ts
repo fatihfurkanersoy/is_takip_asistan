@@ -1,0 +1,136 @@
+// Ayarlar, geçmiş, yedek, örnek veriler ve klavye.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { ac, dugme, grup, satir, satirlar, sayi, type Uygulama } from './yardim.ts';
+
+async function dene(ad: string, secenek: Parameters<typeof ac>[0], is: (u: Uygulama) => Promise<void>) {
+  await test(ad, async () => {
+    const u = await ac(secenek);
+    try {
+      await is(u);
+      assert.deepEqual(u.hatalar, []);
+    } finally {
+      await u.kapat();
+    }
+  });
+}
+const adlar = async (u: Uygulama, g: 'day' | 'pool') => (await satirlar(u.p, g).locator('.namebtn > span:first-child').allTextContents()).map((x) => x.trim());
+
+await dene('ilk açılışta karşılama görünür, örnek veriler kendi kayıtlara karışmaz', { ornek: false }, async ({ p }) => {
+  await dugme(p, 'Örnek verilerle gez').click();
+  await satir(p, 'CAN hattını yükte test et').waitFor();
+  await dugme(p, 'Tamamla, Eda ile şemayı incele').click();
+  await dugme(p, 'Kendi kayıtlarıma dön').click();
+  await p.getByRole('heading', { name: 'Haftanın işleri burada duracak' }).waitFor();
+  assert.deepEqual(await sayi(p), [0, 0]);
+  await dugme(p, 'Proje ekle').click();
+  await p.getByLabel('Proje adı').fill('Ev taşıma');
+  await p.keyboard.press('Enter');
+  await p.getByRole('heading', { name: 'Ev taşıma' }).waitFor();
+});
+
+await dene('kapatılan bölüm her yerden kalkar, kayıtlar durur', {}, async ({ p }) => {
+  await dugme(p, 'Ayarlar').click();
+  await p.getByRole('switch', { name: 'Bekleyenler' }).click();
+  await p.getByRole('switch', { name: 'Kaldığın yer kartları' }).click();
+  await p.getByRole('switch', { name: 'İşlemci çizimi' }).click();
+  await p.getByRole('switch', { name: 'Rocket.Chat mesajları' }).click();
+  await dugme(p, 'Planım').click();
+  assert.equal(await p.getByRole('button', { name: /^Bekleyenler/ }).count(), 0);
+  assert.equal(await p.locator('.shelf, .drawing').count(), 0);
+  await dugme(p, 'Hızlı ekle').click();
+  assert.equal(await dugme(p, 'Bekleyen').count(), 0);
+  await p.keyboard.press('Escape');
+  await dugme(p, 'Projeler').click();
+  assert.equal(await p.locator('.tile-end').getByText('bekliyor').count(), 0);
+  await p.locator('.phead', { hasText: 'Motor ECU' }).click();
+  assert.equal(await p.getByText('Rocket.Chat').count(), 0);
+  await dugme(p, 'Ayarlar').click();
+  await p.getByRole('switch', { name: 'Bekleyenler' }).click();
+  await dugme(p, 'Planım').click();
+  assert.match((await p.getByRole('button', { name: /^Bekleyenler/ }).textContent())!, /2/);
+});
+
+await dene('vurgu rengi hemen değişir', {}, async ({ p }) => {
+  await dugme(p, 'Ayarlar').click();
+  await p.getByRole('radio', { name: 'Renk 2' }).click();
+  await p.waitForFunction(() => getComputedStyle(document.querySelector('.addnew')!).backgroundColor === 'rgb(132, 186, 255)');
+});
+
+await dene('geçmişten bir ana dönülür ve bundan da vazgeçilir', {}, async (u) => {
+  const { p } = u;
+  await dugme(p, 'Tamamla, Eda ile şemayı incele').click();
+  await dugme(p, 'Günü boşalt').click();
+  await dugme(p, 'Tamamla, 40 A koruma testini yap').click();
+  await p.keyboard.press('Control+k');
+  await p.keyboard.type('geçmiş');
+  await p.keyboard.press('Enter');
+  await p.getByRole('heading', { name: 'Geçmiş' }).waitFor();
+  await p.getByRole('button', { name: /Buraya dön, .* Görev tamamlandı/ }).click();
+  await p.getByRole('status').getByText('anına dönüldü').waitFor();
+  await dugme(p, 'Planım').click();
+  assert.deepEqual(await sayi(p), [2, 3]);
+  await p.keyboard.press('Control+z');
+  await p.waitForFunction(() => document.querySelectorAll('[data-group=pool] .line').length === 4);
+  assert.deepEqual(await sayi(p), [0, 4]);
+});
+
+await dene('yedek alınır, yedeğe dönülür', { ornek: false }, async (u) => {
+  const { p, app } = u, dosya = path.join(os.tmpdir(), `asistan-yedek-${process.pid}.db`);
+  const secim = (d: string) => app.evaluate(({ dialog }, f) => {
+    dialog.showSaveDialog = (async () => ({ canceled: false, filePath: f })) as never;
+    dialog.showOpenDialog = (async () => ({ canceled: false, filePaths: [f] })) as never;
+  }, d);
+  const ekle = async (ad: string) => {
+    await p.keyboard.press('Control+n');
+    await p.keyboard.type(ad);
+    await p.keyboard.press('Enter');
+    await satir(p, ad).waitFor();
+  };
+  try {
+    await secim(dosya);
+    await ekle('Yedekten önce');
+    await dugme(p, 'Ayarlar').click();
+    await dugme(p, 'Yedek al').click();
+    await p.getByText('Yedek kaydedildi').waitFor();
+    await dugme(p, 'Planım').click();
+    await ekle('Yedekten sonra');
+    await dugme(p, 'Ayarlar').click();
+    await dugme(p, 'Yedekten dön').click();
+    await p.getByText('0 proje, 1 görev, 0 toplantı').waitFor();
+    await dugme(p, 'Bu yedeğe dön').click();
+    await p.getByText('Yedekteki kayıtlara dönüldü').waitFor();
+    await dugme(p, 'Planım').click();
+    await satir(p, 'Yedekten önce').waitFor();
+    assert.equal(await satir(p, 'Yedekten sonra').count(), 0);
+    // Asistan yedeği olmayan dosya reddedilir.
+    fs.writeFileSync(dosya, 'merhaba');
+    await dugme(p, 'Ayarlar').click();
+    await dugme(p, 'Yedekten dön').click();
+    await p.getByText('sağlam bir Asistan yedeği değil').waitFor();
+  } finally {
+    fs.rmSync(dosya, { force: true });
+  }
+});
+
+await dene('klavye: Alt ve ok tuşu sıralar, sayılar ekran değiştirir', {}, async (u) => {
+  const { p } = u;
+  assert.deepEqual(await adlar(u, 'day'), ['Dünkü testin raporunu yaz', 'Telemetri dalını birleştir', 'Eda ile şemayı incele']);
+  await dugme(p, 'Odaklan, Dünkü testin raporunu yaz').first().focus();
+  await p.keyboard.press('Alt+ArrowDown');
+  await p.waitForFunction(() => document.querySelector('[data-group=day] .line .namebtn')!.textContent!.includes('Telemetri'));
+  await p.keyboard.press('Alt+ArrowDown');
+  await p.waitForFunction(() => [...document.querySelectorAll('[data-group=day] .line')].at(-1)!.textContent!.includes('Dünkü'));
+  assert.deepEqual(await adlar(u, 'day'), ['Telemetri dalını birleştir', 'Eda ile şemayı incele', 'Dünkü testin raporunu yaz']);
+  await p.keyboard.press('Alt+ArrowUp');
+  await p.waitForFunction(() => document.querySelectorAll('[data-group=day] .line')[1]!.textContent!.includes('Dünkü'));
+  await p.keyboard.press('3');
+  await p.getByRole('heading', { name: 'Takvim' }).waitFor();
+  await p.keyboard.press('2');
+  await p.getByRole('heading', { name: 'Projeler' }).waitFor();
+  await p.keyboard.press('1');
+  await grup(p, 'day').waitFor();
+});

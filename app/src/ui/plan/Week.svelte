@@ -1,8 +1,9 @@
 <script lang="ts">
+  import { tick } from 'svelte';
   import { flip } from 'svelte/animate';
   import { dayName, fmtRange, instant, weekName, weekOf } from '../../core/dates.ts';
   import type { Id } from '../../core/model.ts';
-  import { openWaits } from '../../core/plan.ts';
+  import { openWaits, type PlannedTask } from '../../core/plan.ts';
   import { art } from '../design/cizim.ts';
   import { a } from '../lib/app.svelte.ts';
   import { drag } from '../lib/drag.svelte.ts';
@@ -22,6 +23,17 @@
   const tab = $derived(a.settings.waits ? a.tab : 'tasks');
   const move = { duration: () => ms(200) };
 
+  /** Alt ve ok tuşlarıyla sıralama: sürüklemenin klavye karşılığı. */
+  function reorder(event: KeyboardEvent, list: PlannedTask[], id: Id) {
+    const step = { ArrowUp: -1, ArrowDown: 1 }[event.key], from = event.target as HTMLElement;
+    if (!event.altKey || !step) return;
+    event.preventDefault();
+    const at = list.findIndex((t) => t.id === id) + step;
+    if (at < 0 || at >= list.length) return;
+    const before = step < 0 ? list[at]!.id : (list[at + 1]?.id ?? null);
+    // Satır yer değiştirince tarayıcı odağı bırakır, geri verilir.
+    void a.run({ type: 'task.plan', id, before }).then(tick).then(() => from.focus({ preventScroll: true }));
+  }
   function drop(id: Id, toDay: boolean, before: Id | null) {
     if (id === before) return;
     const inDay = plan.day.some((t) => t.id === id);
@@ -33,7 +45,7 @@
 
 <div class="panel weekwork">
   <div class="ribbon">
-    {#if a.settings.drawing}<div class="drawing">{@html ART}</div>{/if}
+    {#if a.settings.drawing && !a.blank}<div class="drawing">{@html ART}</div>{/if}
     <div class="row weektitle"><h1>{weekName(a.day, a.today)}</h1><span>{fmtRange(a.day)}</span></div>
     <div class="workbar">
       <button type="button" aria-pressed={tab === 'tasks'} onclick={() => (a.tab = 'tasks')}>Görevler <span class="count">{plan.open.length}</span></button>
@@ -66,7 +78,7 @@
           <button type="button" class="icon" aria-label="{title} için görev ekle" title="Seçili güne ekle" onclick={() => a.add('task', { day: a.day })}><Icon name="plus" /></button>
         </div>
         {#each plan.day as task (task.id)}
-          <div class="rowbox" animate:flip={move} in:receive|local={{ key: task.id }} out:send|local={{ key: task.id }}><TaskLine {task} ondropbefore={(id) => drop(id, true, task.id)} /></div>
+          <div class="rowbox" animate:flip={move} in:receive|local={{ key: task.id }} out:send|local={{ key: task.id }}><TaskLine {task} ondropbefore={(id) => drop(id, true, task.id)} onkeydown={(e) => reorder(e, plan.day, task.id)} /></div>
         {:else}
           <div class="quiet">{isToday ? 'Bugün için planlı görev yok.' : 'Seçili gün için planlı görev yok.'}</div>
         {/each}
@@ -77,7 +89,7 @@
           <button type="button" class="icon" aria-label="Haftaya görev ekle" title="Gün seçmeden ekle" onclick={() => a.add('task', { week: a.day })}><Icon name="plus" /></button>
         </div>
         {#each plan.pool as task (task.id)}
-          <div class="rowbox" animate:flip={move} in:receive|local={{ key: task.id }} out:send|local={{ key: task.id }}><TaskLine {task} ondropbefore={(id) => drop(id, false, task.id)} /></div>
+          <div class="rowbox" animate:flip={move} in:receive|local={{ key: task.id }} out:send|local={{ key: task.id }}><TaskLine {task} ondropbefore={(id) => drop(id, false, task.id)} onkeydown={(e) => reorder(e, plan.pool, task.id)} /></div>
         {:else}
           <div class="quiet">{plan.open.length ? 'Bu haftaki tüm işler seçili günde.' : 'Açık iş yok.'}</div>
         {/each}

@@ -8,7 +8,7 @@
   import Icon from '../parts/Icon.svelte';
   import Stamp from '../parts/Stamp.svelte';
   import Tick from '../parts/Tick.svelte';
-  let { task, ondropbefore }: { task: PlannedTask; ondropbefore?: (id: string) => void } = $props();
+  let { task, ondropbefore, onkeydown }: { task: PlannedTask; ondropbefore?: (id: string) => void; onkeydown?: (event: KeyboardEvent) => void } = $props();
 
   const done = $derived(!!task.doneAt);
   const assigned = $derived(task.day === a.day);
@@ -26,7 +26,7 @@
 <!-- svelte-ignore a11y_no_static_element_interactions -->
 <div
   class={['line', { inactive: done, closed: done, chosen, dragged: drag.id === task.id, over: drag.over === task.id && drag.id !== task.id }]}
-  data-task={task.id} data-flash={a.flash === task.id || undefined} {@attach flash(task.id)} draggable={!done} oncontextmenu={menu}
+  data-task={task.id} data-flash={a.flash === task.id || undefined} {@attach flash(task.id)} draggable={!done} oncontextmenu={menu} {onkeydown}
   ondragstart={(e) => drag.start(e, task.id)} ondragend={drag.end} {...ondropbefore ? drag.zone(task.id, ondropbefore) : {}}>
   <Tick {done} name={task.title} onclick={() => a.run({ type: 'task.done', id: task.id, done: !done })} />
   <div class="taskcopy">

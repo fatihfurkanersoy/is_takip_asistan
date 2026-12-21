@@ -5,9 +5,11 @@
   import Recent from './Recent.svelte';
   import Switcher from './Switcher.svelte';
   import Week from './Week.svelte';
+  import Welcome from './Welcome.svelte';
   const zoomed = $derived(a.zoom ? a.focus : undefined);
 </script>
 
+{#if a.blank}<Welcome />{/if}
 <div class="two weekview">
   {#if zoomed}<Focus task={zoomed} />{:else}<Week />{/if}
   <div class="stack"><Agenda />{#if zoomed}<Switcher />{/if}</div>
