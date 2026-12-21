@@ -177,6 +177,15 @@ test('yeniden açılınca anahtar kasadan gelir, okunamazsa yeniden istenir', as
   assert.deepEqual([bos.status.ready, s.istekler.length], [false, 0]);
 });
 
+test('bozulmuş anahtar dosyası okumayı düşürmez, anahtar yeniden istenir', async () => {
+  const { records, kasa, git, saat } = kur();
+  await git.connect(`${s.url}/ekip/isler`, ANAHTAR);
+  kasa.icerik = 'bozuk';
+  const yeni = new GitLabLink({ records, vault: kasa, now: () => saat.simdi });
+  await yeni.read();
+  assert.deepEqual([yeni.status.ready, yeni.status.problem], [false, 'Erişim anahtarını yeniden yaz.']);
+});
+
 test('ulaşılamayınca eldeki öneriler durur, sorun yalnız durumda yazar', async () => {
   s.isler = [sahteIs(s, 1, 'Bir')];
   const { records, git } = kur();

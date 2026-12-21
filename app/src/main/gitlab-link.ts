@@ -36,10 +36,8 @@ export class GitLabLink {
   /** Anahtar yalnız verildiği sunucu için kullanılır. */
   async #open(url: string): Promise<GitLab | null> {
     if (this.#client?.access.url === url) return this.#client.git;
-    const saved = await this.#o.vault.load().catch(() => null);
-    const access = saved ? (JSON.parse(saved) as Access) : null;
-    if (access?.url !== url) return null;
-    return this.#use(access);
+    const access = await this.#o.vault.load().then((saved) => saved && (JSON.parse(saved) as Access)).catch(() => null);
+    return access && access.url === url ? this.#use(access) : null;
   }
   #use(access: Access) {
     const git = new GitLab(access, this.#o.fetch);

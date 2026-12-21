@@ -91,3 +91,11 @@ test('klasör yoksa oluşturulmaz, sorun söylenir ve dönünce düzelir', () =>
   assert.equal(kopya.status.problem, null);
   assert.match(oku('Projeler/Batarya.md'), /# Batarya/);
 });
+
+test('kapanırken bekleyen değişiklik de yazılır', () => {
+  const { records, kopya, hedef, oku } = kur();
+  kopya.connect(hedef);
+  records.own.run({ type: 'project.note', id: projeId(records.own.state, 'Batarya'), text: 'Son dakika notu.' });
+  kopya.stop();
+  assert.match(oku('Projeler/Batarya.md'), /Son dakika notu\./);
+});

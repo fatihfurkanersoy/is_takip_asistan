@@ -37,14 +37,14 @@ export class Mirror {
   tick() {
     if (this.#day !== dayAt(this.#o.now()) || this.status.problem) this.write();
   }
+  /** Kapanırken: bekleyen değişiklik varsa şimdi yazılır. */
   stop() {
-    if (!this.#timer) return;
-    clearTimeout(this.#timer);
-    this.#timer = undefined;
+    if (this.#timer) this.write();
   }
 
   write() {
-    this.stop();
+    clearTimeout(this.#timer);
+    this.#timer = undefined;
     const folder = this.#folder, { records, now } = this.#o, at = now();
     const report = (patch: Partial<LinkStatus>) => {
       this.status = { ...this.status, ready: !!folder, ...patch };
