@@ -15,11 +15,15 @@ export interface Acilis {
 }
 export interface Uygulama { app: ElectronApplication; p: Page; klasor: string; hatalar: string[]; kapat(): Promise<void> }
 
+/** Paketlenmiş sürüm denenecekse onun program dosyası (npm run test:paket). */
+const PROGRAM = process.env.ASISTAN_PROGRAM && path.resolve(process.env.ASISTAN_PROGRAM);
+
 export async function ac(a: Acilis = {}): Promise<Uygulama> {
   const klasor = a.klasor ?? fs.mkdtempSync(path.join(os.tmpdir(), 'asistan-e2e-'));
+  const program = a.program ?? PROGRAM;
   const app = await _electron.launch({
-    executablePath: a.program ?? (electronYolu as unknown as string),
-    args: [...(a.program ? [] : [kok]), ...(a.ornek === false ? [] : ['--ornek']), ...(a.arguman ?? [])],
+    executablePath: program ?? (electronYolu as unknown as string),
+    args: [...(program ? [] : [kok]), ...(a.ornek === false ? [] : ['--ornek']), ...(a.arguman ?? [])],
     env: {
       ...(process.env as Record<string, string>), ASISTAN_TEST: '1', ASISTAN_KLASOR: klasor,
       ASISTAN_SAAT: a.saat ?? '2026-12-21T09:50:05', ...a.ortam,
