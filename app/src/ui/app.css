@@ -1,0 +1,63 @@
+/* Tasarımın üstüne gelenler: pencereye yerleşme ve taslakta olmayan parçalar. */
+html,body,#uygulama{height:100%;margin:0}
+html{background:#0c1015;color-scheme:dark}
+body{overflow:hidden;user-select:none;-webkit-user-select:none}
+:where(input,textarea){user-select:text;-webkit-user-select:text}
+
+.iz{height:100%;border:0;border-radius:0;--wide:1200px;--side:max(0px,calc((100cqw - var(--wide)) / 2))}
+.iz button,.iz select,.iz summary{cursor:pointer}
+.iz button:disabled{cursor:default}
+.iz .shell{height:100%;--controls:max(0px,calc(100vw - env(titlebar-area-x,0px) - env(titlebar-area-width,100vw)));--edge:max(0px,calc((100cqw - var(--wide)) / 2))}
+.iz .mast{flex:none;-webkit-app-region:drag;padding-inline:calc(var(--edge) + var(--pad));padding-left:max(calc(var(--edge) + var(--pad)),calc(env(titlebar-area-x,0px) + 12px))}
+.iz .mast button{-webkit-app-region:no-drag}
+.iz .actions{margin-right:max(0px,calc(var(--controls) + 14px - var(--edge) - var(--pad)))}
+.iz .search[aria-current]{color:var(--hi)}
+.iz .scroll{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-gutter:auto}
+.iz .page{max-width:var(--wide);margin-inline:auto}
+
+/* Satırlar */
+.iz .rowbox+.rowbox .line{border-top:1px solid #ffffff0e}
+.iz .line{position:relative}
+.iz .dragged{opacity:.45}
+.iz .line .more{position:absolute;right:calc(122px + 94px + 18px);width:27px;height:27px;--sz:16px;opacity:0;background:var(--surface)}
+.iz .line:is(:hover,:focus-within) .more{opacity:1}
+.iz .line .more:hover{background:#232b34}
+.iz .duedate.warn,.iz .lineinfo .warn{color:var(--warn)}
+.iz .day.over,.iz .icon.over{box-shadow:inset 0 0 0 2px var(--hi)}
+.iz .day.now:not([aria-pressed=true]) b{color:var(--hi)}
+.iz .slot.past{opacity:.5}
+.iz .aside{display:flex;align-items:baseline;gap:6px;margin-top:6px;font-size:12px;line-height:1.4;color:var(--soft);--sz:12px}
+.iz .aside .ic{transform:translateY(2px)}
+.iz .origin{color:var(--soft);--sz:13px}
+.iz .origin .ic{display:inline-block;vertical-align:-2px;margin-right:6px}
+
+/* Bildirim: liste yerinden oynamasın diye altta durur. */
+.iz .toast{position:absolute;inset:auto 0 22px;display:flex;justify-content:center;padding:0 16px;pointer-events:none;z-index:30}
+.iz .toast .notice{pointer-events:auto;max-width:640px;border:1px solid #2c5049;box-shadow:0 12px 34px #0009;padding-block:7px;padding-right:8px;--sz:16px}
+.iz .toast .notice>button:not(.icon){margin-left:10px;font-weight:600;padding:5px 9px}
+.iz .toast .notice .icon{width:28px;height:28px;margin-left:0;color:#8fc4b6;--sz:14px}
+.iz .toast .caution{background:#33211f;border-color:#59332d;color:#ffc7bb}
+
+/* Sağ tık menüsü */
+.iz .menu{position:fixed;z-index:40;min-width:216px;padding:6px;background:#1a212a;border:1px solid #323d49;border-radius:12px;box-shadow:0 16px 44px #000000a6;display:grid;outline:none}
+.iz .menu button{justify-content:flex-start;gap:10px;padding:8px 10px;font-size:13px;color:#dbe2e9;border-radius:7px;--sz:15px}
+.iz .menu button .ic{color:var(--soft)}
+.iz .menu button:is(:hover,:focus-visible){background:#ffffff0f;outline:none}
+.iz .menu .danger,.iz .menu .danger .ic{color:var(--warn)}
+.iz .menu hr{border:0;border-top:1px solid #2b343f;margin:5px 4px;width:auto}
+.iz .menudays{display:grid;grid-template-columns:repeat(7,1fr);gap:2px}
+.iz .menu .menudays button{flex-direction:column;gap:1px;padding:5px 0;font-size:10.5px;color:var(--soft);justify-content:center;align-items:center}
+.iz .menudays b{font-size:13px;font-weight:560;color:var(--ink)}
+.iz .menudays .now b{color:var(--hi)}
+.iz .menudays [aria-checked=true]{background:var(--hi)!important;color:#163f37!important}
+.iz .menudays [aria-checked=true] b{color:#0b241e}
+
+@container iz (max-width:940px){.iz .line .more{right:calc(98px + 83px + 14px)}}
+@container iz (min-width:711px) and (max-width:830px){.iz .line .more{right:calc(64px + 80px + 14px)}}
+@container iz (max-width:550px){.iz .line .more{right:calc(104px + 7px)}}
+@container iz (max-width:410px){.iz .line .more{right:calc(67px + 7px)}}
+
+::view-transition-old(root),::view-transition-new(root){animation-duration:150ms}
+@media (prefers-reduced-motion:reduce){
+  .iz *,::view-transition-group(*),::view-transition-old(*),::view-transition-new(*){animation:none!important;transition:none!important}
+}

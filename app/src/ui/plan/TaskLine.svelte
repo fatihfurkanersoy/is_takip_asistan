@@ -1,0 +1,70 @@
+<script lang="ts">
+  import { dayName, dayShort, fmtDay, fmtShort } from '../../core/dates.ts';
+  import type { PlannedTask } from '../../core/plan.ts';
+  import { a, colorOf, nameOf } from '../lib/app.svelte.ts';
+  import { drag } from '../lib/drag.svelte.ts';
+  import { openMenu, taskMenu } from '../lib/menus.ts';
+  import Icon from '../parts/Icon.svelte';
+  import Stamp from '../parts/Stamp.svelte';
+  import Tick from '../parts/Tick.svelte';
+  let { task, ondropbefore }: { task: PlannedTask; ondropbefore?: (id: string) => void } = $props();
+
+  const done = $derived(!!task.doneAt);
+  const assigned = $derived(task.day === a.day);
+  const chosen = $derived(a.focus?.id === task.id);
+  const isToday = $derived(a.day === a.today);
+  const move = $derived(assigned ? 'Hafta listesine bırak' : isToday ? 'Bugüne al' : `${dayName(a.day)} gününe al`);
+  const info = $derived(
+    done || assigned ? '' : task.carried ? (task.carried === 1 ? 'Geçen haftadan' : `${task.carried} haftadır`) : task.day ? dayShort(task.day) : '',
+  );
+  const due = $derived(done ? null : task.due);
+  const menu = (event: MouseEvent) => openMenu(event, task.title, taskMenu(task));
+  const pin = $derived(chosen ? 'Odağa dön' : 'Odaklan');
+</script>
+
+<!-- svelte-ignore a11y_no_static_element_interactions -->
+<div
+  class={['line', { inactive: done, closed: done, chosen, dragged: drag.id === task.id, over: drag.over === task.id && drag.id !== task.id }]}
+  data-task={task.id} draggable={!done} oncontextmenu={menu}
+  ondragstart={(e) => drag.start(e, task.id)} ondragend={drag.end} {...ondropbefore ? drag.zone(task.id, ondropbefore) : {}}>
+  <Tick {done} name={task.title} onclick={() => a.run({ type: 'task.done', id: task.id, done: !done })} />
+  <div class="taskcopy">
+    {#if done}
+      <span class="plain">{task.title}</span>
+    {:else}
+      <button type="button" class="namebtn" aria-label="Odaklan, {task.title}" onclick={() => a.open(task.id)}><span>{task.title}</span><Stamp {task} /></button>
+    {/if}
+    {#if info || due}
+      <span class="lineinfo">
+        {#if info}<span class={{ warn: task.carried > 1 }}>{info}</span>{/if}
+        {#if due}
+          <span class={['duedate', { warn: due <= a.today }]}><Icon name="flag" />{due === a.today ? 'Bugün son gün' : `Son gün ${fmtDay(due)}`}</span>
+        {/if}
+      </span>
+    {/if}
+  </div>
+  <button type="button" class="icon more" aria-label="Seçenekler, {task.title}" title="Seçenekler" onclick={menu}><Icon name="dots" /></button>
+  {#if task.projectId}
+    <button type="button" class="tag" style:--pc={colorOf(task.projectId)} onclick={() => a.go('projects', task.projectId)}>
+      <i class="dot"></i>{nameOf(task.projectId)}
+    </button>
+  {:else}
+    <button
+      type="button" class="tag" style:--pc={colorOf(null)} title="Projesini seç"
+      onclick={() => a.show({ type: 'edit', kind: 'task', id: task.id, day: null })}><i class="dot"></i>Projesiz</button>
+  {/if}
+  {#if done}
+    <span class="small muted end">Bitti</span>
+  {:else}
+    <span class="commands">
+      <button
+        type="button" class={['movejob', { release: assigned, bring: !assigned }]} aria-label="{move}, {task.title}" title={move}
+        onclick={() => a.run({ type: 'task.plan', id: task.id, day: assigned ? null : a.day })}>
+        <Icon name={assigned ? 'down' : 'up'} /><span>{assigned ? 'Günü kaldır' : isToday ? 'Bugüne al' : fmtShort(a.day)}</span>
+      </button>
+      <button type="button" class="icon pin" aria-label={chosen ? pin : `${pin}, ${task.title}`} title={pin} aria-pressed={chosen} onclick={() => a.open(task.id)}>
+        <Icon name="target" />
+      </button>
+    </span>
+  {/if}
+</div>

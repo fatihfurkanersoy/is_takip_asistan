@@ -16,6 +16,8 @@ interface Entry { id: number; at: number; kind: Kind; ref: number | null; text: 
 /** Kayıtların tek sahibi: her işlem, geçmiş satırıyla birlikte tek hamlede diske yazılır. */
 export class Store {
   state!: State;
+  /** Her değişiklikte bir artar. Pencereler sırayı bununla izler. */
+  rev = 0;
   /** Bozuk dosya yedekten döndürüldüyse kullanıcıya gösterilecek açıklama. */
   recovered: string | null = null;
   readonly folder: string;
@@ -99,7 +101,7 @@ export class Store {
       this.#undo.push(id);
       this.#redo = [];
     }
-    return this.#result(changes, r.notice, r.created);
+    return this.#publish(changes, r.notice, r.created);
   }
   undo(): RunResult {
     return this.#step('undo', this.#undo, this.#redo, 'Geri alınacak işlem yok.');
@@ -117,7 +119,7 @@ export class Store {
     });
     from.pop();
     to.push(id);
-    return this.#result(changes, `${kind === 'undo' ? 'Geri alındı' : 'Yinelendi'}: ${this.#label(e)}`, null);
+    return this.#publish(changes, `${kind === 'undo' ? 'Geri alındı' : 'Yinelendi'}: ${this.#label(e)}`, null);
   }
   /** Geri alma satırları, ilk işlemin açıklamasını taşır. */
   #label(e: Entry) {
@@ -137,7 +139,7 @@ export class Store {
     });
     this.#undo.push(id);
     this.#redo = [];
-    return this.#result(changes, `${when} anına dönüldü.`, null);
+    return this.#publish(changes, `${when} anına dönüldü.`, null);
   }
 
   /** GitLab ve yapay zekâdan gelen bilgi: saklanır, geçmişe yazılmaz. */
@@ -145,7 +147,8 @@ export class Store {
     if (!changes.length) return;
     const all = this.#healed(changes);
     transaction(this.#db, () => all.forEach((c) => writeChange(this.#db, c)));
-    this.#apply(all);
+    this.state = applyChanges(this.state, all);
+    this.#publish(all);
   }
 
   #healed(changes: Change[]) {
@@ -160,15 +163,16 @@ export class Store {
         .run(this.#now(), e.kind, e.ref, e.text, e.about, e.undoable ? 1 : 0, JSON.stringify(all));
       return Number(lastInsertRowid);
     });
-    this.#apply(all);
+    this.state = applyChanges(this.state, all);
     return { id, changes: all };
   }
-  #apply(changes: Change[]) {
-    this.state = applyChanges(this.state, changes);
+  #publish(changes: Change[], notice: string | null = null, created: Id | null = null): RunResult {
+    this.rev++;
     for (const listener of this.#listeners) listener(changes);
+    return this.#result(changes, notice, created);
   }
   #result(changes: Change[], notice: string | null, created: Id | null): RunResult {
-    return { changes, notice, created, undo: this.undoInfo };
+    return { rev: this.rev, changes, notice, created, undo: this.undoInfo };
   }
 
   // Geçmiş

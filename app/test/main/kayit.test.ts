@@ -169,6 +169,17 @@ test('ayarlar ve küçük bilgiler saklanır', () => {
   assert.equal(yeni.getMeta('yok'), undefined);
 });
 
+test('dinleyenler her değişikliği sıra numarası ve güncel geri al bilgisiyle alır', () => {
+  const { s } = ac(), gelen: [number, number, string | undefined][] = [];
+  s.onChange((changes) => gelen.push([s.rev, changes.length, s.undoInfo.undo?.about]));
+  is(s, 'A');
+  is(s, 'B');
+  s.undo();
+  s.external([{ t: 'activities', id: 'gl2', b: null, a: { ...hareket('x'), id: 'gl2', projectId: null } }]);
+  assert.deepEqual(gelen, [[1, 1, 'A'], [2, 1, 'B'], [3, 1, 'A'], [4, 1, 'A']]);
+  assert.equal(s.run({ type: 'focus.set', id: null }).rev, 4, 'değişiklik yoksa sıra ilerlemez');
+});
+
 const yedekler = (dir: string) => (fs.existsSync(path.join(dir, 'yedekler')) ? fs.readdirSync(path.join(dir, 'yedekler')).sort() : []);
 
 test('günde bir yedek alınır, en yeni 30 tanesi kalır', () => {

@@ -1,4 +1,4 @@
-import { addDays, instant, type Day } from './dates.ts';
+import { addDays, instant, weekday, weekOf, type Day } from './dates.ts';
 import type { Context } from './commands.ts';
 import {
   applyChanges, emptyState,
@@ -7,8 +7,16 @@ import {
 
 /** Onaylanan tasarımdaki örnek hafta. Günler `today`e göre yerleşir. */
 export function demoState(ctx: Context): State {
-  const { today } = ctx;
+  const { today } = ctx, week = weekOf(today), sunday = addDays(week, 6);
   const day = (n: number): Day => addDays(today, n);
+  /** Bugünden sonraki n’inci iş günü. */
+  const workday = (n: number): Day => {
+    let d = today;
+    for (let left = n; left > 0;) if (weekday((d = addDays(d, 1))) < 5) left--;
+    return d;
+  };
+  // İki gün sonrası haftayı aşıyorsa iş yine bu haftanın başka bir gününde durur.
+  const otherDay = day(2) <= sunday ? day(2) : today < sunday ? sunday : day(-1);
   const at = (n: number, time = 720) => Math.min(instant(day(n), time), ctx.now - 1000);
   const rows: Change[] = [];
   const add = <K extends TableName>(t: K, row: Tables[K]) => {
@@ -47,7 +55,7 @@ export function demoState(ctx: Context): State {
   });
   const task = (p: P, title: string, more: Partial<Tables['tasks']> = {}) =>
     add('tasks', {
-      id: ctx.id(), projectId: p.id, sectionId: p.first, title, week: today, day: null, due: null, doneAt: null, pos: ++pos, memo: null,
+      id: ctx.id(), projectId: p.id, sectionId: p.first, title, week, day: null, due: null, doneAt: null, pos: ++pos, memo: null,
       steps: [], link: null, createdAt: at(-5), ...more,
     });
   task(motor, 'Dünkü testin raporunu yaz', {
@@ -60,16 +68,16 @@ export function demoState(ctx: Context): State {
   });
   task(sensor, 'Eda ile şemayı incele', { day: today, link: issue(212) });
   task(batarya, '40 A koruma testini yap', {
-    due: day(3), link: issue(187),
+    due: workday(3), link: issue(187),
     steps: [
       steps('Hazırlık', ['Düzeneği kur', 'Akım probunu kalibre et'], 2),
       steps('Yük testi', ['20 A ölçümünü al', '40 A sınırını doğrula', 'Sıcaklık eğrisini kaydet']),
     ],
   });
   task(motor, 'CAN hattını yükte test et', {
-    due: day(4), steps: [steps('CAN testi', ['Hata sayaçlarını sıfırla', 'Yük altında tekrar ölç', 'İki ölçümü karşılaştır'])],
+    due: workday(4), steps: [steps('CAN testi', ['Hata sayaçlarını sıfırla', 'Yük altında tekrar ölç', 'İki ölçümü karşılaştır'])],
   });
-  task(telemetri, 'Anten seçeneklerini karşılaştır', { day: day(2) });
+  task(telemetri, 'Anten seçeneklerini karşılaştır', { day: otherDay });
   const later: [P, string, string][] = [
     [motor, 'Hata sayaçlarını kaydet', 'Sürüm notlarını hazırla'],
     [batarya, 'Ölçüm sonuçlarını karşılaştır', 'Hücre sıcaklıklarını kaydet'],
@@ -85,7 +93,7 @@ export function demoState(ctx: Context): State {
 
   const meeting = (n: number, start: number, duration: number, p: P, title: string) =>
     add('meetings', {
-      id: ctx.id(), projectId: p.id, title, day: day(n), start, duration, repeat: null, until: null, skips: [], createdAt: at(-6),
+      id: ctx.id(), projectId: p.id, title, day: workday(n), start, duration, repeat: null, until: null, skips: [], createdAt: at(-6),
     });
   meeting(0, 600, 30, batarya, 'Batarya toplantısı');
   meeting(0, 840, 45, motor, 'CAN test sonuçları');

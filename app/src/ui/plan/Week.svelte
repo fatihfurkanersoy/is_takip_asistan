@@ -1,0 +1,95 @@
+<script lang="ts">
+  import { flip } from 'svelte/animate';
+  import { dayName, fmtRange, instant, weekName, weekOf } from '../../core/dates.ts';
+  import type { Id } from '../../core/model.ts';
+  import { openWaits } from '../../core/plan.ts';
+  import { art } from '../design/cizim.ts';
+  import { a } from '../lib/app.svelte.ts';
+  import { drag } from '../lib/drag.svelte.ts';
+  import { ms, receive, send } from '../lib/motion.ts';
+  import Icon from '../parts/Icon.svelte';
+  import TaskLine from './TaskLine.svelte';
+  import WaitLine from './WaitLine.svelte';
+
+  const ART = art('hafta');
+  const plan = $derived(a.plan);
+  const focus = $derived(a.focus);
+  const isToday = $derived(a.day === a.today);
+  const title = $derived(isToday ? 'Bugün' : dayName(a.day));
+  const waits = $derived(openWaits(a.state));
+  // Yanıt alınanlar bu haftanın sonuna kadar altta görünür.
+  const answered = $derived(Object.values(a.state.waits).filter((w) => w.doneAt && w.doneAt >= instant(weekOf(a.today))));
+  const tab = $derived(a.settings.waits ? a.tab : 'tasks');
+  const move = { duration: () => ms(200) };
+
+  function drop(id: Id, toDay: boolean, before: Id | null) {
+    if (id === before) return;
+    const inDay = plan.day.some((t) => t.id === id);
+    void a.run({ type: 'task.plan', id, before, ...(toDay ? { day: a.day } : inDay ? { day: null } : {}) });
+  }
+</script>
+
+{#snippet head(name: string, count: number)}<h3>{name}<span>{count}</span></h3>{/snippet}
+
+<div class="panel weekwork">
+  <div class="ribbon">
+    {#if a.settings.drawing}<div class="drawing">{@html ART}</div>{/if}
+    <div class="row weektitle"><h1>{weekName(a.day, a.today)}</h1><span>{fmtRange(a.day)}</span></div>
+    <div class="workbar">
+      <button type="button" aria-pressed={tab === 'tasks'} onclick={() => (a.tab = 'tasks')}>Görevler <span class="count">{plan.open.length}</span></button>
+      {#if a.settings.waits}
+        <button type="button" aria-pressed={tab === 'waits'} onclick={() => (a.tab = 'waits')}>Bekleyenler <span class="count">{waits.length}</span></button>
+      {/if}
+    </div>
+  </div>
+  <div class="inside">
+    {#if focus}
+      <button type="button" class="resume" onclick={() => a.open(focus.id)}>
+        <Icon name="target" /><span class="flex ell">Odakta · {focus.title}</span><Icon name="arrow" />
+      </button>
+    {/if}
+    {#if tab === 'waits'}
+      <div class="group" data-group="waiting">
+        <div class="pair grouphead">
+          {@render head('Yanıt beklediklerin', waits.length)}
+          <button type="button" class="icon" aria-label="Bekleyen ekle" title="Bekleyen ekle" onclick={() => a.add('wait')}><Icon name="plus" /></button>
+        </div>
+        {#each [...waits, ...answered] as wait (wait.id)}<WaitLine {wait} />{:else}<div class="quiet">Yanıt beklediğin bir konu yok.</div>{/each}
+      </div>
+    {:else}
+      <div class={['group', { over: drag.over === 'day' }]} data-group="day" {...drag.zone('day', (id) => drop(id, true, null))} role="group" aria-label={title}>
+        <div class="pair grouphead">
+          {@render head(title, plan.day.length)}
+          {#if plan.day.length}
+            <button type="button" class="link clear" title="Görevleri bu haftada tut, günlerini kaldır" onclick={() => a.run({ type: 'day.clear', day: a.day })}>Günü boşalt</button>
+          {/if}
+          <button type="button" class="icon" aria-label="{title} için görev ekle" title="Seçili güne ekle" onclick={() => a.add('task', { day: a.day })}><Icon name="plus" /></button>
+        </div>
+        {#each plan.day as task (task.id)}
+          <div class="rowbox" animate:flip={move} in:receive|local={{ key: task.id }} out:send|local={{ key: task.id }}><TaskLine {task} ondropbefore={(id) => drop(id, true, task.id)} /></div>
+        {:else}
+          <div class="quiet">{isToday ? 'Bugün için planlı görev yok.' : 'Seçili gün için planlı görev yok.'}</div>
+        {/each}
+      </div>
+      <div class={['group', { over: drag.over === 'pool' }]} data-group="pool" {...drag.zone('pool', (id) => drop(id, false, null))} role="group" aria-label="Haftanın diğer işleri">
+        <div class="pair grouphead">
+          {@render head('Haftanın diğer işleri', plan.pool.length)}
+          <button type="button" class="icon" aria-label="Haftaya görev ekle" title="Gün seçmeden ekle" onclick={() => a.add('task', { week: a.day })}><Icon name="plus" /></button>
+        </div>
+        {#each plan.pool as task (task.id)}
+          <div class="rowbox" animate:flip={move} in:receive|local={{ key: task.id }} out:send|local={{ key: task.id }}><TaskLine {task} ondropbefore={(id) => drop(id, false, task.id)} /></div>
+        {:else}
+          <div class="quiet">{plan.open.length ? 'Bu haftaki tüm işler seçili günde.' : 'Açık iş yok.'}</div>
+        {/each}
+      </div>
+      {#if plan.done.length}
+        <div class="completed" data-group="done">
+          <button type="button" class="link" aria-expanded={a.showDone} onclick={() => (a.showDone = !a.showDone)}>
+            <Icon name="check" />Tamamlananlar ({plan.done.length}) <Icon name={a.showDone ? 'down' : 'right'} />
+          </button>
+          {#if a.showDone}{#each plan.done as task (task.id)}<TaskLine {task} />{/each}{/if}
+        </div>
+      {/if}
+    {/if}
+  </div>
+</div>

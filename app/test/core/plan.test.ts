@@ -2,7 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { openWaits, planView, progress } from '../../src/core/plan.ts';
 import { meetingsOn } from '../../src/core/calendar.ts';
-import { baglam, bul, gun, ornek, projeId, PZT, sirala, yap } from './yardim.ts';
+import { demoState } from '../../src/core/demo.ts';
+import { an, baglam, bul, gun, ornek, projeId, PZT, sirala, yap } from './yardim.ts';
 
 const adlar = (l: { title: string }[]) => l.map((t) => t.title);
 
@@ -92,4 +93,14 @@ test('yeni iş listenin başına gelir', () => {
   const s0 = ornek();
   const s = sirala(s0, { type: 'task.add', title: 'Acil', projectId: projeId(s0, 'Batarya'), day: PZT });
   assert.equal(planView(s, PZT, PZT).day[0]!.title, 'Acil');
+});
+
+test('örnek hafta hangi gün açılırsa açılsın aynı dağılımla başlar', () => {
+  for (let i = 0; i < 7; i++) {
+    const bugun = gun(i), s = demoState({ ...baglam(), today: bugun, now: an(bugun, '09:50') });
+    const plan = planView(s, bugun, bugun);
+    assert.deepEqual([plan.open.length, plan.day.length, plan.pool.length], [6, 3, 3], bugun);
+    assert.equal(meetingsOn(s, bugun).length, 3, bugun);
+    assert.ok(Object.values(s.tasks).every((t) => (!t.due || t.due > bugun) && (!t.week || t.week === PZT)), bugun);
+  }
 });

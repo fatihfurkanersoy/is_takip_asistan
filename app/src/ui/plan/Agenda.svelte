@@ -1,0 +1,16 @@
+<script lang="ts">
+  import { dayName, fmtDay } from '../../core/dates.ts';
+  import { a } from '../lib/app.svelte.ts';
+  import Arrows from '../parts/Arrows.svelte';
+  import Days from '../parts/Days.svelte';
+  import Schedule from '../parts/Schedule.svelte';
+</script>
+
+<div class="panel agenda">
+  <div class="pair">
+    <div class="row wrap"><h2>{fmtDay(a.day)}</h2>{#if !a.picked}<span class="weekday">{dayName(a.day)}</span>{/if}</div>
+    <Arrows />
+  </div>
+  <Days />
+  <Schedule />
+</div>

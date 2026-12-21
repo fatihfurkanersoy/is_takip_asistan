@@ -1,0 +1,24 @@
+// Ortam: veri klasörü, deneme saati ve başlangıç seçenekleri.
+import fs from 'node:fs';
+import path from 'node:path';
+import { app } from 'electron';
+
+const { env, argv } = process;
+/** Otomatik denemeler: pencere ekranda görünmez, saat ve klasör dışarıdan verilir. */
+export const testing = env.ASISTAN_TEST === '1';
+export const startWithDemo = argv.includes('--ornek');
+export const startHidden = argv.includes('--tepsi');
+/** Geliştirme sunucusu. Paketlenmiş sürümde yok sayılır. */
+export const devServer = app.isPackaged ? undefined : env.ASISTAN_ARAYUZ;
+
+export const shift = testing && env.ASISTAN_SAAT ? Date.parse(env.ASISTAN_SAAT) - Date.now() : 0;
+export const now = () => Date.now() + shift;
+
+function dataFolder() {
+  if (testing && env.ASISTAN_KLASOR) return env.ASISTAN_KLASOR;
+  // Taşınabilir kullanım: programın yanında “veri” klasörü varsa kayıtlar orada tutulur.
+  const beside = path.join(path.dirname(app.getPath('exe')), 'veri');
+  if (app.isPackaged && fs.existsSync(beside)) return beside;
+  return path.join(app.getPath('appData'), app.isPackaged ? 'Asistan' : 'Asistan-gelistirme');
+}
+export const folder = dataFolder();

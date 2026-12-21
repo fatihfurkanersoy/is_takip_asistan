@@ -1,0 +1,236 @@
+import { tick } from 'svelte';
+import { prefersReducedMotion } from 'svelte/motion';
+import { Refusal, type Command } from '../../core/commands.ts';
+import { addDays, dayAt, instant, minutesAt, type Day } from '../../core/dates.ts';
+import { applyChanges, emptyState, type Change, type Id, type State } from '../../core/model.ts';
+import { focused, planView } from '../../core/plan.ts';
+import type { Push, RunResult, UndoInfo } from '../../core/protocol.ts';
+import { defaultSettings, type Settings, type SettingsPatch } from '../../core/settings.ts';
+import { api } from './bridge.ts';
+import type { ProjectIcon } from '../../core/model.ts';
+import type { IconName } from '../design/cizim.ts';
+
+export type Nav = 'today' | 'projects' | 'calendar' | 'history' | 'settings';
+export type Kind = 'task' | 'meeting' | 'wait';
+export interface Preset { projectId?: Id | null; day?: Day | null; week?: Day | null; start?: number; title?: string }
+export type Dialog =
+  | { type: 'search' }
+  | { type: 'add'; kind: Kind; preset: Preset }
+  | { type: 'edit'; kind: Kind; id: Id; day: Day | null }
+  | { type: 'meeting'; id: Id; day: Day }
+  | { type: 'note'; projectId: Id }
+  | { type: 'project'; id: Id | null }
+  | { type: 'message'; projectId: Id };
+export interface Notice { id: number; text: string; undo: boolean; warn: boolean }
+
+export type MenuItem =
+  | { icon: IconName; label: string; run: () => void; danger?: boolean }
+  | { days: Day[]; current: Day | null; run: (day: Day) => void }
+  | null;
+export interface OpenMenu { x: number; y: number; items: MenuItem[]; label: string; from: HTMLElement | null }
+
+/** Pencerenin tamamının paylaştığı durum. Kayıtlar ana süreçten gelir, burada yalnız gösterilir. */
+class Asistan {
+  ready = $state(false);
+  state = $state.raw<State>(emptyState());
+  settings = $state.raw<Settings>(defaultSettings);
+  undoInfo = $state.raw<UndoInfo>({ undo: null, redo: null });
+  demo = $state(false);
+  info = $state.raw({ version: '', folder: '' });
+
+  now = $state(Date.now());
+  today = $derived(dayAt(this.now));
+
+  nav = $state<Nav>('today');
+  projectId = $state<Id | null>(null);
+  /** Seçili gün. Boşsa “bugün” demektir, gece yarısı kendiliğinden ilerler. */
+  picked = $state<Day | null>(null);
+  day = $derived(this.picked ?? this.today);
+  tab = $state<'tasks' | 'waits'>('tasks');
+  /** Planım’da liste yerine odaktaki iş açık. */
+  zoom = $state(false);
+  entry = $state<string | null>(null);
+  showDone = $state(false);
+
+  dialog = $state.raw<Dialog | null>(null);
+  notice = $state.raw<Notice | null>(null);
+  menu = $state.raw<OpenMenu | null>(null);
+
+  plan = $derived(planView(this.state, this.day, this.today));
+  focus = $derived(focused(this.state));
+
+  #rev = 0;
+  #shift = 0;
+  #notices = 0;
+  #opener: HTMLElement | null = null;
+
+  async start() {
+    window.asistan.on((event) => this.#receive(event));
+    await this.#load();
+    this.#clock();
+    // Bilgisayar uykudan uyanınca zamanlayıcı geç kalabilir; pencereye dönünce saat hemen düzelir.
+    addEventListener('focus', () => this.touch());
+    document.addEventListener('visibilitychange', () => this.touch());
+  }
+  async #load() {
+    const boot = await api.boot();
+    this.#rev = boot.rev;
+    this.#shift = boot.shift;
+    this.state = boot.state;
+    this.undoInfo = boot.undo;
+    this.settings = boot.settings;
+    this.demo = boot.demo;
+    this.info = { version: boot.version, folder: boot.folder };
+    this.touch();
+    this.ready = true;
+    if (boot.message) this.say(boot.message, { warn: true });
+  }
+  touch() {
+    this.now = Date.now() + this.#shift;
+  }
+  /** Saat dakika başında ilerler. */
+  #clock() {
+    this.touch();
+    setTimeout(() => this.#clock(), 60_000 - (this.now % 60_000) + 20);
+  }
+
+  #receive(event: Push) {
+    if (event.type === 'changes') this.#accept(event.rev, event.changes, event.undo);
+    else if (event.type === 'settings') this.settings = event.settings;
+    else {
+      this.reset();
+      void this.#load();
+    }
+  }
+  #accept(rev: number, changes: Change[], undo: UndoInfo) {
+    if (rev <= this.#rev) return;
+    // Araya giren bir değişiklik kaçtıysa durumu baştan al.
+    if (rev > this.#rev + 1) return void this.#load();
+    this.#rev = rev;
+    this.touch();
+    this.state = applyChanges(this.state, changes);
+    this.undoInfo = undo;
+    if (this.projectId && !this.state.projects[this.projectId]) this.projectId = null;
+  }
+
+  // İşlemler
+
+  async #attempt(work: () => Promise<RunResult>, undoable: boolean): Promise<RunResult | null> {
+    try {
+      const r = await work();
+      this.#accept(r.rev, r.changes, r.undo);
+      if (r.notice) this.say(r.notice, { undo: undoable && r.changes.length > 0 });
+      return r;
+    } catch (error) {
+      this.say(error instanceof Refusal ? error.message : 'Bir sorun oluştu, değişiklik kaydedilmedi.', { warn: true });
+      return null;
+    }
+  }
+  run(command: Command) {
+    return this.#attempt(() => api.run(command), true);
+  }
+  undo() {
+    return this.#attempt(() => api.undo(), false);
+  }
+  redo() {
+    return this.#attempt(() => api.redo(), false);
+  }
+  rewind(entry: number) {
+    return this.#attempt(() => api.rewind(entry), true);
+  }
+  async set(patch: SettingsPatch) {
+    try {
+      this.settings = await api.settings(patch);
+    } catch (error) {
+      this.say(error instanceof Error ? error.message : String(error), { warn: true });
+    }
+  }
+  say(text: string, { undo = false, warn = false } = {}) {
+    this.notice = { id: ++this.#notices, text, undo, warn };
+  }
+
+  // Gezinme
+
+  /** Ekran değişimini yumuşak gösterir. Hareket istemeyen kullanıcıda anında değişir. */
+  #move(change: () => void) {
+    if (prefersReducedMotion.current || !document.startViewTransition || document.hidden) return change();
+    document.startViewTransition(async () => {
+      change();
+      await tick();
+    });
+  }
+  reset() {
+    this.nav = 'today';
+    this.projectId = this.picked = this.dialog = this.menu = this.entry = null;
+    this.zoom = false;
+    this.tab = 'tasks';
+  }
+  go(nav: Nav, projectId: Id | null = null) {
+    this.#move(() => {
+      this.dialog = this.entry = null;
+      this.nav = nav;
+      this.projectId = projectId;
+      if (nav === 'today') this.zoom = false;
+    });
+  }
+  pick(day: Day) {
+    this.picked = day === this.today ? null : day;
+  }
+  shiftDay(n: number) {
+    this.pick(addDays(this.day, n));
+  }
+  /** Odaklanır ve işin ayrıntısını açar. */
+  async open(taskId: Id) {
+    if (this.focus?.id !== taskId && !(await this.run({ type: 'focus.set', id: taskId }))) return;
+    this.#move(() => {
+      this.dialog = this.entry = this.projectId = null;
+      this.nav = 'today';
+      this.tab = 'tasks';
+      this.zoom = true;
+    });
+  }
+  leaveZoom() {
+    this.#move(() => {
+      this.zoom = false;
+      this.entry = null;
+    });
+  }
+  async release() {
+    await this.run({ type: 'focus.set', id: null });
+    this.leaveZoom();
+  }
+
+  show(dialog: Dialog) {
+    if (!this.dialog) this.#opener = document.activeElement as HTMLElement | null;
+    this.menu = null;
+    this.dialog = dialog;
+  }
+  /** Paneli kapatır ve odağı onu açan düğmeye geri verir. */
+  close() {
+    this.dialog = null;
+    const opener = this.#opener;
+    this.#opener = null;
+    if (opener?.isConnected) void tick().then(() => opener.focus({ preventScroll: true }));
+  }
+  add(kind: Kind = this.nav === 'calendar' ? 'meeting' : 'task', preset: Preset = {}) {
+    this.show({ type: 'add', kind, preset: { projectId: this.projectId, ...preset } });
+  }
+
+  /** Bugün için geçen dakika ve o andaki gerçek zaman. */
+  get minutes() {
+    return minutesAt(this.now);
+  }
+  at(day: Day, minutes: number) {
+    return instant(day, minutes);
+  }
+  project(id: Id | null) {
+    return id ? this.state.projects[id] : undefined;
+  }
+}
+export const a = new Asistan();
+
+/** Projesi olmayan kayıtların rengi. */
+export const PLAIN = '#8a97a6';
+export const colorOf = (id: Id | null) => a.project(id)?.color ?? PLAIN;
+export const iconOf = (id: Id | null): ProjectIcon => a.project(id)?.icon ?? 'layers';
+export const nameOf = (id: Id | null) => a.project(id)?.name ?? 'Projesiz';

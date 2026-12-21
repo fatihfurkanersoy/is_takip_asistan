@@ -1,0 +1,21 @@
+// Elle bakmak için: uygulamayı açar, verilen adımları yapar, ekran görüntüsü alır.
+// Örnek: node test/e2e/bak.ts plan 1024 784 "tık:Projeler"
+import path from 'node:path';
+import { ac, cikti } from './yardim.ts';
+
+const [ad = 'bak', en = '1024', boy = '784', ...adimlar] = process.argv.slice(2);
+const u = await ac({ en: Number(en), boy: Number(boy), ...(process.env.SAAT && { saat: process.env.SAAT }), ornek: process.env.ORNEK !== '0' });
+for (const adim of adimlar) {
+  const [tur, ...r] = adim.split(':'), deger = r.join(':');
+  if (tur === 'tık') await u.p.getByRole('button', { name: deger }).first().click();
+  else if (tur === 'sağ') await u.p.getByRole('button', { name: deger }).first().click({ button: 'right' });
+  else if (tur === 'yaz') await u.p.keyboard.type(deger);
+  else if (tur === 'tuş') await u.p.keyboard.press(deger);
+  else if (tur === 'bekle') await u.p.waitForTimeout(Number(deger));
+  else if (tur === 'js') console.log(JSON.stringify(await u.p.evaluate(deger)));
+  else throw Error('Bilinmeyen adım: ' + tur);
+}
+await u.p.waitForTimeout(350);
+await u.p.screenshot({ path: path.join(cikti, ad + '.png') });
+if (u.hatalar.length) console.log('HATALAR', u.hatalar);
+await u.kapat();

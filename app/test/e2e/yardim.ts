@@ -30,8 +30,9 @@ export async function ac(a: Acilis = {}): Promise<Uygulama> {
   p.on('pageerror', (e) => hatalar.push(String(e)));
   p.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') hatalar.push(m.text()); });
   p.setDefaultTimeout(4000);
-  await boyut(app, a.en ?? 1240, a.boy ?? 925);
+  await p.emulateMedia({ reducedMotion: 'reduce' });
   await p.waitForSelector('.iz .mast');
+  await boyut(app, a.en ?? 1240, a.boy ?? 925);
   return {
     app, p, klasor, hatalar,
     async kapat() {
@@ -41,12 +42,19 @@ export async function ac(a: Acilis = {}): Promise<Uygulama> {
     },
   };
 }
-export const boyut = (app: ElectronApplication, en: number, boy: number) =>
-  app.evaluate(({ BrowserWindow }, [w, h]) => {
-    const win = BrowserWindow.getAllWindows()[0]!;
+/** Sayfanın iç ölçüsünü tam olarak verilen piksele getirir. */
+export async function boyut(app: ElectronApplication, en: number, boy: number) {
+  await app.evaluate(async ({ BrowserWindow }, [w, h]) => {
+    const win = BrowserWindow.getAllWindows()[0]!, ic = () => win.webContents.executeJavaScript('[innerWidth, innerHeight]') as Promise<number[]>;
     win.setMinimumSize(300, 300);
-    win.setContentSize(w!, h!);
+    for (let i = 0; i < 4; i++) {
+      const [iw, ih] = await ic(), { width, height } = win.getBounds();
+      if (iw === w && ih === h) return;
+      win.setBounds({ width: width + w! - iw!, height: height + h! - ih! });
+      await new Promise((r) => setTimeout(r, 80));
+    }
   }, [en, boy]);
+}
 
 export const dugme = (p: Page | Locator, ad: string | RegExp) => p.getByRole('button', { name: ad, exact: typeof ad === 'string' });
 export const grup = (p: Page, id: 'day' | 'pool' | 'waiting' | 'done') => p.locator(`[data-group="${id}"]`);
