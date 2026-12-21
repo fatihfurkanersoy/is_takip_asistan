@@ -1,0 +1,76 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  addDays, ago, clock, dayAt, dayName, diffDays, fmtDay, fmtRange, fmtShort, instant, isDay,
+  minutesAt, parseClock, waitingSince, weekday, weekName, weekOf,
+} from '../../src/core/dates.ts';
+
+const an = (gun: string, saat: string) => instant(gun, parseClock(saat)!);
+
+test('hafta pazartesi başlar', () => {
+  assert.equal(weekOf('2026-12-21'), '2026-12-21');
+  assert.equal(weekOf('2026-12-27'), '2026-12-21');
+  assert.equal(weekOf('2026-12-28'), '2026-12-28');
+  assert.equal(weekday('2026-12-21'), 0);
+  assert.equal(weekday('2026-12-27'), 6);
+});
+
+test('gün hesabı ay, yıl ve artık yıl sınırlarını geçer', () => {
+  assert.equal(addDays('2026-12-31', 1), '2027-01-01');
+  assert.equal(addDays('2028-02-28', 1), '2028-02-29');
+  assert.equal(diffDays('2026-12-21', '2027-01-01'), 11);
+  assert.equal(diffDays('2027-01-01', '2026-12-21'), -11);
+});
+
+test('yalnız gerçek takvim günleri geçerlidir', () => {
+  assert.ok(isDay('2026-12-21'));
+  for (const kotu of ['2026-02-30', '2026-13-01', '21.12.2026', '', null, 5]) assert.equal(isDay(kotu), false);
+});
+
+test('saat ve gün, yerel saate göre çevrilir', () => {
+  const ms = an('2026-12-21', '09:50');
+  assert.equal(dayAt(ms), '2026-12-21');
+  assert.equal(minutesAt(ms), 590);
+  assert.equal(new Date(ms).getHours(), 9);
+  assert.equal(clock(590), '09:50');
+  assert.equal(clock(0), '00:00');
+});
+
+test('saat metni okunur, bozuk saat reddedilir', () => {
+  assert.equal(parseClock('09:05'), 545);
+  assert.equal(parseClock('24:00'), null);
+  assert.equal(parseClock('9.5'), null);
+});
+
+test('tarihler tasarımdaki gibi yazılır', () => {
+  assert.equal(fmtDay('2026-12-24'), '24 Aralık');
+  assert.equal(fmtShort('2026-12-24'), '24 Ara');
+  assert.equal(dayName('2026-12-23'), 'Çarşamba');
+  assert.equal(fmtRange('2026-12-23'), '21 – 27 Aralık');
+  assert.equal(fmtRange('2026-12-30'), '28 Aralık – 3 Ocak');
+});
+
+test('hafta adı bugüne göre değişir', () => {
+  const bugun = '2026-12-23';
+  assert.equal(weekName('2026-12-27', bugun), 'Bu hafta');
+  assert.equal(weekName('2026-12-28', bugun), 'Gelecek hafta');
+  assert.equal(weekName('2026-12-20', bugun), 'Geçen hafta');
+  assert.equal(weekName('2027-01-11', bugun), 'Hafta planı');
+});
+
+test('son durum zamanı tasarımdaki dille okunur', () => {
+  const simdi = an('2026-12-21', '09:50');
+  assert.equal(ago(simdi - 60_000, simdi), 'Az önce');
+  assert.equal(ago(an('2026-12-21', '09:12'), simdi), 'Bugün, 09.12');
+  assert.equal(ago(an('2026-12-20', '16:40'), simdi), 'Dün, 16.40');
+  assert.equal(ago(an('2026-12-18', '23:00'), simdi), '3 gün önce');
+  assert.equal(ago(an('2026-12-09', '08:00'), simdi), '12 gün önce');
+  assert.equal(ago(an('2026-10-05', '08:00'), simdi), '5 Ekim');
+});
+
+test('bekleme süresi gün üzerinden sayılır', () => {
+  const simdi = an('2026-12-21', '09:50');
+  assert.equal(waitingSince(an('2026-12-21', '08:00'), simdi), 'Bugünden beri');
+  assert.equal(waitingSince(an('2026-12-20', '23:59'), simdi), 'Dünden beri');
+  assert.equal(waitingSince(an('2026-12-18', '12:00'), simdi), '3 gündür');
+});

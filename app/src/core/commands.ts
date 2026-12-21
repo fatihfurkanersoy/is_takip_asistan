@@ -1,0 +1,454 @@
+import { addDays, dayName, diffDays, fmtRange, instant, isDay, weekOf, type Day } from './dates.ts';
+import {
+  allSteps, byPos, COLORS, Draft, ICONS,
+  type Change, type Id, type IssueLink, type ProjectIcon, type Repeat, type State, type StepGroup, type TableName, type Tables,
+} from './model.ts';
+import { planned } from './plan.ts';
+import { clean, fold } from './text.ts';
+
+/** Kullanıcıya olduğu gibi gösterilebilecek ret nedeni. */
+export class Refusal extends Error {
+  override name = 'Refusal';
+}
+export interface Context { now: number; today: Day; id(): Id }
+
+export type Command =
+  | { type: 'project.add'; name: string; color: string; icon: ProjectIcon }
+  | { type: 'project.edit'; id: Id; name?: string; color?: string; icon?: ProjectIcon; labels?: string[]; repos?: string[]; wiki?: string | null }
+  | { type: 'project.note'; id: Id; text: string }
+  | { type: 'project.move'; id: Id; before: Id | null }
+  | { type: 'project.archive'; id: Id; archived: boolean }
+  | { type: 'project.remove'; id: Id }
+  | { type: 'section.add'; projectId: Id; title: string }
+  | { type: 'section.rename'; id: Id; title: string }
+  | { type: 'section.move'; id: Id; before: Id | null }
+  | { type: 'section.remove'; id: Id }
+  | {
+      type: 'task.add'; title: string; projectId: Id | null; sectionId?: Id | null; week?: Day | null; day?: Day | null;
+      due?: Day | null; link?: IssueLink | null; steps?: StepGroup[];
+    }
+  | { type: 'task.edit'; id: Id; title?: string; projectId?: Id | null; sectionId?: Id | null; due?: Day | null }
+  | { type: 'task.plan'; id: Id; week?: Day | null; day?: Day | null; before?: Id | null }
+  | { type: 'task.done'; id: Id; done: boolean }
+  | { type: 'task.memo'; id: Id; text: string }
+  | { type: 'task.remove'; id: Id }
+  | { type: 'day.clear'; day: Day }
+  | { type: 'group.add'; id: Id; title: string }
+  | { type: 'group.rename'; id: Id; group: Id; title: string }
+  | { type: 'group.remove'; id: Id; group: Id }
+  | { type: 'step.add'; id: Id; group: Id | null; titles: string[] }
+  | { type: 'step.edit'; id: Id; step: Id; title: string }
+  | { type: 'step.done'; id: Id; step: Id; done: boolean }
+  | { type: 'step.remove'; id: Id; step: Id }
+  | { type: 'wait.add'; title: string; projectId: Id | null; since?: Day }
+  | { type: 'wait.edit'; id: Id; title?: string; projectId?: Id | null; since?: Day }
+  | { type: 'wait.done'; id: Id; done: boolean }
+  | { type: 'wait.remove'; id: Id }
+  | { type: 'meeting.add'; title: string; projectId: Id | null; day: Day; start: number; duration: number; repeat?: Repeat | null; until?: Day | null }
+  | {
+      type: 'meeting.edit'; id: Id; title?: string; projectId?: Id | null; day?: Day; start?: number; duration?: number;
+      repeat?: Repeat | null; until?: Day | null;
+      /** Tekrarlanan toplantıda üzerinde işlem yapılan gün. */
+      from?: Day; only?: boolean;
+    }
+  | { type: 'meeting.remove'; id: Id; from?: Day; only?: boolean }
+  | { type: 'message.add'; projectId: Id; text: string; author: string; day: Day; ref: string | null }
+  | { type: 'message.remove'; id: Id }
+  | { type: 'focus.set'; id: Id | null }
+  | { type: 'suggestion.take'; id: Id; projectId?: Id | null; day?: Day | null }
+  | { type: 'suggestion.skip'; id: Id };
+
+export interface Result {
+  changes: Change[];
+  /** Geçmişte görünen açıklama ve ilgili kaydın adı. */
+  text: string; about: string;
+  /** Doluysa ekranda “Geri al” ile gösterilir. */
+  notice: string | null;
+  undoable: boolean;
+  /** Komutun oluşturduğu kayıt. */
+  created: Id | null;
+}
+type Outcome = { text: string; about?: string; quiet?: boolean; undoable?: boolean; created?: Id };
+type Of<T extends Command['type']> = Extract<Command, { type: T }>;
+type Handlers = { [T in Command['type']]: (d: Draft, c: Of<T>, ctx: Context) => Outcome };
+
+const REPEATS: readonly unknown[] = ['weekdays', 'weekly', 'biweekly', 'monthly'] satisfies Repeat[];
+
+function need<K extends TableName>(d: Draft, t: K, id: Id): Tables[K] {
+  const row = typeof id === 'string' ? d.get(t, id) : undefined;
+  if (!row) throw new Refusal('Bu kayıt artık yok.');
+  return row;
+}
+function titled(text: unknown, max = 200) {
+  const title = typeof text === 'string' ? clean(text, max) : '';
+  if (!title) throw new Refusal('Bir başlık yaz.');
+  return title;
+}
+function dated(day: unknown): Day {
+  if (!isDay(day)) throw new Refusal('Geçerli bir tarih seç.');
+  return day;
+}
+const datedOrNull = (day: Day | null | undefined) => (day == null ? null : dated(day));
+const projectOrNull = (d: Draft, id: Id | null | undefined) => (id == null ? null : need(d, 'projects', id).id);
+function sectionIn(d: Draft, id: Id | null | undefined, projectId: Id | null) {
+  if (id == null) return null;
+  return need(d, 'sections', id).projectId === projectId ? id : null;
+}
+const top = (rows: { pos: number }[]) => Math.min(0, ...rows.map((r) => r.pos)) - 1;
+const bottom = (rows: { pos: number }[]) => Math.max(0, ...rows.map((r) => r.pos)) + 1;
+
+/** `before` kaydının hemen önüne düşen sıra değeri. Boşsa en sona koyar. */
+function place(d: Draft, t: 'tasks' | 'projects' | 'sections', id: Id, before: Id | null): number {
+  const rows: { id: Id; pos: number }[] = d.all(t).filter((r) => r.id !== id).sort(byPos);
+  if (before === null) return bottom(rows);
+  const i = rows.findIndex((r) => r.id === before);
+  if (i < 0) throw new Refusal('Bu kayıt artık yok.');
+  const high = rows[i]!.pos, low = i ? rows[i - 1]!.pos : high - 2, middle = (low + high) / 2;
+  if (middle > low && middle < high) return middle;
+  // Aradaki sayılar tükendi: hepsini yeniden sırala.
+  rows.forEach((r, k) => d.patch(t, r.id, { pos: k * 2 }));
+  return i * 2 - 1;
+}
+const releaseFocus = (d: Draft, gone: (taskId: Id) => boolean) => {
+  const focus = d.get('app', 'app')!.focus;
+  if (focus && gone(focus)) d.patch('app', 'app', { focus: null });
+};
+function editSteps(d: Draft, id: Id, change: (groups: StepGroup[]) => StepGroup[]) {
+  const t = need(d, 'tasks', id);
+  d.patch('tasks', id, { steps: change(t.steps) });
+}
+function needGroup(d: Draft, id: Id, group: Id) {
+  const g = need(d, 'tasks', id).steps.find((x) => x.id === group);
+  if (!g) throw new Refusal('Bu başlık artık yok.');
+  return g;
+}
+function needStep(d: Draft, id: Id, step: Id) {
+  const s = allSteps(need(d, 'tasks', id)).find((x) => x.id === step);
+  if (!s) throw new Refusal('Bu adım artık yok.');
+  return s;
+}
+function checkTime(start: number, duration: number) {
+  if (!Number.isInteger(start) || start < 0 || start > 1439) throw new Refusal('Geçerli bir saat seç.');
+  if (!Number.isInteger(duration) || duration < 5 || duration > 1440) throw new Refusal('Süre 5 dakika ile 24 saat arasında olmalı.');
+}
+function checkRepeat(repeat: unknown) {
+  if (repeat != null && !REPEATS.includes(repeat)) throw new Refusal('Bu tekrar seçeneği bilinmiyor.');
+}
+function uniqueName(d: Draft, name: string, self: Id | null) {
+  if (d.all('projects').some((p) => p.id !== self && fold(p.name) === fold(name))) throw new Refusal('Bu adda bir proje zaten var.');
+}
+const color = (c: unknown) => (typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c) ? c.toLowerCase() : COLORS[0]);
+const icon = (i: ProjectIcon) => (ICONS.includes(i) ? i : ICONS[0]);
+const words = (list: string[]) => [...new Set(list.map((x) => clean(x, 200)).filter(Boolean))];
+function webAddress(text: string) {
+  const url = URL.parse(clean(text, 500));
+  if (!url || !['http:', 'https:'].includes(url.protocol)) throw new Refusal('Bağlantı http:// ya da https:// ile başlamalı.');
+  return url.href;
+}
+const sinceOf = (day: Day | undefined, ctx: Context) =>
+  day === undefined ? undefined : Math.min(ctx.now, instant(dated(day), 12 * 60));
+const lower = (s: string) => s.toLocaleLowerCase('tr-TR');
+
+const handlers: Handlers = {
+  'project.add'(d, c, ctx) {
+    const name = titled(c.name, 60);
+    uniqueName(d, name, null);
+    const id = ctx.id();
+    d.put('projects', {
+      id, name, color: color(c.color), icon: icon(c.icon), pos: bottom(d.all('projects')), note: null, labels: [], repos: [],
+      wiki: null, archivedAt: null, createdAt: ctx.now,
+    });
+    return { text: 'Proje eklendi', about: name, created: id };
+  },
+  'project.edit'(d, c) {
+    const p = need(d, 'projects', c.id), next = { ...p };
+    if (c.name !== undefined) uniqueName(d, (next.name = titled(c.name, 60)), p.id);
+    if (c.color !== undefined) next.color = color(c.color);
+    if (c.icon !== undefined) next.icon = icon(c.icon);
+    if (c.labels !== undefined) next.labels = words(c.labels);
+    if (c.repos !== undefined) next.repos = words(c.repos);
+    if (c.wiki !== undefined) next.wiki = c.wiki ? webAddress(c.wiki) : null;
+    d.put('projects', next);
+    return { text: 'Proje güncellendi', about: next.name };
+  },
+  'project.note'(d, c, ctx) {
+    const p = need(d, 'projects', c.id), text = clean(c.text, 200);
+    d.patch('projects', p.id, { note: text ? { text, at: ctx.now } : null });
+    return { text: 'Son durum güncellendi', about: p.name };
+  },
+  'project.move'(d, c) {
+    const p = need(d, 'projects', c.id);
+    d.patch('projects', p.id, { pos: place(d, 'projects', p.id, c.before) });
+    return { text: 'Proje sırası değişti', about: p.name, quiet: true };
+  },
+  'project.archive'(d, c, ctx) {
+    const p = need(d, 'projects', c.id);
+    d.patch('projects', p.id, { archivedAt: c.archived ? ctx.now : null });
+    if (c.archived) releaseFocus(d, (id) => d.get('tasks', id)?.projectId === p.id);
+    return { text: c.archived ? 'Proje rafa kaldırıldı' : 'Proje raftan indirildi', about: p.name };
+  },
+  'project.remove'(d, c) {
+    const p = need(d, 'projects', c.id);
+    releaseFocus(d, (id) => d.get('tasks', id)?.projectId === p.id);
+    for (const t of ['tasks', 'sections', 'waits', 'meetings', 'messages', 'suggestions', 'activities'] as const) {
+      for (const row of d.all(t)) if (row.projectId === p.id) d.remove(t, row.id);
+    }
+    d.remove('projects', p.id);
+    return { text: 'Proje silindi', about: p.name };
+  },
+
+  'section.add'(d, c, ctx) {
+    const p = need(d, 'projects', c.projectId), title = titled(c.title, 80), id = ctx.id();
+    d.put('sections', { id, projectId: p.id, title, pos: bottom(d.all('sections')) });
+    return { text: 'Başlık eklendi', about: title, quiet: true, created: id };
+  },
+  'section.rename'(d, c) {
+    need(d, 'sections', c.id);
+    const title = titled(c.title, 80);
+    d.patch('sections', c.id, { title });
+    return { text: 'Başlık değişti', about: title, quiet: true };
+  },
+  'section.move'(d, c) {
+    const s = need(d, 'sections', c.id);
+    d.patch('sections', s.id, { pos: place(d, 'sections', s.id, c.before) });
+    return { text: 'Başlık sırası değişti', about: s.title, quiet: true };
+  },
+  'section.remove'(d, c) {
+    const s = need(d, 'sections', c.id);
+    for (const t of d.all('tasks')) if (t.sectionId === s.id) d.patch('tasks', t.id, { sectionId: null });
+    d.remove('sections', s.id);
+    return { text: 'Başlık silindi, görevler projede duruyor.', about: s.title };
+  },
+
+  'task.add'(d, c, ctx) {
+    const title = titled(c.title), id = ctx.id(), now = weekOf(ctx.today);
+    const projectId = projectOrNull(d, c.projectId), day = datedOrNull(c.day);
+    const week = day ? weekOf(day) : c.week === null ? null : c.week === undefined ? now : weekOf(dated(c.week));
+    d.put('tasks', {
+      id, projectId, sectionId: sectionIn(d, c.sectionId, projectId), title, week, day, due: datedOrNull(c.due), doneAt: null,
+      pos: top(d.all('tasks')), memo: null, steps: c.steps ?? [], link: c.link ?? null, createdAt: ctx.now,
+    });
+    return { text: week ? 'Hafta planına eklendi' : 'Projeye eklendi', about: title, created: id };
+  },
+  'task.edit'(d, c) {
+    const t = need(d, 'tasks', c.id), next = { ...t };
+    if (c.title !== undefined) next.title = titled(c.title);
+    if (c.due !== undefined) next.due = datedOrNull(c.due);
+    if (c.projectId !== undefined) next.projectId = projectOrNull(d, c.projectId);
+    next.sectionId = sectionIn(d, c.sectionId === undefined ? t.sectionId : c.sectionId, next.projectId);
+    d.put('tasks', next);
+    return { text: 'Görev güncellendi', about: next.title };
+  },
+  'task.plan'(d, c, ctx) {
+    const t = need(d, 'tasks', c.id), now = weekOf(ctx.today), old = planned(t, ctx.today);
+    if (t.doneAt) throw new Refusal('Biten işi önce yeniden aç.');
+    let { week, day } = old;
+    if (c.day) {
+      day = dated(c.day);
+      week = weekOf(day);
+    } else if (c.week !== undefined) {
+      week = c.week === null ? null : weekOf(dated(c.week));
+      day = null;
+    } else if (c.day === null) {
+      day = null;
+      week ??= now;
+    }
+    d.patch('tasks', t.id, { week, day });
+    if (c.before !== undefined) d.patch('tasks', t.id, { pos: place(d, 'tasks', t.id, c.before) });
+
+    let text = 'Hafta planı güncellendi';
+    if (day && day !== old.day) text = `İş ${lower(dayName(day))} gününe alındı.`;
+    else if (week === null && old.week) text = 'Plandan çıkarıldı, projede duruyor.';
+    else if (week !== null && week !== old.week) {
+      text = week === now ? 'Bu haftaya eklendi'
+        : week === addDays(now, 7) ? 'Gelecek haftaya bırakıldı.' : `${fmtRange(week)} haftasına alındı.`;
+    } else if (!day && old.day) text = week === now ? 'İş bu haftada kaldı, günü kaldırıldı.' : 'İş haftasında kaldı, günü kaldırıldı.';
+    return { text, about: t.title };
+  },
+  'task.done'(d, c, ctx) {
+    const t = need(d, 'tasks', c.id);
+    if (!c.done) {
+      d.patch('tasks', t.id, { doneAt: null });
+      return { text: 'Yeniden açıldı', about: t.title };
+    }
+    const week = weekOf(ctx.today);
+    d.patch('tasks', t.id, { doneAt: ctx.now, week, day: t.day && weekOf(t.day) === week ? t.day : null });
+    releaseFocus(d, (id) => id === t.id);
+    const left = allSteps(t).filter((s) => !s.doneAt).length;
+    return { text: left ? `Görev tamamlandı, ${left} adım açık kaldı.` : 'Görev tamamlandı', about: t.title };
+  },
+  'task.memo'(d, c, ctx) {
+    const t = need(d, 'tasks', c.id), text = clean(c.text, 200);
+    d.patch('tasks', t.id, { memo: text ? { text, at: ctx.now } : null });
+    return { text: 'Kaldığın yer yazıldı', about: t.title, quiet: true };
+  },
+  'task.remove'(d, c) {
+    const t = need(d, 'tasks', c.id);
+    releaseFocus(d, (id) => id === t.id);
+    d.remove('tasks', t.id);
+    return { text: 'Görev silindi', about: t.title };
+  },
+  'day.clear'(d, c, ctx) {
+    const day = dated(c.day);
+    const hits = d.all('tasks').filter((t) => !t.doneAt && planned(t, ctx.today).day === day);
+    if (!hits.length) throw new Refusal('Bu günde boşaltılacak iş yok.');
+    for (const t of hits) d.patch('tasks', t.id, { day: null });
+    return { text: 'Görevler hafta listesine taşındı. Toplantılar değişmedi.', about: `${hits.length} iş` };
+  },
+
+  'group.add'(d, c, ctx) {
+    const title = titled(c.title, 80), id = ctx.id();
+    editSteps(d, c.id, (all) => [...all, { id, title, items: [] }]);
+    return { text: 'Alt başlık eklendi', about: title, quiet: true, created: id };
+  },
+  'group.rename'(d, c) {
+    const title = titled(c.title, 80);
+    needGroup(d, c.id, c.group);
+    editSteps(d, c.id, (all) => all.map((g) => (g.id === c.group ? { ...g, title } : g)));
+    return { text: 'Alt başlık değişti', about: title, quiet: true };
+  },
+  'group.remove'(d, c) {
+    const g = needGroup(d, c.id, c.group);
+    editSteps(d, c.id, (all) => all.filter((x) => x.id !== c.group));
+    return { text: g.items.length ? `Alt başlık ve ${g.items.length} adım silindi` : 'Alt başlık silindi', about: g.title };
+  },
+  'step.add'(d, c, ctx) {
+    const titles = c.titles.map((x) => clean(x, 200)).filter(Boolean);
+    if (!titles.length) throw new Refusal('Bir adım yaz.');
+    if (c.group) needGroup(d, c.id, c.group);
+    const items = titles.map((title) => ({ id: ctx.id(), title, doneAt: null }));
+    editSteps(d, c.id, (all) =>
+      c.group
+        ? all.map((g) => (g.id === c.group ? { ...g, items: [...g.items, ...items] } : g))
+        : [...all, { id: ctx.id(), title: 'Adımlar', items }]);
+    return { text: titles.length > 1 ? `${titles.length} adım eklendi` : 'Adım eklendi', about: titles[0]!, quiet: true };
+  },
+  'step.edit'(d, c) {
+    const title = titled(c.title);
+    needStep(d, c.id, c.step);
+    editSteps(d, c.id, (all) => all.map((g) => ({ ...g, items: g.items.map((s) => (s.id === c.step ? { ...s, title } : s)) })));
+    return { text: 'Adım değişti', about: title, quiet: true };
+  },
+  'step.done'(d, c, ctx) {
+    const step = needStep(d, c.id, c.step), doneAt = c.done ? ctx.now : null;
+    editSteps(d, c.id, (all) => all.map((g) => ({ ...g, items: g.items.map((s) => (s.id === c.step ? { ...s, doneAt } : s)) })));
+    return { text: c.done ? 'Adım tamamlandı' : 'Adım yeniden açıldı', about: step.title, quiet: true };
+  },
+  'step.remove'(d, c) {
+    const step = needStep(d, c.id, c.step);
+    editSteps(d, c.id, (all) => all.map((g) => ({ ...g, items: g.items.filter((s) => s.id !== c.step) })));
+    return { text: 'Adım silindi', about: step.title };
+  },
+
+  'wait.add'(d, c, ctx) {
+    const title = titled(c.title), id = ctx.id();
+    d.put('waits', { id, projectId: projectOrNull(d, c.projectId), title, since: sinceOf(c.since, ctx) ?? ctx.now, doneAt: null });
+    return { text: 'Bekleyenlere eklendi', about: title, created: id };
+  },
+  'wait.edit'(d, c, ctx) {
+    const w = need(d, 'waits', c.id), next = { ...w };
+    if (c.title !== undefined) next.title = titled(c.title);
+    if (c.projectId !== undefined) next.projectId = projectOrNull(d, c.projectId);
+    next.since = sinceOf(c.since, ctx) ?? w.since;
+    d.put('waits', next);
+    return { text: 'Bekleyen güncellendi', about: next.title };
+  },
+  'wait.done'(d, c, ctx) {
+    const w = need(d, 'waits', c.id);
+    d.patch('waits', w.id, { doneAt: c.done ? ctx.now : null });
+    return { text: c.done ? 'Yanıt alındı' : 'Yeniden açıldı', about: w.title };
+  },
+  'wait.remove'(d, c) {
+    const w = need(d, 'waits', c.id);
+    d.remove('waits', w.id);
+    return { text: 'Bekleyen silindi', about: w.title };
+  },
+
+  'meeting.add'(d, c, ctx) {
+    const title = titled(c.title), id = ctx.id(), day = dated(c.day), until = datedOrNull(c.until);
+    checkTime(c.start, c.duration);
+    checkRepeat(c.repeat);
+    d.put('meetings', {
+      id, projectId: projectOrNull(d, c.projectId), title, day, start: c.start, duration: c.duration, repeat: c.repeat ?? null,
+      until: c.repeat ? until : null, skips: [], createdAt: ctx.now,
+    });
+    return { text: 'Toplantı eklendi', about: title, created: id };
+  },
+  'meeting.edit'(d, c, ctx) {
+    const m = need(d, 'meetings', c.id), next = { ...m };
+    if (c.title !== undefined) next.title = titled(c.title);
+    if (c.projectId !== undefined) next.projectId = projectOrNull(d, c.projectId);
+    if (c.start !== undefined) next.start = c.start;
+    if (c.duration !== undefined) next.duration = c.duration;
+    checkTime(next.start, next.duration);
+    if (m.repeat && c.only) {
+      const from = dated(c.from), id = ctx.id();
+      d.patch('meetings', m.id, { skips: [...m.skips, from] });
+      d.put('meetings', { ...next, id, day: dated(c.day ?? from), repeat: null, until: null, skips: [], createdAt: ctx.now });
+      return { text: 'Yalnız bu toplantı güncellendi', about: next.title, created: id };
+    }
+    if (c.repeat !== undefined) checkRepeat((next.repeat = c.repeat));
+    if (c.until !== undefined) next.until = datedOrNull(c.until);
+    if (c.day !== undefined) {
+      // Serinin bir gününü taşımak bütün seriyi aynı kadar kaydırır.
+      const shift = diffDays(m.repeat && c.from ? c.from : m.day, dated(c.day));
+      next.day = addDays(m.day, shift);
+      next.skips = m.skips.map((day) => addDays(day, shift));
+    }
+    if (!next.repeat || (next.until && next.until < next.day)) next.until = null;
+    d.put('meetings', next);
+    return { text: 'Toplantı güncellendi', about: next.title };
+  },
+  'meeting.remove'(d, c) {
+    const m = need(d, 'meetings', c.id);
+    if (m.repeat && c.only) {
+      d.patch('meetings', m.id, { skips: [...m.skips, dated(c.from)] });
+      return { text: 'Yalnız bu toplantı silindi', about: m.title };
+    }
+    d.remove('meetings', m.id);
+    return { text: m.repeat ? 'Tekrarlanan toplantı silindi' : 'Toplantı silindi', about: m.title };
+  },
+
+  'message.add'(d, c, ctx) {
+    const p = need(d, 'projects', c.projectId), text = titled(c.text, 1000), id = ctx.id();
+    d.put('messages', {
+      id, projectId: p.id, text, author: clean(c.author, 60), day: dated(c.day), ref: c.ref ? clean(c.ref, 500) : null, createdAt: ctx.now,
+    });
+    return { text: 'Mesaj projeye bağlandı', about: p.name, created: id };
+  },
+  'message.remove'(d, c) {
+    const m = need(d, 'messages', c.id);
+    d.remove('messages', m.id);
+    return { text: 'Mesaj kaldırıldı', about: clean(m.text, 40) };
+  },
+
+  'focus.set'(d, c) {
+    const t = c.id === null ? null : need(d, 'tasks', c.id);
+    if (t?.doneAt) throw new Refusal('Biten işe odaklanılamaz.');
+    d.patch('app', 'app', { focus: c.id });
+    return { text: t ? 'Odak seçildi' : 'Odak bırakıldı', about: t?.title, quiet: true, undoable: false };
+  },
+
+  'suggestion.take'(d, c, ctx) {
+    const s = need(d, 'suggestions', c.id);
+    d.patch('suggestions', s.id, { state: 'taken' });
+    if (s.kind === 'done') return handlers['task.done'](d, { type: 'task.done', id: s.taskId!, done: true }, ctx);
+    return handlers['task.add'](d, {
+      type: 'task.add', title: s.title, projectId: c.projectId === undefined ? s.projectId : c.projectId, day: c.day ?? null,
+      due: s.due, link: s.link, steps: s.steps,
+    }, ctx);
+  },
+  'suggestion.skip'(d, c) {
+    const s = need(d, 'suggestions', c.id);
+    d.patch('suggestions', s.id, { state: 'skipped' });
+    return { text: 'Öneri geçildi', about: s.title };
+  },
+};
+
+export function execute(state: State, command: Command, ctx: Context): Result {
+  const d = new Draft(state);
+  const handler = handlers[command?.type] as ((d: Draft, c: Command, ctx: Context) => Outcome) | undefined;
+  if (!handler) throw new Refusal('Bu işlem bilinmiyor.');
+  const { text, about = '', quiet = false, undoable = true, created = null } = handler(d, command, ctx);
+  return { changes: d.changes(), text, about, notice: quiet ? null : text, undoable, created };
+}

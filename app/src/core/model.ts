@@ -1,0 +1,195 @@
+import type { Day } from './dates.ts';
+
+export type Id = string;
+export interface Note { text: string; at: number }
+
+export const ICONS = [
+  'chip', 'battery', 'radio', 'wave', 'layers', 'code', 'screen', 'home', 'car', 'book', 'cube', 'bolt',
+] as const;
+export type ProjectIcon = (typeof ICONS)[number];
+export const COLORS = ['#6de9c0', '#f6c477', '#b99afe', '#84baff', '#ff9984', '#ed9ac4', '#8fd97f', '#74d3e6'] as const;
+
+export interface Project {
+  id: Id; name: string; color: string; icon: ProjectIcon; pos: number;
+  /** Kullanıcının kendi yazdığı “Kaldığın yer”. */
+  note: Note | null;
+  /** GitLab’daki proje etiketleri ve kod depoları. */
+  labels: string[]; repos: string[]; wiki: string | null;
+  archivedAt: number | null; createdAt: number;
+}
+export interface Section { id: Id; projectId: Id; title: string; pos: number }
+
+export interface Step { id: Id; title: string; doneAt: number | null }
+export interface StepGroup { id: Id; title: string; items: Step[] }
+export interface IssueLink {
+  project: string; iid: number; url: string; state: 'opened' | 'closed';
+  /** GitLab’a girilen ve planlanan süre, saniye. */
+  spent: number; estimate: number;
+}
+export interface Task {
+  id: Id; projectId: Id | null; sectionId: Id | null; title: string;
+  /** Planlanan haftanın pazartesisi. Boşsa iş yalnız projede durur. */
+  week: Day | null; day: Day | null; due: Day | null;
+  doneAt: number | null; pos: number; memo: Note | null; steps: StepGroup[]; link: IssueLink | null; createdAt: number;
+}
+export interface Wait { id: Id; projectId: Id | null; title: string; since: number; doneAt: number | null }
+
+export type Repeat = 'weekdays' | 'weekly' | 'biweekly' | 'monthly';
+export interface Meeting {
+  id: Id; projectId: Id | null; title: string; day: Day; start: number; duration: number;
+  repeat: Repeat | null; until: Day | null; skips: Day[]; createdAt: number;
+}
+/** Rocket.Chat’ten elle saklanan mesaj. */
+export interface Message { id: Id; projectId: Id; text: string; author: string; day: Day; ref: string | null; createdAt: number }
+
+export interface Suggestion {
+  id: Id; kind: 'task' | 'done'; source: 'gitlab' | 'ai'; projectId: Id | null; taskId: Id | null;
+  title: string; reason: string; due: Day | null; link: IssueLink | null; steps: StepGroup[];
+  state: 'open' | 'taken' | 'skipped'; createdAt: number;
+}
+/** Dışarıdan okunan hareket. Kullanıcının yazdığı metnin yerine geçmez, yanında gösterilir. */
+export interface Activity {
+  id: Id; projectId: Id | null; kind: 'push' | 'merge' | 'issue' | 'ai' | 'day'; text: string; url: string | null; at: number;
+}
+export interface AppRow { id: 'app'; focus: Id | null }
+
+export interface Tables {
+  projects: Project; sections: Section; tasks: Task; waits: Wait; meetings: Meeting; messages: Message;
+  suggestions: Suggestion; activities: Activity; app: AppRow;
+}
+export type TableName = keyof Tables;
+export type State = { readonly [K in TableName]: Readonly<Record<Id, Tables[K]>> };
+
+/** Sütun türleri: veritabanı şeması buradan üretilir. Soru işareti boş kalabilir demektir. */
+type ColumnType = 'text' | 'text?' | 'int' | 'int?' | 'real' | 'json' | 'json?';
+export const TABLES: { readonly [K in TableName]: Readonly<Record<keyof Tables[K], ColumnType>> } = {
+  projects: {
+    id: 'text', name: 'text', color: 'text', icon: 'text', pos: 'real', note: 'json?', labels: 'json', repos: 'json',
+    wiki: 'text?', archivedAt: 'int?', createdAt: 'int',
+  },
+  sections: { id: 'text', projectId: 'text', title: 'text', pos: 'real' },
+  tasks: {
+    id: 'text', projectId: 'text?', sectionId: 'text?', title: 'text', week: 'text?', day: 'text?', due: 'text?',
+    doneAt: 'int?', pos: 'real', memo: 'json?', steps: 'json', link: 'json?', createdAt: 'int',
+  },
+  waits: { id: 'text', projectId: 'text?', title: 'text', since: 'int', doneAt: 'int?' },
+  meetings: {
+    id: 'text', projectId: 'text?', title: 'text', day: 'text', start: 'int', duration: 'int', repeat: 'text?',
+    until: 'text?', skips: 'json', createdAt: 'int',
+  },
+  messages: { id: 'text', projectId: 'text', text: 'text', author: 'text', day: 'text', ref: 'text?', createdAt: 'int' },
+  suggestions: {
+    id: 'text', kind: 'text', source: 'text', projectId: 'text?', taskId: 'text?', title: 'text', reason: 'text',
+    due: 'text?', link: 'json?', steps: 'json', state: 'text', createdAt: 'int',
+  },
+  activities: { id: 'text', projectId: 'text?', kind: 'text', text: 'text', url: 'text?', at: 'int' },
+  app: { id: 'text', focus: 'text?' },
+};
+export const TABLE_NAMES = Object.keys(TABLES) as TableName[];
+
+export const emptyState = (): State => ({
+  projects: {}, sections: {}, tasks: {}, waits: {}, meetings: {}, messages: {}, suggestions: {}, activities: {},
+  app: { app: { id: 'app', focus: null } },
+});
+
+/**
+ * Tek satırlık değişiklik. `b` öncesi, `a` sonrasıdır.
+ * b boşsa satır eklendi, a boşsa silindi, ikisi de doluysa yalnız değişen alanlar yazılıdır.
+ */
+export type Change<K extends TableName = TableName> = {
+  [T in K]: { t: T; id: Id; b: Partial<Tables[T]> | null; a: Partial<Tables[T]> | null };
+}[K];
+
+type AnyRow = Record<string, unknown> & { id: Id };
+type AnyTables = Record<TableName, Record<Id, AnyRow>>;
+
+export function same(x: unknown, y: unknown): boolean {
+  if (x === y) return true;
+  if (typeof x !== 'object' || typeof y !== 'object' || !x || !y || Array.isArray(x) !== Array.isArray(y)) return false;
+  const kx = Object.keys(x), ky = Object.keys(y);
+  return kx.length === ky.length && kx.every((k) => same((x as AnyRow)[k], (y as AnyRow)[k]));
+}
+
+export function applyChanges(state: State, changes: readonly Change[]): State {
+  const next = { ...state } as unknown as AnyTables;
+  const copied = new Set<TableName>();
+  for (const c of changes) {
+    if (!copied.has(c.t)) {
+      next[c.t] = { ...next[c.t] };
+      copied.add(c.t);
+    }
+    const table = next[c.t];
+    if (c.a === null) delete table[c.id];
+    else if (c.b === null) table[c.id] = c.a as AnyRow;
+    else if (table[c.id]) table[c.id] = { ...table[c.id]!, ...c.a } as AnyRow;
+  }
+  return next as unknown as State;
+}
+
+/** Değişiklikleri üst üste biriktirir, sonunda satır başına tek net değişiklik verir. */
+export class Draft {
+  #base: AnyTables;
+  #rows = new Map<string, { t: TableName; id: Id; row: AnyRow | null }>();
+  constructor(state: State) {
+    this.#base = state as unknown as AnyTables;
+  }
+  get<K extends TableName>(t: K, id: Id | null): Tables[K] | undefined {
+    if (id === null) return undefined;
+    const hit = this.#rows.get(t + '/' + id);
+    return (hit ? (hit.row ?? undefined) : this.#base[t][id]) as Tables[K] | undefined;
+  }
+  all<K extends TableName>(t: K): Tables[K][] {
+    const ids = new Set(Object.keys(this.#base[t]));
+    for (const r of this.#rows.values()) if (r.t === t) ids.add(r.id);
+    return [...ids].map((id) => this.get(t, id)).filter((r) => r !== undefined);
+  }
+  put<K extends TableName>(t: K, row: Tables[K]) {
+    this.#rows.set(t + '/' + row.id, { t, id: row.id, row: row as unknown as AnyRow });
+  }
+  patch<K extends TableName>(t: K, id: Id, fields: Partial<Tables[K]>) {
+    const row = this.get(t, id);
+    if (row) this.put(t, { ...row, ...fields });
+  }
+  remove(t: TableName, id: Id) {
+    this.#rows.set(t + '/' + id, { t, id, row: null });
+  }
+  changes(): Change[] {
+    const out: Change[] = [];
+    for (const { t, id, row } of this.#rows.values()) {
+      const before = this.#base[t][id];
+      if (!before && !row) continue;
+      if (!before || !row) {
+        out.push({ t, id, b: before ?? null, a: row } as Change);
+        continue;
+      }
+      const b: Record<string, unknown> = {}, a: Record<string, unknown> = {};
+      for (const k of Object.keys(row)) if (!same(before[k], row[k])) (b[k] = before[k]), (a[k] = row[k]);
+      if (Object.keys(a).length) out.push({ t, id, b, a } as Change);
+    }
+    return out;
+  }
+}
+
+/**
+ * Verilen değişiklikleri şimdiki durumda geri alan değişiklikleri üretir.
+ * Sonradan başka bir yerden yazılmış alanlara dokunmaz.
+ */
+export function revert(state: State, changes: readonly Change[]): Change[] {
+  const d = new Draft(state);
+  for (const c of [...changes].reverse()) {
+    const now = d.get(c.t, c.id) as AnyRow | undefined;
+    if (c.b === null) d.remove(c.t, c.id);
+    else if (c.a === null) {
+      if (!now) d.put(c.t, c.b as never);
+    } else if (now) {
+      const fields: Record<string, unknown> = {};
+      for (const [k, v] of Object.entries(c.b)) if (same(now[k], (c.a as Record<string, unknown>)[k])) fields[k] = v;
+      d.patch(c.t, c.id, fields as never);
+    }
+  }
+  return d.changes();
+}
+
+export const byPos = (x: { pos: number }, y: { pos: number }) => x.pos - y.pos;
+export const activeProjects = (s: State) => Object.values(s.projects).filter((p) => !p.archivedAt).sort(byPos);
+export const allSteps = (t: Pick<Task, 'steps'>) => t.steps.flatMap((g) => g.items);
