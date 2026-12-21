@@ -1,6 +1,6 @@
 # Kullanım akışları ve kabul senaryoları
 
-[Başlangıç](README.md) · [Örneği aç](Tasarim/Asistan.html) · [Karar kaydı](Kararlar.md)
+[Başlangıç](README.md) · [Tasarım örneği](Tasarim/Asistan.html) · [Karar kaydı](Kararlar.md)
 
 ## Bir iş gününde üç farklı durum
 
@@ -18,10 +18,11 @@
 
 - Haftanın açık görevleri iki gruba ayrılır. İlk grup seçili güne atanmış işleri içerir. İkinci grup aynı haftanın diğer günlerine atanmış ve günü henüz belirlenmemiş işleri birlikte gösterir. Bir iş yalnız bir grupta yer alır.
 - Tarih seçimi plan görünümünü ve sağdaki akışı birlikte değiştirir. Bir günün seçilmesi hiçbir görev kaydını kendiliğinden değiştirmez.
-- **Bugüne al** ya da seçili güne taşıma oku, mevcut görevin plan gününü değiştirir. **Günü kaldır** görevi aynı hafta içinde esnek bırakır. Sürükleme de sıralama ve gruplar arası geçiş için kullanılabilir.
+- **Bugüne al** ya da seçili güne taşıma oku, mevcut görevin plan gününü değiştirir. **Günü kaldır** görevi aynı hafta içinde esnek bırakır. İş sürüklenerek de sıralanır, sağdaki bir güne ya da hafta oklarına bırakılır. Klavyede `Alt` ile yukarı ve aşağı ok sıralar. Sağ tık öteki seçenekleri açar.
 - **Sol halka** tamamlamayı değiştirir. **İş adı veya hedef simgesi** odağı açar. **Proje adı** proje ayrıntısına gider. Tamamlanan işler ayrı açılır listede tutulur.
 - **Bekleyenler** dışarıdan yanıt beklenen konuları gösterir. Bir yanıtı kapatmak ilgili projeyi veya başka bir görevi kapatmaz.
-- **Hızlı ekle** ile görev, toplantı ya da bekleyen oluşturulur. Görev için hafta esnek bırakılabilir ya da seçili gün atanabilir. Toplantı için gün, başlangıç ve süre girilir. Arama simgesi veya `Ctrl K` ile proje, iş ve toplantı bulunur. `Esc` açık formu kapatır.
+- **Hızlı ekle** ile görev, toplantı ya da bekleyen oluşturulur. Görev için hafta esnek bırakılabilir ya da gün seçilebilir. Toplantı için gün, başlangıç ve süre girilir. Başlığa “yarın 14:00 Batarya toplantısı 45 dk”, “raporu cumaya kadar yaz” ya da “bekle: anten fiyatı” yazmak yeter, anlaşılan sözcükler vurgulanır ve alanlar dolar. Tırnak içindeki başlık olduğu gibi kalır.
+- Arama simgesi veya `Ctrl K` ile proje, iş, adım, toplantı, bekleyen ve mesaj bulunur. `Esc` açık paneli kapatır.
 
 ### Odak
 
@@ -32,7 +33,7 @@
 | Bir iş seç | İlgili projenin adı, iş başlığı, kalınan nokta ve alt adımlar görünür. Güne atanması gerekmez. |
 | Alt başlık ekle | Örneğin “Ölçümler” adında bir grup açılır. Yanındaki + ile birden fazla adım eklenebilir. |
 | Bir adımı işaretle | Sayaç tamamlanan adım sayısını tüm grupların toplamına göre gösterir. |
-| Kaldığın yer → Kaydet | Görev notu saklanır. Bu taslak proje kartını da günceller. Kalıcı davranış için A02 açık. |
+| Kaldığın yer → Kaydet | Görev notu saklanır ve proje kartında en yeni iz olarak görünür (A02). |
 | İş değiştir | Önceki görevde kaydedilmiş not ve ilerleme korunur. Yeni işin kendi adımları görünür. |
 | Hafta planı | Listeye döner. Odakta satırından işe yeniden girilebilir. |
 | Odağı bırak | Seçim kalkar. Görev ve kaydedilen adımlar kalır. |
@@ -44,11 +45,19 @@
 
 Proje kartı son durumu ve sıradaki işi gösterir. Ayrıntıda son durum düzenlenebilir, iş başlıkları açılabilir ve henüz planlanmamış bir görev bu haftaya alınabilir. Yaklaşan toplantı ile GitLab ve Rocket.Chat bilgileri aynı projeye bağlanır.
 
-Takvimde boş bir zaman hücresinden veya **Toplantı ekle** düğmesinden giriş yapılır. Taslaktaki ızgara örnek toplantıların başlangıç saatlerini kullanır. İstenen farklı saat formda yazılabilir. Teslimler altta ayrı görünür. Zil ve “10 dk” göstergesi uygulamadaki gerçek uyarının tasarım karşılığıdır.
+Takvimde boş bir zaman hücresinden veya **Toplantı ekle** düğmesinden giriş yapılır. Hafta gerçek saat ölçeğindedir. Toplantı sürüklenince günü ve saati, alt kenarından çekilince süresi değişir. Ay görünümü ayrı bir düğmededir. Teslimler altta ayrı görünür.
+
+### Hatırlatma, Geçmiş ve Ayarlar
+
+![Toplantıdan 10 dakika önce çıkan hatırlatma kartı](Uygulama/hatirlatma.png)
+
+- **Hatırlatma.** Toplantıya 10 dakika kala ekranın sağ altında bir kart çıkar. **Tamam** kapatır, **5 dk sonra** erteler, başlığa tıklamak takvimi açar. Pencere kapalıyken uygulama saatin yanında bekler ve hatırlatmayı sürdürür. Süre, ses ve Windows bildirimi seçeneği Ayarlar’dadır.
+- **Geçmiş.** Her işlem saatiyle listelenir. **Buraya dön** kayıtları o ana götürür, **Bir hafta önceye dön** aynı işi tek adımda yapar. İkisi de geri alınabilir.
+- **Ayarlar.** Bekleyenler, Rocket.Chat, işlemci çizimi ve Kaldığın yer kartları kapatılabilir. Yedek, örnek veriler, GitLab ve yerel yapay zekâ da buradadır.
 
 ## Örnek verilerle kabul kontrolü
 
-Yeni veya ilk hâline getirilmiş bir örnekte başla. Bu senaryolar ileride uygulama ile de tekrarlanabilir.
+Uygulamada **Örnek verilerle gez** aynı haftayı bugünün tarihiyle açar. Bu senaryoların tamamı her sürümde gerçek pencerede kendiliğinden denenir: [akislar.test.ts](../app/test/e2e/akislar.test.ts).
 
 | No | Deneme | Beklenen sonuç |
 |---|---|---|
@@ -63,4 +72,13 @@ Yeni veya ilk hâline getirilmiş bir örnekte başla. Bu senaryolar ileride uyg
 | S09 | Toplantı ekle, ilgili proje ve gün akışını kontrol et | Aynı toplantı takvimde ve seçili günün akışında doğru saatte görünür. |
 | S10 | 1024, 736 ve 375 px genişliklerde planı kontrol et | Görev, gün, takvim ve proje özetleri erişilebilir kalır. Dar görünümde simgelerin erişilebilir adları korunur. |
 
-**Uygulama aşamasında doğrulanacaklar.** Ağsız ilk açılış, gerçek saatle 10 dakika öncesinde tek bildirim, kapanıp açılınca kalıcılık, çok günlük odak, GitLab’a yazma yapılmadığı ve kullanıcı onayından önce yapay zekânın iş oluşturmadığı ayrıca sınanmalı. Taslak bu kontrollerin yerine geçmez.
+## Uygulamada ayrıca doğrulananlar
+
+| Kontrol | Sonuç |
+|---|---|
+| Ağsız açılış | Uygulama ağdan hiçbir şey yüklemez. Bağlantılar kapalıyken dışarıya istek çıkmadı. |
+| 10 dakika önce tek bildirim | Pencere kapalıyken, gerçek saatle denendi. Uyarı dakikasında bir kez geldi. |
+| Kapanıp açılınca kalıcılık | Süreç zorla sonlandırıldıktan sonra da son kayıt yerindeydi. |
+| Çok günlük odak | Gün ve hafta değişince odak ve adımlar korunur. |
+| GitLab’a yazılmaması | Sahte sunucuda yalnız GET istekleri görüldü. Gerçek sunucuyla henüz denenmedi. |
+| Onaysız iş oluşmaması | GitLab ve yapay zekâdan gelenler yalnız öneri olur. Gerçek modelle henüz denenmedi. |

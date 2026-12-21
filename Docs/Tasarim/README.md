@@ -2,7 +2,7 @@
 
 [Başlangıç](../README.md) · [Çevrimdışı taslak](Asistan.html) · [Okunabilir kaynak](Kaynak/asistan.html)
 
-Bu rehber, 22 Aralık 2026 tarihli haftalık taslağın görünümünü yeniden üretmek içindir. Ölçüler ve renkler kaynak dosyadan alınmıştır. Uygulama teknolojisi henüz seçilmedi.
+Bu rehber, 22 Aralık 2026 tarihli haftalık taslağın görünümünü yeniden üretmek içindir. Ölçüler ve renkler kaynak dosyadan alınmıştır. Uygulamanın temel stili [aynı kaynaktan üretilir](../../app/scripts/tasarim.ts), yalnız taslakta olmayan parçalar [app.css](../../app/src/ui/app.css) içindedir.
 
 ## Ekran dizini
 
@@ -68,7 +68,19 @@ Proje rengi aynı projenin satırında, toplantısında ve kartında aynı kalı
 - **711–830 px** taşıma düğmeleri ok simgeleriyle gösterilir. Küçük ilerleme sayaçları görünür kalır.
 - **710 px ve altı** görevlerin altında gün akışı yer alır. Proje kartları iki sütuna iner. Haftalık takvim seçili günün listesine dönüşür.
 - **590 px ve altı** gezinme ikinci satıra geçer. **550 px ve altı** proje etiketi görev adının altında yer alır. **410 px ve altı** taşıma eylemleri kısalır.
-- Gelecek uygulamada fare, klavye ve dokunmayla kullanılabilirliği ayrıca dene. Sürükleme yerine düğmelerle de gün değiştirmek mümkün olmalı.
+- Sürüklenen her iş düğmeyle ve klavyeyle de taşınır. Dokunmatik ekran henüz denenmedi.
+
+## Uygulamada farklı olanlar
+
+![Uygulamada gerçek saat ölçekli haftalık takvim](../Uygulama/takvim.png)
+
+| Yer | Fark | Neden |
+|---|---|---|
+| Üst çubuk | Sağda pencere düğmelerine yer, aramanın solunda Ayarlar | Taslak bir sayfaydı, uygulama bir penceredir. |
+| Takvim | Satırlar saat, kutunun boyu süre. Şimdiki saat çizgisi ve Hafta / Ay seçimi var. | Taslaktaki ızgara yalnız örnek saatleri gösteriyordu. |
+| Hızlı ekle | **Son gün** alanı, anlaşılan sözcüklerde vurgu | Teslim tarihi girilemiyordu. |
+| Projeler | **Proje ekle**, proje ayrıntısında **Başlık ekle** | Taslağın proje listesi sabitti. |
+| Yeni ekranlar | Geçmiş, Ayarlar, karşılama, hatırlatma kartı | Aynı renk ve ölçülerle eklendi. |
 
 ## Çizimler ve düzenlenebilir kaynak
 
@@ -92,4 +104,5 @@ Proje rengi aynı projenin satırında, toplantısında ve kartında aynı kalı
 1. Kaynakta çalış ve aynı örnek verilerle karşılaştır. Görselleştirme aracının `scripts/render.py` dosyası mevcutsa önce kaynak yolu ve `--check` ile denetle. Ardından kaynak yolunu ve yeni çıktı yolunu vererek bağımsız bir kopya üret.
 2. Buradaki dışa aktarımda çevrimdışı kullanım için dış simge ve ipucu betikleri çıkarıldı. Simge çizimleri gömülü, ipuçları tarayıcının yerel başlıklarıdır. Dış kabuk koyu, Türkçe ve en çok 1200 px genişliktedir. Tarayıcının yerel durum desteği korundu.
 3. Yeni çıktıyı ağ bağlantısız aç. [Deneme akışlarını](../Akislar.md) kontrol et. Değişen ekranları varsayılan örneklerle, masaüstünde 1024 px ve dar görünümde 375 px içerik genişliğinde kaydet.
-4. Ekran ve dokümanı aynı değişiklikte güncelle. Örnek saati, tarayıcı depolamasını ve sabit proje listesini ürün gereksinimi olarak taşıma.
+4. `app` klasöründe `npm run tasarim` çalıştır. Uygulamanın stili kaynaktan yeniden yazılır. Unutulursa testler uyarır.
+5. Ekran ve dokümanı aynı değişiklikte güncelle. Örnek saati, tarayıcı depolamasını ve sabit proje listesini ürün gereksinimi olarak taşıma.

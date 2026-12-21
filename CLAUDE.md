@@ -3,4 +3,4 @@
 @Docs/README.md
 @Docs/Kararlar.md
 
-Teknoloji değerlendirmesi için [Docs/Teknoloji.md](Docs/Teknoloji.md) dosyasına bak. Taslağın okunabilir kaynağı [Docs/Tasarim/Kaynak/asistan.html](Docs/Tasarim/Kaynak/asistan.html) içinde.
+Uygulama `app/` içinde. Kodla çalışmadan önce [app/README.md](app/README.md) dosyasını oku. Teknoloji seçiminin gerekçesi [Docs/Teknoloji.md](Docs/Teknoloji.md), onaylanan görünümün kaynağı [Docs/Tasarim/Kaynak/asistan.html](Docs/Tasarim/Kaynak/asistan.html) içinde.

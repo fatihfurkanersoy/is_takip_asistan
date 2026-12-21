@@ -1,10 +1,12 @@
 # Kişisel kayıtlar ve dış kaynaklar
 
-[Başlangıç](README.md) · [Kararlar](Kararlar.md) · [Teknik değerlendirme](Teknoloji.md)
+[Başlangıç](README.md) · [Kararlar](Kararlar.md) · [Teknoloji kaydı](Teknoloji.md)
+
+Bu sayfa 1.0.0 sürümünün davranışını anlatır.
 
 ## Bilgiler arasındaki ilişkiler
 
-Aşağıdaki ayrım ekranların tutarlı davranmasını sağlar. Depolama biçimi ve alan adları ileride seçilecek.
+Aşağıdaki ayrım ekranların tutarlı davranmasını sağlar. Tabloların alanları [model.ts](../app/src/core/model.ts) içindedir.
 
 | Kavram | Anlamı | Örnek |
 |---|---|---|
@@ -21,7 +23,7 @@ Aşağıdaki ayrım ekranların tutarlı davranmasını sağlar. Depolama biçim
 
 **Önemli ayrım.** Kullanıcı pazartesi planladığı işi çarşambaya taşırsa teslim günü perşembe kalır. Toplantı saati, dış işin durumu ve odak seçimi ayrı bilgilerdir. Günün boşaltılması bir silme işlemi değildir.
 
-Görevin kısa notu, görev değişiminde kendi üzerinde kalmalı. Proje kartına hangi notun çıkacağı [A02](Kararlar.md) kapsamında netleşecek. Son etkinlik zamanının yerel düzenleme, GitLab hareketi veya ikisinden hangisine göre hesaplanacağı da açık.
+Görevin kısa notu, görev değişiminde kendi üzerinde kalır. Proje kartı kullanıcının en yeni izini gösterir ([A02](Kararlar.md)). Karttaki tarih o izin tarihidir. GitLab’da daha yeni bir hareket varsa altında ayrı satırda görünür ve proje “uzun süredir dokunulmadı” sayılmaz.
 
 ## GitLab iş akışı
 
@@ -31,33 +33,53 @@ Kullanıcının ekip yapısında iş planlama ve geliştirme farklı depolarda y
 |---|---|---|
 | Ortak K projesindeki işler | Başlık, açıklama, etiketler, kilometre taşı, teslim tarihi, durum ve kaydedilmiş süre | İş başlığı kaynaktaki hâliyle gösterilebilir. Süre haftalık girilebildiği için günlük ilerlemeye tek başına kanıt sayılmaz. |
 | X, Y ve Z kod depoları | Dal, gönderim, commit ve birleştirme hareketleri | Bir gönderim tek başına belirli bir işin bittiği anlamına gelmez. |
-| Proje wiki’si | Ekip dokümanına bağlantı ve izinli okuma | Kişisel notların otomatik yayınlanacağı bir hedef yoktur. |
+| Proje wiki’si | Ekip dokümanına bağlantı | İçeriği okunmaz, tarayıcıda açılır. Kişisel notlar oraya yazılmaz. |
 
-**Önerilen eşleştirme.** Önce K’daki proje etiketi ile depo adını eşleştir. Takım ve iş türü etiketlerini yardımcı bilgi olarak kullan. Birden çok iş aynı projeye aitse açık iş numarasına bak. Belirsiz bağları kullanıcıya öneri olarak göster. Etiket düzeni ve otomatik eşleştirme ayrıntıları deneme verisiyle doğrulanacak.
+**Ne okunur?** Ayarlar’da K projesinin adresi ve bir erişim anahtarı girilir (`read_api`, `read_user`). Uygulama 15 dakikada bir şunları okur: kullanıcıya atanmış açık işler, yerelde bir göreve bağlı işler, kullanıcının gönderimleri ve birleştirilen istekleri.
 
-**Yazma sınırı.** İş ekleme, başlık düzenleme, kapatma, zaman girişi, yorum, etiket, wiki güncellemesi veya başka bir GitLab değişikliği gönderilmez. Bağlantı yokken kişi yerel kayıtlarına ulaşabilmeli. Dış bilginin son okunma zamanını göstermek bir tasarım önerisidir.
+**Eşleştirme.** İş, başlığındaki ön eke ve etiketlerine göre projeye bağlanır: “X — Termokapül okuma” X projesinin işidir. Projenin adı farklıysa Projeyi düzenle ekranındaki GitLab etiketleri ve kod depoları önceliklidir. Birden çok proje uyarsa seçim yapılmaz, öneride **Proje seç** görünür.
+
+| GitLab’da ne oldu? | Asistan ne yapar? |
+|---|---|
+| Yeni iş atandı | Haftanın işlerinin altında önerir. Eklenince açıklamadaki maddeler alt adım, teslim tarihi son gün olur. |
+| Aynı ad ve projede açık bir yerel iş var | İkinci kez önermez, var olan işe bağlar. |
+| Bağlı iş kapandı ya da işi anan istek birleşti | İşin satırında “bitti mi?” diye sorar. |
+| Teslim tarihi değişti | Kullanıcı son günü elle değiştirmediyse izler. |
+| Depoya gönderim yapıldı | Proje kartında ayrı satırda gösterir. |
+
+**Yazma sınırı.** İş ekleme, başlık düzenleme, kapatma, zaman girişi, yorum, etiket, wiki güncellemesi veya başka bir GitLab değişikliği gönderilmez. Bağlantı yokken yerel kayıtların tamamı çalışır. Son okuma zamanı Ayarlar’da yazar. Bağlantı kesilince anahtar ve öneriler silinir, görevler kalır.
 
 ## Rocket.Chat
 
 Kullanıcı seçtiği mesajları ilgili projeyle ilişkilendirmek istiyor. İletilen çalışma koşulunda mesajlar altı ay sonra silinebiliyor. Bu yüzden yalnız bağlantı veya ID saklamak kalıcı bağlam sağlamayabilir.
 
-- Öncelikli ihtiyaç, seçilen mesajın kaynağını ve tarihini projeyle ilişkilendirmek.
-- Mesaj metni, gönderen, bağlantı ve mesaj kimliğinin hangilerinin tutulabileceği kurumun saklama düzenine göre netleştirilecek.
-- Elle ekleme ile başlanması bir seçenek. Otomatik erişim, kapsam ve ilk sürüm kararı açık. Örnekteki mesaj kurgusaldır.
+Proje ekranındaki **+** ile mesajın metni, göndereni, tarihi ve istenirse bağlantısı ya da kimliği elle saklanır. Kayıt yalnız bu bilgisayarda durur. Rocket.Chat’e otomatik erişim yoktur. Saklanan metnin kurum kurallarına uygunluğu kullanıcının sorumluluğundadır.
 
 ## Yerel yapay zekâ
 
-Kısa bir günlük öneri veya yeni bir geliştirme hareketine dayalı tek cümlelik durum önerisi düşünülebilir. Kullanıcı elle çalışmaya devam edebilmeli. Bir işin oluşması için açık onay gerekir. Kişisel içeriğin dışarı gönderilmesi planlanmadı.
+Kapalı gelir. Ayarlar’da Ollama ya da LM Studio adresi girilince açılır. Bu bilgisayar ve yerel ağ dışındaki adresler reddedilir. Yeni bir kayıt oluştuktan birkaç dakika sonra, en sık yarım saatte bir çalışır.
 
-| Durum | Önerilen davranış |
+| Bölüm | Ne yapar? | Açılınca |
+|---|---|---|
+| Projede son durum | Kullanıcı not yazmadan çalıştıysa yapılanı tek cümleyle hatırlatır. | Açık |
+| Günün özeti | Son çalışılan günü Planım’da tek cümleyle gösterir. | Açık |
+| İş öner | Notlarda geçen ama listede olmayan bir işi önerir. | Kapalı |
+
+| Durum | Davranış |
 |---|---|
-| Tek bir işe güvenilir bağlantı var | Kaynağıyla birlikte kısa öneri göster. |
-| Bağlantı belirsiz | Eşleştirmeyi kullanıcıya bırak. |
-| Veri yok veya model kapalı | Elle düzenleme ve temel akışlar çalışır. Uydurma özet gösterme. |
-| Kullanıcı notu mevcut | Öneriyi ayrı tut. Kullanıcının yazdığı metni kendiliğinden değiştirme. |
+| Cevapta kayıtlarda olmayan bir sayı var, cevap uzun ya da biçimsiz | Gösterilmez. |
+| Veri yok veya model kapalı | Hiçbir şey görünmez, temel akışlar çalışır. |
+| Kullanıcı notu mevcut | Özet ayrı satırda durur. Kullanıcının metni değişmez. |
+| İş önerisi geldi | Kullanıcı eklemeden göreve dönüşmez. |
 
 ## Saklama ve geçmiş
 
-Yerel erişim ve kişisel alan ayrımı temel gereksinimdir. Markdown, mevcut Obsidian ve wiki alışkanlığı nedeniyle tercih edilen seçeneklerden biridir. Kaynak dosyalar, arama indeksi, yerel veritabanı ve sürüm geçmişinin nasıl birleştirileceği kararlaştırılmadı.
+| Ne | Nerede | Not |
+|---|---|---|
+| Kayıtlar | `%APPDATA%\Asistan\asistan.db` | Taşınabilir sürümde programın yanındaki `veri` klasörü |
+| Günlük yedekler | aynı klasörde `yedekler/` | Son 30 yedek. Ayarlar’dan başka yere de yedek alınır ve yedeğe dönülür. |
+| Geçmiş | kayıt dosyasının içinde | Son bir yıldaki her işlem. Herhangi bir ana dönülür, dönüş de geri alınabilir. |
+| GitLab anahtarı | `sistem/` altında, şifreli | Yedeğe girmez, başka bilgisayarda açılmaz. |
+| Markdown kopyası | kullanıcının seçtiği klasörde `Asistan/` | Haftalar ve projeler, Obsidian bağlantılarıyla. Tek yönlüdür, kullanıcının kendi dosyalarına dokunmaz. |
 
-Taslaktaki **Geri al** yalnız son desteklenen değişikliği hemen geri alır. Araya başka bir eylem girince seçenek kaybolabilir. Bir hafta önceki proje durumuna dönmek, yedekleme ve silinen kayıtları geri getirmek için kalıcı bir çözüm ayrıca değerlendirilecek. Uygulamanın kaynak kodunu tutan Git deposu ile kişinin ilerideki kayıt alanı ayrı konulardır.
+Kayıt dosyası bozulursa uygulama son sağlam yedeğe döner, bozuk dosyayı silmez ve durumu söyler. GitLab’dan ve yapay zekâdan gelen bilgi geçmişe yazılmaz, geri alma yalnız kullanıcının işlemlerini kapsar.

@@ -1,21 +1,34 @@
 # Asistan
 
-Kişisel, çevrimdışı proje ve görev takibi · Tasarım ve planlama · 22 Aralık 2026
+Kişisel, çevrimdışı proje ve görev takibi · Sürüm 1.0.0 · 22 Aralık 2026
 
-**[Etkileşimli taslağı aç](Tasarim/Asistan.html)** · [Kararlar](Kararlar.md) · [Ekranlar ve tasarım ölçüleri](Tasarim/README.md)
+**[Kararlar](Kararlar.md)** · [Akışlar](Akislar.md) · [Tasarım](Tasarim/README.md) · [Kod](../app/README.md)
 
 Asistan, birden fazla projeyi aynı hafta yürüten kişinin hangi işe döneceğini hatırlamasına yardım eder. Haftanın işleri tek yerde durur. Bir güne hiç iş koymamak da beş ayrı projeye bakmak da normaldir.
 
-[![Asistan Planım ekranında haftalık görevler, seçili günün toplantıları ve dört projenin son durumu](Tasarim/Ekranlar/plan.png)](Tasarim/Asistan.html)
+![Asistan Planım ekranında haftalık görevler, seçili günün toplantıları ve dört projenin son durumu](Uygulama/plan.png)
 
-## İlk bakışta dene
+## Kur ve başla
 
-1. `Tasarim/Asistan.html` dosyasını tarayıcıda aç. Kurulum veya sunucu gerekmez. Örnek takvim 21–27 Aralık 2026 haftasına sabitlenmiştir.
-2. **40 A koruma testini yap** işini bugüne al. **Günü boşalt** ve ardından **Geri al** işlemlerini dene. Sağdaki toplantılarla 24 Aralık teslimini karşılaştır.
-3. İşin adına tıkla. Bir adım işaretle, kısa bir not bırak, **İş değiştir** ile başka projeye geç. İlk işe dönüp kaldığın yeri kontrol et.
-4. **Hafta planı** ile listeye dön. **Odakta** satırı durur. **Odağı bırak** seçimi temizler.
+1. `app/dist/Asistan-Kurulum-1.0.0.exe` dosyasını çalıştır. İnternet ve yönetici izni gerekmez. Kurmadan kullanmak için `Asistan-Tasinabilir-1.0.0.zip` dosyasını bir klasöre aç. Dosyalar Git’te durmaz, `app` klasöründe `npm run paket` ile yeniden çıkar.
+2. **Örnek verilerle gez** ile dene. Örnekler kendi kayıtlarınla karışmaz. Sonra ilk projeni ekle.
+3. `Ctrl N` ile aklındakini yaz. Aşağıdaki satırlar alanları kendisi doldurur.
+4. Pencereyi kapatınca Asistan saatin yanında bekler ve toplantıdan 10 dakika önce haber verir. Tamamen kapatmak için simgeye sağ tıkla, **Çıkış** de.
 
-Örnek veriler kullan. Tarayıcı, izin veriyorsa denemeleri bu dosya için yerel olarak hatırlar. İlk hâli görmek için dosyayı yeni bir gizli pencerede aç. Taslakta gerçek bildirim, GitLab erişimi, Rocket.Chat aktarımı ve yapay zekâ çalışmaz.
+| Yazılan | Olan |
+|---|---|
+| `yarın 14:00 Batarya toplantısı 45 dk` | Yarına 45 dakikalık toplantı, Batarya projesinde |
+| `raporu cumaya kadar yaz` | Bu haftaya görev, son gün cuma |
+| `haftaya salı #motor sayaçları sıfırla` | Gelecek salıya görev, Motor ECU projesinde |
+| `bekle: tedarikçiden anten fiyatı` | Bekleyenlere kayıt |
+
+| Kısayol | İş |
+|---|---|
+| `Ctrl N` · `Ctrl K` | Hızlı ekle · ara |
+| `Ctrl Alt H` | Başka programdayken hızlı ekle |
+| `Ctrl Z` · `Ctrl Y` | Geri al · yinele |
+| `1` `2` `3` · `←` `→` · `B` | Ekranlar · önceki ve sonraki gün · bugün |
+| `Alt ↑` · `Alt ↓` | Seçili işi listede taşı |
 
 ## Devam edecek kişi için
 
@@ -24,11 +37,12 @@ Asistan, birden fazla projeyi aynı hafta yürüten kişinin hangi işe dönece�
 | Neye karar verdik, hangi ayrıntılar açık? | [Karar kaydı](Kararlar.md) |
 | Bir kullanıcı eylemi hangi bilgiyi değiştirmeli? | [Akışlar ve kabul senaryoları](Akislar.md) |
 | Aynı görünümü nasıl üretiriz? | [Tasarım rehberi, ekranlar ve kaynak](Tasarim/README.md) |
-| Hangi bilgi kişisel, hangisi dışarıdan geliyor? | [Veri ve entegrasyonlar](Veri-ve-entegrasyonlar.md) |
-| Claude ve Codex teknoloji seçimine nasıl hazırlanacak? | [Teknik değerlendirme](Teknoloji.md) |
+| Hangi bilgi kişisel, hangisi dışarıdan geliyor, nerede saklanıyor? | [Veri ve entegrasyonlar](Veri-ve-entegrasyonlar.md) |
+| Neden Electron ve Svelte? | [Teknoloji kaydı](Teknoloji.md) |
+| Kodu nasıl çalıştırır, dener ve paketlerim? | [Kodla çalışmak](../app/README.md) |
 
-**Son durum.** Haftalık taslağın genel düzeni, renkleri ve biçimleri beğenildi. Çalışma adı **Asistan**. Sırada davranış ayrıntılarını netleştirmek var. Uygulama geliştirmesi henüz başlamadı. İleride aynı proje dizininde devam edilecek. `app/` şu anda boş.
+**Son durum.** 1.0.0 çalışıyor ve Windows 11’de denendi. GitLab ve yerel yapay zekâ yalnız sahte sunucularla denendi. Sırada bunları gerçek sunucuyla denemek var ([B01, B02](Kararlar.md)).
 
-**Kaynakların önceliği.** Son kullanıcı kararları ve [karar kaydı](Kararlar.md) ürün davranışını, [son taslak](Tasarim/Asistan.html) görünümü tarif eder. `arsiv/referans/` ilk görsel fikri, `arsiv/reports/` ve `arsiv/research_notes/` önceki araştırmaları saklar. Eski adlar, tek odaklı açılış ve araştırmadaki teknoloji önerisi tarihsel bağlamdır.
+**Kaynakların önceliği.** Son kullanıcı kararları ve [karar kaydı](Kararlar.md) ürün davranışını, [onaylanan taslak](Tasarim/Asistan.html) görünümü tarif eder. `arsiv/referans/` ilk görsel fikri, `arsiv/reports/` ve `arsiv/research_notes/` önceki araştırmaları saklar. Eski adlar, tek odaklı açılış ve araştırmadaki teknoloji önerisi tarihsel bağlamdır.
 
 Yeni bir karar geldiğinde ilgili satırı ve gerekçesini güncelle. Ekran değiştiyse ilgili akışı, taslağı ve görseli birlikte yenile. Açık bir soruyu yalnızca dayanağı olan bir cevaba ulaştığında kapat.

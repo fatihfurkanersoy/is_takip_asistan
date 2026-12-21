@@ -2,7 +2,7 @@
 
 [Başlangıç](README.md) · 22 Aralık 2026
 
-**Karar** kullanıcı tarafından belirtilen ya da seçilen yönü ifade eder. **Taslak** beğenilen örnekteki davranıştır ve ayrıntısı değişebilir. **Açık** maddeler için henüz seçim yapılmadı.
+**Karar** kullanıcı tarafından belirtilen ya da seçilen yönü ifade eder. **Taslak** beğenilen örnekteki davranıştır. **Uygulanan cevaplar**, kullanıcının “kendin karar ver” demesi üzerine Claude’un seçtiği ve 1.0.0 sürümünde çalışan davranıştır. Kullanıcı beğenmezse değişir. **Açık** maddeler için henüz seçim yapılmadı.
 
 ## Kararlar
 
@@ -18,7 +18,7 @@
 | K08 | GitLab bağlantısı yalnız okur. | Ekip işleri, depolar ve wiki ortak alanlardır. Kişisel planlama ve yerel tamamlama GitLab’ı değiştirmez. |
 | K09 | Kişisel kayıtlar yereldir. Elle giriş doğrudan kullanılabilmeli. | Ortak wiki ile kişisel proje hafızası ayrı tutulur. Kullanıcı aynı bilgiyi farklı ekranlara tekrar girmek istemiyor. |
 | K10 | Yerel yapay zekâ yardımcı olabilir. Öneriler kısa olmalı. Yapay zekânın iş eklemesi kullanıcı onayına bağlı. | Uygulama yapay zekâ olmadan çalışmalı. Uzun açıklamalar ve habersiz değişiklikler kullanıcıya ek takip yükü getirir. |
-| K11 | Uygulama teknolojisini Claude ve Codex birlikte değerlendirecek. | Şimdiki iş tasarım ve kararları belgelemek. Seçim [teknik değerlendirme](Teknoloji.md) sonrasında yapılacak. |
+| K11 | Teknoloji seçimi ve geliştirme Claude’da. Seçim: Electron, Svelte 5, TypeScript, SQLite. | Önce ortak değerlendirme düşünülmüştü. Kullanıcı 22 Aralık 2026’da seçimi ve uygulamanın tamamını Claude’a bıraktı. Gerekçe ve ölçümler [teknoloji kaydında](Teknoloji.md). |
 
 ## Taslağın gösterdiği ayrıntılar
 
@@ -28,25 +28,37 @@
 | T02 | Haftalık işin günü boş kalabilir. | Bir işi güne almak, gününü kaldırmak ve günü topluca boşaltmak teslimi değiştirmez. |
 | T03 | Bir anda en fazla bir açık odak gösterilir. | Hafta planına dönmek odağı korur. İş değiştirmek başka işe geçirir. Adımlar ve kaydedilen notlar her işte kalır. |
 | T04 | Bekleyenler tüm haftalarda erişilebilir. | Yanıt bekleyen konu, ilgili proje ve bekleme süresi birlikte gösterilir. |
-| T05 | Arayüzde tek işlem geri alınabilir. | Ayrıntılı kayıt geçmişi ve önceki haftaya geri yükleme ayrı bir ihtiyaçtır. |
-| T06 | Proje fotoğrafı yerine renkli simge ve kısa son durum kullanılır. | Dört örnek proje, 12 günlük uyarı, işlemci çizimi ve kurgu tarihleri tasarım örneğidir. Proje sayısına ya da uyarı eşiğine sınır koymaz. |
+| T05 | Yapılan işlem hemen geri alınabilir. | Uygulamada geri alma çok adımlıdır, Geçmiş ekranı bir yıl geriye gider (A07). |
+| T06 | Proje fotoğrafı yerine renkli simge ve kısa son durum kullanılır. | Dört proje ve tarihler örnektir. Uygulamada proje sayısı sınırsızdır, Planım en son dokunulan sekizini gösterir. On gün dokunulmayan projenin tarihi uyarı rengine döner. |
 
-## Sonraki görüşmenin gündemi
+## Uygulanan cevaplar
 
-| Sıra | Açık konu | Kararı somutlaştıran örnek |
+| Kimlik | Konu | Davranış | Neden |
+|---|---|---|---|
+| A01 | Haftası biten açık iş | Bu haftanın listesinde kendiliğinden görünür, altında “Geçen haftadan” ya da “3 haftadır” yazar. Kaydı değişmez. | Kullanıcı elle taşımak istemiyor. İlk planlandığı hafta kayıtta kaldığı için ne zamandır beklediği de görünür. |
+| A02 | Görev notu ile proje özeti | Proje kartı kullanıcının o projedeki en yeni izini gösterir: proje notu, görev notu, işaretlenen adım ya da biten iş. GitLab ve yapay zekâ bilgisi ayrı satırda, simgesiyle durur. | Aynı bilgi iki yere yazılmaz. Kullanıcının cümlesinin yerine başka metin geçmez. |
+| A03 | Odak ve tamamlama | Alt adımlar açıkken de iş bitirilir, adımlar olduğu gibi kalır. Odak, gün ve hafta değişse de durur. | Bir iş iki üç gün sürebilir (K04). |
+| A04 | Takvim | Hafta içi her gün, haftalık, iki haftalık ve aylık tekrar. Değişiklik yalnız o güne ya da hepsine uygulanır. Hafta ve ay görünümü var. Pencere kapanınca uygulama tepside bekler ve hatırlatır. Uykudan dönünce kalan süreyi ya da başladığını söyler, biten toplantı için uyarmaz. | Toplantı kaçırmamak için pencerenin açık kalması gerekmemeli (K06). |
+| A05 | Hızlı kayıt | Proje boş kalabilir, iş “Projesiz” görünür. “yarın 14:00 Batarya toplantısı 45 dk” ya da “raporu cumaya kadar yaz” gibi bir satır alanları kendisi doldurur. Son gün elle de girilir. | Kayıt birkaç saniye sürmeli, seçim zorlamamalı. |
+| A06 | GitLab ile yerel durum ayrışırsa | Yerelde biten iş bitmiş kalır. GitLab’da kapatılan ya da birleştirilen işin satırında “bitti mi?” diye sorulur. | GitLab’a yazılmaz (K08), yerelde de habersiz değişiklik olmaz (K10). |
+| A07 | Yerel veri ve geçmiş | Tek bir SQLite dosyası. Her işlem geçmişe yazılır, son bir yıldaki herhangi bir ana dönülür. Her gün yedek alınır, son 30’u saklanır. İstenirse haftalar ve projeler Markdown olarak bir klasöre kopyalanır. | Bir hafta önceki hâle dönmek istendi. Markdown tek yönlüdür, iki yönlü eşitleme çakışma çıkarır. |
+| A08 | İsteğe bağlı bağlantılar | Üçü de ilk sürümde. GitLab ve yapay zekâ kapalı gelir. Rocket.Chat mesajı elle saklanır: metin, gönderen, tarih, bağlantı. Yapay zekâ yalnız Asistan’daki kayıtları okur ve yalnız yerel bir modele bağlanır. | Uygulama bunlar olmadan tam çalışmalı. |
+| A09 | Önerilerin yeri | GitLab ve yapay zekâ önerileri ayrı ekranda değil, haftanın işlerinin altında çıkar. En çok üçü görünür, kalanı tek düğmeyle açılır. Eklenmeden göreve dönüşmez, geçilen bir daha gelmez. | Ek takip yeri açılmamalı. |
+| A10 | Rafa kaldırma | Biten ya da duran proje rafa kalkar. İşleri plandan çekilir, kayıtları durur. Toplantıları takvimde kalır. | Silmeden sadeleşmek gerekir. Takvimden sessizce toplantı düşmemeli. |
+
+## Açık konular
+
+| Sıra | Konu | Kararı somutlaştıran soru |
 |---|---|---|
-| A01 | Haftası biten açık görevler | Cuma bitmeyen rapor pazartesi otomatik devredilsin mi, yeniden planlama için ayrı mı gösterilsin? |
-| A02 | Görev notu ile proje özeti | Aynı projede iki iş varken hangisinin notu alttaki proje kartına yansısın? Taslakta son kaydedilen odak notu proje özetini de güncelliyor. |
-| A03 | Odak ve tamamlama | Alt adımlar açıkken ana iş bitirilebilir mi? Bir iş hafta değişse de odakta kalmalı mı? |
-| A04 | Takvimin ayrıntıları | Tekrarlanan toplantılar, ay görünümü, uyku sırasında kaçırılan uyarılar ve pencere kapalıyken bildirim davranışı nasıl olmalı? |
-| A05 | Hızlı kayıt | Projesi belli olmayan iş nereye düşer? Yerel bir göreve teslim tarihi nereden girilir? |
-| A06 | GitLab ile yerel durum ayrıştığında | Yerelde bitirilen ve GitLab’da açık kalan iş ertesi gün nasıl gösterilir? |
-| A07 | Yerel veri ve geçmiş | Markdown, veritabanı, geri alma süresi, yedekleme ve geri yükleme nasıl birleşecek? |
-| A08 | İsteğe bağlı bağlantılar | Rocket.Chat’ten hangi alanlar saklanabilir? Yapay zekâ hangi kaynakları okuyabilir? İlk sürüme hangileri girer? |
+| B01 | Gerçek GitLab | Uygulama yalnız sahte sunucuyla denendi. Şirketteki etiketler ve depo adları projelerle doğru eşleşiyor mu? |
+| B02 | Gerçek yerel model | Yalnız sahte sunucuyla denendi. Kullanılacak modelin Türkçe tek cümlesi işe yarıyor mu, iş önerisi açılmaya değer mi? |
+| B03 | Diğer cihazlar | Android ve bilgisayarlar arası eşitleme isteniyor mu? İlk sürümde yok. |
+| B04 | Lisans | Kod paylaşılacaksa hangi açık kaynak lisansıyla? |
 
 ## Yön değişiklikleri
 
 - İlk araştırmada hazır araçlar ve Markdown ağırlıklı seçenekler incelendi. Son görüşmelerde temel ihtiyaç, projeler arasında geçerken sonraki adımı hatırlamak olarak netleşti.
 - İki açılış alternatifi arasından gün odaklı düzen seçildi. Büyük tek görev alanı haftalık listeye dönüştü. Tek iş görünümü, kullanıcı işi seçtiğinde açılıyor.
 - İlk görseldeki GitHub bağlantısının yerini kullanıcının iş akışındaki GitLab aldı. Önceki İzlek adı Asistan olarak değişti.
-- [Eski araştırma raporundaki](../arsiv/reports/Sade%20proje%20g%C3%B6rev%20takip%20uygulamalar%C4%B1.md) geliştirme önerisi, sonraki ortak teknoloji değerlendirmesinde ele alınacak.
+- [Eski araştırma raporundaki](../arsiv/reports/Sade%20proje%20g%C3%B6rev%20takip%20uygulamalar%C4%B1.md) Tauri ve React önerisi yerine Electron ve Svelte seçildi. Gerekçe [teknoloji kaydında](Teknoloji.md).
+- Uygulamaya GPT başlamıştı. Kullanıcı işi Claude’a verdi, kod baştan yazıldı. GPT’nin başlangıcı Git geçmişinde `0981ba0` kaydında duruyor.

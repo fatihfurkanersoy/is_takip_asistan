@@ -1,40 +1,53 @@
-# Claude ve Codex için teknoloji değerlendirmesi
+# Teknoloji kaydı
 
-[Başlangıç](README.md) · [Karar K11](Kararlar.md) · [Veri ve entegrasyonlar](Veri-ve-entegrasyonlar.md)
+[Başlangıç](README.md) · [Karar K11](Kararlar.md) · [Veri ve entegrasyonlar](Veri-ve-entegrasyonlar.md) · [Kodla çalışmak](../app/README.md)
 
-**Durum açık.** Uygulama geliştirmesi başlamadı. Ortak teknoloji seçimi henüz yapılmadı. Şimdiki HTML, CSS, JavaScript ve SVG dosyaları tasarım örneğini taşır. Bunların kullanılmış olması uygulamanın dilini, arayüz çatısını veya veri katmanını belirlemez.
+**Seçim yapıldı.** Kullanıcı 22 Aralık 2026’da teknolojiyi ve geliştirmeyi Claude’a bıraktı. Uygulama aynı gün yazıldı, sürümü 1.0.0. Bu sayfa seçimin nedenini, ölçülen sonuçları ve kabul edilen ödünleri tutar.
 
-## Önceki araştırmadan kalan adaylar
+## Seçim
 
-[Hazır uygulama araştırması](../arsiv/reports/Sade%20proje%20g%C3%B6rev%20takip%20uygulamalar%C4%B1.md) ve [sıfırdan geliştirme notu](../arsiv/research_notes/Sade%20proje%20g%C3%B6rev%20takip%20uygulamalar%C4%B1/tauri_from_scratch.md) Tauri 2, React ve TypeScript seçeneğini ele alıyor. Araştırma ilk görsel ve daha eski gereksinimlerle başladı. Sonradan haftalık plan, isteğe bağlı odak ve GitLab iş akışı netleşti. Adayları güncel senaryolarla karşılaştır.
+| Katman | Seçilen | Neden |
+|---|---|---|
+| Pencere, tepsi, bildirim | Electron 45 | Kendi tarayıcı motoruyla gelir. Ağsız Windows 10/11’de ek kurulum istemez, tasarım her bilgisayarda aynı çizilir. |
+| Arayüz | Svelte 5, TypeScript 7 | Onaylanan taslağın CSS’i ve SVG’leri olduğu gibi kullanılır. Derlenen arayüz küçüktür. |
+| Veri | Electron’un içindeki SQLite | Ayrı veritabanı kurulumu ve derlenen eklenti yok. Yazma yarıda kesilirse dosya bozulmaz. |
+| Derleme ve paket | Vite 8, electron-builder | Uygulama bir saniyenin altında derlenir. Kurulum dosyası ve taşınabilir sürüm tek komutla çıkar. |
 
-Başlangıç hedefleri ücretsiz ve açık kaynak araçlar, Windows 10/11’de doğrudan çalıştırılabilir dağıtım, Linux ve macOS desteğiydi. Güncel somut kullanım ortamı çevrimdışı Windows 11 bilgisayarı. İlk sürümün platform kapsamı, dağıtım şekli ve projenin kendi lisansı henüz kesinleşmedi.
+Dağıtılan programda üçüncü taraf çalışma zamanı paketi yoktur, arayüze derlenen Svelte dışında. Araçların tamamı ücretsiz ve açık kaynaklıdır.
 
-## Ortak değerlendirme soruları
+## Elenen seçenekler
 
-| Alan | İki değerlendirmede de aranacak kanıt |
+| Seçenek | Güçlü yanı | Neden seçilmedi |
+|---|---|---|
+| Tauri 2 | Kurulum dosyası çok daha küçük, bellek kullanımı düşük | Windows’ta bilgisayardaki WebView2 sürümüne bağlıdır. Ağsız bir bilgisayarda bu sürüm eski ya da eksik olabilir. İkinci bir dil (Rust) bakım yükü getirir. |
+| .NET (WPF, Avalonia) | Windows ile iyi uyum | Onaylanan HTML, CSS ve SVG tasarımı baştan çizilmeliydi. |
+| Tarayıcı uygulaması | Kurulum yok | Pencere kapalıyken 10 dakika önce uyarı güvenilir değildir, tepsi ve kısayol yoktur. |
+
+## Ölçümler
+
+22 Aralık 2026’da Windows 11’de, paketlenmiş programla ya da aynı kodun geliştirme sürümüyle alındı.
+
+| Alan | Sonuç |
 |---|---|
-| Masaüstü dağıtımı | Temiz ve internetsiz Windows’ta ilk çalıştırma. Kurulum, ek çalışma zamanı, yönetici yetkisi ve taşınabilir sürüm ihtiyacı |
-| Görsel uyum | Haftalık tasarımın tipografisi, SVG çizimleri, esnek sütunları, Türkçe karakterleri ve ölçeklenmesi |
-| Kullanım hızı | Açılış, klavyeyle hızlı kayıt, sık proje geçişi ve çok sayıda yerel görevde arama |
-| Takvim | Saat dilimi, uyku ve yeniden başlatma, pencere kapalıyken 10 dakika önce tek bildirim |
-| Veri | Dosya / veritabanı / karma yaklaşım, çevrimdışı tutarlılık, arama, çökme sonrası toparlanma, yedek ve geçmiş |
-| Bağlantılar | GitLab salt okuma, kimlik bilgisini yerel proje içeriğinden ayırma, çevrimdışı çalışma ve isteğe bağlı yerel model |
-| Bakım | Paketleme, yükseltme, otomatik test, açık kaynak lisansları ve başka ajanların sürdürebilmesi |
+| Kurulum | Yönetici izni istemez, yaklaşık 10 saniye sürer. Kaldırınca kayıtlar durur. Dosya 98 MB, taşınabilir sürüm 136 MB. |
+| Açılış | İlk sefer 3–6 saniye, sonrakiler yaklaşık 0,35 saniye |
+| Bellek | Pencere açıkken yaklaşık 240 MB, tepsideyken 130 MB. Boşta işlemci kullanımı sıfıra yakın. |
+| Arama | 5000 görev ve 1000 toplantıyla harf başına 2–7 milisaniye |
+| Hatırlatma | Pencere kapalıyken, gerçek saatle, dakikası gelince 0,1 saniye içinde tek uyarı |
+| Ani kapanma | Süreç zorla sonlandırıldı, son yazılan iş ve toplantı yerindeydi. |
+| Tasarıma benzerlik | Taslağın görüntüleriyle piksel karşılaştırmasında fark %0,9–1,6. Takvimde %4,1, çünkü saat satırları gerçek ölçeğe geçti. |
+| Ağ | Bağlantılar kapalıyken dışarıya hiçbir istek çıkmadı. |
 
-## Sonraki teknik görüşme için önerilen yöntem
+## Güvenlik sınırları
 
-1. Claude ve Codex aynı [kullanım senaryolarını](Akislar.md) okuyup kendi önerisini, en güçlü alternatifini ve her ikisinin sınırlarını yazar.
-2. Birlikte özellikle çevrimdışı ilk çalıştırma, bildirim ve veri kurtarma konularındaki ayrışmaları belirler. O aşamada sürüm ve platform iddialarını güncel resmî belgeler veya izin verilen bir denemeyle doğrular.
-3. Ortak sonucu aşağıdaki kayda işler. Karar verilmemiş bir maddeyi açık bırakır. Kullanıcı geliştirmeye geçtiğinde uygulama aynı proje dizininde ilerler.
+- Arayüz korumalı bir süreçte çalışır ve ağa kapalıdır. Dosyaya ve veritabanına yalnız ana süreç dokunur.
+- GitLab istemcisinde yalnız GET vardır, yazan bir yol yoktur. Yönlendirme izlenmez, anahtar başka sunucuya gitmez.
+- GitLab anahtarı Windows’un kasasıyla şifrelenir. Kayıtlara ve yedeklere girmez.
+- Yapay zekâ adresi bu bilgisayar ya da yerel ağ olmalıdır, internet adresi reddedilir.
 
-| Kayıt | Mevcut durum |
-|---|---|
-| Claude’un güncel tasarıma göre değerlendirmesi | Bekliyor |
-| Codex’in karşılaştırmalı değerlendirmesi | Bekliyor |
-| Ortak seçim ve gerekçesi | Açık |
-| Kalıcı veri biçimi ve geçmiş | Açık |
-| İlk sürüm platformları, bildirim yöntemi ve paketleme | Açık |
-| Değerlendirme tarihi, kanıtlar ve kabul edilen ödünler | Henüz yok |
+## Kabul edilen ödünler
 
-**İlk ürün görüşmesi için öneri.** Önce [A01–A03](Kararlar.md) üzerinden haftası biten görev, görev notunun proje özetine etkisi ve açık alt adımların davranışını netleştir. Bu üç karar, kalıcı veri düzenini ve odak ekranını doğrudan etkiler.
+- Kurulum dosyası ve bellek kullanımı Tauri’ye göre büyüktür.
+- Program imzalı değildir. İnternetten indirilen bir kopyada Windows “bilinmeyen yayımcı” uyarısı gösterebilir.
+- Kendiliğinden güncelleme yoktur. Yeni kurulum dosyası eskisinin üstüne çalıştırılır, kayıtlar durur.
+- macOS ve Linux paketleri tanımlıdır ama hiç denenmedi.
