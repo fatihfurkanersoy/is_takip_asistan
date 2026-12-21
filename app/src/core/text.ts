@@ -1,13 +1,19 @@
-const FOLDED: Record<string, string> = { ı: 'i', ş: 's', ğ: 'g', ü: 'u', ö: 'o', ç: 'c' };
+const TURKISH: Record<string, string> = { ı: 'i', ş: 's', ğ: 'g', ü: 'u', ö: 'o', ç: 'c' };
+/** Harf başına bir kez hesaplanır, arama her tuşta binlerce satırı buradan geçirir. */
+const folded = new Map<string, string>();
+function foldChar(c: string) {
+  let out = folded.get(c);
+  if (out === undefined) {
+    const lower = c.toLocaleLowerCase('tr-TR');
+    folded.set(c, (out = lower.length === 1 ? (TURKISH[lower] ?? lower.normalize('NFD')[0]!) : lower[0]!));
+  }
+  return out;
+}
 
 /** Büyük küçük harfi ve Türkçe işaretleri eşitler. Uzunluk korunur, bulunan yer özgün metne uyar. */
 export function fold(text: string) {
   let out = '';
-  for (let i = 0; i < text.length; i++) {
-    const lower = text[i]!.toLocaleLowerCase('tr-TR');
-    const base = lower.length === 1 ? (FOLDED[lower] ?? lower.normalize('NFD')[0]!) : lower[0]!;
-    out += base;
-  }
+  for (let i = 0; i < text.length; i++) out += foldChar(text[i]!);
   return out;
 }
 
