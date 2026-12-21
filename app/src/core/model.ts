@@ -193,3 +193,32 @@ export function revert(state: State, changes: readonly Change[]): Change[] {
 export const byPos = (x: { pos: number }, y: { pos: number }) => x.pos - y.pos;
 export const activeProjects = (s: State) => Object.values(s.projects).filter((p) => !p.archivedAt).sort(byPos);
 export const allSteps = (t: Pick<Task, 'steps'>) => t.steps.flatMap((g) => g.items);
+
+/** İki durum arasındaki fark. */
+export function diffStates(from: State, to: State): Change[] {
+  const d = new Draft(from);
+  for (const t of TABLE_NAMES) {
+    for (const row of Object.values(to[t])) if (from[t][row.id] !== row) d.put(t, row as never);
+    for (const id of Object.keys(from[t])) if (!(id in to[t])) d.remove(t, id);
+  }
+  return d.changes();
+}
+
+/** Sahipsiz kalan bağları onarır: silinmiş projeye, başlığa ya da işe bakan kayıt kalmaz. */
+export function heal(s: State): Change[] {
+  const d = new Draft(s);
+  const gone = (projectId: Id | null) => projectId !== null && !s.projects[projectId];
+  for (const x of Object.values(s.sections)) if (gone(x.projectId)) d.remove('sections', x.id);
+  for (const t of Object.values(s.tasks)) {
+    if (gone(t.projectId)) d.patch('tasks', t.id, { projectId: null, sectionId: null });
+    else if (t.sectionId && s.sections[t.sectionId]?.projectId !== t.projectId) d.patch('tasks', t.id, { sectionId: null });
+  }
+  for (const t of ['waits', 'meetings'] as const) {
+    for (const x of Object.values(s[t])) if (gone(x.projectId)) d.patch(t, x.id, { projectId: null });
+  }
+  for (const t of ['messages', 'activities'] as const) for (const x of Object.values(s[t])) if (gone(x.projectId)) d.remove(t, x.id);
+  for (const x of Object.values(s.suggestions)) if (gone(x.projectId) || (x.taskId && !s.tasks[x.taskId])) d.remove('suggestions', x.id);
+  const focus = s.app.app!.focus;
+  if (focus && (!s.tasks[focus] || s.tasks[focus].doneAt)) d.patch('app', 'app', { focus: null });
+  return d.changes();
+}

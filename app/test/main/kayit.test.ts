@@ -1,0 +1,240 @@
+import { after, test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+import { inspectBackup, Store } from '../../src/main/store.ts';
+import { Refusal } from '../../src/core/commands.ts';
+import { emptyState, type Activity } from '../../src/core/model.ts';
+import { an, gun, PZT } from '../core/yardim.ts';
+
+const acik: Store[] = [], klasorler: string[] = [];
+const klasor = () => {
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'asistan-test-'));
+  klasorler.push(d);
+  return d;
+};
+/** Saati testten ilerletilen depo. */
+function ac(dir = klasor(), simdi = an(PZT, '09:50')) {
+  const saat = { simdi };
+  const s = Store.open(dir, { now: () => (saat.simdi += 1000) });
+  acik.push(s);
+  return { s, dir, saat };
+}
+after(() => {
+  for (const s of acik) s.close();
+  for (const d of klasorler) fs.rmSync(d, { recursive: true, force: true });
+});
+const proje = (s: Store, name: string) => s.run({ type: 'project.add', name, color: '#6de9c0', icon: 'chip' }).created!;
+const is = (s: Store, title: string, projectId: string | null = null) => s.run({ type: 'task.add', title, projectId }).created!;
+const isler = (s: Store) => Object.values(s.state.tasks).map((t) => t.title).sort();
+
+test('kapanıp açılınca her şey yerindedir', () => {
+  const { s, dir } = ac();
+  assert.deepEqual(s.state, emptyState());
+  const p = proje(s, 'Motor ECU');
+  const t = is(s, 'Rapor', p);
+  s.run({ type: 'step.add', id: t, group: null, titles: ['İlk', 'İkinci'] });
+  s.run({ type: 'meeting.add', title: 'Haftalık', projectId: p, day: PZT, start: 600, duration: 30, repeat: 'weekly' });
+  s.run({ type: 'wait.add', title: 'Yanıt', projectId: p });
+  s.run({ type: 'message.add', projectId: p, text: 'Merhaba “dünya”', author: 'Eda', day: PZT, ref: null });
+  s.run({ type: 'focus.set', id: t });
+  const once = s.state;
+  s.close();
+  assert.deepEqual(ac(dir).s.state, once);
+});
+
+test('uygulama aniden kapansa da kaydedilen iş kaybolmaz', () => {
+  const { s, dir } = ac();
+  is(s, 'Yarıda kalan');
+  // close() çağrılmadan ikinci bağlantı açılıyor.
+  assert.deepEqual(isler(ac(dir).s), ['Yarıda kalan']);
+});
+
+test('reddedilen komut hiçbir şeyi değiştirmez', () => {
+  const { s, dir } = ac();
+  is(s, 'Bir');
+  const once = s.state;
+  assert.throws(() => s.run({ type: 'task.add', title: ' ', projectId: null }), Refusal);
+  assert.equal(s.state, once);
+  assert.equal(s.history().length, 1);
+  s.close();
+  assert.deepEqual(ac(dir).s.state, once);
+});
+
+test('geri al ve yinele çok adımlıdır, yeniden açılınca da sürer', () => {
+  const { s, dir } = ac();
+  is(s, 'A');
+  is(s, 'B');
+  is(s, 'C');
+  s.undo();
+  s.undo();
+  assert.deepEqual(isler(s), ['A']);
+  s.redo();
+  assert.deepEqual(isler(s), ['A', 'B']);
+  s.close();
+  const { s: yeni } = ac(dir);
+  assert.deepEqual([yeni.undoInfo.undo?.about, yeni.undoInfo.redo?.about], ['B', 'C']);
+  yeni.redo();
+  yeni.undo();
+  yeni.undo();
+  yeni.undo();
+  assert.deepEqual(isler(yeni), []);
+  assert.equal(yeni.undoInfo.undo, null);
+  assert.throws(() => yeni.undo(), Refusal);
+});
+
+test('yeni bir işlem yinelemeyi kapatır', () => {
+  const { s } = ac();
+  is(s, 'A');
+  s.undo();
+  is(s, 'B');
+  assert.equal(s.undoInfo.redo, null);
+  assert.deepEqual(isler(s), ['B']);
+});
+
+test('odak seçmek geri al sırasını bozmaz', () => {
+  const { s } = ac();
+  const a = is(s, 'A');
+  is(s, 'B');
+  s.run({ type: 'focus.set', id: a });
+  s.undo();
+  assert.deepEqual(isler(s), ['A']);
+  assert.equal(s.state.app.app!.focus, a);
+});
+
+test('geri alınan iş odaktaysa odak boşalır', () => {
+  const { s } = ac();
+  s.run({ type: 'focus.set', id: is(s, 'A') });
+  s.undo();
+  assert.equal(s.state.app.app!.focus, null);
+});
+
+test('geçmişteki bir ana dönülür, dönüş de geri alınabilir', () => {
+  const { s, saat } = ac();
+  const p = proje(s, 'Batarya');
+  is(s, 'Eski iş', p);
+  s.run({ type: 'project.note', id: p, text: 'Geçen haftaki durum' });
+  const oAn = s.state, kayit = s.history()[0]!.id;
+  saat.simdi = an(gun(7), '09:00');
+  s.run({ type: 'project.note', id: p, text: 'Yeni durum' });
+  s.undo();
+  s.redo();
+  is(s, 'Yeni iş', p);
+  s.run({ type: 'project.remove', id: p });
+  s.rewind(kayit);
+  assert.deepEqual(s.state, oAn);
+  s.undo();
+  assert.deepEqual(s.state, emptyState());
+  s.undo();
+  assert.equal(s.state.projects[p]!.note!.text, 'Yeni durum');
+});
+
+test('geçmiş en yeniden eskiye listelenir ve sayfalanır', () => {
+  const { s } = ac();
+  for (const t of ['A', 'B', 'C']) is(s, t);
+  assert.deepEqual(s.history({ limit: 2 }).map((h) => h.about), ['C', 'B']);
+  assert.deepEqual(s.history({ limit: 2, before: s.history()[1]!.id }).map((h) => h.about), ['A']);
+});
+
+const hareket = (projectId: string): Activity => ({ id: 'gl1', projectId, kind: 'push', text: 'gönderim', url: null, at: 5 });
+
+test('dışarıdan okunan bilgi geçmişe yazılmaz ve geri almadan etkilenmez', () => {
+  const { s, dir } = ac();
+  const p = proje(s, 'Telemetri');
+  s.external([{ t: 'activities', id: 'gl1', b: null, a: hareket(p) }]);
+  assert.equal(s.history().length, 1);
+  is(s, 'A');
+  s.undo();
+  assert.ok(s.state.activities.gl1);
+  s.close();
+  assert.ok(ac(dir).s.state.activities.gl1);
+});
+
+test('dış bilgi bağlanmış projenin eklenmesi de geri alınabilir', () => {
+  const { s } = ac();
+  const p = proje(s, 'Telemetri');
+  s.external([{ t: 'activities', id: 'gl1', b: null, a: hareket(p) }]);
+  s.undo();
+  assert.deepEqual(s.state, emptyState());
+});
+
+test('ayarlar ve küçük bilgiler saklanır', () => {
+  const { s, dir } = ac();
+  s.setMeta('deneme', { a: [1, 2] });
+  s.close();
+  const { s: yeni } = ac(dir);
+  assert.deepEqual(yeni.getMeta('deneme'), { a: [1, 2] });
+  assert.equal(yeni.getMeta('yok'), undefined);
+});
+
+const yedekler = (dir: string) => (fs.existsSync(path.join(dir, 'yedekler')) ? fs.readdirSync(path.join(dir, 'yedekler')).sort() : []);
+
+test('günde bir yedek alınır, en yeni 30 tanesi kalır', () => {
+  const { s, dir, saat } = ac();
+  s.dailyBackup();
+  assert.deepEqual(yedekler(dir), [], 'boş kayıt yedeklenmez');
+  is(s, 'A');
+  s.dailyBackup();
+  s.dailyBackup();
+  assert.deepEqual(yedekler(dir), ['asistan-2026-12-21.db']);
+  for (let i = 1; i <= 32; i++) {
+    saat.simdi = an(gun(i));
+    s.dailyBackup();
+  }
+  assert.equal(yedekler(dir).length, 30);
+  assert.equal(yedekler(dir).at(-1), 'asistan-2027-01-22.db');
+  assert.deepEqual(inspectBackup(path.join(dir, 'yedekler', 'asistan-2027-01-22.db')), { projects: 0, tasks: 1, meetings: 0 });
+});
+
+test('yedekten dönülür, dönmeden önceki hâl de saklanır', () => {
+  const { s, dir } = ac();
+  is(s, 'Eski');
+  const dosya = path.join(dir, 'elle.db');
+  s.backupTo(dosya);
+  is(s, 'Yeni');
+  s.restoreFrom(dosya);
+  assert.deepEqual(isler(s), ['Eski']);
+  is(s, 'Dönüşten sonra');
+  assert.deepEqual(isler(s), ['Dönüşten sonra', 'Eski']);
+  assert.ok(yedekler(dir).some((f) => f.startsWith('donus-oncesi-')));
+});
+
+test('Asistan’a ait olmayan dosya yedek diye yüklenmez', () => {
+  const { s, dir } = ac();
+  is(s, 'Kalsın');
+  const metin = path.join(dir, 'x.db'), baska = path.join(dir, 'y.db');
+  fs.writeFileSync(metin, 'merhaba');
+  const db = new DatabaseSync(baska);
+  db.exec('create table a(b)');
+  db.close();
+  for (const f of [metin, baska]) assert.throws(() => s.restoreFrom(f), Refusal);
+  assert.deepEqual(isler(s), ['Kalsın']);
+});
+
+test('bozulan kayıt dosyası son yedekten kurtarılır, bozuk dosya silinmez', () => {
+  const { s, dir } = ac();
+  is(s, 'Yedekteki');
+  s.dailyBackup();
+  s.close();
+  const dosya = path.join(dir, 'asistan.db');
+  fs.writeFileSync(dosya, Buffer.alloc(8192, 7));
+  const { s: yeni } = ac(dir);
+  assert.deepEqual(isler(yeni), ['Yedekteki']);
+  assert.match(yeni.recovered!, /21 Aralık/);
+  assert.ok(fs.readdirSync(dir).some((f) => f.startsWith('asistan-bozuk-')));
+});
+
+test('daha yeni sürümün kaydı açılmaz ve değiştirilmez', () => {
+  const { s, dir } = ac();
+  is(s, 'A');
+  s.close();
+  const dosya = path.join(dir, 'asistan.db');
+  const db = new DatabaseSync(dosya);
+  db.exec('pragma user_version = 999');
+  db.close();
+  const once = fs.readFileSync(dosya);
+  assert.throws(() => Store.open(dir), /daha yeni/);
+  assert.deepEqual(fs.readFileSync(dosya), once);
+});

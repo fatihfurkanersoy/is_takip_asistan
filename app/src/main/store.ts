@@ -1,0 +1,291 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+import { execute, Refusal, type Command } from '../core/commands.ts';
+import { clock, dayAt, fmtDay, isDay, minutesAt } from '../core/dates.ts';
+import { newId } from '../core/ids.ts';
+import { applyChanges, diffStates, heal, revert, TABLE_NAMES, type Change, type Id, type State } from '../core/model.ts';
+import type { HistoryEntry, RunResult, UndoInfo } from '../core/protocol.ts';
+import { APPLICATION_ID, migrate, pragma, readState, SCHEMA_VERSION, transaction, writeChange } from './database.ts';
+
+const FILE = 'asistan.db', BACKUPS = 'yedekler';
+const KEEP_BACKUPS = 30, KEEP_HISTORY = 365 * 86_400_000;
+type Kind = 'do' | 'undo' | 'redo' | 'restore';
+interface Entry { id: number; at: number; kind: Kind; ref: number | null; text: string; about: string; undoable: number; changes: string }
+
+/** Kayıtların tek sahibi: her işlem, geçmiş satırıyla birlikte tek hamlede diske yazılır. */
+export class Store {
+  state!: State;
+  /** Bozuk dosya yedekten döndürüldüyse kullanıcıya gösterilecek açıklama. */
+  recovered: string | null = null;
+  readonly folder: string;
+  readonly file: string;
+  #db!: DatabaseSync;
+  #now: () => number;
+  #undo: number[] = [];
+  #redo: number[] = [];
+  #listeners = new Set<(changes: Change[]) => void>();
+
+  static open(folder: string, { now = Date.now }: { now?: () => number } = {}) {
+    return new Store(folder, now);
+  }
+  private constructor(folder: string, now: () => number) {
+    this.folder = folder;
+    this.file = path.join(folder, FILE);
+    this.#now = now;
+    fs.mkdirSync(folder, { recursive: true });
+    try {
+      this.#connect();
+    } catch (error) {
+      if (!isDamaged(error)) throw error;
+      this.#recover();
+    }
+  }
+
+  #connect() {
+    const existed = fs.existsSync(this.file);
+    if (existed && fs.statSync(this.file).size === 0 && this.backups().length) throw new Damaged();
+    const db = new DatabaseSync(this.file);
+    try {
+      if (existed) checkFile(db);
+      db.exec('PRAGMA journal_mode = WAL; PRAGMA synchronous = FULL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 3000;');
+      migrate(db);
+      db.prepare('DELETE FROM journal WHERE at < ?').run(this.#now() - KEEP_HISTORY);
+      this.state = readState(db);
+    } catch (error) {
+      db.close();
+      throw error;
+    }
+    this.#db = db;
+    this.#loadStacks();
+  }
+
+  #recover() {
+    const stamp = fileStamp(this.#now());
+    for (const suffix of ['', '-wal', '-shm']) {
+      if (fs.existsSync(this.file + suffix)) fs.renameSync(this.file + suffix, path.join(this.folder, `asistan-bozuk-${stamp}.db${suffix}`));
+    }
+    for (const backup of this.backups()) {
+      try {
+        inspectBackup(backup.file);
+      } catch {
+        continue;
+      }
+      fs.copyFileSync(backup.file, this.file);
+      this.#connect();
+      this.recovered = `Kayıt dosyası bozulmuştu, ${backup.label} yedeğine dönüldü. Bozuk dosya silinmedi.`;
+      return;
+    }
+    this.#connect();
+    this.recovered = 'Kayıt dosyası bozulmuştu ve yedek bulunamadı. Bozuk dosya veri klasöründe duruyor.';
+  }
+
+  close() {
+    if (this.#db.isOpen) this.#db.close();
+  }
+  onChange(listener: (changes: Change[]) => void) {
+    this.#listeners.add(listener);
+    return () => this.#listeners.delete(listener);
+  }
+
+  // İşlemler
+
+  run(command: Command): RunResult {
+    const now = this.#now();
+    const r = execute(this.state, command, { now, today: dayAt(now), id: () => newId(now) });
+    if (!r.changes.length) return this.#result([], r.notice, r.created);
+    const { id, changes } = this.#commit(r.changes, { kind: 'do', ref: null, text: r.text, about: r.about, undoable: r.undoable });
+    if (r.undoable) {
+      this.#undo.push(id);
+      this.#redo = [];
+    }
+    return this.#result(changes, r.notice, r.created);
+  }
+  undo(): RunResult {
+    return this.#step('undo', this.#undo, this.#redo, 'Geri alınacak işlem yok.');
+  }
+  redo(): RunResult {
+    return this.#step('redo', this.#redo, this.#undo, 'Yinelenecek işlem yok.');
+  }
+  /** Yineleme, geri alma satırını geri almaktır: ikisi aynı yoldan geçer. */
+  #step(kind: 'undo' | 'redo', from: number[], to: number[], empty: string): RunResult {
+    const target = from.at(-1);
+    if (target === undefined) throw new Refusal(empty);
+    const e = this.#entry(target);
+    const { id, changes } = this.#commit(revert(this.state, JSON.parse(e.changes)), {
+      kind, ref: target, text: this.#label(e), about: e.about, undoable: true,
+    });
+    from.pop();
+    to.push(id);
+    return this.#result(changes, `${kind === 'undo' ? 'Geri alındı' : 'Yinelendi'}: ${this.#label(e)}`, null);
+  }
+  /** Geri alma satırları, ilk işlemin açıklamasını taşır. */
+  #label(e: Entry) {
+    return e.text.replace(/\.$/, '');
+  }
+
+  /** Verilen geçmiş satırının hemen sonrasındaki hâle döner. Dönüş de geri alınabilir. */
+  rewind(entryId: number): RunResult {
+    const target = this.#entry(entryId);
+    let past = this.state;
+    const later = this.#db.prepare('SELECT changes FROM journal WHERE id > ? ORDER BY id DESC').all(entryId) as { changes: string }[];
+    for (const e of later) past = applyChanges(past, revert(past, JSON.parse(e.changes)));
+    const when = `${fmtDay(dayAt(target.at))} ${clock(minutesAt(target.at))}`, difference = diffStates(this.state, past);
+    if (!difference.length) return this.#result([], 'Kayıtlar zaten bu hâlde.', null);
+    const { id, changes } = this.#commit(difference, {
+      kind: 'restore', ref: entryId, text: `${when} anına dönüldü`, about: '', undoable: true,
+    });
+    this.#undo.push(id);
+    this.#redo = [];
+    return this.#result(changes, `${when} anına dönüldü.`, null);
+  }
+
+  /** GitLab ve yapay zekâdan gelen bilgi: saklanır, geçmişe yazılmaz. */
+  external(changes: Change[]) {
+    if (!changes.length) return;
+    const all = this.#healed(changes);
+    transaction(this.#db, () => all.forEach((c) => writeChange(this.#db, c)));
+    this.#apply(all);
+  }
+
+  #healed(changes: Change[]) {
+    return [...changes, ...heal(applyChanges(this.state, changes))];
+  }
+  #commit(changes: Change[], e: { kind: Kind; ref: number | null; text: string; about: string; undoable: boolean }) {
+    const all = this.#healed(changes);
+    const id = transaction(this.#db, () => {
+      for (const c of all) writeChange(this.#db, c);
+      const { lastInsertRowid } = this.#db
+        .prepare('INSERT INTO journal (at, kind, ref, text, about, undoable, changes) VALUES (?, ?, ?, ?, ?, ?, ?)')
+        .run(this.#now(), e.kind, e.ref, e.text, e.about, e.undoable ? 1 : 0, JSON.stringify(all));
+      return Number(lastInsertRowid);
+    });
+    this.#apply(all);
+    return { id, changes: all };
+  }
+  #apply(changes: Change[]) {
+    this.state = applyChanges(this.state, changes);
+    for (const listener of this.#listeners) listener(changes);
+  }
+  #result(changes: Change[], notice: string | null, created: Id | null): RunResult {
+    return { changes, notice, created, undo: this.undoInfo };
+  }
+
+  // Geçmiş
+
+  #entry(id: number): Entry {
+    const e = this.#db.prepare('SELECT * FROM journal WHERE id = ?').get(id) as Entry | undefined;
+    if (!e) throw new Refusal('Bu geçmiş kaydı artık yok.');
+    return e;
+  }
+  #loadStacks() {
+    this.#undo = [];
+    this.#redo = [];
+    const rows = this.#db.prepare('SELECT id, kind, ref, undoable FROM journal ORDER BY id').all() as Pick<Entry, 'id' | 'kind' | 'ref' | 'undoable'>[];
+    for (const { id, kind, ref, undoable } of rows) {
+      if (!undoable) continue;
+      if (kind === 'undo') {
+        this.#undo = this.#undo.filter((x) => x !== ref);
+        this.#redo.push(id);
+      } else {
+        if (kind === 'redo') this.#redo = this.#redo.filter((x) => x !== ref);
+        else this.#redo = [];
+        this.#undo.push(id);
+      }
+    }
+  }
+  get undoInfo(): UndoInfo {
+    const describe = (id: number | undefined) => {
+      if (id === undefined) return null;
+      const { text, about } = this.#entry(id);
+      return { text, about };
+    };
+    return { undo: describe(this.#undo.at(-1)), redo: describe(this.#redo.at(-1)) };
+  }
+  history({ before = Number.MAX_SAFE_INTEGER, limit = 100 }: { before?: number; limit?: number } = {}): HistoryEntry[] {
+    return this.#db
+      .prepare('SELECT id, at, kind, text, about FROM journal WHERE id < ? AND undoable = 1 ORDER BY id DESC LIMIT ?')
+      .all(before, limit) as unknown as HistoryEntry[];
+  }
+
+  // Ayarlar ve küçük bilgiler
+
+  getMeta<T>(key: string): T | undefined {
+    const row = this.#db.prepare('SELECT value FROM meta WHERE key = ?').get(key) as { value: string } | undefined;
+    return row && (JSON.parse(row.value) as T);
+  }
+  setMeta(key: string, value: unknown) {
+    if (value === undefined) this.#db.prepare('DELETE FROM meta WHERE key = ?').run(key);
+    else this.#db.prepare('INSERT INTO meta VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value').run(key, JSON.stringify(value));
+  }
+
+  // Yedek
+
+  /** En yeniden eskiye otomatik yedekler. */
+  backups(): { file: string; label: string }[] {
+    const dir = path.join(this.folder, BACKUPS);
+    if (!fs.existsSync(dir)) return [];
+    return fs.readdirSync(dir)
+      .flatMap((name) => {
+        const day = /^asistan-(\d{4}-\d{2}-\d{2})\.db$/.exec(name)?.[1];
+        return isDay(day) ? [{ file: path.join(dir, name), label: fmtDay(day), day }] : [];
+      })
+      .sort((a, b) => b.day.localeCompare(a.day))
+      .map(({ file, label }) => ({ file, label }));
+  }
+  dailyBackup() {
+    if (TABLE_NAMES.every((t) => t === 'app' || !Object.keys(this.state[t]).length)) return;
+    const file = path.join(this.folder, BACKUPS, `asistan-${dayAt(this.#now())}.db`);
+    if (fs.existsSync(file)) return;
+    this.backupTo(file);
+    for (const old of this.backups().slice(KEEP_BACKUPS)) fs.rmSync(old.file);
+  }
+  /** Tutarlı tek dosyalık kopya. Yarım kalan yazım gerçek yedeğin yerine geçmez. */
+  backupTo(file: string) {
+    if (path.resolve(file).toLowerCase() === path.resolve(this.file).toLowerCase()) throw new Refusal('Yedek için başka bir dosya seç.');
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    const temp = `${file}.yaziliyor`;
+    fs.rmSync(temp, { force: true });
+    this.#db.prepare('VACUUM INTO ?').run(temp);
+    fs.renameSync(temp, file);
+  }
+  restoreFrom(file: string) {
+    inspectBackup(file);
+    this.backupTo(path.join(this.folder, BACKUPS, `donus-oncesi-${fileStamp(this.#now())}.db`));
+    const temp = `${this.file}.gelen`;
+    fs.copyFileSync(file, temp);
+    this.close();
+    for (const suffix of ['-wal', '-shm']) fs.rmSync(this.file + suffix, { force: true });
+    fs.renameSync(temp, this.file);
+    this.#connect();
+  }
+}
+
+class Damaged extends Error {}
+/** SQLITE_CORRUPT ve SQLITE_NOTADB. Kilitli dosya ya da izin sorunu bozulma sayılmaz. */
+const isDamaged = (error: unknown) => error instanceof Damaged || [11, 26].includes(Number((error as { errcode?: number }).errcode) & 0xff);
+const fileStamp = (ms: number) => `${dayAt(ms)}-${clock(minutesAt(ms)).replace(':', '')}`;
+
+function checkFile(db: DatabaseSync) {
+  if (Number(pragma(db, 'user_version')) > SCHEMA_VERSION) throw Error('Bu kayıtlar daha yeni bir Asistan sürümüyle yazılmış. Dosyaya dokunulmadı.');
+  const tables = Number(Object.values(db.prepare('SELECT count(*) FROM sqlite_schema').get()!)[0]);
+  if (tables && Number(pragma(db, 'application_id')) !== APPLICATION_ID) throw new Damaged();
+  if (pragma(db, 'quick_check') !== 'ok') throw new Damaged();
+}
+
+/** Dosyanın sağlam bir Asistan yedeği olduğunu doğrular ve içindekileri sayar. */
+export function inspectBackup(file: string) {
+  let db: DatabaseSync | undefined;
+  try {
+    db = new DatabaseSync(file, { readOnly: true });
+    if (Number(pragma(db, 'application_id')) !== APPLICATION_ID) throw new Damaged();
+    checkFile(db);
+    const count = (t: string) => Number(Object.values(db!.prepare(`SELECT count(*) FROM "${t}"`).get()!)[0]);
+    return { projects: count('projects'), tasks: count('tasks'), meetings: count('meetings') };
+  } catch (error) {
+    if (error instanceof Error && /daha yeni/.test(error.message)) throw new Refusal('Bu yedek daha yeni bir Asistan sürümüyle alınmış.');
+    throw new Refusal('Bu dosya sağlam bir Asistan yedeği değil.');
+  } finally {
+    db?.close();
+  }
+}
