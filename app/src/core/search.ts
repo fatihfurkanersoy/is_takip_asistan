@@ -24,13 +24,15 @@ function shownDay(m: Meeting, today: Day): Day {
   return m.day;
 }
 
-export function search(s: State, query: string, today: Day, limit = 8): Hit[] {
+/** `hide`, kullanıcının Ayarlar’dan kapattığı bölümlerdir. */
+export function search(s: State, query: string, today: Day, { limit = 8, hide = [] }: { limit?: number; hide?: HitKind[] } = {}): Hit[] {
   const words = fold(clean(query)).split(' ').filter(Boolean);
   if (!words.length) {
     return activeProjects(s).slice(0, limit).map((p) => ({ kind: 'project', id: p.id, title: p.name, projectId: p.id, day: null, done: false }));
   }
   const hits: (Hit & { score: number })[] = [];
   const add = (hit: Hit, extra: string[], penalty = 0) => {
+    if (hide.includes(hit.kind)) return;
     const project = s.projects[hit.projectId ?? '']?.name ?? '';
     const score = rate(words, fold(hit.title), fold([...extra, project].join(' ')));
     if (score) hits.push({ ...hit, score: score - penalty });

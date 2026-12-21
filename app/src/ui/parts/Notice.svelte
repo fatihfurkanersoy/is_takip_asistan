@@ -3,10 +3,11 @@
   import { prefersReducedMotion } from 'svelte/motion';
   import { a } from '../lib/app.svelte.ts';
   import Icon from './Icon.svelte';
-  let held = $state(false);
+  /** Üzerinde fare gezen bildirim. Kapanan bildirimden fare “çıktı” haberi gelmez, bu yüzden numarası tutulur. */
+  let held = $state<number | null>(null);
   $effect(() => {
     const shown = a.notice;
-    if (!shown || held) return;
+    if (!shown || held === shown.id) return;
     const timer = setTimeout(() => { if (a.notice === shown) a.notice = null; }, shown.warn ? 9000 : 7000);
     return () => clearTimeout(timer);
   });
@@ -18,7 +19,7 @@
     {#if a.notice}
       <!-- svelte-ignore a11y_no_static_element_interactions -->
       <div
-        class={['notice', { caution: a.notice.warn }]} in:fly={slide} onpointerenter={() => (held = true)} onpointerleave={() => (held = false)}>
+        class={['notice', { caution: a.notice.warn }]} in:fly={slide} onpointermove={() => (held = a.notice?.id ?? null)} onpointerleave={() => (held = null)}>
         <Icon name={a.notice.warn ? 'bell' : 'check'} />{a.notice.text}
         {#if a.notice.undo}<button type="button" onclick={() => a.undo()}>Geri al</button>{/if}
         <button type="button" class={['icon', { alone: !a.notice.undo }]} aria-label="Bildirimi kapat" onclick={() => (a.notice = null)}>

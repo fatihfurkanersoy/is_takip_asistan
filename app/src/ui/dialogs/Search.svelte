@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { fmtDay } from '../../core/dates.ts';
-  import { search, type Hit } from '../../core/search.ts';
+  import { search, type Hit, type HitKind } from '../../core/search.ts';
   import { fold } from '../../core/text.ts';
   import type { IconName } from '../design/cizim.ts';
   import { a, colorOf, nameOf } from '../lib/app.svelte.ts';
@@ -24,7 +24,8 @@
   let list = $state<HTMLElement>();
   onMount(() => input.focus({ preventScroll: true }));
 
-  const hits = $derived(search(a.state, query, a.today, 7));
+  const hide = $derived<HitKind[]>([...(a.settings.waits ? [] : ['wait'] as const), ...(a.settings.chat ? [] : ['message'] as const)]);
+  const hits = $derived(search(a.state, query, a.today, { limit: 7, hide }));
   const actions = $derived.by((): Action[] => {
     const q = fold(query.trim());
     if (q.length < 2) return [];
@@ -53,7 +54,7 @@
     else if (step && total) active = (active + step + total) % total;
     else return;
     event.preventDefault();
-    list?.children[active]?.scrollIntoView({ block: 'nearest' });
+    list?.querySelector('#sonuc-' + active)?.scrollIntoView({ block: 'nearest' });
   }
 </script>
 

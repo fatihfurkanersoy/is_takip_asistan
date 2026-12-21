@@ -31,6 +31,11 @@
   const messages = $derived(Object.values(a.state.messages).filter((m) => m.projectId === id).sort((x, y) => y.day.localeCompare(x.day) || y.createdAt - x.createdAt));
   let showDone = $state(false);
   let allMessages = $state(false);
+  // Aramadan gelinen kayıt kapalı bir listedeyse o liste açılır.
+  $effect(() => {
+    if (a.state.tasks[a.flash ?? '']?.doneAt) showDone = true;
+    if (a.state.messages[a.flash ?? '']) allMessages = true;
+  });
   /** Açık satır içi giriş: yeni başlık ya da adı değişen başlık. */
   let entry = $state<string | null>(null);
   const cancel = () => (entry = null);

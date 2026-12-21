@@ -1,0 +1,97 @@
+// Kabul senaryolarında geçmeyen ekran davranışları: sürükleme, sağ tık, arama ve bildirimler.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import type { Locator, Page } from 'playwright-core';
+import { ac, dugme, grup, satir, satirlar, sayi, type Uygulama } from './yardim.ts';
+
+const dene = (ad: string, is: (u: Uygulama) => Promise<void>) =>
+  test(ad, async () => {
+    const u = await ac();
+    try {
+      await is(u);
+      assert.deepEqual(u.hatalar, []);
+    } finally {
+      await u.kapat();
+    }
+  });
+const TEST = '40 A koruma testini yap';
+/** Fareyle basılı tutup götürür. Takvimde tarayıcının sürükle bırakı değil, kendi hareketimiz var. */
+async function cek(p: Page, kutu: Locator, dx: number, dy: number, nereden: { x: number; y: number }) {
+  const r = (await kutu.boundingBox())!, x = r.x + nereden.x, y = r.y + nereden.y;
+  await p.mouse.move(x, y);
+  await p.mouse.down();
+  await p.mouse.move(x + dx / 2, y + dy / 2, { steps: 4 });
+  await p.mouse.move(x + dx, y + dy, { steps: 4 });
+  await p.mouse.up();
+}
+
+dene('iş sürüklenerek güne alınır, başka güne ve haftaya taşınır', async ({ p }) => {
+  await satir(p, TEST).dragTo(grup(p, 'day').locator('.line').nth(1));
+  await satirlar(p, 'day').nth(3).waitFor();
+  assert.match((await satirlar(p, 'day').nth(1).textContent())!, /40 A koruma/, 'bırakıldığı satırın önüne girer');
+  await satir(p, TEST).dragTo(p.locator('.agenda .day').nth(3));
+  await grup(p, 'pool').getByText(TEST).waitFor();
+  assert.match((await satir(p, TEST).textContent())!, /Per/);
+  await satir(p, TEST).dragTo(dugme(p, 'Sonraki hafta'));
+  await satir(p, TEST).waitFor({ state: 'detached' });
+  assert.deepEqual(await sayi(p), [3, 2]);
+  await dugme(p, 'Sonraki hafta').click();
+  await satir(p, TEST).waitFor();
+});
+
+dene('sağ tık seçenekleri aynı işi yapar, Esc menüyü kapatır', async ({ p }) => {
+  await satir(p, TEST).click({ button: 'right' });
+  await p.keyboard.press('Escape');
+  assert.equal(await p.getByRole('menu').count(), 0);
+  await satir(p, TEST).click({ button: 'right' });
+  await p.getByRole('menuitem', { name: 'Gelecek haftaya bırak' }).click();
+  await satir(p, TEST).waitFor({ state: 'detached' });
+  await p.keyboard.press('Control+z');
+  await satir(p, TEST).waitFor();
+  await satir(p, TEST).click({ button: 'right' });
+  await p.getByRole('menuitem', { name: 'Düzenle' }).click();
+  await p.getByLabel('Başlık', { exact: true }).fill('50 A koruma testini yap');
+  await p.keyboard.press('Enter');
+  await satir(p, '50 A koruma testini yap').waitFor();
+});
+
+dene('takvimde toplantı sürüklenir, uzatılır, boş yere çizilir', async ({ p }) => {
+  await dugme(p, 'Takvim').first().click();
+  const kutu = p.locator('.calendar .event', { hasText: 'Sürüm planı' }), saat = () => kutu.getAttribute('title');
+  assert.equal(await saat(), '09:00 – 10:00 Sürüm planı');
+  await cek(p, kutu, 0, 56 * 2, { x: 30, y: 10 });
+  await p.locator('.calendar .event[title^="11:00 – 12:00"]').waitFor();
+  const boy = (await kutu.boundingBox())!.height;
+  await cek(p, kutu, 0, 28, { x: 30, y: boy - 2 });
+  await p.locator('.calendar .event[title^="11:00 – 12:30"]').waitFor();
+  await cek(p, p.getByRole('button', { name: '26 Aralık 13:00 toplantı ekle' }), 0, 56, { x: 30, y: 8 });
+  await p.getByLabel('Başlık', { exact: true }).fill('Hafta sonu denemesi');
+  assert.deepEqual([await p.getByLabel('Gün', { exact: true }).inputValue(), await p.getByLabel('Başlangıç', { exact: true }).inputValue()], ['2026-12-26', '13:00']);
+  await p.keyboard.press('Enter');
+  await p.locator('.calendar .event', { hasText: 'Hafta sonu denemesi' }).waitFor();
+});
+
+dene('aramadan gelinen tamamlanmış iş, projesinde açık listede görünür', async ({ p }) => {
+  await dugme(p, `Tamamla, ${TEST}`).click();
+  await p.keyboard.press('Control+k');
+  await p.keyboard.type('koruma testini');
+  await p.keyboard.press('Enter');
+  await p.locator('.hero h1', { hasText: 'Batarya' }).waitFor();
+  await p.locator('.task[data-flash]', { hasText: TEST }).waitFor();
+});
+
+dene('bildirim fare üstündeyken bekler, kapatılınca sonraki yine kendiliğinden kaybolur', async ({ p }) => {
+  const bildirim = p.locator('.toast .notice');
+  await p.clock.install();
+  await dugme(p, 'Günü boşalt').click();
+  await bildirim.hover();
+  await p.clock.runFor(20_000);
+  assert.equal(await bildirim.count(), 1);
+  // Fare kapatma düğmesinin üstünde kalır, yeni bildirim onun altına gelir.
+  await dugme(p, 'Bildirimi kapat').click();
+  await bildirim.waitFor({ state: 'detached' });
+  await p.keyboard.press('Control+z');
+  await bildirim.waitFor();
+  await p.clock.runFor(8000);
+  await bildirim.waitFor({ state: 'detached' });
+});

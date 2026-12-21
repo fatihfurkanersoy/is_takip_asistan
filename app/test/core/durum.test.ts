@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { applyChanges, type Activity, type State } from '../../src/core/model.ts';
 import { openWaits, planView } from '../../src/core/plan.ts';
-import { search } from '../../src/core/search.ts';
+import { search, type HitKind } from '../../src/core/search.ts';
 import { projectStatus } from '../../src/core/status.ts';
 import { an, baglam, bul, gun, ornek, projeId, PZT, sirala, yap } from './yardim.ts';
 
@@ -84,6 +84,13 @@ test('arama proje, görev, adım, toplantı, bekleyen ve mesajı bulur', () => {
 test('birden çok kelime her sırada aranır, başlangıçta eşleşen öne geçer', () => {
   assert.equal(ara('test can')[0]![1], 'CAN hattını yükte test et');
   assert.match(ara('anten')[0]![1]!, /^Anten/);
+});
+
+test('kapatılan bölümün kayıtları aramada çıkmaz, yerini öteki sonuçlar alır', () => {
+  const turler = (hide: HitKind[]) => new Set(search(ornek(), 'e', PZT, { limit: 100, hide }).map((r) => r.kind));
+  assert.ok(turler([]).has('wait') && turler([]).has('message'));
+  assert.ok(!turler(['wait', 'message']).has('wait') && !turler(['wait', 'message']).has('message'));
+  assert.equal(search(ornek(), 'e', PZT, { limit: 5, hide: ['wait'] }).length, 5);
 });
 
 test('boş aramada projeler listelenir', () => {
