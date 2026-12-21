@@ -50,7 +50,7 @@ export function search(s: State, query: string, today: Day, limit = 8): Hit[] {
     add({ kind: 'meeting', id: m.id, title: m.title, projectId: m.projectId, day, done: false }, [], day < today ? Math.min(40, 10 + diffDays(day, today)) : 0);
   }
   for (const m of Object.values(s.messages)) {
-    add({ kind: 'message', id: m.id, title: m.text, projectId: m.projectId, day: m.day, done: false }, [m.author], 5);
+    add({ kind: 'message', id: m.id, title: m.text, projectId: m.projectId, day: m.day, done: false }, [m.author], 80);
   }
   return hits
     .sort((a, b) => b.score - a.score || ORDER.indexOf(a.kind) - ORDER.indexOf(b.kind) || a.title.localeCompare(b.title, 'tr'))

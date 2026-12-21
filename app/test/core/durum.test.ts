@@ -89,3 +89,8 @@ test('birden çok kelime her sırada aranır, başlangıçta eşleşen öne geç
 test('boş aramada projeler listelenir', () => {
   assert.deepEqual(ara('').map(([, t]) => t), ['Motor ECU', 'Batarya', 'Telemetri', 'Sensör Kartı']);
 });
+
+test('aramada saklanan mesajlar kayıtlardan sonra gelir', () => {
+  const turler = ara('test').map(([tur]) => tur);
+  assert.ok(turler.indexOf('message') > turler.lastIndexOf('task'), turler.join());
+});
