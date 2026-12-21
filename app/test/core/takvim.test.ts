@@ -1,0 +1,113 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { lanes, meetingsBetween, meetingsOn, monthGrid } from '../../src/core/calendar.ts';
+import { dueReminders, nextMeeting, reminderKey } from '../../src/core/reminders.ts';
+import type { Command } from '../../src/core/commands.ts';
+import type { Repeat, State } from '../../src/core/model.ts';
+import { addDays } from '../../src/core/dates.ts';
+import { an, baglam, gun, ornek, PZT, sirala, yap } from './yardim.ts';
+
+const bos = () => sirala(ornek(), ...Object.values(ornek().meetings).map(() => ({ type: 'focus.set', id: null }) as Command));
+/** Yalnız verilen toplantıyı içeren durum. */
+function tek(repeat: Repeat | null, day = PZT, more: Partial<Extract<Command, { type: 'meeting.add' }>> = {}) {
+  let s: State = { ...bos(), meetings: {} };
+  const r = yap(s, { type: 'meeting.add', title: 'Haftalık', projectId: null, day, start: 600, duration: 30, repeat, ...more });
+  s = r.state;
+  return { s, id: r.created! };
+}
+const gunler = (s: State, from: string, to: string) => meetingsBetween(s, from, to).map((m) => m.day);
+
+test('tekrarlar doğru günlere düşer', () => {
+  assert.deepEqual(gunler(tek(null).s, PZT, gun(30)), [PZT]);
+  assert.deepEqual(gunler(tek('weekly').s, gun(-7), gun(14)), [PZT, gun(7), gun(14)]);
+  assert.deepEqual(gunler(tek('biweekly').s, PZT, gun(28)), [PZT, gun(14), gun(28)]);
+  assert.deepEqual(gunler(tek('weekdays', gun(3)).s, PZT, gun(8)), [gun(3), gun(4), gun(7), gun(8)]);
+});
+
+test('ayın 31’i kısa aylarda son güne düşer', () => {
+  assert.deepEqual(gunler(tek('monthly', '2026-12-31').s, '2026-12-01', '2027-04-30'),
+    ['2026-12-31', '2027-01-31', '2027-02-28', '2027-03-31', '2027-04-30']);
+});
+
+test('tekrar bitiş gününde durur', () => {
+  assert.deepEqual(gunler(tek('weekly', PZT, { until: gun(7) }).s, PZT, gun(30)), [PZT, gun(7)]);
+});
+
+test('yalnız bir günü taşımak seriyi bozmaz', () => {
+  const { s, id } = tek('weekly');
+  const son = sirala(s, { type: 'meeting.edit', id, from: gun(7), only: true, day: gun(8), start: 660 });
+  assert.deepEqual(meetingsBetween(son, PZT, gun(14)).map((m) => [m.day, m.start]), [[PZT, 600], [gun(8), 660], [gun(14), 600]]);
+});
+
+test('tümünü taşımak seriyi aynı kadar kaydırır', () => {
+  const { s, id } = tek('weekly');
+  const son = sirala(s, { type: 'meeting.edit', id, from: gun(7), day: gun(9) });
+  assert.deepEqual(gunler(son, PZT, gun(16)), [gun(2), gun(9), gun(16)]);
+});
+
+test('yalnız bir gün silinir ya da serinin tamamı silinir', () => {
+  const { s, id } = tek('weekly');
+  assert.deepEqual(gunler(sirala(s, { type: 'meeting.remove', id, from: gun(7), only: true }), PZT, gun(14)), [PZT, gun(14)]);
+  assert.deepEqual(gunler(sirala(s, { type: 'meeting.remove', id }), PZT, gun(14)), []);
+});
+
+test('günün toplantıları saate göre sıralanır', () => {
+  assert.deepEqual(meetingsOn(ornek(), PZT).map((m) => m.start), [600, 840, 960]);
+});
+
+test('çakışan toplantılar yan yana şeritlere bölünür, çakışmayan tam genişlikte kalır', () => {
+  const m = (start: number, duration: number) => ({ start, duration });
+  assert.deepEqual(lanes([m(600, 60), m(630, 60), m(720, 30)]).map((x) => [x.lane, x.of]), [[0, 2], [1, 2], [0, 1]]);
+  assert.deepEqual(lanes([m(600, 60), m(615, 30), m(645, 30)]).map((x) => [x.lane, x.of]), [[0, 2], [1, 2], [1, 2]]);
+  assert.deepEqual(lanes([m(600, 30), m(630, 30)]).map((x) => [x.lane, x.of]), [[0, 1], [0, 1]]);
+});
+
+test('ay ızgarası tam haftalardan oluşur', () => {
+  const g = monthGrid('2026-12-21');
+  assert.equal(g[0], '2026-11-30');
+  assert.equal(g.at(-1), '2027-01-03');
+  assert.equal(g.length % 7, 0);
+});
+
+const hatirlat = (s: State, day: string, saat: string, sent: string[] = []) =>
+  dueReminders(s, an(day, saat), new Set(sent), 10).map((r) => [r.title, r.left]);
+
+test('toplantıya 10 dakika kala tek uyarı çıkar', () => {
+  const s = ornek();
+  assert.deepEqual(hatirlat(s, PZT, '09:49'), []);
+  assert.deepEqual(hatirlat(s, PZT, '09:50'), [['Batarya toplantısı', 10]]);
+  const [r] = dueReminders(s, an(PZT, '09:50'), new Set(), 10);
+  assert.deepEqual(hatirlat(s, PZT, '09:51', [r!.key]), []);
+});
+
+test('bilgisayar uykudan geç uyanırsa kalan süreyle ya da başladı diye uyarır, bitmişse susar', () => {
+  const s = ornek();
+  assert.deepEqual(hatirlat(s, PZT, '09:57'), [['Batarya toplantısı', 3]]);
+  assert.deepEqual(hatirlat(s, PZT, '10:05'), [['Batarya toplantısı', -5]]);
+  assert.deepEqual(hatirlat(s, PZT, '10:30'), []);
+});
+
+test('saati değişen toplantı yeniden uyarır', () => {
+  const s0 = ornek(), m = meetingsOn(s0, PZT)[0]!;
+  const eski = reminderKey(m);
+  const s = sirala(s0, { type: 'meeting.edit', id: m.id, start: 660 });
+  assert.deepEqual(hatirlat(s, PZT, '10:50', [eski]), [['Batarya toplantısı', 10]]);
+});
+
+test('gece yarısını geçen toplantı bir gün önceden uyarılır', () => {
+  const { s } = tek(null, gun(1), { start: 5 });
+  assert.deepEqual(hatirlat(s, PZT, '23:55'), [['Haftalık', 10]]);
+});
+
+test('tekrarlanan toplantı her günü ayrı uyarır', () => {
+  const { s } = tek('weekly');
+  const [ilk] = dueReminders(s, an(PZT, '09:50'), new Set(), 10);
+  assert.deepEqual(hatirlat(s, gun(7), '09:50', [ilk!.key]), [['Haftalık', 10]]);
+});
+
+test('sıradaki toplantı bugünden sonrasını da bulur', () => {
+  const s = ornek();
+  assert.equal(nextMeeting(s, an(PZT, '09:50'))!.title, 'Batarya toplantısı');
+  assert.equal(nextMeeting(s, an(PZT, '17:00'))!.day, addDays(PZT, 1));
+  assert.equal(nextMeeting({ ...s, meetings: {} }, baglam().now), undefined);
+});

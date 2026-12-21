@@ -12,9 +12,13 @@ export function planned(t: Task, today: Day): PlannedTask {
     : { ...t, carried: 0 };
 }
 
+/** Rafa kaldırılan projenin kayıtları durur, planda görünmez. */
+const shelved = (s: State, projectId: Id | null) => !!s.projects[projectId ?? '']?.archivedAt;
+
 export function planView(s: State, day: Day, today: Day): PlanView {
   const week = weekOf(day);
-  const rows = Object.values(s.tasks).map((t) => planned(t, today)).filter((t) => t.week === week).sort(byPos);
+  const rows = Object.values(s.tasks).filter((t) => !shelved(s, t.projectId)).map((t) => planned(t, today))
+    .filter((t) => t.week === week).sort(byPos);
   const open = rows.filter((t) => !t.doneAt);
   return {
     open,
@@ -30,7 +34,8 @@ export function progress(t: Pick<Task, 'steps'>) {
 }
 export const nextStep = (t: Pick<Task, 'steps'>) => allSteps(t).find((x) => !x.doneAt);
 
-export const openWaits = (s: State) => Object.values(s.waits).filter((w) => !w.doneAt).sort((a, b) => b.since - a.since);
+export const openWaits = (s: State) =>
+  Object.values(s.waits).filter((w) => !w.doneAt && !shelved(s, w.projectId)).sort((a, b) => a.since - b.since);
 export function focused(s: State): Task | undefined {
   const t = s.tasks[s.app.app!.focus ?? ''];
   return t && !t.doneAt ? t : undefined;

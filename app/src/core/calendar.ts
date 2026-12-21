@@ -34,3 +34,24 @@ export const monthGrid = (day: Day): Day[] => {
   const cells = weekday(first) + daysInMonth(yearOf(day), monthOf(day));
   return Array.from({ length: Math.ceil(cells / 7) * 7 }, (_, i) => addDays(start, i));
 };
+
+/** Aynı anda olan toplantıları yan yana şeritlere yerleştirir. Girdi başlangıca göre sıralı olmalı. */
+export function lanes<T extends { start: number; duration: number }>(items: readonly T[]): (T & { lane: number; of: number })[] {
+  const out: (T & { lane: number; of: number })[] = [];
+  let cluster: typeof out = [], ends: number[] = [];
+  const close = () => {
+    for (const x of cluster) x.of = ends.length;
+    out.push(...cluster);
+    cluster = [];
+    ends = [];
+  };
+  for (const item of items) {
+    if (cluster.length && item.start >= Math.max(...ends)) close();
+    let lane = ends.findIndex((end) => end <= item.start);
+    if (lane < 0) lane = ends.length;
+    ends[lane] = item.start + item.duration;
+    cluster.push({ ...item, lane, of: 1 });
+  }
+  close();
+  return out;
+}
