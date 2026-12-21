@@ -7,7 +7,7 @@ const [ad = 'bak', en = '1024', boy = '784', ...adimlar] = process.argv.slice(2)
 const u = await ac({ en: Number(en), boy: Number(boy), ...(process.env.SAAT && { saat: process.env.SAAT }), ornek: process.env.ORNEK !== '0' });
 for (const adim of adimlar) {
   const [tur, ...r] = adim.split(':'), deger = r.join(':');
-  if (tur === 'tık') await u.p.getByRole('button', { name: deger }).first().click();
+  if (tur === 'tık') await u.p.getByRole('button', { name: deger.replace(/^=/, ''), exact: deger[0] === '=' }).first().click();
   else if (tur === 'sağ') await u.p.getByRole('button', { name: deger }).first().click({ button: 'right' });
   else if (tur === 'yaz') await u.p.keyboard.type(deger);
   else if (tur === 'tuş') await u.p.keyboard.press(deger);

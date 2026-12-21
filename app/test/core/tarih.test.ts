@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  addDays, ago, clock, dayAt, dayName, diffDays, fmtDay, fmtRange, fmtShort, instant, isDay,
+  addDays, ago, clock, dayAt, dayName, diffDays, fmtDay, fmtRange, fmtShort, fmtSpan, instant, isDay,
   minutesAt, parseClock, waitingSince, weekday, weekName, weekOf,
 } from '../../src/core/dates.ts';
 
@@ -73,4 +73,8 @@ test('bekleme süresi gün üzerinden sayılır', () => {
   assert.equal(waitingSince(an('2026-12-21', '08:00'), simdi), 'Bugünden beri');
   assert.equal(waitingSince(an('2026-12-20', '23:59'), simdi), 'Dünden beri');
   assert.equal(waitingSince(an('2026-12-18', '12:00'), simdi), '3 gündür');
+});
+
+test('süre okunur yazılır', () => {
+  assert.deepEqual([30, 60, 75, 120].map(fmtSpan), ['30 dk', '1 saat', '1 saat 15 dk', '2 saat']);
 });

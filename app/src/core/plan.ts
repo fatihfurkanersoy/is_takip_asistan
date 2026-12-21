@@ -41,6 +41,11 @@ export function focused(s: State): Task | undefined {
   return t && !t.doneAt ? t : undefined;
 }
 
+/** Teslimi verilen günler arasında olan açık işler. */
+export const dueBetween = (s: State, from: Day, to: Day) =>
+  Object.values(s.tasks).filter((t) => !t.doneAt && t.due && t.due >= from && t.due <= to && !shelved(s, t.projectId))
+    .sort((a, b) => a.due!.localeCompare(b.due!) || a.pos - b.pos);
+
 /** Projede sıradaki iş: önce bu haftanın planı, sonra planlanmamışlar. */
 export function nextTask(s: State, projectId: Id, today: Day): PlannedTask | undefined {
   const open = Object.values(s.tasks).filter((t) => t.projectId === projectId && !t.doneAt).map((t) => planned(t, today));

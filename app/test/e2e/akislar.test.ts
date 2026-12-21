@@ -51,10 +51,10 @@ senaryo('S05, S06, S07 alt adım, not, iş değiştirme ve odağı bırakma', as
   await p.keyboard.press('Enter');
   await p.getByLabel('Yeni alt adım').fill('Sonuçları kaydet');
   await p.keyboard.press('Enter');
-  await p.getByText('2/6').waitFor();
+  await sayac.getByText('2/6').waitFor();
   await p.keyboard.press('Escape');
   await p.locator('.step', { hasText: 'Sonuçları kaydet' }).click();
-  await p.getByText('3/6').waitFor();
+  await sayac.getByText('3/6').waitFor();
 
   await dugme(p, 'Kaldığın yeri yaz').click();
   await p.getByLabel('Tek cümleyle not bırak').fill('Kablo bekleniyor.');
@@ -79,7 +79,7 @@ senaryo('S05, S06, S07 alt adım, not, iş değiştirme ve odağı bırakma', as
 senaryo('S08 çarşambaya eklenen iş sonraki haftada görünmez', async ({ p }) => {
   await dugme(p, /^23 Aralık/).click();
   await dugme(p, 'Çarşamba için görev ekle').click();
-  await p.getByLabel('Başlık').fill('Kablo listesini çıkar');
+  await p.getByLabel('Başlık', { exact: true }).fill('Kablo listesini çıkar');
   await p.keyboard.press('Enter');
   await grup(p, 'day').getByText('Kablo listesini çıkar').waitFor();
   await dugme(p, 'Sonraki hafta').click();
@@ -90,10 +90,10 @@ senaryo('S08 çarşambaya eklenen iş sonraki haftada görünmez', async ({ p })
 senaryo('S09 toplantı takvimde ve günün akışında doğru saatte görünür', async ({ p }) => {
   await dugme(p, 'Hızlı ekle').click();
   await dugme(p, 'Toplantı').click();
-  await p.getByLabel('Başlık').fill('Kalibrasyon görüşmesi');
-  await p.getByLabel('Proje').selectOption({ label: 'Sensör Kartı' });
-  await p.getByLabel('Gün').fill('2026-12-22');
-  await p.getByLabel('Başlangıç').fill('13:15');
+  await p.getByLabel('Başlık', { exact: true }).fill('Kalibrasyon görüşmesi');
+  await p.getByRole('combobox', { name: 'Proje', exact: true }).selectOption({ label: 'Sensör Kartı' });
+  await p.getByLabel('Gün', { exact: true }).fill('2026-12-22');
+  await p.getByLabel('Başlangıç', { exact: true }).fill('13:15');
   await p.keyboard.press('Enter');
   const kutu = p.locator('.calendar .event', { hasText: 'Kalibrasyon görüşmesi' });
   await kutu.waitFor();
@@ -113,10 +113,10 @@ senaryo('S10 dar görünümde hiçbir şey taşmaz, simge düğmelerinin adı va
     await boyut(app, en, 900);
     await p.waitForFunction((w) => Math.abs(innerWidth - w) < 3, en);
     const tasma = await p.evaluate(() => {
-      const s = document.querySelector('.scroll')!;
-      return [document.documentElement.scrollWidth - innerWidth, s.scrollWidth - s.clientWidth];
+      const s = document.querySelector('.page')!;
+      return [document.documentElement.scrollWidth - innerWidth, s.scrollWidth - s.clientWidth, s.getBoundingClientRect().right - innerWidth];
     });
-    assert.deepEqual(tasma.map((x) => Math.max(0, x)), [0, 0], `${en} px`);
+    assert.deepEqual(tasma.map((x) => Math.max(0, x)), [0, 0, 0], `${en} px`);
     assert.deepEqual(await sayi(p), [3, 3]);
     assert.equal(await p.locator('.cards .recent:visible').count(), 4);
     assert.equal(await p.locator('.agenda .event:visible').count(), 3);

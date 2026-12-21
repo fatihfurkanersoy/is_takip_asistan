@@ -12,8 +12,12 @@ body{overflow:hidden;user-select:none;-webkit-user-select:none}
 .iz .mast button{-webkit-app-region:no-drag}
 .iz .actions{margin-right:max(0px,calc(var(--controls) + 14px - var(--edge) - var(--pad)))}
 .iz .search[aria-current]{color:var(--hi)}
-.iz .scroll{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-gutter:auto}
-.iz .page{max-width:var(--wide);margin-inline:auto}
+/* İnce kaydırma çubuğu sağ boşluğun içinde durur, göründüğünde düzen kaymaz. */
+.iz .scroll{flex:1;min-height:0;overflow:hidden auto;overscroll-behavior:contain}
+.iz .page,.iz .dock{width:min(var(--wide),100cqw);margin-left:max(0px,calc((100cqw - var(--wide)) / 2))}
+.iz ::-webkit-scrollbar{width:10px;height:10px}
+.iz ::-webkit-scrollbar-thumb{background:#ffffff26;border:3px solid transparent;background-clip:padding-box;border-radius:6px}
+.iz ::-webkit-scrollbar-thumb:hover{background-color:#ffffff47}
 
 /* Satırlar */
 .iz .rowbox+.rowbox .line{border-top:1px solid #ffffff0e}
@@ -30,6 +34,75 @@ body{overflow:hidden;user-select:none;-webkit-user-select:none}
 .iz .aside .ic{transform:translateY(2px)}
 .iz .origin{color:var(--soft);--sz:13px}
 .iz .origin .ic{display:inline-block;vertical-align:-2px;margin-right:6px}
+
+/* Üstte açılan paneller */
+.iz .dock{position:sticky;top:0;z-index:20;padding:clamp(17px,2.4cqw,26px) var(--pad) 0;max-height:100%;overflow:auto}
+.iz .dock .panel{box-shadow:0 14px 40px #000000b3}
+.iz .dock+.page{padding-top:var(--gap)}
+.iz .dock .stub{padding:8px}
+.iz .extras{gap:14px}
+.iz .smart{position:relative;display:block}
+.iz .marks{position:absolute;inset:0;padding:9px 11px;border:1px solid transparent;line-height:1.3;white-space:pre;overflow:hidden;color:transparent;pointer-events:none}
+.iz .marks mark{color:transparent;border-radius:4px;background:color-mix(in srgb,var(--hi),transparent 80%);box-shadow:0 0 0 2px color-mix(in srgb,var(--hi),transparent 80%)}
+.iz .entry.active{background:#ffffff0d}
+.iz .entry .cross{color:var(--soft)}
+.iz .choice{display:grid;gap:8px;color:var(--sub);font-size:13px}
+.iz .swatch{width:25px;height:25px;border-radius:50%;background:var(--pc);margin:5px 0}
+.iz button.swatch:hover{background:color-mix(in srgb,var(--pc),white 14%)}
+.iz .swatch[aria-checked=true]{box-shadow:0 0 0 3px var(--surface),0 0 0 5px var(--pc)}
+.iz .pick{color:var(--sub);background:#ffffff08}
+.iz .pick:hover{color:var(--ink);background:#ffffff12}
+.iz .pick[aria-checked=true]{color:var(--pc);background:color-mix(in srgb,var(--pc) 16%,transparent);box-shadow:0 0 0 1.5px var(--pc)}
+
+/* Projeler */
+.iz .tile.over{box-shadow:0 0 0 2px var(--hi)}
+.iz .addin{width:25px;height:22px;--sz:14px;opacity:0}
+.iz :is(.subhead,.monthday,.remarks):is(:hover,:focus-within) .addin{opacity:1}
+.iz .detail .toolrow{margin:0}
+.iz .toolrow .quietlink{color:var(--soft)}
+.iz .linkline{justify-content:flex-start;border-radius:4px;font-weight:400}
+.iz .linkline:hover{color:var(--ink);text-decoration:underline;text-underline-offset:3px}
+.iz .inline{color:var(--sub);text-decoration:underline;text-underline-offset:2px;font-size:inherit}
+.iz .quote{user-select:text;-webkit-user-select:text}
+.iz .remarks .muted{color:var(--soft)}
+.iz [data-flash]{animation:flash 2.1s ease-out}
+@keyframes flash{0%,55%{background:color-mix(in srgb,var(--hi),transparent 82%);box-shadow:0 0 0 6px color-mix(in srgb,var(--hi),transparent 82%);border-radius:4px}}
+
+/* Takvim: hafta */
+.iz .views{gap:4px;margin-right:4px}
+.iz .calday{min-height:0}
+.iz .calday .slot-add{width:100%;height:100%;border-radius:7px}
+.iz .lane{position:relative;pointer-events:none}
+.iz .lane .event{position:absolute;min-height:0;padding:6px 5px 5px 10px;pointer-events:auto;touch-action:none;background:color-mix(in srgb,var(--pc) 11%,var(--surface))}
+.iz .lane .event:hover{background:color-mix(in srgb,var(--pc) 18%,var(--surface))}
+.iz .lane .event b{font-size:12px;font-weight:520;line-height:1.3;max-width:100%}
+.iz .lane .event-sub{font-size:11px;flex-wrap:nowrap}
+.iz .lane .event:before{top:6px;bottom:6px}
+.iz .lane .slim{flex-flow:row wrap;place-content:flex-start;column-gap:7px;padding-block:0}
+.iz .lane .slim:before{top:4px;bottom:4px}
+.iz .lane .slim :is(b,.event-sub){line-height:24px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:none;width:auto;max-width:100%}
+.iz .stretch{position:absolute;inset:auto 0 0;height:7px;cursor:ns-resize}
+.iz .lane .ghosted{opacity:.35}
+.iz .lane .ghost-event{left:0;width:100%;border-radius:8px;box-shadow:0 0 0 1.5px var(--pc),0 8px 22px #0008;pointer-events:none;z-index:3;font-variant-numeric:tabular-nums}
+.iz .holding,.iz .holding *{cursor:grabbing!important}
+.iz .nowline{position:absolute;left:0;right:0;height:2px;border-radius:2px;background:var(--hi);z-index:2;opacity:.85}
+.iz .nowline:before{content:"";position:absolute;left:-3px;top:-3px;width:8px;height:8px;border-radius:50%;background:var(--hi)}
+
+/* Takvim: ay */
+.iz .month{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.iz .monthhead{font-size:11.5px;color:var(--soft);text-align:center;padding-bottom:5px}
+.iz .monthday{background:#10161c;border-radius:9px;min-height:98px;padding:5px;display:flex;flex-direction:column;gap:3px}
+.iz .monthday.out{opacity:.42}
+.iz .monthday.on{background:#192b2c}
+.iz .daynum{min-width:25px;height:25px;font-size:13px;font-weight:560;font-variant-numeric:tabular-nums}
+.iz .daynum:hover{background:#ffffff12}
+.iz .daynum.now{background:var(--hi);color:#0b241e;font-weight:700}
+.iz .chip{justify-content:flex-start;gap:5px;font-size:11.5px;line-height:1.3;padding:3px 6px;border-radius:5px;background:color-mix(in srgb,var(--pc,#8a97a6) 14%,transparent);white-space:nowrap;overflow:hidden;display:block;text-overflow:ellipsis}
+.iz .chip span{color:var(--pc);font-variant-numeric:tabular-nums}
+.iz .chip:hover{background:color-mix(in srgb,var(--pc,#8a97a6) 24%,transparent)}
+.iz .chip.more{background:none;color:var(--sub)}
+.iz .chip.deadline{background:none;color:#d3b381;--sz:11px}
+.iz .chip.deadline .ic{display:inline-block;vertical-align:-1px;margin-right:5px}
 
 /* Bildirim: liste yerinden oynamasın diye altta durur. */
 .iz .toast{position:absolute;inset:auto 0 22px;display:flex;justify-content:center;padding:0 16px;pointer-events:none;z-index:30}
@@ -52,6 +125,17 @@ body{overflow:hidden;user-select:none;-webkit-user-select:none}
 .iz .menudays [aria-checked=true]{background:var(--hi)!important;color:#163f37!important}
 .iz .menudays [aria-checked=true] b{color:#0b241e}
 
+@container iz (max-width:710px){
+  .iz .chip span,.iz .chip.deadline{display:none}
+  .iz .monthday{min-height:62px;padding:3px}
+  .iz .chip{font-size:10px;padding:2px 4px}
+}
+@container iz (max-width:590px){
+  .iz .mast{padding-inline:var(--pad)}
+  .iz .actions{gap:9px;margin-right:max(0px,calc(var(--controls) - 6px))}
+  .iz .addnew{width:36px;padding:0}
+  .iz .addnew span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+}
 @container iz (max-width:940px){.iz .line .more{right:calc(98px + 83px + 14px)}}
 @container iz (min-width:711px) and (max-width:830px){.iz .line .more{right:calc(64px + 80px + 14px)}}
 @container iz (max-width:550px){.iz .line .more{right:calc(104px + 7px)}}

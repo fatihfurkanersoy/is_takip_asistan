@@ -44,6 +44,10 @@ export function minutesAt(ms: number) {
 }
 
 export const clock = (minutes: number) => `${two(Math.floor(minutes / 60) % 24)}:${two(minutes % 60)}`;
+export function fmtSpan(minutes: number) {
+  const h = Math.floor(minutes / 60), m = minutes % 60;
+  return [h && `${h} saat`, (m || !h) && `${m} dk`].filter(Boolean).join(' ');
+}
 export function parseClock(text: string): number | null {
   const m = /^(\d{1,2}):(\d{2})$/.exec(text.trim());
   if (!m) return null;

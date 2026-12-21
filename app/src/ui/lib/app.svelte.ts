@@ -1,18 +1,17 @@
 import { tick } from 'svelte';
 import { prefersReducedMotion } from 'svelte/motion';
 import { Refusal, type Command } from '../../core/commands.ts';
-import { addDays, dayAt, instant, minutesAt, type Day } from '../../core/dates.ts';
-import { applyChanges, emptyState, type Change, type Id, type State } from '../../core/model.ts';
-import { focused, planView } from '../../core/plan.ts';
+import { addDays, dateOf, dayAt, daysInMonth, makeDay, minutesAt, monthOf, weekOf, yearOf, type Day } from '../../core/dates.ts';
+import { applyChanges, emptyState, type Change, type Id, type ProjectIcon, type State, type Task } from '../../core/model.ts';
+import { focused, planned, planView } from '../../core/plan.ts';
 import type { Push, RunResult, UndoInfo } from '../../core/protocol.ts';
 import { defaultSettings, type Settings, type SettingsPatch } from '../../core/settings.ts';
 import { api } from './bridge.ts';
-import type { ProjectIcon } from '../../core/model.ts';
 import type { IconName } from '../design/cizim.ts';
 
 export type Nav = 'today' | 'projects' | 'calendar' | 'history' | 'settings';
 export type Kind = 'task' | 'meeting' | 'wait';
-export interface Preset { projectId?: Id | null; day?: Day | null; week?: Day | null; start?: number; title?: string }
+export interface Preset { projectId?: Id | null; day?: Day | null; week?: Day | null; start?: number; duration?: number; title?: string }
 export type Dialog =
   | { type: 'search' }
   | { type: 'add'; kind: Kind; preset: Preset }
@@ -51,6 +50,11 @@ class Asistan {
   zoom = $state(false);
   entry = $state<string | null>(null);
   showDone = $state(false);
+  /** Takvimde hafta yerine ay görünür. */
+  month = $state(false);
+
+  /** Aramadan gelinen satır. */
+  flash = $state<Id | null>(null);
 
   dialog = $state.raw<Dialog | null>(null);
   notice = $state.raw<Notice | null>(null);
@@ -179,6 +183,10 @@ class Asistan {
   shiftDay(n: number) {
     this.pick(addDays(this.day, n));
   }
+  shiftMonth(n: number) {
+    const index = yearOf(this.day) * 12 + monthOf(this.day) - 1 + n, year = Math.floor(index / 12), month = (index % 12) + 1;
+    this.pick(makeDay(year, month, Math.min(dateOf(this.day), daysInMonth(year, month))));
+  }
   /** Odaklanır ve işin ayrıntısını açar. */
   async open(taskId: Id) {
     if (this.focus?.id !== taskId && !(await this.run({ type: 'focus.set', id: taskId }))) return;
@@ -188,6 +196,24 @@ class Asistan {
       this.tab = 'tasks';
       this.zoom = true;
     });
+  }
+  /** Aranan kaydı bulunduğu ekranda gösterir ve kısa süre vurgular. */
+  reveal(kind: 'task' | 'wait' | 'message', id: Id) {
+    const s = this.state, row = kind === 'task' ? s.tasks[id] : kind === 'wait' ? s.waits[id] : s.messages[id];
+    if (!row) return;
+    if (kind === 'wait' && this.settings.waits) {
+      this.go('today');
+      this.tab = 'waits';
+    } else if (row.projectId) this.go('projects', row.projectId);
+    else {
+      const t = planned(row as Task, this.today);
+      this.go('today');
+      this.tab = 'tasks';
+      this.pick(t.day ?? (t.week === weekOf(this.today) ? this.today : (t.week ?? this.today)));
+      if (t.doneAt) this.showDone = true;
+    }
+    this.flash = id;
+    setTimeout(() => { if (this.flash === id) this.flash = null; }, 2200);
   }
   leaveZoom() {
     this.#move(() => {
@@ -216,12 +242,9 @@ class Asistan {
     this.show({ type: 'add', kind, preset: { projectId: this.projectId, ...preset } });
   }
 
-  /** Bugün için geçen dakika ve o andaki gerçek zaman. */
+  /** Günün kaçıncı dakikasında olduğumuz. */
   get minutes() {
     return minutesAt(this.now);
-  }
-  at(day: Day, minutes: number) {
-    return instant(day, minutes);
   }
   project(id: Id | null) {
     return id ? this.state.projects[id] : undefined;

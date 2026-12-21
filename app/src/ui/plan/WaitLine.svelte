@@ -2,6 +2,7 @@
   import { waitingSince } from '../../core/dates.ts';
   import type { Wait } from '../../core/model.ts';
   import { a, colorOf, nameOf } from '../lib/app.svelte.ts';
+  import { flash } from '../lib/flash.ts';
   import { openMenu, waitMenu } from '../lib/menus.ts';
   import Icon from '../parts/Icon.svelte';
   import Tick from '../parts/Tick.svelte';
@@ -11,7 +12,7 @@
 </script>
 
 <!-- svelte-ignore a11y_no_static_element_interactions -->
-<div class={['line inactive', { closed: done }]} oncontextmenu={menu}>
+<div class={['line inactive', { closed: done }]} data-flash={a.flash === wait.id || undefined} {@attach flash(wait.id)} oncontextmenu={menu}>
   <Tick {done} name={wait.title} onclick={() => a.run({ type: 'wait.done', id: wait.id, done: !done })} />
   <div class="taskcopy"><span class="plain">{wait.title}</span></div>
   <button type="button" class="icon more" aria-label="Seçenekler, {wait.title}" title="Seçenekler" onclick={menu}><Icon name="dots" /></button>

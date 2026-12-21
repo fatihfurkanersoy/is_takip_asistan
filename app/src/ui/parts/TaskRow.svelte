@@ -1,0 +1,47 @@
+<script lang="ts">
+  // Proje ekranlarındaki sade görev satırı.
+  import { waitingSince, weekOf } from '../../core/dates.ts';
+  import type { Task, Wait } from '../../core/model.ts';
+  import { a } from '../lib/app.svelte.ts';
+  import { flash } from '../lib/flash.ts';
+  import { openMenu, taskMenu, waitMenu } from '../lib/menus.ts';
+  import Icon from './Icon.svelte';
+  import Stamp from './Stamp.svelte';
+  import Tick from './Tick.svelte';
+  let { task, wait }: { task?: Task; wait?: Wait } = $props();
+  const plan = () => a.run({ type: 'task.plan', id: task!.id, week: weekOf(a.today) });
+  const pinned = $derived(!!task && a.focus?.id === task.id);
+</script>
+
+{#if wait}
+  <!-- svelte-ignore a11y_no_static_element_interactions -->
+  <div class="task solo" data-flash={a.flash === wait.id || undefined} {@attach flash(wait.id)} oncontextmenu={(e) => openMenu(e, wait.title, waitMenu(wait))}>
+    <Tick done={!!wait.doneAt} name={wait.title} onclick={() => a.run({ type: 'wait.done', id: wait.id, done: !wait.doneAt })} />
+    <span class={['flex ell', { cross: wait.doneAt }]}>{wait.title}</span>
+    {#if !wait.doneAt}<span class="time">{waitingSince(wait.since, a.now)}</span>{/if}
+  </div>
+{:else if task}
+  {@render row(task)}
+{/if}
+
+{#snippet row(t: Task)}
+  <!-- svelte-ignore a11y_no_static_element_interactions -->
+  <div class="task solo" data-flash={a.flash === t.id || undefined} {@attach flash(t.id)} oncontextmenu={(e) => openMenu(e, t.title, taskMenu(t))}>
+    <Tick done={!!t.doneAt} name={t.title} onclick={() => a.run({ type: 'task.done', id: t.id, done: !t.doneAt })} />
+    {#if t.doneAt}
+      <span class="flex ell cross">{t.title}</span>
+    {:else}
+      <button type="button" class="namebtn" onclick={() => (t.week ? a.open(t.id) : plan())}>
+        {t.title}<Stamp task={t} />
+        {#if t.due && t.due <= a.today}<span class="due"><Icon name="flag" />{t.due === a.today ? 'Bugün son gün' : 'Son günü geçti'}</span>{/if}
+      </button>
+      {#if t.week}
+        <button
+          type="button" class="icon pin" aria-label={pinned ? 'Odağa dön' : `Odaklan, ${t.title}`} title={pinned ? 'Odağa dön' : 'Odaklan'} aria-pressed={pinned}
+          onclick={() => a.open(t.id)}><Icon name="target" /></button>
+      {:else}
+        <button type="button" class="mini" aria-label="Bu haftaya al, {t.title}" onclick={plan}><Icon name="plus" />Bu haftaya al</button>
+      {/if}
+    {/if}
+  </div>
+{/snippet}

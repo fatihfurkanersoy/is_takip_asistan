@@ -2,6 +2,7 @@
   import { dayName, dayShort, fmtDay, fmtShort } from '../../core/dates.ts';
   import type { PlannedTask } from '../../core/plan.ts';
   import { a, colorOf, nameOf } from '../lib/app.svelte.ts';
+  import { flash } from '../lib/flash.ts';
   import { drag } from '../lib/drag.svelte.ts';
   import { openMenu, taskMenu } from '../lib/menus.ts';
   import Icon from '../parts/Icon.svelte';
@@ -25,7 +26,7 @@
 <!-- svelte-ignore a11y_no_static_element_interactions -->
 <div
   class={['line', { inactive: done, closed: done, chosen, dragged: drag.id === task.id, over: drag.over === task.id && drag.id !== task.id }]}
-  data-task={task.id} draggable={!done} oncontextmenu={menu}
+  data-task={task.id} data-flash={a.flash === task.id || undefined} {@attach flash(task.id)} draggable={!done} oncontextmenu={menu}
   ondragstart={(e) => drag.start(e, task.id)} ondragend={drag.end} {...ondropbefore ? drag.zone(task.id, ondropbefore) : {}}>
   <Tick {done} name={task.title} onclick={() => a.run({ type: 'task.done', id: task.id, done: !done })} />
   <div class="taskcopy">

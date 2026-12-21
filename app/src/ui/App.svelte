@@ -1,23 +1,58 @@
 <script lang="ts">
   import { a } from './lib/app.svelte.ts';
+  import Calendar from './calendar/Calendar.svelte';
+  import Dock from './dialogs/Dock.svelte';
   import Mast from './parts/Mast.svelte';
   import Menu from './parts/Menu.svelte';
   import Notice from './parts/Notice.svelte';
   import Today from './plan/Today.svelte';
+  import Board from './projects/Board.svelte';
+  import ProjectView from './projects/ProjectView.svelte';
+  const project = $derived(a.nav === 'projects' ? a.project(a.projectId) : undefined);
   let scroller = $state<HTMLElement>();
+  function shortcut(event: KeyboardEvent) {
+    if (event.defaultPrevented || !a.ready) return;
+    const { key, shiftKey } = event, ctrl = event.ctrlKey || event.metaKey, k = key.toLocaleLowerCase('en');
+    const typing = (event.target as HTMLElement).closest?.('input,textarea,select');
+    const run = () => {
+      if (ctrl && !event.altKey) {
+        if (k === 'k') return a.show({ type: 'search' });
+        if (k === 'n') return a.add();
+        if (typing) return false;
+        if (k === 'y' || (k === 'z' && shiftKey)) return void a.redo();
+        return k === 'z' ? void a.undo() : false;
+      }
+      if (key === 'Escape') return a.dialog ? a.close() : a.entry ? void (a.entry = null) : a.zoom && a.nav === 'today' ? a.leaveZoom() : false;
+      if (typing || ctrl || event.altKey) return false;
+      if (k === 'n') return a.add();
+      if (k === '/') return a.show({ type: 'search' });
+      if (k === 'b') return void (a.picked = null);
+      const nav = ({ 1: 'today', 2: 'projects', 3: 'calendar' } as const)[key as '1'];
+      if (nav) return a.go(nav);
+      const step = { ArrowLeft: -1, ArrowRight: 1 }[key];
+      return step && a.nav !== 'projects' ? a.shiftDay(step) : false;
+    };
+    if (run() !== false) event.preventDefault();
+  }
   $effect(() => {
     void [a.nav, a.projectId, a.zoom];
     scroller?.scrollTo(0, 0);
   });
 </script>
 
+<svelte:window onkeydown={shortcut} />
+
 <div class="iz" style:--hi={a.settings.accent}>
   {#if a.ready}
     <div class="shell">
       <Mast />
       <main class="scroll" bind:this={scroller}>
+        <Dock />
         <div class="page">
-          {#if a.nav === 'today'}<Today />{/if}
+          {#if a.nav === 'calendar'}<Calendar />
+          {:else if project}{#key project.id}<ProjectView {project} />{/key}
+          {:else if a.nav === 'projects'}<Board />
+          {:else}<Today />{/if}
         </div>
       </main>
     </div>

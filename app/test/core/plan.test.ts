@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { openWaits, planView, progress } from '../../src/core/plan.ts';
+import { dueBetween, openWaits, planView, progress } from '../../src/core/plan.ts';
 import { meetingsOn } from '../../src/core/calendar.ts';
 import { demoState } from '../../src/core/demo.ts';
 import { an, baglam, bul, gun, ornek, projeId, PZT, sirala, yap } from './yardim.ts';
@@ -103,4 +103,12 @@ test('örnek hafta hangi gün açılırsa açılsın aynı dağılımla başlar'
     assert.equal(meetingsOn(s, bugun).length, 3, bugun);
     assert.ok(Object.values(s.tasks).every((t) => (!t.due || t.due > bugun) && (!t.week || t.week === PZT)), bugun);
   }
+});
+
+test('teslimler tarih sırasıyla ve yalnız açık işler için listelenir', () => {
+  const s0 = ornek(), can = bul(s0, 'CAN hattını yükte test et');
+  assert.deepEqual(adlar(dueBetween(s0, PZT, gun(6))), ['40 A koruma testini yap', 'CAN hattını yükte test et']);
+  assert.deepEqual(adlar(dueBetween(s0, gun(4), gun(4))), ['CAN hattını yükte test et']);
+  const s1 = sirala(s0, { type: 'task.done', id: can.id, done: true }, { type: 'project.archive', id: projeId(s0, 'Batarya'), archived: true });
+  assert.deepEqual(dueBetween(s1, PZT, gun(6)), []);
 });

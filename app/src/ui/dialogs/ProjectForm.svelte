@@ -1,0 +1,69 @@
+<script lang="ts">
+  import { onMount, untrack } from 'svelte';
+  import { COLORS, ICONS, type Id } from '../../core/model.ts';
+  import { a } from '../lib/app.svelte.ts';
+  import Icon from '../parts/Icon.svelte';
+  let { id }: { id: Id | null } = $props();
+  const old = untrack(() => a.project(id));
+  // Yeni projede henüz kullanılmayan ilk renk ve simge seçili gelir.
+  const used = untrack(() => Object.values(a.state.projects));
+  const free = <T,>(all: readonly T[], taken: T[]) => all.find((x) => !taken.includes(x)) ?? all[used.length % all.length]!;
+  let name = $state(old?.name ?? '');
+  let color = $state<string>(old?.color ?? free(COLORS, used.map((p) => p.color as (typeof COLORS)[number])));
+  let icon = $state(old?.icon ?? free(ICONS, used.map((p) => p.icon)));
+  let labels = $state(old?.labels.join(', ') ?? '');
+  let repos = $state(old?.repos.join(', ') ?? '');
+  let wiki = $state(old?.wiki ?? '');
+  let input: HTMLInputElement;
+  onMount(() => input.focus({ preventScroll: true }));
+  const list = (text: string) => text.split(',').map((x) => x.trim()).filter(Boolean);
+
+  async function save(event: SubmitEvent) {
+    event.preventDefault();
+    if (!name.trim()) return input.focus();
+    if (old) {
+      const links = a.settings.gitlab.on ? { labels: list(labels), repos: list(repos), wiki: wiki.trim() || null } : {};
+      if (await a.run({ type: 'project.edit', id: old.id, name, color, icon, ...links })) a.close();
+      return;
+    }
+    const r = await a.run({ type: 'project.add', name, color, icon });
+    if (r) {
+      a.close();
+      a.go('projects', r.created);
+    }
+  }
+</script>
+
+<form class="panel spaced" style:--pc={color} onsubmit={save}>
+  <div class="pair">
+    <div class="row"><span class="picon"><Icon name={icon} /></span><h2>{old ? 'Projeyi düzenle' : 'Yeni proje'}</h2></div>
+    <button type="button" class="icon" aria-label="Kapat" onclick={() => a.close()}><Icon name="x" /></button>
+  </div>
+  <div class="formrow">
+    <label class="wider">Proje adı<input bind:this={input} bind:value={name} required maxlength="60" class="field" placeholder="Örneğin: Motor ECU" autocomplete="off"></label>
+    <div class="choice" role="radiogroup" aria-label="Renk">
+      <span>Renk</span>
+      <div class="row">
+        {#each COLORS as c, i (c)}
+          <button type="button" class="swatch" role="radio" aria-checked={color === c} aria-label="Renk {i + 1}" style:--pc={c} onclick={() => (color = c)}></button>
+        {/each}
+      </div>
+    </div>
+    <button class="solid" type="submit">{old ? 'Kaydet' : 'Ekle'}</button>
+  </div>
+  <div class="choice" role="radiogroup" aria-label="Simge">
+    <span>Simge</span>
+    <div class="row wrap">
+      {#each ICONS as n, i (n)}
+        <button type="button" class="picon pick" role="radio" aria-checked={icon === n} aria-label="Simge {i + 1}" onclick={() => (icon = n)}><Icon name={n} /></button>
+      {/each}
+    </div>
+  </div>
+  {#if old && a.settings.gitlab.on}
+    <div class="formrow">
+      <label>GitLab etiketleri<input bind:value={labels} class="field" placeholder="virgülle ayır" autocomplete="off"></label>
+      <label>Kod depoları<input bind:value={repos} class="field" placeholder="grup/depo" autocomplete="off"></label>
+      <label>Wiki bağlantısı<input bind:value={wiki} class="field" type="url" placeholder="https://" autocomplete="off"></label>
+    </div>
+  {/if}
+</form>

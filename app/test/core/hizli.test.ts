@@ -104,3 +104,8 @@ test('tanınan parçaların yeri bildirilir', () => {
   const { marks } = parseQuick(metin, { today: PZT, projects: Object.values(s.projects) });
   assert.deepEqual(marks.map((m) => metin.slice(m.from, m.to)), ['yarın', '14:00']);
 });
+
+test('tırnak içindeki cümle olduğu gibi başlık olur', () => {
+  assert.deepEqual(oku('"yarın 14:00 ne olacak?"'), { title: 'yarın 14:00 ne olacak?' });
+  assert.deepEqual(oku('“Batarya: ilk sürüm”'), { title: 'Batarya: ilk sürüm' });
+});

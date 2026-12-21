@@ -3,11 +3,16 @@
   import { a } from '../lib/app.svelte.ts';
   import { drag } from '../lib/drag.svelte.ts';
   import Icon from './Icon.svelte';
+  let { month = false }: { month?: boolean } = $props();
   const moveTo = (n: number) => (id: string) => a.run({ type: 'task.plan', id, week: addDays(weekOf(a.day), n) });
 </script>
 
 <div class="arrows">
   {#if a.picked}<button type="button" class="mini" onclick={() => (a.picked = null)}>Bugün</button>{/if}
-  <button type="button" class={['icon', { over: drag.over === 'prev' }]} aria-label="Önceki hafta" title="Önceki hafta" onclick={() => a.shiftDay(-7)} {...drag.zone('prev', moveTo(-7))}><Icon name="left" /></button>
-  <button type="button" class={['icon', { over: drag.over === 'next' }]} aria-label="Sonraki hafta" title="Sonraki hafta" onclick={() => a.shiftDay(7)} {...drag.zone('next', moveTo(7))}><Icon name="right" /></button>
+  {#each [-1, 1] as n (n)}
+    <button
+      type="button" class={['icon', { over: drag.over === 'hafta' + n }]} aria-label="{n < 0 ? 'Önceki' : 'Sonraki'} {month ? 'ay' : 'hafta'}"
+      title="{n < 0 ? 'Önceki' : 'Sonraki'} {month ? 'ay' : 'hafta'}" onclick={() => (month ? a.shiftMonth(n) : a.shiftDay(n * 7))}
+      {...drag.zone('hafta' + n, moveTo(n * 7))}><Icon name={n < 0 ? 'left' : 'right'} /></button>
+  {/each}
 </div>

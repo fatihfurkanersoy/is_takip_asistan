@@ -59,6 +59,8 @@ function resolveDay(g: Record<string, string | undefined>, today: Day): Day | nu
 
 export function parseQuick(text: string, ctx: { today: Day; projects: readonly Place[] }): Quick {
   const q: Quick = { title: '', kind: null, projectId: null, day: null, week: null, due: null, start: null, duration: null, marks: [] };
+  const literal = /^\s*["“](.+)["”]\s*$/u.exec(text);
+  if (literal) return { ...q, title: clean(literal[1]!) };
   // Tanınan parça aynı uzunlukta boşlukla örtülür: yerler kaymaz, ikinci kez tanınmaz.
   let rest = fold(text.replace(/\s/g, ' '));
   const take = (m: RegExpExecArray) => {
