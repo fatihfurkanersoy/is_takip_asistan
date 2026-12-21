@@ -1,0 +1,89 @@
+// Hatırlatma kartı, tepsi ve her yerden hızlı ekleme. Pencereler ekranın dışında açılır.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import path from 'node:path';
+import type { Page } from 'playwright-core';
+import { ac, cikti, dugme, type Uygulama } from './yardim.ts';
+
+async function dene(ad: string, secenek: Parameters<typeof ac>[0], is: (u: Uygulama) => Promise<void>) {
+  await test(ad, async () => {
+    const u = await ac(secenek);
+    try {
+      await is(u);
+      assert.deepEqual(u.hatalar, []);
+    } finally {
+      await u.kapat();
+    }
+  });
+}
+/** Kullanıcının kendi kayıtlarına doğrudan komut gönderir. */
+const komut = (p: Page, c: object) => p.evaluate((x) => (window as any).asistan.call('run', x), c);
+const toplanti = (p: Page, title: string, start: number, ek: object = {}) =>
+  komut(p, { type: 'meeting.add', title, projectId: null, day: '2026-12-21', start, duration: 30, ...ek });
+async function pencere(u: Uygulama, sayfa: string) {
+  for (let i = 0; i < 160; i++) {
+    const p = u.app.windows().find((w) => w.url().endsWith(sayfa));
+    if (p) {
+      p.setDefaultTimeout(4000);
+      p.on('pageerror', (e) => u.hatalar.push(String(e)));
+      return p;
+    }
+    await new Promise((r) => setTimeout(r, 50));
+  }
+  throw Error(sayfa + ' penceresi açılmadı');
+}
+const kapandi = async (u: Uygulama, sayfa: string) => {
+  for (let i = 0; i < 60 && u.app.windows().some((w) => w.url().endsWith(sayfa)); i++) await new Promise((r) => setTimeout(r, 50));
+  return !u.app.windows().some((w) => w.url().endsWith(sayfa));
+};
+const gorunur = (u: Uygulama) => u.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().map((w) => [w.webContents.getURL().split('/').pop()!, w.isVisible()] as const));
+
+await dene('10 dakika kala tek kart çıkar, ertelenince kapanır', { ornek: false, saat: '2026-12-21T09:49:56' }, async (u) => {
+  await toplanti(u.p, 'Batarya toplantısı', 600);
+  assert.equal(u.app.windows().length, 1, 'henüz erken');
+  const kart = await pencere(u, 'reminder.html');
+  await kart.getByText('10 dk sonra').waitFor();
+  assert.equal(await kart.locator('.ping').count(), 1);
+  await kart.waitForTimeout(250);
+  await kart.screenshot({ path: path.join(cikti, 'hatirlatma.png') });
+  await dugme(kart, '5 dk sonra').click();
+  assert.ok(await kapandi(u, 'reminder.html'));
+});
+
+await dene('karta tıklayınca toplantı takvimde açılır', { ornek: false, saat: '2026-12-21T09:55:00' }, async (u) => {
+  await toplanti(u.p, 'Şema incelemesi', 600);
+  const kart = await pencere(u, 'reminder.html');
+  await kart.getByText('Şema incelemesi').click();
+  await u.p.getByRole('heading', { name: 'Takvim' }).waitFor();
+  await u.p.getByRole('heading', { name: 'Şema incelemesi' }).waitFor();
+  assert.ok(await kapandi(u, 'reminder.html'));
+});
+
+await dene('pencere kapanınca uygulama tepside kalır, bunu bir kez söyler', { ornek: false }, async (u) => {
+  const kapat = () => u.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().endsWith('index.html'))!.close());
+  await kapat();
+  const kart = await pencere(u, 'reminder.html');
+  await kart.getByText('Asistan açık kaldı').waitFor();
+  await kart.waitForTimeout(250);
+  await kart.screenshot({ path: path.join(cikti, 'tepsi.png') });
+  assert.deepEqual((await gorunur(u)).find(([ad]) => ad === 'index.html'), ['index.html', false]);
+  await dugme(kart, 'Tamam').click();
+  assert.ok(await kapandi(u, 'reminder.html'));
+  await u.app.evaluate(({ app }) => app.emit('second-instance', {}, []));
+  assert.deepEqual((await gorunur(u)).find(([ad]) => ad === 'index.html'), ['index.html', true]);
+  await kapat();
+  await u.p.waitForTimeout(400);
+  assert.equal(u.app.windows().length, 1, 'ikinci kez açıklama çıkmaz');
+});
+
+await dene('küçük pencereden yazılan toplantı ana pencerede görünür', { ornek: false }, async (u) => {
+  await u.app.evaluate(({ app }) => app.emit('second-instance', {}, ['asistan', '--hizli']));
+  const p = await pencere(u, 'quick.html');
+  await p.getByLabel('Başlık', { exact: true }).fill('bugün 14:00 Kart revizyonu 45 dk');
+  await p.waitForTimeout(250);
+  await p.screenshot({ path: path.join(cikti, 'kucuk-ekle.png') });
+  await p.keyboard.press('Enter');
+  await p.getByText('Toplantı eklendi').waitFor();
+  await dugme(u.p, '14:00 Kart revizyonu').waitFor();
+  assert.ok(await kapandi(u, 'quick.html'));
+});

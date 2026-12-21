@@ -1,5 +1,6 @@
 // Arayüz ile ana süreç arasında geçen bilgiler.
 import type { Command } from './commands.ts';
+import type { Day } from './dates.ts';
 import type { Change, Id, State } from './model.ts';
 import type { Settings, SettingsPatch } from './settings.ts';
 
@@ -8,8 +9,27 @@ export interface UndoInfo { undo: UndoLabel | null; redo: UndoLabel | null }
 export interface RunResult { rev: number; changes: Change[]; notice: string | null; created: Id | null; undo: UndoInfo }
 export interface HistoryEntry { id: number; at: number; kind: 'do' | 'undo' | 'redo' | 'restore'; text: string; about: string }
 
+/** Pencerenin doğrudan açması istenen yer, örneğin hatırlatılan toplantı. */
+export interface Place { day: Day; meeting: Id | null }
+
+/** Ayarlar ekranının gösterdiği, kayıtlara girmeyen canlı bilgiler. */
+export interface Status {
+  platform: string;
+  /** Kısayolu başka bir program kullanıyorsa “taken”. */
+  hotkey: 'ok' | 'taken' | 'off';
+  backup: { last: string | null; failed: boolean };
+}
+export interface BackupInfo { name: string; projects: number; tasks: number; meetings: number }
+
+/** Sağ altta açılan küçük kart: yaklaşan toplantı ya da tek seferlik açıklama. */
+export type Card =
+  | { kind: 'meeting'; key: string; title: string; project: string; color: string; day: Day; start: number; duration: number }
+  | { kind: 'tray'; key: string };
+export type CardAction = 'ok' | 'later' | 'open' | 'quit';
+export interface CardView { cards: Card[]; shift: number; accent: string; sound: boolean }
+
 export interface Boot {
-  rev: number; state: State; undo: UndoInfo; settings: Settings;
+  rev: number; state: State; undo: UndoInfo; settings: Settings; status: Status; place: Place | null;
   /** Deneme sırasında saate eklenen fark. Normalde sıfırdır. */
   shift: number;
   demo: boolean; version: string; folder: string;
@@ -24,10 +44,26 @@ export interface Api {
   undo(): RunResult;
   redo(): RunResult;
   rewind(entry: number): RunResult;
-  history(query: { before?: number; limit?: number }): HistoryEntry[];
+  /** `before` sayfalamak, `until` geçmişte bir anı bulmak içindir. */
+  history(query: { before?: number; until?: number; limit?: number }): HistoryEntry[];
   settings(patch: SettingsPatch): Settings;
   demo(on: boolean): void;
   openLink(url: string): void;
+
+  /** Yedeği kullanıcının seçtiği yere yazar. Vazgeçilirse boş döner. */
+  backup(): Promise<string | null>;
+  /** Yedek dosyası seçtirir ve içindekileri sayar. Hiçbir şeyi değiştirmez. */
+  pickBackup(): Promise<BackupInfo | null>;
+  /** Son seçilen yedeğe döner. */
+  restore(): void;
+  openFolder(): Promise<void>;
+
+  cards(): CardView;
+  card(key: string, action: CardAction): void;
+  /** Ayarlar’daki “Dene”. */
+  tryReminder(): void;
+  /** Küçük pencereler kendi içeriği kadar yer kaplar. */
+  fit(height: number): void;
 }
 export type Remote = { [K in keyof Api]: (...args: Parameters<Api[K]>) => Promise<Awaited<ReturnType<Api[K]>>> };
 export type Reply<T = unknown> = { ok: true; value: T } | { ok: false; message: string };
@@ -36,6 +72,9 @@ export type Reply<T = unknown> = { ok: true; value: T } | { ok: false; message: 
 export type Push =
   | { type: 'changes'; rev: number; changes: Change[]; undo: UndoInfo }
   | { type: 'settings'; settings: Settings }
+  | { type: 'status'; status: Status }
+  | { type: 'place'; place: Place }
+  | { type: 'cards'; view: CardView }
   | { type: 'reload' };
 
 /** Köprünün (preload) arayüze verdiği tek nesne. */

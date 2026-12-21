@@ -28,7 +28,7 @@
   const actions = $derived.by((): Action[] => {
     const q = fold(query.trim());
     if (q.length < 2) return [];
-    const found = ACTIONS.filter((x) => fold(`${x.title} ${x.words ?? ''}`).split(' ').some((w) => w.startsWith(q)) || fold(x.title).startsWith(q)).slice(0, 3);
+    const found = ACTIONS.filter((x) => (x.icon !== 'wait' || a.settings.waits) && (fold(`${x.title} ${x.words ?? ''}`).split(' ').some((w) => w.startsWith(q)) || fold(x.title).startsWith(q))).slice(0, 3);
     return [...found, { icon: 'plus', title: `“${query.trim()}” ekle`, run: () => a.add('task', { title: query.trim() }) }];
   });
   const total = $derived(hits.length + actions.length);

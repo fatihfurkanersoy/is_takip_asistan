@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { lanes, meetingsBetween, meetingsOn, monthGrid } from '../../src/core/calendar.ts';
-import { dueReminders, nextMeeting, reminderKey } from '../../src/core/reminders.ts';
+import { dueReminders, nextMeeting, nextMeetingLine, reminderKey } from '../../src/core/reminders.ts';
 import type { Command } from '../../src/core/commands.ts';
 import type { Repeat, State } from '../../src/core/model.ts';
 import { addDays } from '../../src/core/dates.ts';
@@ -110,4 +110,14 @@ test('sıradaki toplantı bugünden sonrasını da bulur', () => {
   assert.equal(nextMeeting(s, an(PZT, '09:50'))!.title, 'Batarya toplantısı');
   assert.equal(nextMeeting(s, an(PZT, '17:00'))!.day, addDays(PZT, 1));
   assert.equal(nextMeeting({ ...s, meetings: {} }, baglam().now), undefined);
+});
+
+test('tepsi ipucu sıradaki toplantıyı tek satırda söyler', () => {
+  const s = ornek();
+  assert.equal(nextMeetingLine(s, an(PZT, '10:05')), '14:00 CAN test sonuçları');
+  assert.equal(nextMeetingLine(s, an(PZT, '17:00')), 'Yarın 11:00 Akım limiti kontrolü');
+  assert.equal(nextMeetingLine(s, an(gun(1), '12:00')), 'Yarın 13:30 Anten seçimi');
+  assert.equal(nextMeetingLine(s, an(gun(-3))), 'Pzt 10:00 Batarya toplantısı');
+  assert.equal(nextMeetingLine(s, an(gun(-10))), '21 Aralık 10:00 Batarya toplantısı');
+  assert.equal(nextMeetingLine({ ...s, meetings: {} }, an(PZT)), null);
 });

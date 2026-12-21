@@ -1,4 +1,4 @@
-import { addDays, dayAt, instant, type Day } from './dates.ts';
+import { addDays, clock, dayAt, dayShort, diffDays, fmtDay, instant, type Day } from './dates.ts';
 import { meetingsBetween, meetingsOn, type Occurrence } from './calendar.ts';
 import type { Id, State } from './model.ts';
 
@@ -29,4 +29,13 @@ export function nextMeeting(s: State, now: number, within = 60): Occurrence | un
     if (hit) return hit;
   }
   return undefined;
+}
+
+/** Tepsi simgesinin ipucu ve menüsü için tek satır: “14:00 CAN test sonuçları”. */
+export function nextMeetingLine(s: State, now: number): string | null {
+  const m = nextMeeting(s, now);
+  if (!m) return null;
+  const gap = diffDays(dayAt(now), m.day);
+  const day = gap === 0 ? '' : gap === 1 ? 'Yarın ' : gap < 7 ? `${dayShort(m.day)} ` : `${fmtDay(m.day)} `;
+  return `${day}${clock(m.start)} ${m.title}`;
 }

@@ -6,8 +6,11 @@ import { app } from 'electron';
 const { env, argv } = process;
 /** Otomatik denemeler: pencere ekranda görünmez, saat ve klasör dışarıdan verilir. */
 export const testing = env.ASISTAN_TEST === '1';
+/** Denemede kullanıcının tepsisine, kısayollarına ve bildirimlerine dokunulmaz. Elle denemek için açılabilir. */
+export const quiet = testing && env.ASISTAN_MASAUSTU !== '1';
 export const startWithDemo = argv.includes('--ornek');
-export const startHidden = argv.includes('--tepsi');
+export const HIDDEN = '--tepsi', QUICK = '--hizli';
+export const startHidden = argv.includes(HIDDEN);
 /** Geliştirme sunucusu. Paketlenmiş sürümde yok sayılır. */
 export const devServer = app.isPackaged ? undefined : env.ASISTAN_ARAYUZ;
 
@@ -22,3 +25,4 @@ function dataFolder() {
   return path.join(app.getPath('appData'), app.isPackaged ? 'Asistan' : 'Asistan-gelistirme');
 }
 export const folder = dataFolder();
+export const asset = (name: string) => path.join(app.getAppPath(), 'assets', name);

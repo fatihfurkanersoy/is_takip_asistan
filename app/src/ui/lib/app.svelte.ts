@@ -4,7 +4,7 @@ import { Refusal, type Command } from '../../core/commands.ts';
 import { addDays, dateOf, dayAt, daysInMonth, makeDay, minutesAt, monthOf, weekOf, yearOf, type Day } from '../../core/dates.ts';
 import { applyChanges, emptyState, type Change, type Id, type ProjectIcon, type State, type Task } from '../../core/model.ts';
 import { focused, planned, planView } from '../../core/plan.ts';
-import type { Push, RunResult, UndoInfo } from '../../core/protocol.ts';
+import type { Place, Push, RunResult, Status, UndoInfo } from '../../core/protocol.ts';
 import { defaultSettings, type Settings, type SettingsPatch } from '../../core/settings.ts';
 import { api } from './bridge.ts';
 import type { IconName } from '../design/cizim.ts';
@@ -36,6 +36,7 @@ class Asistan {
   undoInfo = $state.raw<UndoInfo>({ undo: null, redo: null });
   demo = $state(false);
   info = $state.raw({ version: '', folder: '' });
+  status = $state.raw<Status>({ platform: '', hotkey: 'off', backup: { last: null, failed: false } });
 
   now = $state(Date.now());
   today = $derived(dayAt(this.now));
@@ -85,8 +86,10 @@ class Asistan {
     this.settings = boot.settings;
     this.demo = boot.demo;
     this.info = { version: boot.version, folder: boot.folder };
+    this.status = boot.status;
     this.touch();
     this.ready = true;
+    if (boot.place) this.#visit(boot.place);
     if (boot.message) this.say(boot.message, { warn: true });
   }
   touch() {
@@ -101,10 +104,19 @@ class Asistan {
   #receive(event: Push) {
     if (event.type === 'changes') this.#accept(event.rev, event.changes, event.undo);
     else if (event.type === 'settings') this.settings = event.settings;
-    else {
+    else if (event.type === 'status') this.status = event.status;
+    else if (event.type === 'place') this.#visit(event.place);
+    else if (event.type === 'reload') {
       this.reset();
       void this.#load();
     }
+  }
+  /** Hatırlatmadan ya da tepsiden gelinen toplantıyı takvimde açar. */
+  #visit({ day, meeting }: Place) {
+    this.go('calendar');
+    this.month = false;
+    this.pick(day);
+    if (meeting && this.state.meetings[meeting]) this.show({ type: 'meeting', id: meeting, day });
   }
   #accept(rev: number, changes: Change[], undo: UndoInfo) {
     if (rev <= this.#rev) return;

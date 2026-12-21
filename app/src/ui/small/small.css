@@ -1,0 +1,22 @@
+/* Ana pencerenin dışındaki iki küçük pencere: hızlı ekleme ve hatırlatma. */
+html{background:#141a21}
+.iz.small-window{--in:18px;background:var(--surface);overflow:hidden;border:1px solid #33414f;height:100%}
+.iz.small-window .formrow label.wider{flex-basis:100%}
+.iz.small-window .wider .field{font-size:16px;padding-block:11px}
+.iz.small-window .wider .marks{font-size:16px;padding-block:11px}
+.iz.small-window .panel{background:none;border:0;box-shadow:none;border-radius:0}
+.iz.small-window form>.pair{-webkit-app-region:drag}
+.iz.small-window form>.pair button{-webkit-app-region:no-drag}
+.iz.small-window .notice{border-radius:0;padding:15px 20px}
+.iz.small-window .notice.caution{background:#33211f;color:#ffc7bb}
+
+.iz .ping{position:relative;display:grid;gap:13px;padding:15px 16px 15px 20px}
+.iz .ping+.ping{border-top:1px solid var(--line)}
+.iz .ping:before{content:"";position:absolute;left:0;top:15px;bottom:15px;width:3px;background:var(--pc);border-radius:0 2px 2px 0}
+.iz .pinghead{display:grid;justify-content:start;justify-items:start;gap:3px;text-align:left;width:100%}
+.iz .pinghead b{font-size:16px;font-weight:610;letter-spacing:-.02em;line-height:1.35;overflow-wrap:anywhere}
+.iz button.pinghead:hover b{color:var(--pc)}
+.iz .pingtime{color:var(--pc);font-size:13px;font-weight:580;gap:6px;--sz:14px;font-variant-numeric:tabular-nums}
+.iz .pingmark{gap:9px;color:var(--pc)}
+.iz .pingmark svg{width:24px;height:20px}
+.iz .pingmark b{color:var(--ink)}

@@ -17,7 +17,7 @@
     onadded?: (kind: Kind, result: RunResult) => void;
   } = $props();
 
-  const KINDS = [['task', 'Görev'], ['meeting', 'Toplantı'], ['wait', 'Bekleyen']] as const;
+  const KINDS = ([['task', 'Görev'], ['meeting', 'Toplantı'], ['wait', 'Bekleyen']] as const).filter(([id]) => id !== 'wait' || a.settings.waits);
   const EDITS = { task: 'Görevi düzenle', meeting: 'Toplantıyı düzenle', wait: 'Bekleyeni düzenle' };
   const HINTS = { task: 'Ne yapacaksın?', meeting: 'Toplantı adı', wait: 'Ne bekliyorsun?' };
   // Panel her açılışta yeniden kurulur, bu yüzden başlangıç değerleri bir kez okunur.
@@ -41,7 +41,7 @@
 
   const projects = $derived(activeProjects(a.state));
   const quick = $derived(editing ? null : parseQuick(text, { today: a.today, projects }));
-  const kind = $derived(chosenKind ?? quick?.kind ?? startKind);
+  const kind = $derived(chosenKind ?? (KINDS.some(([id]) => id === quick?.kind) ? quick!.kind! : startKind));
   const read = $derived.by((): Partial<Fields> => {
     if (!quick) return {};
     const { projectId, day, week, due, start: at, duration } = quick;
@@ -149,9 +149,9 @@
       text = '';
       return input.focus();
     }
+    if (onadded) return onadded(kind, r);
     onclose();
     if (editing) return;
-    if (onadded) return onadded(kind, r);
     if (kind === 'meeting') {
       a.go('calendar');
       a.pick(day);
@@ -173,6 +173,7 @@
     event.preventDefault();
     void save(null, { stay: true });
   }
+  export const isBlank = () => !text.trim();
   onMount(() => {
     input.focus({ preventScroll: true });
     if (editing) input.select();

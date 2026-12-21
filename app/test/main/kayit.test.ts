@@ -138,6 +138,15 @@ test('geçmiş en yeniden eskiye listelenir ve sayfalanır', () => {
   assert.deepEqual(s.history({ limit: 2, before: s.history()[1]!.id }).map((h) => h.about), ['A']);
 });
 
+test('geçmişte verilen andan önceki son işlem bulunur', () => {
+  const { s, saat } = ac();
+  is(s, 'Pazartesi');
+  saat.simdi = an(gun(3));
+  is(s, 'Perşembe');
+  assert.deepEqual(s.history({ until: an(gun(1)), limit: 1 }).map((h) => h.about), ['Pazartesi']);
+  assert.deepEqual(s.history({ until: an(gun(-1)), limit: 1 }), []);
+});
+
 const hareket = (projectId: string): Activity => ({ id: 'gl1', projectId, kind: 'push', text: 'gönderim', url: null, at: 5 });
 
 test('dışarıdan okunan bilgi geçmişe yazılmaz ve geri almadan etkilenmez', () => {

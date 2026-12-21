@@ -32,6 +32,10 @@ export async function ac(a: Acilis = {}): Promise<Uygulama> {
   p.setDefaultTimeout(4000);
   await p.emulateMedia({ reducedMotion: 'reduce' });
   await p.waitForSelector('.iz .mast');
+  // Pencere ilk çizimden sonra görünür olur, ondan önce kapatılamaz.
+  await app.evaluate(async ({ BrowserWindow }) => {
+    for (let i = 0; i < 100 && !BrowserWindow.getAllWindows()[0]!.isVisible(); i++) await new Promise((r) => setTimeout(r, 20));
+  });
   await boyut(app, a.en ?? 1240, a.boy ?? 925);
   return {
     app, p, klasor, hatalar,

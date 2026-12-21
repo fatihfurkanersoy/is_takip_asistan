@@ -206,10 +206,10 @@ export class Store {
     };
     return { undo: describe(this.#undo.at(-1)), redo: describe(this.#redo.at(-1)) };
   }
-  history({ before = Number.MAX_SAFE_INTEGER, limit = 100 }: { before?: number; limit?: number } = {}): HistoryEntry[] {
+  history({ before = Number.MAX_SAFE_INTEGER, until = Number.MAX_SAFE_INTEGER, limit = 100 }: { before?: number; until?: number; limit?: number } = {}): HistoryEntry[] {
     return this.#db
-      .prepare('SELECT id, at, kind, text, about FROM journal WHERE id < ? AND undoable = 1 ORDER BY id DESC LIMIT ?')
-      .all(before, limit) as unknown as HistoryEntry[];
+      .prepare('SELECT id, at, kind, text, about FROM journal WHERE id < ? AND at <= ? AND undoable = 1 ORDER BY id DESC LIMIT ?')
+      .all(before, until, limit) as unknown as HistoryEntry[];
   }
 
   // Ayarlar ve küçük bilgiler
@@ -259,9 +259,13 @@ export class Store {
     const temp = `${this.file}.gelen`;
     fs.copyFileSync(file, temp);
     this.close();
-    for (const suffix of ['-wal', '-shm']) fs.rmSync(this.file + suffix, { force: true });
-    fs.renameSync(temp, this.file);
-    this.#connect();
+    try {
+      for (const suffix of ['-wal', '-shm']) fs.rmSync(this.file + suffix, { force: true });
+      fs.renameSync(temp, this.file);
+    } finally {
+      // Dosya yerine konamazsa eski kayıtlarla devam edilir.
+      this.#connect();
+    }
   }
 }
 

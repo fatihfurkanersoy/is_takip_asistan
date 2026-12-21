@@ -1,11 +1,12 @@
 import path from 'node:path';
-import { app, BrowserWindow, dialog, Menu } from 'electron';
+import { app, dialog, Menu } from 'electron';
 import { serveApi } from './api.ts';
-import { devServer, folder, now, startWithDemo, testing } from './env.ts';
+import { Desktop } from './desktop.ts';
+import { devServer, folder, now, QUICK, startWithDemo, testing } from './env.ts';
 import { log } from './log.ts';
 import { registerScheme, servePages } from './pages.ts';
 import { Records } from './records.ts';
-import { createMainWindow, lockNavigation, reveal } from './windows.ts';
+import { lockNavigation } from './windows.ts';
 
 app.setPath('userData', path.join(folder, 'sistem'));
 app.setAppUserModelId('app.asistan');
@@ -32,18 +33,13 @@ function start() {
 
   lockNavigation();
   servePages();
-  serveApi(records);
   if (process.platform !== 'darwin' && !devServer) Menu.setApplicationMenu(null);
 
-  let win: BrowserWindow | null = null;
-  const open = () => {
-    if (win && !win.isDestroyed()) return reveal(win);
-    const created = (win = createMainWindow());
-    created.once('ready-to-show', () => reveal(created));
-  };
-  open();
-  app.on('second-instance', open);
-  app.on('activate', open);
-  app.on('window-all-closed', () => app.quit());
+  const desktop = new Desktop(records);
+  serveApi(records, desktop);
+  desktop.start();
+  app.on('second-instance', (_, args) => (args.includes(QUICK) ? desktop.quick() : desktop.open()));
+  app.on('activate', () => desktop.open());
   app.on('will-quit', () => records.close());
+  if (process.argv.includes(QUICK)) desktop.quick();
 }

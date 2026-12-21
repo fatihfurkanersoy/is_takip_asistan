@@ -45,6 +45,12 @@ export class Records {
     this.own.setMeta('settings', this.settings);
     return this.settings;
   }
+  /** Yedekteki kayıtlara ve ayarlara döner. Şimdiki hâl önce ayrıca yedeklenir. */
+  restore(file: string) {
+    this.setDemo(false);
+    this.own.restoreFrom(file);
+    this.settings = readSettings(this.own.getMeta('settings'));
+  }
   close() {
     this.setDemo(false);
     this.own.close();

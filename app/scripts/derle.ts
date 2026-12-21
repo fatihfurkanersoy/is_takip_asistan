@@ -17,6 +17,7 @@ export const arayuz = (): InlineConfig => ({
     target: 'chrome150',
     assetsInlineLimit: 0,
     modulePreload: { polyfill: false },
+    rolldownOptions: { input: ['index', 'quick', 'reminder'].map((ad) => path.join(kok, 'src/ui', ad + '.html')) },
   },
 });
 
