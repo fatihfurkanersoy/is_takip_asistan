@@ -1,0 +1,189 @@
+import { addDays, diffDays, isDay, makeDay, weekday, weekOf, yearOf, type Day } from './dates.ts';
+import type { Id, Project } from './model.ts';
+import { capitalize, clean, fold, hasWord } from './text.ts';
+
+/** Hızlı ekle satırından anlaşılanlar. Boş alan “yazılmamış” demektir, formdaki seçim geçerli kalır. */
+export interface Quick {
+  title: string;
+  kind: 'meeting' | 'wait' | null;
+  projectId: Id | null;
+  day: Day | null; week: Day | null; due: Day | null;
+  start: number | null; duration: number | null;
+  /** Başlıktan çıkarılan parçaların özgün metindeki yeri. */
+  marks: { from: number; to: number }[];
+}
+type Place = Pick<Project, 'id' | 'name'>;
+
+// Desenler fold() sonrası metne göredir: küçük harf, Türkçe işaretsiz.
+const START = '(?<![\\p{L}\\p{N}.,:/#])', END = '(?![\\p{L}\\p{N}])';
+const AP = "['’]", LOC = '(?:[dt][ae])';
+const DAY_NAMES = ['pazartesi', 'sali', 'carsamba', 'persembe', 'cuma', 'cumartesi', 'pazar'];
+const MONTH_STEMS = ['oca[kg]', 'subat', 'mart', 'nisan', 'mayis', 'haziran', 'temmuz', 'agustos', 'eylul', 'ekim', 'kasim', 'arali[kg]'];
+const NEXT_WEEK = '(?:haftaya|gelecek hafta|onumuzdeki hafta)';
+/** Yaklaşma ve bulunma ekleri: cumaya, yarına, 24 Aralık’a, salıda. */
+const SUFFIX = `(?:${AP}?(?:[yn]?[aei]|[dt][ae]))?`;
+const DAY = [
+  '(?<rel>bugun|yarin|obur ?gun)',
+  `(?:(?<next>${NEXT_WEEK}) )?(?<name>pazartesi|sali|carsamba|persembe|cumartesi|cuma|pazar)(?<named> gunu(?:n[ae])?|${SUFFIX})`,
+  `(?<date>\\d{1,2}) (?<month>${MONTH_STEMS.join('|')})(?: (?<year>\\d{4}))?`,
+  '(?<d>\\d{1,2})[./](?<m>\\d{1,2})[./](?<y>\\d{4})',
+  '(?<ds>\\d{1,2})/(?<ms>\\d{1,2})',
+].join('|');
+const re = (source: string) => new RegExp(source, 'u');
+
+const TIME_RANGE = re(`${START}(?:saat )?(\\d{1,2})[:.](\\d{2}) ?[-–—] ?(\\d{1,2})[:.](\\d{2})(?:${AP}?${LOC})?${END}`);
+const TIME_EXACT = re(`${START}(?:saat )?(\\d{1,2}):(\\d{2})(?: ?${AP}?${LOC})?${END}`);
+const TIME_SPOKEN = re(`(?<!\\d ?)${START}saat (\\d{1,2})(?:[.:](\\d{2})|(?<half> bucuk))?(?: ?${AP}?${LOC})?${END}(?![.,:]\\d)`);
+const TIME_SUFFIX = re(`${START}(\\d{1,2})(?:[.:](\\d{2})${AP}${LOC}|${AP}${LOC}|(?<half> bucuk)${LOC})${END}`);
+const NUMBER = '(\\d+(?:[.,]\\d+)?|yarim|bir bucuk|bir|iki|uc)';
+const HOURS = re(`${START}${NUMBER} ?(?:saat|sa)(?: (\\d{1,2}) ?(?:dakika|dk))?(?:lik)?${END}`);
+const MINUTES = re(`${START}(\\d{1,3}) ?(?:dakika|dak|dk)(?:lik)?${END}`);
+const WAIT_START = /^\s*bekle(?:yen)?\s*:\s*/u;
+const WAIT_END = /\s+(?:bekliyorum|bekliyoruz|bekleniyor)[.!]?\s*$/u;
+const WORD_NUMBERS: Record<string, number> = { yarim: 0.5, bir: 1, 'bir bucuk': 1.5, iki: 2, uc: 3 };
+
+function resolveDay(g: Record<string, string | undefined>, today: Day): Day | null {
+  if (g.rel) return addDays(today, g.rel === 'bugun' ? 0 : g.rel === 'yarin' ? 1 : 2);
+  if (g.name) {
+    const i = DAY_NAMES.indexOf(g.name);
+    return g.next ? addDays(weekOf(today), 7 + i) : addDays(today, (i - weekday(today) + 7) % 7);
+  }
+  const month = g.month ? MONTH_STEMS.findIndex((m) => new RegExp(`^${m}$`).test(g.month!)) + 1 : Number(g.m ?? g.ms);
+  const date = Number(g.date ?? g.d ?? g.ds), year = Number(g.year ?? g.y ?? yearOf(today));
+  let day = makeDay(year, month, date);
+  if (!isDay(day)) return null;
+  // Yıl yazılmadıysa epey geride kalan tarih gelecek yıla aittir.
+  if (!g.year && !g.y && diffDays(day, today) > 60) day = makeDay(year + 1, month, date);
+  return isDay(day) ? day : null;
+}
+
+export function parseQuick(text: string, ctx: { today: Day; projects: readonly Place[] }): Quick {
+  const q: Quick = { title: '', kind: null, projectId: null, day: null, week: null, due: null, start: null, duration: null, marks: [] };
+  // Tanınan parça aynı uzunlukta boşlukla örtülür: yerler kaymaz, ikinci kez tanınmaz.
+  let rest = fold(text.replace(/\s/g, ' '));
+  const take = (m: RegExpExecArray) => {
+    const lead = m[0].length - m[0].trimStart().length, from = m.index + lead, to = from + m[0].trim().length;
+    q.marks.push({ from, to });
+    rest = rest.slice(0, from) + '\u0000'.repeat(to - from) + rest.slice(to);
+  };
+
+  const wait = WAIT_START.exec(rest) ?? WAIT_END.exec(rest);
+  if (wait) {
+    q.kind = 'wait';
+    take(wait);
+  }
+
+  const projects = [...ctx.projects].sort((a, b) => b.name.length - a.name.length);
+  const tag = /(?<=^|\s)#([\p{L}\p{N}_-]+)/u.exec(rest);
+  if (tag) {
+    const key = tag[1]!.replace(/[_-]/g, ' ');
+    const hit = projects.find((p) => fold(p.name).replaceAll(' ', '') === key.replaceAll(' ', ''))
+      ?? projects.find((p) => fold(p.name).split(' ').some((w) => w.startsWith(key)));
+    if (hit) {
+      q.projectId = hit.id;
+      take(tag);
+    }
+  }
+  const prefix = /^\s*([^:—–]{2,60}?)\s*(?::|—|–|\s-\s)\s*(?=\S)/u.exec(rest);
+  const named = prefix && projects.find((p) => fold(p.name) === prefix[1]!.trim());
+  if (named) {
+    q.projectId ??= named.id;
+    take(prefix);
+  }
+  q.projectId ??= projects.find((p) => hasWord(text, p.name))?.id ?? null;
+
+  readTime();
+  readDays();
+  if (q.start !== null) {
+    q.kind = 'meeting';
+    readDuration();
+    if (!q.day && q.week) q.day = addDays(ctx.today, 7);
+    q.week = null;
+  }
+
+  q.marks.sort((a, b) => a.from - b.from);
+  let title = '', at = 0;
+  for (const m of q.marks) {
+    title += text.slice(at, m.from) + ' ';
+    at = m.to;
+  }
+  title = clean(title + text.slice(at)).replace(/^[\s,;:–—-]+|[\s,;:–—-]+$/gu, '').replace(/\s+([,.;:])/g, '$1');
+  q.title = q.marks.length ? capitalize(title) : title;
+  return q;
+
+  function readTime() {
+    const range = TIME_RANGE.exec(rest);
+    if (range) {
+      const from = minutes(range[1], range[2]), to = minutes(range[3], range[4]);
+      if (from !== null && to !== null && to > from) {
+        q.start = from;
+        q.duration = to - from;
+        return take(range);
+      }
+    }
+    for (const pattern of [TIME_EXACT, TIME_SPOKEN, TIME_SUFFIX]) {
+      const m = pattern.exec(rest);
+      if (!m) continue;
+      let start = minutes(m[1], m.groups?.half ? '30' : (m[2] ?? '00'));
+      if (start === null) continue;
+      // “saat 3’te” günlük dilde öğleden sonradır.
+      if (!m[2] && start >= 60 && start < 7 * 60 && !m[1]!.startsWith('0')) start += 12 * 60;
+      q.start = start;
+      return take(m);
+    }
+  }
+
+  function readDays() {
+    const due = re(`${START}(?:(?:${DAY})(?:${SUFFIX}) kadar|(?:son gun|teslim):? (?:${DAY.replaceAll('?<', '?<x')})(?:${SUFFIX}))${END}`).exec(rest);
+    if (due) {
+      const groups = Object.fromEntries(Object.entries(due.groups!).map(([k, v]) => [k.replace(/^x/, ''), v] as const).filter(([, v]) => v));
+      const day = resolveDay(groups, ctx.today);
+      if (day) {
+        q.due = day;
+        take(due);
+      }
+    }
+    const byNextWeek = re(`${START}${NEXT_WEEK} kadar${END}`).exec(rest);
+    if (!q.due && byNextWeek) {
+      q.due = addDays(ctx.today, 7);
+      take(byNextWeek);
+    }
+    for (const m of rest.matchAll(new RegExp(`${START}(?:${DAY})(?:${SUFFIX})${END}`, 'gu'))) {
+      const g = m.groups!;
+      // “Pazar araştırması” gün değildir: tek başına “pazar” için ek, “günü”, “haftaya” ya da saat gerekir.
+      if (g.name === 'pazar' && !g.named && !g.next && q.start === null) continue;
+      const day = resolveDay(g, ctx.today);
+      if (!day) continue;
+      q.day = day;
+      return take(m as unknown as RegExpExecArray);
+    }
+    const week = re(`${START}${NEXT_WEEK}${END}`).exec(rest);
+    if (week) {
+      q.week = addDays(weekOf(ctx.today), 7);
+      take(week);
+    }
+  }
+
+  function readDuration() {
+    if (q.duration !== null) return;
+    const h = HOURS.exec(rest);
+    if (h) {
+      const hours = WORD_NUMBERS[h[1]!] ?? Number(h[1]!.replace(',', '.'));
+      const total = Math.round(hours * 60) + Number(h[2] ?? 0);
+      if (total >= 5 && total <= 1440) {
+        q.duration = total;
+        return take(h);
+      }
+    }
+    const m = MINUTES.exec(rest);
+    if (m && Number(m[1]) >= 5) {
+      q.duration = Number(m[1]);
+      take(m);
+    }
+  }
+}
+
+function minutes(h: string | undefined, m: string | undefined) {
+  const hour = Number(h), minute = Number(m);
+  return hour < 24 && minute < 60 ? hour * 60 + minute : null;
+}
