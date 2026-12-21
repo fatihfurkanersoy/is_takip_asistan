@@ -177,6 +177,7 @@ body{overflow:hidden;user-select:none;-webkit-user-select:none}
 }
 @container iz (max-width:590px){
   .iz .mast{padding-inline:var(--pad)}
+  .iz .brand{justify-content:flex-start}
   .iz .actions{gap:9px;margin-right:max(0px,calc(var(--controls) - 6px))}
   .iz .addnew{width:36px;padding:0}
   .iz .addnew span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
