@@ -11,7 +11,8 @@ const cikti = path.join(kok, deneme ? 'dist/deneme' : 'dist');
 // İndirilen paketleme araçları projenin içinde kalsın.
 process.env.ELECTRON_BUILDER_CACHE ??= path.join(kok, 'node_modules/.cache/electron-builder');
 
-const ayar: Configuration = {
+/** electron-builder verilen nesneyi değiştirir, bu yüzden her seferinde yenisi kurulur. */
+const ayar = (windows: 'dir' | 'nsis' | 'zip'): Configuration => ({
   appId: 'app.asistan',
   productName: 'Asistan',
   copyright: 'Asistan',
@@ -30,10 +31,10 @@ const ayar: Configuration = {
     onlyLoadAppFromAsar: true,
     grantFileProtocolExtraPrivileges: false,
   },
-  win: { icon: 'assets/simge.ico', target: deneme ? 'dir' : ['nsis', 'zip'] },
+  win: { icon: 'assets/simge.ico', target: windows },
   // Yönetici izni istemeden, yalnız bu kullanıcı için kurulur. Kaldırınca kayıtlar silinmez.
   nsis: {
-    oneClick: true, perMachine: false, deleteAppDataOnUninstall: false, runAfterFinish: true,
+    oneClick: true, perMachine: false, deleteAppDataOnUninstall: false, runAfterFinish: true, differentialPackage: false,
     installerIcon: 'assets/simge.ico', uninstallerIcon: 'assets/simge.ico', uninstallDisplayName: 'Asistan',
     installerLanguages: ['tr_TR'], language: '1055',
     artifactName: 'Asistan-Kurulum-${version}.${ext}',
@@ -42,13 +43,24 @@ const ayar: Configuration = {
   linux: { icon: 'assets/simge.png', target: deneme ? 'dir' : 'AppImage', category: 'Office', executableName: 'asistan' },
   artifactName: 'Asistan-Tasinabilir-${version}.${ext}',
   afterPack: ({ appOutDir }) => fs.rmSync(path.join(appOutDir, 'resources/default_app.asar'), { force: true }),
-};
+});
 
 const { build } = await import('electron-builder');
 await derle();
 fs.rmSync(cikti, { recursive: true, force: true });
-await build({ config: ayar, projectDir: kok });
+await build({ config: ayar(deneme ? 'dir' : 'nsis'), projectDir: kok });
+if (process.platform === 'win32' && !deneme) await tasinabilir();
 for (const ad of fs.readdirSync(cikti)) {
   const yol = path.join(cikti, ad), bilgi = fs.statSync(yol);
-  if (bilgi.isFile() && /\.(exe|zip|dmg|AppImage)$/.test(ad)) console.log(`${path.relative(kok, yol)}  ${(bilgi.size / 1024 ** 2).toFixed(0)} MB`);
+  if (/^builder-.*\.ya?ml$/.test(ad)) fs.rmSync(yol);
+  else if (bilgi.isFile()) console.log(`${path.relative(kok, yol)}  ${(bilgi.size / 1024 ** 2).toFixed(0)} MB`);
+}
+
+/** Taşınabilir sürümde “veri” klasörü programın yanında hazır gelir, kayıtlar o klasörde kalır. */
+async function tasinabilir() {
+  const program = path.join(cikti, 'win-unpacked'), veri = path.join(program, 'veri');
+  fs.mkdirSync(veri);
+  fs.writeFileSync(path.join(veri, 'OKU.txt'), 'Asistan kayıtlarını bu klasörde tutar. Programı başka bilgisayara taşırken klasörün tamamını kopyala.\r\n');
+  await build({ config: ayar('zip'), projectDir: kok, prepackaged: program });
+  fs.rmSync(veri, { recursive: true });
 }
