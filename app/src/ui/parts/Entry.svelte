@@ -1,6 +1,7 @@
 <script lang="ts">
   // Satır içi kısa giriş: alt başlık, adım ya da “Kaldığın yer”.
   import { onMount } from 'svelte';
+  import { listLines } from '../../core/text.ts';
   import Icon from './Icon.svelte';
   let { hint, action, limit = 200, value = '', keep = false, onsave, oncancel, onlines }: {
     hint: string; action: string; limit?: number; value?: string;
@@ -26,8 +27,7 @@
     if (keep) text = '';
   }
   function paste(event: ClipboardEvent) {
-    const lines = (event.clipboardData?.getData('text') ?? '').split(/\r?\n/)
-      .map((l) => l.replace(/^\s*(?:[-*•]|\d+[.)])?\s*(?:\[[ x]\])?\s*/i, '').trim()).filter(Boolean);
+    const lines = listLines(event.clipboardData?.getData('text') ?? '');
     if (!onlines || lines.length < 2) return;
     event.preventDefault();
     void onlines(lines);

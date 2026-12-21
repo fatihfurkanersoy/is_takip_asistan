@@ -24,3 +24,7 @@ export const clean = (text: string, max = Infinity) => {
   return tidy.length > max ? tidy.slice(0, max).trimEnd() : tidy;
 };
 export const capitalize = (text: string) => (text ? text[0]!.toLocaleUpperCase('tr-TR') + text.slice(1) : text);
+
+/** Yapıştırılan listenin satırları, madde ve kutu işaretleri olmadan. “3.3V” ve “-40” işaret değildir, ardından boşluk aranır. */
+export const listLines = (text: string) =>
+  text.split(/\r?\n/).map((l) => l.replace(/^\s*(?:(?:[-*]|\d+[.)])\s+|•\s*)?(?:\[[ x]\]\s*)?/i, '').trim()).filter(Boolean);
