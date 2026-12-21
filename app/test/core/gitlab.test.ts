@@ -1,0 +1,176 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { absorb, forget, linkedIssues, parseAddress, splitTitle, stepsFrom, type RawIssue, type RawMerge, type RawPush, type Reading } from '../../src/core/gitlab.ts';
+import { applyChanges, type State } from '../../src/core/model.ts';
+import { projectStatus } from '../../src/core/status.ts';
+import { an, baglam, bul, gun, ornek, projeId, PZT, sirala, yap } from './yardim.ts';
+
+const iso = (day: string, saat = '09:00') => new Date(an(day, saat)).toISOString();
+const isKaydi = (iid: number, title: string, ek: Partial<RawIssue> = {}): RawIssue => ({
+  project_id: 7, iid, title, description: null, state: 'opened', labels: [], milestone: null, due_date: null, closed_at: null,
+  web_url: `https://git.test/ekip/isler/-/issues/${iid}`, references: { full: `ekip/isler#${iid}` },
+  time_stats: { time_estimate: 0, total_time_spent: 0 }, ...ek,
+});
+const birlesen = (id: number, title: string, path: string, ek: Partial<RawMerge> = {}): RawMerge => ({
+  id, title, description: null, merged_at: iso(PZT, '09:40'), source_branch: 'dal', web_url: `https://git.test/${path}/-/merge_requests/${id}`,
+  references: { full: `${path}!${id}` }, ...ek,
+});
+const gonderim = (path: string, commit_title: string, ek: Partial<RawPush> = {}): RawPush => ({
+  path, created_at: iso(PZT, '09:45'), push_data: { commit_count: 1, ref: 'main', ref_type: 'branch', commit_title }, ...ek,
+});
+const bos: Reading = { issues: [], linked: [], merges: [], pushes: [] };
+const oku = (s: State, r: Partial<Reading>, saat = '09:50') => applyChanges(s, absorb(s, { ...bos, ...r }, baglam(PZT, saat)));
+const oneriler = (s: State) => Object.values(s.suggestions).filter((x) => x.state === 'open');
+
+test('atanan iş onay bekleyen öneri olur, kendiliğinden göreve dönüşmez', () => {
+  const s0 = ornek();
+  const s = oku(s0, { issues: [isKaydi(300, 'Motor ECU — Termokapül okuma', { milestone: { title: 'Sürüm 2.4', due_date: gun(4) } })] });
+  assert.equal(Object.keys(s.tasks).length, Object.keys(s0.tasks).length);
+  const [o] = oneriler(s);
+  assert.deepEqual(
+    [o!.kind, o!.source, o!.title, o!.projectId, o!.due, o!.reason, o!.link?.iid, o!.link?.project],
+    ['task', 'gitlab', 'Termokapül okuma', projeId(s, 'Motor ECU'), gun(4), '#300 · Sürüm 2.4', 300, 'ekip/isler']);
+});
+
+test('zaten bağlı olan iş yeniden önerilmez, GitLab bilgisi güncellenir', () => {
+  const s0 = ornek(), rapor = bul(s0, 'Dünkü testin raporunu yaz');
+  assert.deepEqual(linkedIssues(s0), new Map([['ekip/isler', [142, 187, 205, 212]]]));
+  const s = oku(s0, { issues: [isKaydi(142, 'Motor ECU — Rapor', { time_stats: { time_estimate: 28800, total_time_spent: 7200 } })] });
+  assert.deepEqual(oneriler(s), []);
+  assert.deepEqual([s.tasks[rapor.id]!.link!.spent, s.tasks[rapor.id]!.link!.estimate, s.tasks[rapor.id]!.title], [7200, 28800, rapor.title]);
+});
+
+test('proje; ayarlı etiket, depo adı ya da başlığın önündeki addan bulunur', () => {
+  const s0 = ornek(), batarya = projeId(s0, 'Batarya'), motor = projeId(s0, 'Motor ECU'), telemetri = projeId(s0, 'Telemetri');
+  const s1 = sirala(s0, { type: 'project.edit', id: batarya, labels: ['PRJ-Y'], repos: ['gomulu/bms-yazilim'] });
+  const bagli = (title: string, labels: string[] = []) => oneriler(oku(s1, { issues: [isKaydi(1, title, { labels })] }))[0]!.projectId;
+  assert.equal(bagli('Hücre dengeleme', ['takım::gömülü', 'prj-y', 'hata']), batarya);
+  assert.equal(bagli('bms-yazilim: Hücre dengeleme'), batarya);
+  assert.equal(bagli('Kalibrasyon', ['proje::motor-ecu']), motor);
+  assert.equal(bagli('[Telemetri] Paket boyu'), telemetri);
+  assert.equal(bagli('Genel toplantı notu', ['belge']), null);
+  assert.equal(bagli('İki projeli iş', ['prj-y', 'proje::motor-ecu']), batarya, 'elle ayarlanan etiket ada göre önceliklidir');
+  assert.equal(bagli('İki projeli iş', ['motor ecu', 'telemetri']), null, 'belirsizse seçim kullanıcıda');
+});
+
+test('başlıktaki proje adı yalnız eşleşince atılır', () => {
+  assert.deepEqual(splitTitle('X — Termokapül okuma'), { prefix: 'X', rest: 'Termokapül okuma' });
+  assert.deepEqual(splitTitle('X: okuma'), { prefix: 'X', rest: 'okuma' });
+  assert.deepEqual(splitTitle('Düz başlık'), { prefix: null, rest: 'Düz başlık' });
+  assert.deepEqual(splitTitle('Alt-sistem onarımı'), { prefix: null, rest: 'Alt-sistem onarımı' });
+  const baslik = (t: string) => oneriler(oku(ornek(), { issues: [isKaydi(1, t)] }))[0]!.title;
+  assert.equal(baslik('Batarya - hücre dengeleme'), 'Hücre dengeleme');
+  assert.equal(baslik('CAN — hata sayacı'), 'CAN — hata sayacı');
+});
+
+test('açıklamadaki maddeler ve kısa satırlar alt adım olur', () => {
+  const adimlar = (metin: string | null) => stepsFrom(metin, baglam()).map((g) => [g.title, g.items.map((x) => [x.title, !!x.doneAt])]);
+  assert.deepEqual(adimlar('Giriş cümlesi.\n\n## Hazırlık\n- [x] Düzeneği **kur**\n- [ ] [Probu](https://a.b/c) kalibre et\n\n## Ölçüm\n1. 20 A ölç\n2. `40 A` ölç'), [
+    ['Hazırlık', [['Düzeneği kur', true], ['Probu kalibre et', false]]], ['Ölçüm', [['20 A ölç', false], ['40 A ölç', false]]],
+  ]);
+  assert.deepEqual(adimlar('Sensörü bağla\nDeğeri oku\nSonucu kaydet'), [['Adımlar', [['Sensörü bağla', false], ['Değeri oku', false], ['Sonucu kaydet', false]]]]);
+  assert.deepEqual(adimlar('Tek satırlık açıklama'), []);
+  assert.deepEqual(adimlar(null), []);
+  assert.deepEqual(adimlar('Uzun bir paragraf. '.repeat(20) + '\nİkinci satır'), []);
+  assert.equal(stepsFrom(Array.from({ length: 60 }, (_, i) => `- madde ${i}`).join('\n'), baglam())[0]!.items.length, 20);
+});
+
+test('geçilen ya da eklenen öneri aynı iş için geri gelmez', () => {
+  const kayit = { issues: [isKaydi(300, 'Batarya — Hücre dengeleme'), isKaydi(301, 'Batarya — Soğutma')] };
+  const s1 = oku(ornek(), kayit), [a, b] = oneriler(s1);
+  const s2 = sirala(s1, { type: 'suggestion.skip', id: a!.id }, { type: 'suggestion.take', id: b!.id });
+  const eklenen = bul(s2, 'Soğutma');
+  assert.equal(eklenen.link!.iid, 301);
+  assert.deepEqual(oneriler(oku(s2, kayit)), []);
+  const s3 = sirala(s2, { type: 'task.remove', id: eklenen.id });
+  assert.deepEqual(oneriler(oku(s3, kayit)), [], 'silinen iş yeniden önerilmez');
+});
+
+test('artık bana atanmayan işin bekleyen önerisi kalkar', () => {
+  const s = oku(ornek(), { issues: [isKaydi(300, 'Batarya — Hücre dengeleme')] });
+  assert.equal(oneriler(s).length, 1);
+  assert.deepEqual(Object.values(oku(s, {}).suggestions), []);
+});
+
+test('başlık ya da teslim değişince bekleyen öneri de değişir', () => {
+  const s = oku(ornek(), { issues: [isKaydi(300, 'Batarya — Eski ad')] });
+  const [o] = oneriler(oku(s, { issues: [isKaydi(300, 'Batarya — Yeni ad', { due_date: gun(2) })] }));
+  assert.deepEqual([o!.title, o!.due], ['Yeni ad', gun(2)]);
+  const ayni = oku(s, { issues: [isKaydi(300, 'Batarya — Eski ad')] });
+  assert.equal(ayni.suggestions, s.suggestions, 'değişiklik yoksa hiçbir şey yazılmaz');
+});
+
+test('GitLab’da kapanan iş yalnız sorulur, yerelde kendiliğinden bitmez', () => {
+  const s0 = ornek(), rapor = bul(s0, 'Dünkü testin raporunu yaz'), kapali = isKaydi(142, 'x', { state: 'closed', closed_at: iso(PZT, '09:30') });
+  const s1 = oku(s0, { linked: [kapali] });
+  assert.equal(s1.tasks[rapor.id]!.doneAt, null);
+  const [o] = oneriler(s1);
+  assert.deepEqual([o!.kind, o!.taskId, o!.reason], ['done', rapor.id, 'GitLab’da kapatıldı']);
+  assert.ok(sirala(s1, { type: 'suggestion.take', id: o!.id }).tasks[rapor.id]!.doneAt);
+  const s2 = sirala(s1, { type: 'suggestion.skip', id: o!.id });
+  assert.deepEqual(oneriler(oku(s2, { linked: [kapali] })), [], 'geçilen soru yeniden sorulmaz');
+  const s3 = oku(s1, { linked: [isKaydi(142, 'x')] });
+  assert.deepEqual(oneriler(s3), [], 'yeniden açılan işin sorusu kalkar');
+  assert.equal(oneriler(oku(s2, { linked: [{ ...kapali, closed_at: iso(gun(1)) }] })).length, 1, 'ikinci kapanış ayrıca sorulur');
+});
+
+test('yerelde biten iş için soru sorulmaz ve yerel bitiş değişmez', () => {
+  const s0 = ornek(), rapor = bul(s0, 'Dünkü testin raporunu yaz');
+  const s1 = sirala(s0, { type: 'task.done', id: rapor.id, done: true });
+  const s2 = oku(s1, { linked: [isKaydi(142, 'x')], merges: [birlesen(5, 'Rapor #142', 'ekip/isler')] });
+  assert.deepEqual(oneriler(s2), []);
+  assert.ok(s2.tasks[rapor.id]!.doneAt);
+});
+
+test('iş numarasını anan birleştirme bitti mi diye sorar', () => {
+  const s0 = ornek(), test40 = bul(s0, '40 A koruma testini yap');
+  const soru = (m: Partial<RawMerge>) => oneriler(oku(s0, { merges: [birlesen(9, 'Koruma eşiği', 'gomulu/bms', m)] })).map((o) => [o.taskId, o.reason]);
+  const beklenen = [[test40.id, 'GitLab’da birleştirildi']];
+  assert.deepEqual(soru({ description: 'Closes ekip/isler#187' }), beklenen);
+  assert.deepEqual(soru({ description: 'bkz. https://git.test/ekip/isler/-/issues/187' }), beklenen);
+  assert.deepEqual(soru({ title: 'isler#187 koruma eşiği' }), beklenen);
+  assert.deepEqual(soru({ description: 'Closes #187' }), [], 'başka depodaki #187 aynı iş değildir');
+  assert.deepEqual(soru({ description: 'ekip/isler#1870' }), []);
+  assert.deepEqual(soru({ merged_at: null, description: 'ekip/isler#187' }), []);
+});
+
+test('gönderim ve birleştirme proje kartında ayrı satırdır, kullanıcının cümlesi kalır', () => {
+  const s0 = ornek(), motor = projeId(s0, 'Motor ECU');
+  const s1 = sirala(s0, { type: 'project.edit', id: motor, repos: ['gomulu/ecu'] });
+  const s = oku(s1, {
+    pushes: [gonderim('gomulu/ecu', 'CAN filtresini düzelt', { push_data: { commit_count: 2, ref: 'main', ref_type: 'branch', commit_title: 'CAN filtresini düzelt' } }),
+      gonderim('gomulu/ecu', 'Eski gönderim', { created_at: iso(PZT, '09:20') }), gonderim('baska/depo', 'İlgisiz')],
+    merges: [birlesen(4, 'Sayaç düzeltmesi', 'gomulu/ecu', { merged_at: iso(PZT, '09:15') })],
+  });
+  const d = projectStatus(s, motor, an(PZT, '09:50'));
+  assert.equal(d.text, 'Paket kaybı %3’ten %1’e düştü.');
+  assert.deepEqual([d.aside!.kind, d.aside!.text], ['push', '3 commit → CAN filtresini düzelt']);
+  assert.deepEqual(Object.values(s.activities).map((x) => x.kind).sort(), ['merge', 'push']);
+  assert.equal(oku(s, {}).activities, s.activities, 'yeni hareket yoksa eskisi kalır');
+});
+
+test('teslim, kullanıcı elle değiştirmediyse GitLab’ı izler', () => {
+  const s1 = oku(ornek(), { issues: [isKaydi(300, 'Batarya — Hücre dengeleme', { due_date: gun(2) })] });
+  const s2 = sirala(s1, { type: 'suggestion.take', id: oneriler(s1)[0]!.id }), is = bul(s2, 'Hücre dengeleme');
+  const yeni = { issues: [isKaydi(300, 'Batarya — Hücre dengeleme', { due_date: gun(9) })] };
+  assert.equal(oku(s2, yeni).tasks[is.id]!.due, gun(9));
+  const s3 = sirala(s2, { type: 'task.edit', id: is.id, due: gun(1) });
+  assert.equal(oku(s3, yeni).tasks[is.id]!.due, gun(1));
+});
+
+test('bağlantı kesilince öneri ve hareketler gider, görevler kalır', () => {
+  const s0 = ornek(), motor = projeId(s0, 'Motor ECU');
+  const s1 = oku(yap(s0, { type: 'project.edit', id: motor, repos: ['ecu'] }).state, { issues: [isKaydi(300, 'Yeni iş')], pushes: [gonderim('gomulu/ecu', 'x')] });
+  const s2 = applyChanges(s1, forget(s1, 'gitlab'));
+  assert.deepEqual([Object.keys(s2.suggestions), Object.keys(s2.activities)], [[], []]);
+  assert.deepEqual(s2.tasks, s0.tasks);
+});
+
+test('adres kutusuna yapıştırılan her bağlantı biçimi anlaşılır', () => {
+  assert.deepEqual(parseAddress('git.sirket.test'), { url: 'https://git.sirket.test', project: null });
+  assert.deepEqual(parseAddress(' https://git.test/ekip/isler/-/issues/12?x=1 '), { url: 'https://git.test', project: 'ekip/isler' });
+  assert.deepEqual(parseAddress('http://git.test:8080/ekip/alt/isler'), { url: 'http://git.test:8080', project: 'ekip/alt/isler' });
+  assert.deepEqual(parseAddress('https://sunucu.test/gitlab/'), { url: 'https://sunucu.test/gitlab', project: null });
+  assert.equal(parseAddress('ftp://git.test'), null);
+  assert.equal(parseAddress('  '), null);
+});

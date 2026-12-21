@@ -24,7 +24,7 @@ export function demoState(ctx: Context): State {
     return row.id;
   };
   const issue = (iid: number): IssueLink => ({
-    project: 'ekip/isler', iid, url: `https://gitlab.ornek/ekip/isler/-/issues/${iid}`, state: 'opened', spent: 0, estimate: 0,
+    project: 'ekip/isler', iid, url: `https://gitlab.ornek/ekip/isler/-/issues/${iid}`, state: 'opened', due: null, spent: 0, estimate: 0,
   });
 
   const project = (

@@ -1,0 +1,193 @@
+// GitLab’dan okunan bilginin kişisel kayıtlara nasıl yansıyacağı.
+// Hiçbir iş kendiliğinden eklenmez ya da bitmez: yalnız öneri çıkar, karar kullanıcınındır.
+import type { Context } from './commands.ts';
+import { dayAt, isDay, type Day } from './dates.ts';
+import { Draft, same, type Activity, type Change, type Id, type IssueLink, type Project, type State, type StepGroup, type Suggestion, type Task } from './model.ts';
+import { capitalize, clean, fold } from './text.ts';
+
+export interface RawIssue {
+  project_id: number; iid: number; title: string; description: string | null; state: 'opened' | 'closed'; labels: string[];
+  milestone: { title: string; due_date: string | null } | null; due_date: string | null; closed_at: string | null; web_url: string;
+  references?: { full: string }; time_stats?: { time_estimate: number; total_time_spent: number };
+}
+export interface RawMerge {
+  id: number; title: string; description: string | null; merged_at: string | null; source_branch: string; web_url: string; references?: { full: string };
+}
+export interface RawPush {
+  /** Gönderimin yapıldığı deponun yolu. */
+  path: string; created_at: string;
+  push_data: { commit_count: number; ref: string | null; ref_type: string; commit_title: string | null };
+}
+export interface Reading {
+  /** Bana atanmış açık işlerin tamamı. */
+  issues: RawIssue[];
+  /** Yerelde bir göreve bağlı olup açık listede görünmeyenler. */
+  linked: RawIssue[];
+  merges: RawMerge[]; pushes: RawPush[];
+}
+
+const key = (text: string) => fold(text).replace(/[^\p{L}\p{N}]+/gu, '');
+const lastPart = (text: string, mark: string) => text.split(mark).at(-1)!;
+const pathOf = (x: { references?: { full: string }; web_url: string }) =>
+  x.references?.full.split(/[#!]/)[0] || (URL.parse(x.web_url)?.pathname.split('/-/')[0]!.replace(/^\/+/, '') ?? '');
+const issueKey = (i: RawIssue) => `${pathOf(i)}#${i.iid}`;
+const linkKey = (l: IssueLink) => `${l.project}#${l.iid}`;
+const dayOrNull = (value: string | null | undefined): Day | null => (isDay(value) ? value : null);
+const dueOf = (i: RawIssue) => dayOrNull(i.due_date) ?? dayOrNull(i.milestone?.due_date);
+const toLink = (i: RawIssue): IssueLink => ({
+  project: pathOf(i), iid: i.iid, url: i.web_url, state: i.state, due: dueOf(i),
+  spent: i.time_stats?.total_time_spent ?? 0, estimate: i.time_stats?.time_estimate ?? 0,
+});
+
+/** “X — Termokapül okuma”, “X: okuma” ve “[X] okuma” biçimlerinde baştaki adı ayırır. */
+export function splitTitle(title: string): { prefix: string | null; rest: string } {
+  const text = clean(title, 200);
+  const m = /^\[([^\]]{1,40})\]\s*(.+)$/.exec(text) ?? /^(.{1,40}?)(?:\s[—–|-]\s|:\s)\s*(.+)$/.exec(text);
+  return m ? { prefix: m[1]!.trim(), rest: m[2]! } : { prefix: null, rest: text };
+}
+
+/** Kullanıcının projeye yazdığı etiket ve depolar, proje adından önce gelir. Birden çok proje uyarsa seçim yapılmaz. */
+function findProject(s: State, hints: (string | null)[]): Project | null {
+  const wanted = new Set(hints.flatMap((h) => (h ? [key(h), key(lastPart(h, '::')), key(lastPart(h, '/'))] : [])));
+  const matching = (names: (p: Project) => string[]) => Object.values(s.projects).filter((p) => names(p).some((n) => wanted.has(key(n))));
+  const chosen = matching((p) => [...p.labels, ...p.repos, ...p.repos.map((r) => lastPart(r, '/'))]);
+  const hits = chosen.length ? chosen : matching((p) => [p.name]);
+  return hits.length === 1 ? hits[0]! : null;
+}
+const calledBy = (p: Project, name: string) => [p.name, ...p.labels, ...p.repos.map((r) => lastPart(r, '/'))].some((n) => key(n) === key(name));
+
+const MAX_STEPS = 20;
+const plain = (text: string) =>
+  clean(text.replace(/!\[[^\]]*\]\([^)]*\)/g, '').replace(/\[([^\]]+)\]\([^)]*\)/g, '$1').replace(/(\*\*|__|~~|`)/g, '').replace(/(?<!\w)\*([^*]+)\*(?!\w)/g, '$1'), 200);
+
+/** Açıklamadaki madde listesi ya da birkaç kısa satır, işin alt adımlarına dönüşür. */
+export function stepsFrom(description: string | null, ctx: Pick<Context, 'now' | 'id'>): StepGroup[] {
+  const lines = (description ?? '').replace(/<!--[\s\S]*?-->|```[\s\S]*?```/g, '').split(/\r?\n/).map((l) => l.trimEnd()).filter((l) => l.trim());
+  const groups: StepGroup[] = [];
+  let title = 'Adımlar', left = MAX_STEPS;
+  const add = (text: string, done: boolean) => {
+    const name = plain(text);
+    if (!name || left-- <= 0) return;
+    if (groups.at(-1)?.title !== title) groups.push({ id: ctx.id(), title, items: [] });
+    groups.at(-1)!.items.push({ id: ctx.id(), title: name, doneAt: done ? ctx.now : null });
+  };
+  for (const line of lines) {
+    const heading = /^#{1,6}\s+(.+)$/.exec(line), item = /^\s*(?:[-*+]|\d+[.)])\s+(?:\[([ xX])\]\s+)?(.+)$/.exec(line);
+    if (heading) title = clean(plain(heading[1]!), 80) || title;
+    else if (item) add(item[2]!, item[1]?.toLowerCase() === 'x');
+  }
+  if (groups.length) return groups;
+  const short = lines.filter((l) => !l.startsWith('#'));
+  if (short.length < 2 || short.length > 12 || short.some((l) => l.length > 90)) return [];
+  title = 'Adımlar';
+  for (const line of short) add(line, false);
+  return groups;
+}
+const outline = (groups: StepGroup[]) => groups.map((g) => [g.title, g.items.map((x) => [x.title, !!x.doneAt])]);
+
+const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+/** Birleştirme isteği bu işin numarasını anıyor mu? Başka deponun aynı numaralı işi sayılmaz. */
+function mentions(m: RawMerge, link: IssueLink): boolean {
+  const project = escape(link.project), short = escape(lastPart(link.project, '/')), here = pathOf(m) === link.project;
+  const reference = new RegExp(`(?:/${project}/-/issues/|(?<![\\w/.-])(?:${project}|${short}${here ? '|' : ''})#)${link.iid}(?!\\d)`, 'i');
+  return reference.test(`${m.title}\n${m.description ?? ''}`) || (here && m.source_branch.startsWith(`${link.iid}-`));
+}
+
+/** Kayıtlı ve hâlâ açık görevlerin bağlı olduğu işler, GitLab projesine göre. */
+export function linkedIssues(s: State): Map<string, number[]> {
+  const out = new Map<string, number[]>();
+  for (const { link, doneAt } of Object.values(s.tasks)) if (link && !doneAt) out.set(link.project, [...(out.get(link.project) ?? []), link.iid]);
+  for (const list of out.values()) list.sort((a, b) => a - b);
+  return out;
+}
+
+/** Okunan bilginin kayıtlarda yaptığı değişiklikler. Görev eklemez, görev bitirmez. */
+export function absorb(s: State, r: Reading, ctx: Context): Change[] {
+  const d = new Draft(s);
+  const opened = new Map(r.issues.map((i) => [issueKey(i), i]));
+  const known = new Map([...r.linked, ...r.issues].map((i) => [issueKey(i), i]));
+  const linked = Object.values(s.tasks).filter((t): t is Task & { link: IssueLink } => !!t.link);
+
+  const ask = (t: Task, cause: string, reason: string) => {
+    const id = `gl:bitti:${t.id}:${cause}`;
+    if (d.get('suggestions', id) || d.all('suggestions').some((x) => x.kind === 'done' && x.taskId === t.id && x.state === 'open')) return;
+    d.put('suggestions', {
+      id, kind: 'done', source: 'gitlab', projectId: t.projectId, taskId: t.id, title: t.title, reason, due: null, link: null, steps: [], state: 'open', createdAt: ctx.now,
+    });
+  };
+  for (const t of linked) {
+    const issue = known.get(linkKey(t.link));
+    if (issue) {
+      const link = toLink(issue);
+      // Teslimi kullanıcı değiştirmediyse GitLab’daki tarihi izler.
+      d.patch('tasks', t.id, { link, ...(!t.doneAt && t.due === (t.link.due ?? null) && { due: link.due }) });
+      if (issue.state === 'closed' && !t.doneAt) ask(t, `kapandi:${issue.closed_at ?? ''}`, 'GitLab’da kapatıldı');
+      else for (const x of d.all('suggestions')) if (x.state === 'open' && x.id.startsWith(`gl:bitti:${t.id}:kapandi:`)) d.remove('suggestions', x.id);
+    }
+    if (t.doneAt) continue;
+    const merge = r.merges.find((m) => m.merged_at && Date.parse(m.merged_at) > t.createdAt && mentions(m, t.link));
+    if (merge) ask(t, `mr:${merge.id}`, 'GitLab’da birleştirildi');
+  }
+
+  const taken = new Set(linked.map((t) => linkKey(t.link)));
+  for (const [name, issue] of opened) {
+    const id = `gl:is:${name}`, old = s.suggestions[id];
+    if (taken.has(name) || (old && old.state !== 'open')) continue;
+    d.put('suggestions', suggest(s, issue, id, old, ctx));
+  }
+  for (const x of Object.values(s.suggestions)) if (x.id.startsWith('gl:is:') && !opened.has(x.id.slice(6))) d.remove('suggestions', x.id);
+
+  recordMoves(s, d, r);
+  return d.changes();
+}
+
+function suggest(s: State, issue: RawIssue, id: Id, old: Suggestion | undefined, ctx: Context): Suggestion {
+  const { prefix, rest } = splitTitle(issue.title), project = findProject(s, [prefix, ...issue.labels]);
+  const steps = stepsFrom(issue.description, ctx);
+  return {
+    id, kind: 'task', source: 'gitlab', projectId: project?.id ?? null, taskId: null,
+    title: project && prefix && calledBy(project, prefix) ? capitalize(rest) : clean(issue.title, 200),
+    reason: [`#${issue.iid}`, issue.milestone?.title].filter(Boolean).join(' · '), due: dueOf(issue), link: toLink(issue),
+    // Adımlar aynıysa eski kimlikleriyle kalır, böylece her okumada yeniden yazılmaz.
+    steps: old && same(outline(old.steps), outline(steps)) ? old.steps : steps, state: 'open', createdAt: old?.createdAt ?? ctx.now,
+  };
+}
+
+/** Projenin son gönderimi ve son birleştirmesi. Kullanıcının yazdığı cümlenin yerine geçmez. */
+function recordMoves(s: State, d: Draft, r: Reading) {
+  const keep = (kind: 'push' | 'merge', projectId: Id, text: string, url: string | null, at: number) => {
+    const row: Activity = { id: `gl:${kind}:${projectId}`, projectId, kind, text: clean(text, 120), url, at };
+    if (at >= (d.get('activities', row.id)?.at ?? 0)) d.put('activities', row);
+  };
+  const real = r.pushes.filter((p) => p.push_data.commit_count > 0 && p.push_data.commit_title && Date.parse(p.created_at));
+  for (const [projectId, list] of Map.groupBy(real, (p) => findProject(s, [p.path])?.id)) {
+    if (!projectId) continue;
+    const at = (p: RawPush) => Date.parse(p.created_at), last = list.reduce((a, b) => (at(b) > at(a) ? b : a));
+    const count = list.filter((p) => dayAt(at(p)) === dayAt(at(last))).reduce((n, p) => n + p.push_data.commit_count, 0);
+    keep('push', projectId, `${count > 1 ? `${count} commit` : 'Gönderim'} → ${last.push_data.commit_title}`, null, at(last));
+  }
+  for (const m of r.merges) {
+    const projectId = findProject(s, [pathOf(m)])?.id;
+    if (projectId && m.merged_at) keep('merge', projectId, `Birleştirildi → ${m.title}`, m.web_url, Date.parse(m.merged_at));
+  }
+}
+
+/** Bağlantı kapatılınca öneriler ve hareketler silinir. Görevler ve bağlantıları kalır. */
+export function forget(s: State, source: Suggestion['source']): Change[] {
+  const d = new Draft(s), kinds: Activity['kind'][] = source === 'gitlab' ? ['push', 'merge', 'issue'] : ['ai', 'day'];
+  for (const x of Object.values(s.suggestions)) if (x.source === source) d.remove('suggestions', x.id);
+  for (const x of Object.values(s.activities)) if (kinds.includes(x.kind)) d.remove('activities', x.id);
+  return d.changes();
+}
+
+/** Tarayıcıdan kopyalanan herhangi bir GitLab adresinden sunucuyu ve projeyi ayırır. */
+export function parseAddress(text: string): { url: string; project: string | null } | null {
+  const typed = text.trim();
+  if (!typed) return null;
+  const u = URL.parse(/^[a-z][a-z\d+.-]*:\/\//i.test(typed) ? typed : `https://${typed}`);
+  if (!u || !['http:', 'https:'].includes(u.protocol)) return null;
+  const page = u.pathname.includes('/-/'), path = decodeURIComponent(u.pathname.split('/-/')[0]!).replace(/^\/+|\/+$/g, '');
+  // Tek parçalı yol, GitLab’ın alt klasörde kurulu olduğunu gösterir.
+  if (page || path.includes('/')) return { url: u.origin, project: path };
+  return { url: u.origin + (path && `/${path}`), project: null };
+}

@@ -114,7 +114,7 @@ test('aynı adda ikinci proje açılmaz', () => {
 test('geri alma, sonradan başka yerden değişen alanı ezmez', () => {
   const s0 = ornek(), is = bul(s0, 'Eda ile şemayı incele');
   const ilk = yap(s0, { type: 'task.edit', id: is.id, title: 'Yeni ad' });
-  const link = { project: 'ekip/k', iid: 5, url: 'https://gitlab.test/5', state: 'closed' as const, spent: 0, estimate: 0 };
+  const link = { project: 'ekip/k', iid: 5, url: 'https://gitlab.test/5', state: 'closed' as const, due: null, spent: 0, estimate: 0 };
   const disari = applyChanges(ilk.state, [{ t: 'tasks', id: is.id, b: { link: is.link }, a: { link } }]);
   const geri = applyChanges(disari, revert(disari, ilk.changes));
   assert.equal(geri.tasks[is.id]!.title, 'Eda ile şemayı incele');

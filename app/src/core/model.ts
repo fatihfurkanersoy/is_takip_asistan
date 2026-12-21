@@ -23,6 +23,8 @@ export interface Step { id: Id; title: string; doneAt: number | null }
 export interface StepGroup { id: Id; title: string; items: Step[] }
 export interface IssueLink {
   project: string; iid: number; url: string; state: 'opened' | 'closed';
+  /** GitLab’daki son gün. Görevin kendi son günü elle değiştirilebilir. */
+  due: Day | null;
   /** GitLab’a girilen ve planlanan süre, saniye. */
   spent: number; estimate: number;
 }
