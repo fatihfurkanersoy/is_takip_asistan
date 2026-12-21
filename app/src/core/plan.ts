@@ -1,4 +1,4 @@
-import { diffDays, weekOf, type Day } from './dates.ts';
+import { diffDays, instant, weekOf, type Day } from './dates.ts';
 import { allSteps, byPos, type Id, type State, type Task } from './model.ts';
 
 /** Haftada görünen iş. `carried` kaç haftadır devrettiğini söyler; kayıt değişmez, yalnız görünüm taşınır. */
@@ -13,7 +13,7 @@ export function planned(t: Task, today: Day): PlannedTask {
 }
 
 /** Rafa kaldırılan projenin kayıtları durur, planda görünmez. */
-const shelved = (s: State, projectId: Id | null) => !!s.projects[projectId ?? '']?.archivedAt;
+export const shelved = (s: State, projectId: Id | null) => !!s.projects[projectId ?? '']?.archivedAt;
 
 export function planView(s: State, day: Day, today: Day): PlanView {
   const week = weekOf(day);
@@ -36,6 +36,9 @@ export const nextStep = (t: Pick<Task, 'steps'>) => allSteps(t).find((x) => !x.d
 
 export const openWaits = (s: State) =>
   Object.values(s.waits).filter((w) => !w.doneAt && !shelved(s, w.projectId)).sort((a, b) => a.since - b.since);
+/** Bu hafta yanıtı gelenler, hafta sonuna kadar altta görünür. */
+export const answeredWaits = (s: State, today: Day) =>
+  Object.values(s.waits).filter((w) => w.doneAt && w.doneAt >= instant(weekOf(today)) && !shelved(s, w.projectId));
 export function focused(s: State): Task | undefined {
   const t = s.tasks[s.app.app!.focus ?? ''];
   return t && !t.doneAt ? t : undefined;

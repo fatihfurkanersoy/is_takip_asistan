@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { dueBetween, openWaits, planView, progress } from '../../src/core/plan.ts';
+import type { State } from '../../src/core/model.ts';
+import { answeredWaits, dueBetween, openWaits, planView, progress } from '../../src/core/plan.ts';
 import { meetingsOn } from '../../src/core/calendar.ts';
 import { demoState } from '../../src/core/demo.ts';
 import { an, baglam, bul, gun, ornek, projeId, PZT, sirala, yap } from './yardim.ts';
@@ -111,4 +112,20 @@ test('teslimler tarih sırasıyla ve yalnız açık işler için listelenir', ()
   assert.deepEqual(adlar(dueBetween(s0, gun(4), gun(4))), ['CAN hattını yükte test et']);
   const s1 = sirala(s0, { type: 'task.done', id: can.id, done: true }, { type: 'project.archive', id: projeId(s0, 'Batarya'), archived: true });
   assert.deepEqual(dueBetween(s1, PZT, gun(6)), []);
+});
+
+test('rafa kaldırılan projenin işleri planda görünmez, günü boşaltmak onlara dokunmaz', () => {
+  const s0 = ornek(), rapor = bul(s0, 'Dünkü testin raporunu yaz').id;
+  const s = sirala(s0, { type: 'project.archive', id: projeId(s0, 'Motor ECU'), archived: true });
+  assert.ok(!planView(s, PZT, PZT).day.some((t) => t.id === rapor));
+  const { state, about } = yap(s, { type: 'day.clear', day: PZT });
+  assert.deepEqual([about, state.tasks[rapor]!.day], ['2 iş', PZT]);
+});
+
+test('yanıtı gelen konu hafta sonuna kadar bekleyenlerin altında durur, raftaki projeninki görünmez', () => {
+  const s0 = ornek(), [ilk, ikinci] = openWaits(s0).map((w) => w.id) as [string, string];
+  const s = sirala(s0, { type: 'wait.done', id: ilk, done: true }, { type: 'wait.done', id: ikinci, done: true });
+  const adlar = (x: State, day = PZT) => answeredWaits(x, day).map((w) => w.id).sort();
+  assert.deepEqual([adlar(s), adlar(s, gun(6)), adlar(s, gun(7))], [[ilk, ikinci].sort(), [ilk, ikinci].sort(), []]);
+  assert.deepEqual(adlar(sirala(s, { type: 'project.archive', id: s.waits[ilk]!.projectId!, archived: true })), [ikinci]);
 });

@@ -1,9 +1,9 @@
 <script lang="ts">
   import { tick } from 'svelte';
   import { flip } from 'svelte/animate';
-  import { dayName, fmtRange, instant, weekName, weekOf } from '../../core/dates.ts';
+  import { dayName, fmtRange, weekName, weekOf } from '../../core/dates.ts';
   import type { Id } from '../../core/model.ts';
-  import { openWaits, type PlannedTask } from '../../core/plan.ts';
+  import { answeredWaits, openWaits, type PlannedTask } from '../../core/plan.ts';
   import { art } from '../design/cizim.ts';
   import { a } from '../lib/app.svelte.ts';
   import { drag } from '../lib/drag.svelte.ts';
@@ -19,8 +19,7 @@
   const isToday = $derived(a.day === a.today);
   const title = $derived(isToday ? 'Bugün' : dayName(a.day));
   const waits = $derived(openWaits(a.state));
-  // Yanıt alınanlar bu haftanın sonuna kadar altta görünür.
-  const answered = $derived(Object.values(a.state.waits).filter((w) => w.doneAt && w.doneAt >= instant(weekOf(a.today))));
+  const answered = $derived(answeredWaits(a.state, a.today));
   const tab = $derived(a.settings.waits ? a.tab : 'tasks');
   // Öneriler yalnız içinde bulunulan haftada, en çok üçü birden görünür.
   const SHOWN = 3;

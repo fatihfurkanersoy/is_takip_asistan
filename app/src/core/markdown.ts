@@ -2,7 +2,7 @@
 import { meetingsBetween } from './calendar.ts';
 import { addDays, clock, dayAt, dayName, fmtDay, fmtRange, weekDays, weekOf, yearOf, type Day } from './dates.ts';
 import { activeProjects, allSteps, byPos, type Id, type Project, type State, type Task } from './model.ts';
-import { openWaits, planned, progress } from './plan.ts';
+import { openWaits, planned, progress, shelved } from './plan.ts';
 import { projectStatus } from './status.ts';
 import { clean } from './text.ts';
 
@@ -49,7 +49,7 @@ function weekFile(s: State, week: Day, today: Day, tag: (id: Id | null) => strin
     const { done, total } = progress(t);
     return `${box(t.doneAt)} ${plain(t.title)}${total ? ` (${done}/${total})` : ''}${tag(t.projectId)}${dueOf(t)}`;
   };
-  const tasks = Object.values(s.tasks).map((t) => planned(t, today)).filter((t) => t.week === week).sort(byPos);
+  const tasks = Object.values(s.tasks).filter((t) => !shelved(s, t.projectId)).map((t) => planned(t, today)).filter((t) => t.week === week).sort(byPos);
   const days = weekDays(week).map((day) => {
     const lines = [
       ...meetingsBetween(s, day, day).map((m) => `- ${clock(m.start)}–${clock(m.start + m.duration)} ${plain(m.title)}${tag(m.projectId)}`),

@@ -42,3 +42,10 @@ test('yazılan metin belgenin biçimini bozmaz', () => {
   const s = sirala(ornek(), { type: 'task.add', title: 'a <!-- b --> <script>', projectId: null, day: gun(1) });
   icerir(yaz(s).get(BU_HAFTA)!, ['- [ ] a \\<!-- b --> \\<script>']);
 });
+
+test('rafa kaldırılan projenin işleri kopyada da görünmez', () => {
+  const s = ornek(), raf = yaz(sirala(s, { type: 'project.archive', id: projeId(s, 'Motor ECU'), archived: true }));
+  assert.ok(!raf.has('Projeler/Motor ECU.md'));
+  assert.doesNotMatch(raf.get(BU_HAFTA)!, /raporunu yaz|CAN hattını/);
+  assert.match(raf.get(BU_HAFTA)!, /40 A koruma testini yap/);
+});

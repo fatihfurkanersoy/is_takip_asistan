@@ -291,7 +291,7 @@ const handlers: Handlers = {
   },
   'day.clear'(d, c, ctx) {
     const day = dated(c.day);
-    const hits = d.all('tasks').filter((t) => !t.doneAt && planned(t, ctx.today).day === day);
+    const hits = d.all('tasks').filter((t) => !t.doneAt && planned(t, ctx.today).day === day && !d.get('projects', t.projectId)?.archivedAt);
     if (!hits.length) throw new Refusal('Bu günde boşaltılacak iş yok.');
     for (const t of hits) d.patch('tasks', t.id, { day: null });
     return { text: 'Görevler hafta listesine taşındı. Toplantılar değişmedi.', about: `${hits.length} iş` };
