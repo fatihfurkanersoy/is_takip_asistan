@@ -1,18 +1,31 @@
 {
   "name": "asistan",
   "productName": "Asistan",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "private": true,
-  "description": "Kişisel haftalık plan, projeler ve çevrimdışı toplantı takvimi",
-  "main": "desktop/main.cjs",
+  "type": "module",
+  "description": "Kişisel, çevrimdışı haftalık plan, proje hafızası ve toplantı takvimi",
+  "author": "Asistan",
+  "main": "out/main/index.js",
   "scripts": {
-    "start": "electron .",
-    "test": "node --test test/*.test.cjs",
-    "build": "node scripts/build.cjs",
-    "test:desktop": "node test/desktop.cjs"
+    "start": "node scripts/derle.ts && electron .",
+    "ornek": "node scripts/derle.ts && electron . --ornek",
+    "dev": "node scripts/gelistir.ts",
+    "build": "node scripts/derle.ts",
+    "check": "svelte-check --tsconfig ./tsconfig.json --fail-on-warnings",
+    "test": "node --test \"test/core/**/*.test.ts\" \"test/main/**/*.test.ts\"",
+    "test:e2e": "node scripts/derle.ts && node --test --test-concurrency=1 \"test/e2e/**/*.test.ts\"",
+    "paket": "node scripts/paketle.ts"
   },
   "devDependencies": {
+    "@sveltejs/ts-content-mapper": "0.2.1",
+    "@sveltejs/vite-plugin-svelte": "7.4.0",
+    "@types/node": "24.19.5",
     "electron": "45.8.2",
-    "prettier": "3.10.3"
+    "playwright-core": "1.66.1",
+    "svelte": "5.63.0",
+    "svelte-check": "4.8.1",
+    "typescript": "7.1.2",
+    "vite": "8.4.5"
   }
 }

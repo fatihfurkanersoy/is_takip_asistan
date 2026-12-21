@@ -1,4 +1,5 @@
 node_modules/
+out/
 dist/
-.runtime/
+test/e2e/cikti/
 *.log
