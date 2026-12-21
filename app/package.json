@@ -13,8 +13,9 @@
     "dev": "node scripts/gelistir.ts",
     "build": "node scripts/derle.ts",
     "check": "svelte-check --tsconfig ./tsconfig.json --fail-on-warnings",
-    "test": "node --test \"test/core/**/*.test.ts\" \"test/main/**/*.test.ts\"",
+    "test": "node --test \"test/{core,main,ui}/**/*.test.ts\"",
     "test:e2e": "node scripts/derle.ts && node --test --test-concurrency=1 \"test/e2e/**/*.test.ts\"",
+    "tasarim": "node scripts/tasarim.ts",
     "paket": "node scripts/paketle.ts"
   },
   "devDependencies": {

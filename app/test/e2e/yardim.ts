@@ -1,0 +1,55 @@
+// Gerçek uygulamayı görünmeyen bir pencerede açar. Her açılış kendi geçici veri klasörünü kullanır.
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import electronYolu from 'electron';
+import { _electron, type ElectronApplication, type Locator, type Page } from 'playwright-core';
+
+export const kok = path.resolve(import.meta.dirname, '../..');
+export const cikti = path.join(import.meta.dirname, 'cikti');
+fs.mkdirSync(cikti, { recursive: true });
+
+export interface Acilis {
+  ornek?: boolean; saat?: string; klasor?: string; en?: number; boy?: number; arguman?: string[]; ortam?: Record<string, string>;
+  program?: string;
+}
+export interface Uygulama { app: ElectronApplication; p: Page; klasor: string; hatalar: string[]; kapat(): Promise<void> }
+
+export async function ac(a: Acilis = {}): Promise<Uygulama> {
+  const klasor = a.klasor ?? fs.mkdtempSync(path.join(os.tmpdir(), 'asistan-e2e-'));
+  const app = await _electron.launch({
+    executablePath: a.program ?? (electronYolu as unknown as string),
+    args: [...(a.program ? [] : [kok]), ...(a.ornek === false ? [] : ['--ornek']), ...(a.arguman ?? [])],
+    env: {
+      ...(process.env as Record<string, string>), ASISTAN_TEST: '1', ASISTAN_KLASOR: klasor,
+      ASISTAN_SAAT: a.saat ?? '2026-12-21T09:50:05', ...a.ortam,
+    },
+  });
+  const p = await app.firstWindow();
+  const hatalar: string[] = [];
+  p.on('pageerror', (e) => hatalar.push(String(e)));
+  p.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') hatalar.push(m.text()); });
+  p.setDefaultTimeout(4000);
+  await boyut(app, a.en ?? 1240, a.boy ?? 925);
+  await p.waitForSelector('.iz .mast');
+  return {
+    app, p, klasor, hatalar,
+    async kapat() {
+      await app.evaluate(({ app }) => app.exit()).catch(() => {});
+      await app.close().catch(() => {});
+      if (!a.klasor) fs.rmSync(klasor, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+    },
+  };
+}
+export const boyut = (app: ElectronApplication, en: number, boy: number) =>
+  app.evaluate(({ BrowserWindow }, [w, h]) => {
+    const win = BrowserWindow.getAllWindows()[0]!;
+    win.setMinimumSize(300, 300);
+    win.setContentSize(w!, h!);
+  }, [en, boy]);
+
+export const dugme = (p: Page | Locator, ad: string | RegExp) => p.getByRole('button', { name: ad, exact: typeof ad === 'string' });
+export const grup = (p: Page, id: 'day' | 'pool' | 'waiting' | 'done') => p.locator(`[data-group="${id}"]`);
+export const satirlar = (p: Page, id: 'day' | 'pool' | 'waiting' | 'done') => grup(p, id).locator('.line:not(.offer)');
+export const satir = (p: Page, ad: string) => p.locator('.weekwork .line', { hasText: ad });
+export const sayi = async (p: Page) => [await satirlar(p, 'day').count(), await satirlar(p, 'pool').count()];

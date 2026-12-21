@@ -1,0 +1,89 @@
+// Simgeler, marka işareti ve işlemci çizimi. İlk blok onaylanan tasarımdan geldiği gibidir.
+export const PATHS = {
+  down: '<path d="M12 3v17m-6-6 6 6 6-6"/>', up: '<path d="M12 21V4m-6 6 6-6 6 6"/>',
+  list: '<path d="M9 6h12M9 12h12M9 18h12M3 6h1M3 12h1M3 18h1"/>',
+  steps: '<path d="M9 6h12M9 13h12M9 20h12M2 5l2 2 3-4M2 12l2 2 3-4M3 20h2"/>',
+  mark: '<path d="M5 5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16l-7-5-7 5Z"/>',
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4m0-14.2-1.4 1.4M6.3 17.7l-1.4 1.4"/>',
+  layers: '<path d="m2 7 10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5"/>',
+  calendar: '<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4m8-4v4M8 14h2m4 0h2M8 17h2"/>',
+  search: '<circle cx="10.6" cy="10.6" r="7.4"/><path d="m16 16 5 5"/>',
+  plus: '<path d="M12 4v16M4 12h16"/>', x: '<path d="m6 6 12 12M6 18 18 6"/>',
+  arrow: '<path d="M4 12h16m-6-6 6 6-6 6"/>', out: '<path d="M6 18 18 6M7 6h11v11"/>',
+  left: '<path d="m14.5 6-6 6 6 6"/>', right: '<path d="m9.5 6 6 6-6 6"/>',
+  check: '<path stroke-width="2.35" d="m4.5 12.4 4.7 4.7L20 6.6"/>',
+  target: '<circle cx="12" cy="12" r="7.6"/><circle cx="12" cy="12" r="2.7"/><path d="M12 1v4M12 19v4M1 12h4M19 12h4"/>',
+  spark: '<path d="M9.5 4.5C10.8 11.5 11 12 18 13.5 11.2 15 10.9 15.4 9.5 22 8 15.3 7.6 14.9 1 13.5 7.8 12 8.1 11.5 9.5 4.5Zm9-3v6m-3-3h6M19 17v4m-2-2h4"/>',
+  flag: '<path d="M5 22V4c6-5 9 4 15-1v11c-6 5-9-4-15 1"/>',
+  chip: '<rect x="5" y="5" width="14" height="14" rx="2.3"/><rect x="9" y="9" width="6" height="6" rx=".8"/><path d="M9 2v3m6-3v3M9 19v3m6-3v3M2 9h3m-3 6h3m14-6h3m-3 6h3"/>',
+  battery: '<rect x="2" y="6" width="17.5" height="12" rx="2.5"/><path d="M22 10v4M11.3 8.5 8.5 12h4l-2.8 3.5"/>',
+  radio: '<circle cx="12" cy="11" r="1.8"/><path d="M7.8 6.7a6 6 0 0 0 0 8.6M16.2 6.7a6 6 0 0 1 0 8.6M5 4a10 10 0 0 0 0 14m14-14a10 10 0 0 1 0 14M12 13v9"/>',
+  wave: '<path d="M2 12h4l3-9 5 18 3.5-12 2 3H22"/>',
+  bell: '<path d="M4 18h16c-5-4 1-14-8-14S9 14 4 18Zm6 3h4M12 4V2"/>',
+  wait: '<path d="M5 3h14M5 21h14M7 3v4c0 4 10 6 10 10v4M7 21v-4c0-4 10-6 10-10V3"/>',
+  back: '<path d="m10 5-7 7 7 7M3 12h18"/>', edit: '<path d="m4 16-1 5 5-1L21 7l-4-4zm10-10 4 4"/>',
+  git: '<path d="m12 21 9.5-7.1L18.7 3 16 10H8L5.3 3 2.5 13.9zM8 10l4 11 4-11"/>',
+  chat: '<path d="M21 11a9 9 0 0 1-13 8l-5 2 1.1-5.4A9 9 0 1 1 21 11Z"/><path d="M8 10h8m-8 4h5"/>',
+
+  // Tasarımda olmayan ekranlar için, aynı çizgi diliyle eklenenler.
+  gear: '<circle cx="12" cy="12" r="3.1"/><path d="M19.6 14.6a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-2.7 1.1v.2a2 2 0 1 1-4 0v-.1a1.6 1.6 0 0 0-2.8-1.1l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.6 1.6 0 0 0-1.1-2.7h-.2a2 2 0 1 1 0-4h.1a1.6 1.6 0 0 0 1.1-2.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.6 1.6 0 0 0 2.7-1.1v-.2a2 2 0 1 1 4 0v.1a1.6 1.6 0 0 0 2.7 1.1l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0 1.1 2.7h.2a2 2 0 1 1 0 4h-.1a1.6 1.6 0 0 0-1.4 1Z"/>',
+  trash: '<path d="M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14M10 11v6m4-6v6"/>',
+  dots: '<path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="2.6"/>',
+  undo: '<path d="M8 5 3 10l5 5M3 10h11a6 6 0 0 1 0 12h-3"/>',
+  history: '<path d="M3.5 9A9 9 0 1 1 3 12.5M3 4v5h5M12 7.5V12l3.2 2"/>',
+  link: '<path d="M10 14a4.5 4.5 0 0 0 6.4 0l3.3-3.3a4.5 4.5 0 0 0-6.4-6.4L12 5.6M14 10a4.5 4.5 0 0 0-6.4 0l-3.3 3.3a4.5 4.5 0 0 0 6.4 6.4l1.3-1.3"/>',
+  box: '<path d="M3 4h18v5H3zM5 9v11h14V9M10 13h4"/>',
+  repeat: '<path d="M17 2.5 20.5 6 17 9.5M3.5 11V9a3 3 0 0 1 3-3h14M7 21.5 3.5 18 7 14.5M20.5 13v2a3 3 0 0 1-3 3h-14"/>',
+  save: '<path d="M12 3v12m-5-5 5 5 5-5M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/>',
+  code: '<path d="m8 6-6 6 6 6m8-12 6 6-6 6M14 4l-4 16"/>',
+  screen: '<rect x="2" y="4" width="20" height="13" rx="2.3"/><path d="M8 21h8m-4-4v4"/>',
+  home: '<path d="m3 11 9-8 9 8M5.5 9v11h13V9M10 20v-6h4v6"/>',
+  car: '<path d="M4 16v-4l2-6h12l2 6v4zM4 12h16M4 16v3m16-3v3M7.5 14h.01m9 0h.01"/>',
+  book: '<path d="M12 6c-2-2-5-2-9-2v15c4 0 7 0 9 2 2-2 5-2 9-2V4c-4 0-7 0-9 2Zm0 0v15"/>',
+  cube: '<path d="m12 2 9 5v10l-9 5-9-5V7zM3 7l9 5 9-5M12 12v10"/>',
+  bolt: '<path d="M13 2 4 14h7l-1 8 10-13h-7z"/>',
+} as const;
+export type IconName = keyof typeof PATHS;
+
+export const LOGO = '<svg viewBox="0 0 40 32" aria-hidden="true"><path d="M1 24h8L20 5h-4c-2.6 0-4.8 1.2-6.2 3.6Z" fill="currentColor"/><path fill="currentColor" opacity=".62" d="M14.8 14 20 5l11 19h-6c-2.4 0-4.4-1.1-5.6-3.2Z"/><path d="m25 24 9-15h6l-7.3 12.3A5.7 5.7 0 0 1 28 24Z" fill="currentColor"/></svg>';
+
+const rep = (n: number, fn: (i: number) => string) => Array.from({ length: n }, (_, i) => fn(i)).join('');
+
+/** İzometrik işlemci. `id` aynı sayfadaki renk geçişlerinin karışmasını önler. */
+export function art(id: string) {
+  const url = (n: string) => `url(#${id}${n})`;
+  const grad = (n: string, c: string[]) =>
+    `<linearGradient id="${id + n}" x2="1" y2="0.85">${c.map((v, i) => `<stop offset="${i / (c.length - 1)}" stop-color="${v}"/>`).join('')}</linearGradient>`;
+  const plane = (y: number, inner: string) => `<g transform="matrix(.92 .46 -.92 .46 164 ${y})">${inner}</g>`;
+  const plate = (y: number, w: number, d: number, col: string, edge: string, side: string) =>
+    `<path d="M${164 - w * 0.92} ${y}v${d}l${w * 0.92} ${w * 0.46} ${w * 0.92} ${-w * 0.46}v-${d}Z" fill="${side}" stroke="${edge}" stroke-width=".65" stroke-linejoin="round"/><path d="M164 ${y + w * 0.46}v${d}" stroke="${edge}"/>` +
+    plane(y, `<rect x="${-w / 2}" y="${-w / 2}" width="${w}" height="${w}" rx="4" fill="${col}" stroke="${edge}" stroke-width="1.2"/>`);
+  const wire = rep(4, (j) => `<g transform="rotate(${90 * j})">${rep(13, (i) => {
+    const y = (i - 6) * 7.5, z = (i - 6) * 11.5, x = 71 + ((i * 13 + 7 * j) % 6) * 8;
+    return `<path d="M42 ${y}H${x}l${Math.abs(z - y)} ${z - y}H${x + 46 + (i % 3) * 20}" stroke="${(i + j) % 4 ? '#54bfaf' : '#97f6d4'}" stroke-opacity="${0.22 + (i % 4) * 0.109}" fill="none" stroke-width="1"/><circle cx="${x + 46 + (i % 3) * 20}" cy="${z}" r="1.7" fill="#79dfc0" opacity=".76"/>`;
+  })}</g>`);
+  const pins = rep(14, (i) => `<g transform="translate(${(i - 6.5) * 5.95} ${(i - 6.5) * 2.975})"><path d="M118 121l-6 3v7l-6 3" fill="none" stroke="#071f20" stroke-width="5"/><path d="M118 120l-7 3.5v7l-6 3" fill="none" stroke="${url('pin')}" stroke-width="3.3" stroke-linejoin="round"/><path d="M118 119l-7 3.5" stroke="#adf7da" stroke-width="1.4"/></g>`);
+  return `<svg viewBox="0 0 328 232" fill="none" aria-hidden="true">
+<defs>
+${grad('base', ['#142e30', '#245352', '#0a2225'])}${grad('edge', ['#4caa94', '#1c514f', '#306863'])}
+${grad('pin', ['#bfffe6', '#588e84', '#b2f8de'])}${grad('top', ['#275852', '#163a38', '#102728'])}
+${grad('lip', ['#347167', '#112e30', '#224a46'])}${grad('die', ['#4d9b83', '#29695d', '#193f3b'])}
+<filter id="${id}glow" x="-70%" y="-70%" width="240%" height="240%"><feGaussianBlur stdDeviation="5"/></filter>
+</defs>
+${plane(143, wire)}
+${plate(142, 147, 6, '#0c2a2c', '#32675f', '#0b2225')}
+${plate(132, 148, 4, url('base'), '#589c8a', '#123633')}
+${plane(132, wire)}
+${plane(132, rep(4, (i) => `<g transform="rotate(${i * 90})"><circle cx="63" cy="63" r="4" fill="#122625" stroke="#70b3a0" stroke-width="1.5"/><path d="M60 63h6M63 60v6" stroke="#498476"/></g>`))}
+${plane(116, `<rect x="-56" y="-56" width="112" height="112" rx="5" fill="#60ffbe" opacity=".38" filter="${url('glow')}"/>`)}
+${plate(107, 109, 5, '#194842', '#79efc6', '#31876e')}
+${plate(97, 103, 16, url('top'), '#72b49f', url('lip'))}
+${pins}<g transform="translate(328 0) scale(-1 1)">${pins}</g>
+${plane(97, `<rect x="-48" y="-48" width="96" height="96" rx="4" stroke="#386b60" fill="none"/><circle cx="-41" cy="41" r="2.5" fill="#9ef2cd"/>
+${rep(4, (i) => `<g transform="rotate(${90 * i})">${rep(9, (j) => `<path d="M${-31 + j * 7.8} 38v6" stroke="#73c8a3" opacity=".52"/><path d="M${-30 + j * 7.8} 30v4l2 2" stroke="#50bf9b" opacity=".45"/>`)}</g>`)}
+<rect x="-36" y="-36" width="72" height="72" rx="5" fill="#65efae" opacity=".33" filter="${url('glow')}"/>`)}
+${plate(89, 66, 5, url('die'), '#93efc3', '#265f51')}
+${plane(89, `<rect x="-29" y="-29" width="58" height="58" rx="3" stroke="#9bffcd" stroke-opacity=".52"/><path d="m-23 17 12-34h8L-15 17zm13 0L2-17h8L-2 17zm13 0 12-34h8L11 17z" fill="#a1ffd7"/><path d="m-23 17 12-34h8L-15 17zm13 0L2-17h8L-2 17zm13 0 12-34h8L11 17z" fill="#7dffd0" filter="${url('glow')}"/>`)}
+<g stroke="#8deac2" stroke-width=".85" opacity=".6"><path d="M26 84h10m-5-5v10m239 78h10m-5-5v10M231 32h8m-4-4v8M66 184h8m-4-4v8"/></g>
+</svg>`;
+}
