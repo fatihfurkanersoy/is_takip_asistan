@@ -19,6 +19,7 @@
 | K09 | Kişisel kayıtlar yereldir. Elle giriş doğrudan kullanılabilmeli. | Ortak wiki ile kişisel proje hafızası ayrı tutulur. Kullanıcı aynı bilgiyi farklı ekranlara tekrar girmek istemiyor. |
 | K10 | Yerel yapay zekâ yardımcı olabilir. Öneriler kısa olmalı. Yapay zekânın iş eklemesi kullanıcı onayına bağlı. | Uygulama yapay zekâ olmadan çalışmalı. Uzun açıklamalar ve habersiz değişiklikler kullanıcıya ek takip yükü getirir. |
 | K11 | Teknoloji seçimi ve geliştirme Claude’da. Seçim: Electron, Svelte 5, TypeScript, SQLite. | Önce ortak değerlendirme düşünülmüştü. Kullanıcı 22 Aralık 2026’da seçimi ve uygulamanın tamamını Claude’a bıraktı. Gerekçe ve ölçümler [teknoloji kaydında](Teknoloji.md). |
+| K12 | Kod GitHub’da herkese açık, lisansı **GPL-3.0**. | Kullanıcı 22 Aralık 2026’da seçti. Herkes kullanıp değiştirebilir. Değiştirdiği sürümü dağıtan, kodunu da aynı lisansla açar. Metin [LICENSE](../LICENSE) dosyasında. |
 
 ## Taslağın gösterdiği ayrıntılar
 
@@ -53,7 +54,6 @@
 | B01 | Gerçek GitLab | Uygulama yalnız sahte sunucuyla denendi. Şirketteki etiketler ve depo adları projelerle doğru eşleşiyor mu? |
 | B02 | Gerçek yerel model | Yalnız sahte sunucuyla denendi. Kullanılacak modelin Türkçe tek cümlesi işe yarıyor mu, iş önerisi açılmaya değer mi? |
 | B03 | Diğer cihazlar | Android ve bilgisayarlar arası eşitleme isteniyor mu? İlk sürümde yok. |
-| B04 | Lisans | Kod paylaşılacaksa hangi açık kaynak lisansıyla? |
 
 ## Yön değişiklikleri
 
