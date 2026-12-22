@@ -35,9 +35,20 @@ export const monthGrid = (day: Day): Day[] => {
   return Array.from({ length: Math.ceil(cells / 7) * 7 }, (_, i) => addDays(start, i));
 };
 
-/** Aynı anda olan toplantıları yan yana şeritlere yerleştirir. Girdi başlangıca göre sıralı olmalı. */
-export function lanes<T extends { start: number; duration: number }>(items: readonly T[]): (T & { lane: number; of: number })[] {
-  const out: (T & { lane: number; of: number })[] = [];
+interface Span { start: number; duration: number }
+interface Lane { lane: number; of: number }
+
+/** Haftada görünen saatler: 08:00 – 21:00. Dışarıda toplantı varsa ona kadar uzar, baş hep çift saattir. */
+export function hourRange(items: readonly Span[]): [first: number, last: number] {
+  return [
+    Math.min(8, ...items.map((m) => Math.floor(m.start / 120) * 2)),
+    Math.min(24, Math.max(21, ...items.map((m) => Math.ceil((m.start + m.duration) / 60)))),
+  ];
+}
+
+/** Aynı anda olan toplantıları yan yana şeritlere yerleştirir. Girdi başlangıca göre sıralı olmalı. `least` dakikadan kısa olan o kadar yer tutar. */
+export function lanes<T extends Span>(items: readonly T[], least = 0): (T & Lane)[] {
+  const out: (T & Lane)[] = [];
   let cluster: typeof out = [], ends: number[] = [];
   const close = () => {
     for (const x of cluster) x.of = ends.length;
@@ -49,9 +60,26 @@ export function lanes<T extends { start: number; duration: number }>(items: read
     if (cluster.length && item.start >= Math.max(...ends)) close();
     let lane = ends.findIndex((end) => end <= item.start);
     if (lane < 0) lane = ends.length;
-    ends[lane] = item.start + item.duration;
+    ends[lane] = item.start + Math.max(item.duration, least);
     cluster.push({ ...item, lane, of: 1 });
   }
   close();
+  return out;
+}
+
+/**
+ * Kısa toplantının kutusunu `need` dakikaya kadar büyütür: önce altındaki boşluğa, yetmezse üstündekine.
+ * Kutu başka toplantıya ve görünen saatlerin dışına taşmaz. Toplantının kendi saati değişmez.
+ */
+export function roomy<T extends Span & Lane>(items: readonly T[], need: (item: T) => number, from: number, to: number): (T & { top: number; end: number })[] {
+  const touches = (a: Lane, b: Lane) => a.lane * b.of < (b.lane + 1) * a.of && b.lane * a.of < (a.lane + 1) * b.of;
+  const out: (T & { top: number; end: number })[] = [];
+  items.forEach((item, i) => {
+    const { start, duration } = item, wanted = Math.max(duration, need(item));
+    const below = Math.min(to, ...items.slice(i + 1).filter((x) => touches(x, item)).map((x) => x.start));
+    const above = Math.max(from, ...out.filter((x) => touches(x, item)).map((x) => x.end));
+    const end = Math.max(Math.min(start + wanted, below), Math.min(start + duration, to));
+    out.push({ ...item, top: Math.min(start, Math.max(above, end - wanted)), end });
+  });
   return out;
 }

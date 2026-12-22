@@ -57,18 +57,31 @@ dene('sağ tık seçenekleri aynı işi yapar, Esc menüyü kapatır', async ({ 
 
 dene('takvimde toplantı sürüklenir, uzatılır, boş yere çizilir', async ({ p }) => {
   await dugme(p, 'Takvim').first().click();
-  const kutu = p.locator('.calendar .event', { hasText: 'Sürüm planı' }), saat = () => kutu.getAttribute('title');
-  assert.equal(await saat(), '09:00 – 10:00 Sürüm planı');
-  await cek(p, kutu, 0, 56 * 2, { x: 30, y: 10 });
+  const kutu = p.locator('.calendar .event', { hasText: 'Sürüm planı' }), yer = p.getByRole('button', { name: '26 Aralık 13:00 toplantı ekle' });
+  const saat = (await yer.boundingBox())!.height;
+  assert.equal(await kutu.getAttribute('title'), '09:00 – 10:00 Sürüm planı');
+  await cek(p, kutu, 0, saat * 2, { x: 30, y: 10 });
   await p.locator('.calendar .event[title^="11:00 – 12:00"]').waitFor();
   const boy = (await kutu.boundingBox())!.height;
-  await cek(p, kutu, 0, 28, { x: 30, y: boy - 2 });
+  await cek(p, kutu, 0, saat / 2, { x: 30, y: boy - 2 });
   await p.locator('.calendar .event[title^="11:00 – 12:30"]').waitFor();
-  await cek(p, p.getByRole('button', { name: '26 Aralık 13:00 toplantı ekle' }), 0, 56, { x: 30, y: 8 });
+  await cek(p, yer, 0, saat, { x: 30, y: 8 });
   await p.getByLabel('Başlık', { exact: true }).fill('Hafta sonu denemesi');
   assert.deepEqual([await p.getByLabel('Gün', { exact: true }).inputValue(), await p.getByLabel('Başlangıç', { exact: true }).inputValue()], ['2026-12-26', '13:00']);
   await p.keyboard.press('Enter');
   await p.locator('.calendar .event', { hasText: 'Hafta sonu denemesi' }).waitFor();
+});
+
+dene('takvim 08:00 ile 21:00 arasını kaydırmadan gösterir, kısa toplantı okunur', async ({ app, p }) => {
+  await boyut(app, 1551, 880);
+  await dugme(p, 'Takvim').first().click();
+  assert.deepEqual(await p.locator('.calendar .hours .time').allTextContents(), ['08:00', '10:00', '12:00', '14:00', '16:00', '18:00', '20:00']);
+  const son = (await p.getByRole('button', { name: '21 Aralık 20:00 toplantı ekle' }).boundingBox())!;
+  assert.ok(son.y + son.height <= 880, `günün sonu ${son.y + son.height} pikselde`);
+  // Yarım saatlik toplantının başlığı da saati de kesilmeden görünür.
+  const kutu = p.locator('.calendar .event', { hasText: 'Batarya toplantısı' });
+  assert.match((await kutu.innerText()).replace(/\s+/g, ' '), /Batarya toplantısı 10:00 – 10:30/);
+  assert.ok(await kutu.evaluate((x) => [x, ...x.children].every((y) => y.scrollHeight <= y.clientHeight + 1 && y.scrollWidth <= y.clientWidth + 1)));
 });
 
 dene('pencere genişledikçe içerik de sağa sola açılır', async ({ app, p }) => {

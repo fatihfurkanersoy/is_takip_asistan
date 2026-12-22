@@ -17,7 +17,7 @@
   }
 </script>
 
-<div class="month">
+<div class="month" style:--weeks={cells.length / 7}>
   {#each DAYS_SHORT as name (name)}<span class="monthhead">{name}</span>{/each}
   {#each cells as { day, list, ends } (day)}
     <div class={['monthday', { out: monthOf(day) !== monthOf(a.day), on: a.day === day }]}>

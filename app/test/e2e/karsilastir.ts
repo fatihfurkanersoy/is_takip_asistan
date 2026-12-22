@@ -14,7 +14,7 @@ import { boyut, cikti, dugme, kok, type Uygulama } from './yardim.ts';
 const EKRANLAR = path.join(kok, '../Docs/Tasarim/Ekranlar'), UYGULAMA = path.join(kok, '../Docs/Uygulama'), yaz = process.argv.includes('--yaz');
 /** Belgelerde uygulamanın kendisi görünen ekranlar. */
 const BELGE: Record<string, string> = { 'odak-hafta': 'plan', takvim: 'takvim' };
-/** Aynı adım hem taslakta hem uygulamada çalışır, düğme adları ikisinde de aynıdır. */
+/** Aynı adım hem taslakta hem uygulamada çalışır, düğme adları ikisinde de aynıdır. Takvim 1.2.0’da taslaktan bilerek ayrıldı, farkı yüksek çıkar. */
 const yol: Record<string, { en?: number; git?: (p: Page) => Promise<unknown> }> = {
   plan: {},
   bekleyenler: { git: (p) => p.getByRole('button', { name: /^Bekleyenler/ }).click() },

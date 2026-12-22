@@ -104,30 +104,36 @@ body{overflow:hidden;user-select:none;-webkit-user-select:none}
 .iz [data-flash]{animation:flash 2.1s ease-out}
 @keyframes flash{0%,55%{background:color-mix(in srgb,var(--hi),transparent 82%);box-shadow:0 0 0 6px color-mix(in srgb,var(--hi),transparent 82%);border-radius:4px}}
 
-/* Takvim: hafta */
+/* Takvim: hafta. Her gün tek sütundur, çizgiler iki saatte bir geçer. Yükseklik 08:00 – 21:00 pencereye sığacak kadardır. */
 .iz .views{gap:4px;margin-right:4px}
-.iz .calday{min-height:0}
-.iz .calday .slot-add{width:100%;height:100%;border-radius:7px}
-.iz .lane{position:relative;pointer-events:none}
-.iz .lane .event{position:absolute;min-height:0;padding:6px 5px 5px 10px;pointer-events:auto;touch-action:none;background:color-mix(in srgb,var(--pc) 11%,var(--surface))}
-.iz .lane .event:hover{background:color-mix(in srgb,var(--pc) 18%,var(--surface))}
-.iz .lane .event b{font-size:12px;font-weight:520;line-height:1.3;max-width:100%}
-.iz .lane .event-sub{font-size:11px;flex-wrap:nowrap}
-.iz .lane .event:before{top:6px;bottom:6px}
-.iz .lane .slim{flex-flow:row wrap;place-content:flex-start;column-gap:7px;padding-block:0}
-.iz .lane .slim:before{top:4px;bottom:4px}
-.iz .lane .slim :is(b,.event-sub){line-height:24px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:none;width:auto;max-width:100%}
-.iz .stretch{position:absolute;inset:auto 0 0;height:7px;cursor:ns-resize}
+.iz .calendar{--hour:clamp(40px,(100vh - 318px) / 13,64px);grid-template-rows:auto calc(var(--hours) * var(--hour));gap:9px 6px}
+.iz .calendar .day{margin:0}
+.iz .hours{position:relative;grid-area:2 / 1}
+.iz .hours .time{position:absolute;right:4px;padding:0;transform:translateY(-50%)}
+.iz .lane{position:relative;border-radius:10px;overflow:hidden;background:linear-gradient(transparent calc(100% - 1px),var(--line) 0) 0 0 / 100% calc(2 * var(--hour)),color-mix(in srgb,var(--raised) 52%,var(--surface))}
+.iz .lane.on{background-color:var(--tint)}
+.iz .lane .slot-add{display:flex;width:100%;height:var(--hour);border-radius:7px;color:transparent;--sz:15px}
+.iz .lane .slot-add:is(:hover,:focus-visible){color:var(--sub);background:var(--hover)}
+.iz .lane .event{position:absolute;justify-content:flex-start;min-height:0;gap:2px;padding:5px 6px 0 11px;touch-action:none;background:color-mix(in srgb,var(--pc) 18%,var(--surface))}
+.iz .lane .event:hover{background:color-mix(in srgb,var(--pc) 26%,var(--surface))}
+.iz .lane .event b{font-size:12.5px;font-weight:560;line-height:16px;max-width:100%;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:var(--lines,1);overflow:hidden}
+.iz .lane .event-sub{display:block;font-size:11.5px;line-height:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
+/* Kutu okunsun diye büyümüşse kenar çizgisi toplantının gerçek süresini gösterir. */
+.iz .lane .event:before{top:0;bottom:0;border-radius:0;--rest:color-mix(in srgb,var(--pc) 34%,var(--surface));background:linear-gradient(var(--rest) var(--from,0),var(--pc) 0 var(--to,100%),var(--rest) 0)}
+.iz .lane .slim{flex-direction:row;align-items:center;justify-content:flex-start;gap:7px;padding-block:0}
+.iz .lane .slim b{flex:0 1 auto;-webkit-line-clamp:1;word-break:break-all}
+.iz .lane .slim .event-sub{flex:none;width:auto}
+.iz .stretch{position:absolute;inset:auto 0 0;height:6px;cursor:ns-resize}
 .iz .lane .ghosted{opacity:.35}
 .iz .lane .ghost-event{left:0;width:100%;border-radius:8px;box-shadow:0 0 0 1.5px var(--pc),0 8px 22px #0008;pointer-events:none;z-index:3;font-variant-numeric:tabular-nums}
 .iz .holding,.iz .holding *{cursor:grabbing!important}
-.iz .nowline{position:absolute;left:0;right:0;height:2px;border-radius:2px;background:var(--hi);z-index:2;opacity:.85}
-.iz .nowline:before{content:"";position:absolute;left:-3px;top:-3px;width:8px;height:8px;border-radius:50%;background:var(--hi)}
+.iz .nowline{position:absolute;left:0;right:0;height:2px;margin-top:-1px;background:var(--hi);z-index:2;pointer-events:none}
+.iz .nowline:before{content:"";position:absolute;left:0;top:-3px;width:8px;height:8px;border-radius:50%;background:var(--hi)}
 
 /* Takvim: ay */
 .iz .month{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
 .iz .monthhead{font-size:11.5px;color:var(--soft);text-align:center;padding-bottom:5px}
-.iz .monthday{background:var(--raised);border-radius:9px;min-height:98px;padding:5px;display:flex;flex-direction:column;gap:3px}
+.iz .monthday{background:color-mix(in srgb,var(--raised) 52%,var(--surface));border-radius:9px;min-height:clamp(76px,(100vh - 330px) / var(--weeks) - 4px,150px);padding:5px;display:flex;flex-direction:column;gap:3px}
 .iz .monthday.out{opacity:.42}
 .iz .monthday.on{background:var(--tint)}
 .iz .daynum{min-width:25px;height:25px;font-size:13px;font-weight:560;font-variant-numeric:tabular-nums}
@@ -193,6 +199,7 @@ body{overflow:hidden;user-select:none;-webkit-user-select:none}
   .iz .monthday{min-height:62px;padding:3px}
   .iz .chip{font-size:10px;padding:2px 4px}
 }
+@container iz (max-width:860px){.iz .lane .event{padding:5px 3px 0 8px}}
 @container iz (max-width:590px){
   .iz .mast{padding-inline:var(--pad)}
   .iz .brand{justify-content:flex-start}

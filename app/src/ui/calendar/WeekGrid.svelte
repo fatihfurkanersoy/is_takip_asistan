@@ -1,29 +1,42 @@
 <script lang="ts">
-  // Gerçek saat ölçekli hafta. Boş yere tıklanır ya da sürüklenir: yeni toplantı.
+  // Saat ölçekli hafta. Boş yere tıklanır ya da sürüklenir: yeni toplantı.
   // Toplantı sürüklenir: gün ve saat değişir. Alt kenarından çekilir: süre değişir.
-  import { lanes, meetingsBetween, type Occurrence } from '../../core/calendar.ts';
-  import { clock, dateOf, dayShort, fmtDay, fmtSpan, weekDays } from '../../core/dates.ts';
-  import { a, colorOf } from '../lib/app.svelte.ts';
+  import { hourRange, lanes, meetingsBetween, roomy, type Occurrence } from '../../core/calendar.ts';
+  import { clock, dateOf, dayShort, fmtDay, weekDays } from '../../core/dates.ts';
+  import { a, colorOf, nameOf } from '../lib/app.svelte.ts';
   import { meetingMenu, openMenu } from '../lib/menus.ts';
   import Icon from '../parts/Icon.svelte';
 
-  /** Saat satırı ve aralığı, tasarımdaki hücre ölçüsü (52 + 4). */
-  const HOUR = 56, GAP = 4, SNAP = 15;
+  /** Pikseller: kutular arası boşluk, tek satırlık kutu, saatiyle başlığı rahat gösteren kutu ve bir satır yazı. */
+  const GAP = 3, LEAST = 17, COMFY = 44, LINE = 16;
+  const SNAP = 15;
   const days = $derived(weekDays(a.day));
   const list = $derived(meetingsBetween(a.state, days[0]!, days[6]!));
-  const firstHour = $derived(Math.min(9, ...list.map((m) => Math.floor(m.start / 60))));
-  const lastHour = $derived(Math.min(24, Math.max(18, ...list.map((m) => Math.ceil((m.start + m.duration) / 60)))));
-  const hours = $derived(Array.from({ length: lastHour - firstHour }, (_, i) => firstHour + i));
-  const columns = $derived(days.map((day) => lanes(list.filter((m) => m.day === day))));
+  const [first, last] = $derived(hourRange(list));
+  const hours = $derived(Array.from({ length: last - first }, (_, i) => first + i));
+
+  /** Sütunun ölçüsü. Hafta pencereyle uzar ve genişler, bir saatin kaç piksel olduğu buradan çıkar. */
+  let tall = $state(0), wide = $state(0);
+  const hour = $derived((tall || hours.length * 44) / hours.length);
+  const minutes = (px: number) => (px / hour) * 60;
+  const top = (start: number) => ((start - first * 60) / 60) * hour;
+  const height = (duration: number) => (duration / 60) * hour - GAP;
+  /** Kutunun içinde yazıya kalan genişlik. */
+  const inner = (m: { of: number }) => wide / m.of - 20;
+  /** Yer varsa başlığın tamamı görünür, en çok üç satır. */
+  const need = (m: Occurrence & { of: number }) => minutes(COMFY + GAP + LINE * Math.min(2, Math.floor((m.title.length * 6.8) / Math.max(40, inner(m)))));
+  const columns = $derived(days.map((day) =>
+    roomy(lanes(list.filter((m) => m.day === day), Math.min(30, minutes(LEAST + GAP))), need, first * 60, last * 60).map((m) => {
+      const px = Math.max(LEAST, height(m.end - m.top)), slim = px < 34, from = clock(m.start), till = clock(m.start + m.duration);
+      const tight = inner(m) < 80, when = tight && slim ? '' : tight || slim ? from : [`${from} – ${till}`, m.projectId && nameOf(m.projectId)].filter(Boolean).join(' · ');
+      return { ...m, px, slim, till, when, lines: Math.max(1, Math.floor((px - 24) / LINE)) };
+    })));
 
   type Mode = 'move' | 'resize' | 'create';
   interface Hold { mode: Mode; m: Occurrence | null; column: number; start: number; duration: number; fromX: number; fromY: number; moved: boolean }
   let hold = $state<Hold | null>(null);
   let cells = $state<HTMLElement[]>([]);
   let justDragged = false;
-
-  const top = (start: number) => ((start - firstHour * 60) / 60) * HOUR;
-  const height = (duration: number) => Math.max(24, (duration / 60) * HOUR - GAP);
   const snap = (n: number) => Math.round(n / SNAP) * SNAP;
 
   function grab(event: PointerEvent, mode: Mode, column: number, m: Occurrence | null, start: number, duration: number) {
@@ -35,7 +48,7 @@
     if (!hold) return;
     const dy = event.clientY - hold.fromY;
     if (!hold.moved && Math.hypot(event.clientX - hold.fromX, dy) < 5) return;
-    const { m, mode } = hold, shift = (dy / HOUR) * 60;
+    const { m, mode } = hold, shift = minutes(dy);
     let { column, start, duration } = hold;
     if (mode === 'move') {
       const over = cells.findIndex((c) => { const r = c.getBoundingClientRect(); return event.clientX >= r.left && event.clientX <= r.right; });
@@ -57,10 +70,9 @@
     // Tekrarlanan toplantıda sürükleme yalnız o günü değiştirir.
     void a.run({ type: 'meeting.edit', id: m.id, day, start, duration, from: m.day, ...(m.repeat && { only: true }) });
   }
-  function addAt(event: MouseEvent, column: number, hour: number) {
+  function addAt(event: MouseEvent, column: number, at: number) {
     if (justDragged) return;
-    const half = event.detail > 0 && event.offsetY > HOUR / 2 ? 30 : 0;
-    a.add('meeting', { day: days[column]!, start: hour * 60 + half });
+    a.add('meeting', { day: days[column]!, start: at * 60 + (event.detail > 0 && event.offsetY > hour / 2 ? 30 : 0) });
   }
 </script>
 
@@ -68,41 +80,39 @@
   onpointermove={drag} onpointerup={drop} onpointercancel={() => (hold = null)}
   onkeydown={(e) => { if (hold && e.key === 'Escape') { hold = null; e.stopPropagation(); } }} />
 
-<div class={['calendar', { holding: hold?.moved }]} style:grid-template-rows="auto repeat({hours.length},{HOUR - GAP}px)">
+<div class={['calendar', { holding: hold?.moved }]} style:--hours={hours.length}>
   {#each days as day, j (day)}
     <button type="button" class={['day', { now: day === a.today }]} style:grid-area="1 / {j + 2}" aria-label={fmtDay(day)} aria-pressed={a.day === day} onclick={() => a.pick(day)}>
       {dayShort(day)} <b>{dateOf(day)}</b>
     </button>
   {/each}
-  {#each hours as hour, row (hour)}
-    <div class="time" style:grid-area="{row + 2} / 1">{clock(hour * 60)}</div>
-    {#each days as day, j (day)}
-      <div class={['calday', { on: a.day === day }]} style:grid-area="{row + 2} / {j + 2}">
-        <button
-          type="button" class="slot-add" aria-label="{fmtDay(day)} {clock(hour * 60)} toplantı ekle" onclick={(e) => addAt(e, j, hour)}
-          onpointerdown={(e) => grab(e, 'create', j, null, hour * 60 + (e.offsetY > HOUR / 2 ? 30 : 0), 30)}><Icon name="plus" /></button>
-      </div>
-    {/each}
-  {/each}
+  <div class="hours" bind:clientHeight={tall}>
+    {#each hours as h (h)}{#if h % 2 === 0}<span class="time" style:top="{top(h * 60)}px">{clock(h * 60)}</span>{/if}{/each}
+  </div>
   {#each columns as column, j (days[j])}
-    <div class="lane" bind:this={cells[j]} style:grid-area="2 / {j + 2} / span {hours.length}">
-      {#if days[j] === a.today && a.minutes >= firstHour * 60 && a.minutes <= lastHour * 60}
-        <div class="nowline" style:top="{top(a.minutes) - GAP / 2}px"></div>
+    <div class={['lane', { on: a.day === days[j] }]} bind:this={cells[j]} bind:clientWidth={wide} style:grid-area="2 / {j + 2}">
+      {#each hours as h (h)}
+        <button
+          type="button" class="slot-add" aria-label="{fmtDay(days[j]!)} {clock(h * 60)} toplantı ekle" onclick={(e) => addAt(e, j, h)}
+          onpointerdown={(e) => grab(e, 'create', j, null, h * 60 + (e.offsetY > hour / 2 ? 30 : 0), 30)}><Icon name="plus" /></button>
+      {/each}
+      {#if days[j] === a.today && a.minutes >= first * 60 && a.minutes <= last * 60}
+        <div class="nowline" style:top="{top(a.minutes)}px"></div>
       {/if}
       {#each column as m (m.id + m.day)}
         <button
-          type="button" class={['event', { slim: m.duration < 45, ghosted: hold?.moved && hold.m?.id === m.id && hold.m.day === m.day }]}
-          style:--pc={colorOf(m.projectId)} style:top="{top(m.start)}px" style:height="{height(m.duration)}px" style:left="{(100 / m.of) * m.lane}%"
-          style:width="calc({100 / m.of}% - {m.of > 1 ? 2 : 0}px)" aria-label="{clock(m.start)} {m.title}" title="{clock(m.start)} – {clock(m.start + m.duration)} {m.title}"
+          type="button" class={['event', { slim: m.slim, ghosted: hold?.moved && hold.m?.id === m.id && hold.m.day === m.day }]}
+          style:--pc={colorOf(m.projectId)} style:--lines={m.lines} style:--from="{top(m.start) - top(m.top)}px" style:--to="{top(m.start + m.duration) - top(m.top) - GAP}px" style:top="{top(m.top)}px" style:height="{m.px}px" style:left="{(100 / m.of) * m.lane}%"
+          style:width="calc({100 / m.of}% - {m.of > 1 ? 2 : 0}px)" aria-label="{clock(m.start)} {m.title}" title="{clock(m.start)} – {m.till} {m.title}"
           onpointerdown={(e) => grab(e, 'move', j, m, m.start, m.duration)} oncontextmenu={(e) => openMenu(e, m.title, meetingMenu(m, m.day))}
           onclick={() => justDragged || a.show({ type: 'meeting', id: m.id, day: m.day })}>
-          <b>{m.title}</b><span class="event-sub">{m.duration <= 90 ? `${m.duration} dk` : fmtSpan(m.duration)}</span>
+          <b>{m.title}</b><span class="event-sub">{m.when}</span>
           <!-- svelte-ignore a11y_no_static_element_interactions -->
           <span class="stretch" onpointerdown={(e) => grab(e, 'resize', j, m, m.start, m.duration)}></span>
         </button>
       {/each}
       {#if hold?.moved && hold.column === j}
-        <div class="event ghost-event" style:--pc={hold.m ? colorOf(hold.m.projectId) : 'var(--hi)'} style:top="{top(hold.start)}px" style:height="{height(hold.duration)}px">
+        <div class={['event ghost-event', { slim: height(hold.duration) < 34 }]} style:--pc={hold.m ? colorOf(hold.m.projectId) : 'var(--hi)'} style:top="{top(hold.start)}px" style:height="{Math.max(LEAST, height(hold.duration))}px">
           <b>{clock(hold.start)} – {clock(hold.start + hold.duration)}</b>
         </div>
       {/if}

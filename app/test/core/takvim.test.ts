@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { lanes, meetingsBetween, meetingsOn, monthGrid } from '../../src/core/calendar.ts';
+import { hourRange, lanes, meetingsBetween, meetingsOn, monthGrid, roomy } from '../../src/core/calendar.ts';
 import { dueReminders, nextMeeting, nextMeetingLine, reminderKey } from '../../src/core/reminders.ts';
 import type { Command } from '../../src/core/commands.ts';
 import type { Repeat, State } from '../../src/core/model.ts';
@@ -55,11 +55,36 @@ test('günün toplantıları saate göre sıralanır', () => {
   assert.deepEqual(meetingsOn(ornek(), PZT).map((m) => m.start), [600, 840, 960]);
 });
 
+const m = (start: number, duration: number) => ({ start, duration });
 test('çakışan toplantılar yan yana şeritlere bölünür, çakışmayan tam genişlikte kalır', () => {
-  const m = (start: number, duration: number) => ({ start, duration });
   assert.deepEqual(lanes([m(600, 60), m(630, 60), m(720, 30)]).map((x) => [x.lane, x.of]), [[0, 2], [1, 2], [0, 1]]);
   assert.deepEqual(lanes([m(600, 60), m(615, 30), m(645, 30)]).map((x) => [x.lane, x.of]), [[0, 2], [1, 2], [1, 2]]);
   assert.deepEqual(lanes([m(600, 30), m(630, 30)]).map((x) => [x.lane, x.of]), [[0, 1], [0, 1]]);
+});
+
+test('okunamayacak kadar kısa toplantılar üst üste binmez, yan yana durur', () => {
+  assert.deepEqual(lanes([m(600, 15), m(615, 15)], 25).map((x) => [x.lane, x.of]), [[0, 2], [1, 2]]);
+  assert.deepEqual(lanes([m(600, 30), m(630, 30)], 25).map((x) => [x.lane, x.of]), [[0, 1], [0, 1]]);
+});
+
+test('hafta 08:00 ile 21:00 arasını gösterir, dışarıda toplantı varsa uzar', () => {
+  assert.deepEqual([hourRange([]), hourRange([m(600, 30)])], [[8, 21], [8, 21]]);
+  assert.deepEqual(hourRange([m(7 * 60 + 30, 30)]), [6, 21], 'saat çizgileri çift saatlerde kalır');
+  assert.deepEqual([hourRange([m(20 * 60 + 30, 60)]), hourRange([m(23 * 60 + 30, 90)])], [[8, 22], [8, 24]]);
+});
+
+/** Toplantı kutularının başı ve sonu. Her toplantı bir saatlik yer ister, gün 08:00 – 21:00’dir. */
+const yer = (...list: ReturnType<typeof m>[]) => roomy(lanes(list), () => 60, 480, 1260).map((x) => [x.top, x.end]);
+test('kısa toplantı boş yere doğru büyür', () => {
+  assert.deepEqual(yer(m(600, 30)), [[600, 660]], 'altı boşsa aşağı');
+  assert.deepEqual(yer(m(600, 30), m(630, 90)), [[570, 630], [630, 720]], 'altı doluysa yukarı');
+  assert.deepEqual(yer(m(1230, 30)), [[1200, 1260]], 'günün sonunda yukarı');
+  assert.deepEqual(yer(m(600, 90)), [[600, 690]], 'yeterince uzun olan değişmez');
+});
+test('büyüyen toplantı komşusuna değmez', () => {
+  assert.deepEqual(yer(m(600, 30), m(645, 30)), [[585, 645], [645, 705]], 'altı yetmezse kalanı üstten alır');
+  assert.deepEqual(yer(m(480, 30), m(510, 30), m(540, 30)), [[480, 510], [510, 540], [540, 600]], 'arada kalan kendi süresinde kalır');
+  assert.deepEqual(yer(m(600, 60), m(630, 30), m(660, 30)), [[600, 660], [600, 660], [660, 720]], 'yan şeritteki toplantı engel değildir');
 });
 
 test('ay ızgarası tam haftalardan oluşur', () => {
