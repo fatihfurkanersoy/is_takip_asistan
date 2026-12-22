@@ -24,6 +24,8 @@ export interface Settings {
   hotkey: string;
   // İsteğe bağlı bağlantılar. Kimlik bilgisi burada tutulmaz.
   gitlab: { on: boolean; url: string; project: string };
+  /** `name`, Rocket.Chat’teki kullanıcı adı. Ayarlar’da hangi hesapla bağlanıldığını gösterir. */
+  rocket: { on: boolean; url: string; name: string };
   ai: { on: boolean; url: string; model: string; status: boolean; tasks: boolean; day: boolean };
   mirror: { on: boolean; folder: string };
 }
@@ -47,6 +49,7 @@ export const defaultSettings: Settings = {
   waits: true, chat: true, meetings: true, offers: true,
   lead: 10, remind: 'card', sound: true, tray: true, autostart: false, hotkey: HOTKEYS[0],
   gitlab: { on: false, url: '', project: '' },
+  rocket: { on: false, url: '', name: '' },
   ai: { on: false, url: 'http://localhost:11434/v1', model: '', status: true, tasks: false, day: true },
   mirror: { on: false, folder: '' },
 };

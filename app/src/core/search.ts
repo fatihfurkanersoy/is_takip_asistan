@@ -2,6 +2,7 @@ import { addDays, diffDays, type Day } from './dates.ts';
 import { occursOn } from './calendar.ts';
 import { activeProjects, allSteps, type Id, type Meeting, type State } from './model.ts';
 import { noteName } from './notes.ts';
+import { messageName } from './rocket.ts';
 import { clean, fold } from './text.ts';
 
 export type HitKind = 'project' | 'task' | 'wait' | 'meeting' | 'note' | 'message';
@@ -60,7 +61,7 @@ export function search(s: State, query: string, today: Day, { limit = 8, hide = 
     });
   }
   for (const n of Object.values(s.notes)) add('note', n, noteName(s, n), () => [n.text], () => ({ day: n.day, penalty: 60 }));
-  if (!hide.includes('message')) for (const m of Object.values(s.messages)) add('message', m, m.text, () => [m.author], () => ({ day: m.day, penalty: 80 }));
+  if (!hide.includes('message')) for (const m of Object.values(s.messages)) add('message', m, messageName(m), () => [m.author], () => ({ day: m.day, penalty: 80 }));
   return hits
     .sort((a, b) => b.score - a.score || ORDER.indexOf(a.kind) - ORDER.indexOf(b.kind) || a.title.localeCompare(b.title, 'tr'))
     .slice(0, limit)

@@ -6,6 +6,7 @@ import {
 import { occursOn } from './calendar.ts';
 import { sameIssue, splitTitle } from './gitlab.ts';
 import { planned } from './plan.ts';
+import { MESSAGE_MAX, messageLink, messageName } from './rocket.ts';
 import { capitalize, clean, cleanLines, fold } from './text.ts';
 import { wikiAddress } from './wiki.ts';
 
@@ -542,7 +543,11 @@ const handlers: Handlers = {
   },
 
   'message.add'(d, c, ctx) {
-    const p = need(d, 'projects', c.projectId), text = titled(c.text, 1000), id = ctx.id();
+    const p = need(d, 'projects', c.projectId), id = ctx.id(), link = messageLink(c.ref ?? '');
+    // Yalnız bağlantısı yapıştırılan mesajın metnini Rocket.Chat bağlantısı doldurur.
+    const text = clean(c.text, MESSAGE_MAX);
+    if (!text && !link) throw new Refusal('Mesajı ya da bağlantısını yapıştır.');
+    if (link && d.all('messages').some((m) => m.projectId === p.id && messageLink(m.ref ?? '')?.id === link.id)) throw new Refusal('Bu mesaj bu projede zaten saklı.');
     d.put('messages', {
       id, projectId: p.id, text, author: clean(c.author, 60), day: dated(c.day), ref: c.ref ? clean(c.ref, 500) : null, createdAt: ctx.now,
     });
@@ -551,7 +556,7 @@ const handlers: Handlers = {
   'message.remove'(d, c) {
     const m = need(d, 'messages', c.id);
     d.remove('messages', m.id);
-    return { text: 'Mesaj kaldırıldı', about: clean(m.text, 40) };
+    return { text: 'Mesaj kaldırıldı', about: clean(messageName(m), 40) };
   },
 
   'focus.set'(d, c) {

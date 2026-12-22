@@ -37,6 +37,12 @@ test('proje dosyasında notlar satırlarıyla, en yenisi önce durur', () => {
   ]);
 });
 
+test('bağlantısıyla saklanan mesaja dosyadan da gidilir', () => {
+  const s0 = ornek(), projectId = projeId(s0, 'Batarya'), ref = 'https://sohbet.firma.test/group/pil?msg=CeXwh5eBbdrtvnqG6';
+  const s = sirala(s0, { type: 'message.add', projectId, text: '', author: '', day: PZT, ref });
+  icerir(yaz(s).get('Projeler/Batarya.md')!, ['> Rocket.Chat mesajı', `> — 21 Aralık · [mesaja git](${ref})`]);
+});
+
 test('hafta dosyasında toplantının konumu ve katılım yazar', () => {
   const s0 = ornek(), m = Object.values(s0.meetings).find((x) => x.title === 'Batarya toplantısı')!;
   const s = sirala(s0, { type: 'meeting.edit', id: m.id, place: '2. kat' }, { type: 'meeting.attend', id: m.id, day: PZT, done: true });

@@ -8,7 +8,8 @@ import { log } from './log.ts';
 import { Mirror } from './mirror.ts';
 import type { Fetch } from './outside.ts';
 import type { Records } from './records.ts';
-import { aiVault, gitlabVault } from './vault.ts';
+import { RocketLink } from './rocket-link.ts';
+import { aiVault, gitlabVault, rocketVault } from './vault.ts';
 
 /**
  * Dışarı çıkan tek kapı. Arayüzün oturumu ağa tümüyle kapalıdır.
@@ -19,21 +20,24 @@ const fetchOutside: Fetch = (url, init) => session.fromPartition('baglanti', { c
 export class Links {
   onStatus = () => {};
   readonly gitlab: GitLabLink;
+  readonly rocket: RocketLink;
   readonly ai: AiLink;
   readonly mirror: Mirror;
 
   constructor(records: Records) {
     const common = { records, now, log, fetch: fetchOutside, onStatus: () => this.onStatus() };
     this.gitlab = new GitLabLink({ ...common, vault: gitlabVault });
+    this.rocket = new RocketLink({ ...common, vault: rocketVault });
     this.ai = new AiLink({ ...common, vault: aiVault });
     this.mirror = new Mirror(common);
   }
-  get status(): Pick<Status, 'gitlab' | 'ai' | 'mirror'> {
-    return { gitlab: this.gitlab.status, ai: this.ai.status, mirror: this.mirror.status };
+  get status(): Pick<Status, 'gitlab' | 'rocket' | 'ai' | 'mirror'> {
+    return { gitlab: this.gitlab.status, rocket: this.rocket.status, ai: this.ai.status, mirror: this.mirror.status };
   }
   /** Her dakika ve uykudan dönünce. Zamanı gelmeyen iş hiçbir şey yapmaz. */
   tick() {
     void this.gitlab.tick();
+    void this.rocket.tick();
     void this.ai.tick();
     this.mirror.tick();
   }

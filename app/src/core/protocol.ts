@@ -33,7 +33,7 @@ export interface Status {
   backup: { last: string | null; failed: boolean };
   /** Şu anki yazı boyutu, yüzde. */
   textSize: number;
-  gitlab: LinkStatus; ai: LinkStatus; mirror: LinkStatus;
+  gitlab: LinkStatus; rocket: LinkStatus; ai: LinkStatus; mirror: LinkStatus;
 }
 export interface BackupInfo { name: string; projects: number; tasks: number; meetings: number }
 
@@ -80,6 +80,11 @@ export interface Api {
   readGitLab(): Promise<void>;
   /** Wiki’nin sayfaları. Wiki bağlı GitLab’da değilse null döner. */
   wikiPages(address: string): Promise<WikiPage[] | null>;
+  /** Kimliği ve anahtarı sınar, bağlanır, bekleyen mesajları okur. İkisi de boşsa kayıtlı olan kullanılır. */
+  connectRocket(address: string, user: string, token: string): Promise<void>;
+  leaveRocket(): Promise<void>;
+  /** Okunamayan mesajları yeniden dener. */
+  readRocket(): Promise<void>;
   /**
    * Model sunucusunu sınar, bağlanır ve modellerini döndürür. Anahtar boşsa o sunucu için kayıtlı olan kullanılır.
    * Sunucu model listesi vermiyorsa null döner, `model` yazılınca doğrudan o denenir.

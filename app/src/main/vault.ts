@@ -23,4 +23,4 @@ const vault = (name: string): Vault => {
     },
   };
 };
-export const gitlabVault = vault('gitlab'), aiVault = vault('yapay-zeka');
+export const gitlabVault = vault('gitlab'), rocketVault = vault('rocket-chat'), aiVault = vault('yapay-zeka');

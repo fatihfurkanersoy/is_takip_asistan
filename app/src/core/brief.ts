@@ -85,7 +85,7 @@ function aboutDay(s: State, all: Fact[], { today }: Context): Question | null {
 /** Yazılmış bir cümlede söz edilen ama listede olmayan iş. */
 function aboutIdeas(s: State, p: Project, ctx: Context): Question | null {
   const idOf = (text: string) => `ai:is:${p.id}:${hash(text)}`, since = ctx.now - 14 * 86_400_000;
-  const messages: Written[] = Object.values(s.messages).filter((m) => m.projectId === p.id).map((m) => ({ at: m.createdAt, text: m.text, from: 'Mesaj' }));
+  const messages: Written[] = Object.values(s.messages).filter((m) => m.projectId === p.id && m.text).map((m) => ({ at: m.createdAt, text: m.text, from: 'Mesaj' }));
   const sources = [...written(s, p), ...messages].filter((w) => w.at > since && !s.suggestions[idOf(w.text)]).sort((a, b) => b.at - a.at).slice(0, 5);
   if (!sources.length || Object.values(s.suggestions).filter((x) => x.source === 'ai' && x.state === 'open').length >= OPEN_IDEAS) return null;
   const known = Object.values(s.tasks).filter((t) => t.projectId === p.id).map((t) => t.title);

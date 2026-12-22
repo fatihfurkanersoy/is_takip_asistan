@@ -1,9 +1,10 @@
 // Haftanın ve projelerin düz Markdown kopyası. Obsidian’da [[proje]] bağlantılarıyla okunur.
 import { attended, meetingsBetween, type Occurrence } from './calendar.ts';
 import { addDays, clock, dayAt, dayName, fmtDay, fmtRange, weekDays, weekOf, yearOf, type Day } from './dates.ts';
-import { activeProjects, allSteps, byPos, type Id, type Project, type State, type Task } from './model.ts';
+import { activeProjects, allSteps, byPos, type Id, type Message, type Project, type State, type Task } from './model.ts';
 import { byNewest, noteName } from './notes.ts';
 import { openWaits, planned, progress, shelved } from './plan.ts';
+import { messageLink, messageName } from './rocket.ts';
 import { projectStatus } from './status.ts';
 import { clean } from './text.ts';
 
@@ -81,8 +82,12 @@ function projectFile(s: State, p: Project, now: number) {
     ...sections.map((x) => block(x.title, tasks.filter((t) => t.sectionId === x.id))),
     block(sections.length ? 'Diğer işler' : 'Görevler', tasks.filter((t) => !t.sectionId)),
     notes.length ? ['## Notlar', '', notes.map((n) => `### ${fmtDay(n.day)} · ${plain(noteName(s, n))}\n\n${escaped(n.text)}`).join('\n\n')] : null,
-    messages.length ? ['## Rocket.Chat', '', messages.map((m) => [`> ${plain(m.text)}`, `> — ${[plain(m.author), fmtDay(m.day)].filter(Boolean).join(', ')}`].join('\n')).join('\n\n')] : null,
+    messages.length ? ['## Rocket.Chat', '', messages.map(messageLines).join('\n\n')] : null,
   ]);
+}
+function messageLines(m: Message): string {
+  const link = messageLink(m.ref ?? ''), from = [plain(m.author), fmtDay(m.day)].filter(Boolean).join(', ');
+  return [...escaped(messageName(m)).split('\n'), `— ${from}${link ? ` · [mesaja git](${link.href})` : ''}`].map((l) => `> ${l}`.trimEnd()).join('\n');
 }
 function taskLines(t: Task): string[] {
   const link = t.link ? ` · [#${t.link.iid}](${t.link.url})` : '';

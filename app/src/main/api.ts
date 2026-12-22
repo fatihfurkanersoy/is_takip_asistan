@@ -87,6 +87,9 @@ export function serveApi(records: Records, desktop: Desktop, links: Links) {
     leaveGitLab: () => links.gitlab.leave(),
     readGitLab: () => links.gitlab.read(),
     wikiPages: (address) => links.gitlab.wiki(address),
+    connectRocket: (address, user, token) => links.rocket.connect(address, user, token),
+    leaveRocket: () => links.rocket.leave(),
+    readRocket: () => links.rocket.read(),
     async connectAi(address, token, model) {
       const models = await links.ai.connect(address, token, model);
       // Çalıştığı hemen görülsün. Büyük model dakikalar sürebilir, form onu beklemez.
