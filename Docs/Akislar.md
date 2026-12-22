@@ -26,17 +26,17 @@
 
 ### Odak
 
-![Batarya çalışmasında odak, kaydedilen ilerleme ve iş değiştirme](Tasarim/Ekranlar/odak.png)
+![Batarya’nın renginde açılan odak, kaydedilen ilerleme ve iş değiştirme](Tasarim/Ekranlar/odak.png)
 
 | Eylem | Sonuç |
 |---|---|
-| Bir iş seç | İlgili projenin adı, iş başlığı, kalınan nokta ve alt adımlar görünür. Güne atanması gerekmez. |
+| Bir iş seç | Odak alanı projenin renginde açılır. Proje adı, iş başlığı, kalınan nokta ve alt adımlar görünür. Güne atanması gerekmez. |
 | Alt başlık ekle | Örneğin “Ölçümler” adında bir grup açılır. Yanındaki + ile birden fazla adım eklenebilir. |
 | Bir adımı işaretle | Sayaç tamamlanan adım sayısını tüm grupların toplamına göre gösterir. |
 | Kaldığın yer → Kaydet | Görev notu saklanır ve proje kartında en yeni iz olarak görünür (A02). |
-| İş değiştir | Önceki görevde kaydedilmiş not ve ilerleme korunur. Yeni işin kendi adımları görünür. |
-| Hafta planı | Listeye döner. Odakta satırından işe yeniden girilebilir. |
-| Odağı bırak | Seçim kalkar. Görev ve kaydedilen adımlar kalır. |
+| İş değiştir | Önceki görevde kaydedilmiş not ve ilerleme korunur. Yeni işin kendi adımları görünür, renk yeni projeninkine döner. |
+| Hafta planı | Listeye döner. [Odak kartı](Tasarim/Ekranlar/odak-hafta.png) listenin üstünde durur, tıklayınca işe yeniden girilir. |
+| Odağı bırak | Seçim ve odak kartı kalkar. Görev ve kaydedilen adımlar kalır. |
 | İşi bitir | Görev yerelde tamamlanır ve odak kalkar. GitLab’a işlem gönderilmez. |
 
 ### Projeler ve takvim
@@ -57,7 +57,7 @@ Takvimde boş bir zaman hücresinden veya **Toplantı ekle** düğmesinden giri�
 
 ## Örnek verilerle kabul kontrolü
 
-Uygulamada **Örnek verilerle gez** aynı haftayı bugünün tarihiyle açar. Bu senaryoların tamamı her sürümde gerçek pencerede kendiliğinden denenir: [akislar.test.ts](../app/test/e2e/akislar.test.ts).
+Uygulamada **Örnek verilerle gez** dört projeli bir haftayı bugünün tarihiyle açar. Bu senaryoların tamamı her sürümde gerçek pencerede kendiliğinden denenir: [akislar.test.ts](../app/test/e2e/akislar.test.ts). S11, taslaktaki altı projeyle denenir: [tema.test.ts](../app/test/e2e/tema.test.ts).
 
 | No | Deneme | Beklenen sonuç |
 |---|---|---|
@@ -67,10 +67,11 @@ Uygulamada **Örnek verilerle gez** aynı haftayı bugünün tarihiyle açar. Bu
 | S04 | Hemen Geri al | S02’deki 4 ve 2 dağılımı geri gelir. |
 | S05 | 40 A koruma testinde yeni başlık ve tek adım ekle, işaretle | Başlangıçtaki 2/5 önce 2/6, ardından 3/6 olur. |
 | S06 | Not kaydet, rapora geç, başka bir güne tıkla ve teste dön | Kaydedilen not ve 3/6 durumu görünür. |
-| S07 | Hafta planına dön, Odakta satırını aç ve odağı bırak | Listeye ilk dönüşte odak durur. Bırakıldıktan sonra görev açık, odak boş kalır. |
+| S07 | Hafta planına dön, odak kartını aç ve odağı bırak | Listeye ilk dönüşte odak durur. Bırakıldıktan sonra görev açık, odak boş kalır. |
 | S08 | Çarşamba için bir görev ekle, haftayı değiştir | Yeni görev çarşambaya aittir. Sonraki haftada görünmez. |
 | S09 | Toplantı ekle, ilgili proje ve gün akışını kontrol et | Aynı toplantı takvimde ve seçili günün akışında doğru saatte görünür. |
 | S10 | 1024, 736 ve 375 px genişliklerde planı kontrol et | Görev, gün, takvim ve proje özetleri erişilebilir kalır. Dar görünümde simgelerin erişilebilir adları korunur. |
+| S11 | Motor ECU, Sensör Kartı ve Batarya işlerine sırayla geç, sonra odağı bırak | Odak mercan, camgöbeği ve altın sarısı olur. Menü, Hızlı ekle, seçili gün ve öbür kartlar değişmez. Bırakınca odak kartı kalkar. |
 
 ## Uygulamada ayrıca doğrulananlar
 

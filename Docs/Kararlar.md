@@ -2,7 +2,7 @@
 
 [Başlangıç](README.md) · 22 Aralık 2026
 
-**Karar** kullanıcı tarafından belirtilen ya da seçilen yönü ifade eder. **Taslak** beğenilen örnekteki davranıştır. **Uygulanan cevaplar**, kullanıcının “kendin karar ver” demesi üzerine Claude’un seçtiği ve 1.0.0 sürümünde çalışan davranıştır. Kullanıcı beğenmezse değişir. **Açık** maddeler için henüz seçim yapılmadı.
+**Karar** kullanıcı tarafından belirtilen ya da seçilen yönü ifade eder. **Taslak** beğenilen örnekteki davranıştır. **Uygulanan cevaplar**, kullanıcının “kendin karar ver” demesi üzerine Claude’un seçtiği ve uygulamada çalışan davranıştır. Kullanıcı beğenmezse değişir. **Açık** maddeler için henüz seçim yapılmadı.
 
 ## Kararlar
 
@@ -14,7 +14,7 @@
 | K04 | Odak isteğe bağlıdır. | Tüm gün test, birkaç dakikada bir iş değişimi ve aynı konuya iki üç gün ayırma eşit derecede geçerli. Güne başlarken zorunlu odak seçtirilmez. |
 | K05 | Proje bazında son durum ve iş kırılımları tutulur. | Her proje için kısa bir “Kaldığın yer” özeti görünür. Bir işi alt başlıklara ve işaretlenebilir adımlara ayırmak mümkün olmalı. |
 | K06 | Yerleşik takvim, elle toplantı girişi ve toplantıdan **10 dakika önce** bildirim gerekli. | Çevrimdışı Windows bilgisayarında da çalışmalı. Google Takvim ve Outlook bağlantısı beklenmiyor. |
-| K07 | Güncel görsel yön haftalık taslaktaki koyu tema, mint vurgu ve proje renkleridir. | Bilgi az metinle, tek bakışta anlaşılmalı. İleride isteğe bağlı özellikler kapatılabilmeli. Takvim temel işlevdir. |
+| K07 | Güncel görsel yön haftalık taslaktaki koyu tema, **çelik mavisi** genel vurgu ve proje renkleridir. **Odak, işin projesinin renginde görünür.** Motor ECU yeşil olmaz. | Üst çubuk da odak da yeşilken odak öne çıkmıyordu. Artık menü, Hızlı ekle, seçili gün ve saat çizgisi hep aynı kalır, projenin rengini yalnız odak alır. Bilgi az metinle, tek bakışta anlaşılmalı. İleride isteğe bağlı özellikler kapatılabilmeli. Takvim temel işlevdir. |
 | K08 | GitLab bağlantısı yalnız okur. | Ekip işleri, depolar ve wiki ortak alanlardır. Kişisel planlama ve yerel tamamlama GitLab’ı değiştirmez. |
 | K09 | Kişisel kayıtlar yereldir. Elle giriş doğrudan kullanılabilmeli. | Ortak wiki ile kişisel proje hafızası ayrı tutulur. Kullanıcı aynı bilgiyi farklı ekranlara tekrar girmek istemiyor. |
 | K10 | Yerel yapay zekâ yardımcı olabilir. Öneriler kısa olmalı. Yapay zekânın iş eklemesi kullanıcı onayına bağlı. | Uygulama yapay zekâ olmadan çalışmalı. Uzun açıklamalar ve habersiz değişiklikler kullanıcıya ek takip yükü getirir. |
@@ -27,10 +27,10 @@
 |---|---|---|
 | T01 | Üst çubukta Planım, Projeler, Takvim, arama ve Hızlı ekle | Başlangıç ekranı Planım. Proje kartları açılışın altında. |
 | T02 | Haftalık işin günü boş kalabilir. | Bir işi güne almak, gününü kaldırmak ve günü topluca boşaltmak teslimi değiştirmez. |
-| T03 | Bir anda en fazla bir açık odak gösterilir. | Hafta planına dönmek odağı korur. İş değiştirmek başka işe geçirir. Adımlar ve kaydedilen notlar her işte kalır. |
+| T03 | Bir anda en fazla bir açık odak gösterilir. | Hafta planına dönmek odağı korur, odak kartı proje renginde listenin üstünde durur. İş değiştirmek başka işe geçirir. Adımlar ve kaydedilen notlar her işte kalır. |
 | T04 | Bekleyenler tüm haftalarda erişilebilir. | Yanıt bekleyen konu, ilgili proje ve bekleme süresi birlikte gösterilir. |
 | T05 | Yapılan işlem hemen geri alınabilir. | Uygulamada geri alma çok adımlıdır, Geçmiş ekranı bir yıl geriye gider (A07). |
-| T06 | Proje fotoğrafı yerine renkli simge ve kısa son durum kullanılır. | Dört proje ve tarihler örnektir. Uygulamada proje sayısı sınırsızdır, Planım en son dokunulan sekizini gösterir. On gün dokunulmayan projenin tarihi uyarı rengine döner. |
+| T06 | Proje fotoğrafı yerine renkli simge ve kısa son durum kullanılır. | Taslaktaki altı proje ve tarihler örnektir. Uygulamada proje sayısı sınırsızdır, Planım en son dokunulan sekizini gösterir. On gün dokunulmayan projenin tarihi uyarı rengine döner. Yeni projeye henüz kullanılmayan bir renk ve simge önerilir. |
 
 ## Uygulanan cevaplar
 
@@ -61,4 +61,5 @@
 - İki açılış alternatifi arasından gün odaklı düzen seçildi. Büyük tek görev alanı haftalık listeye dönüştü. Tek iş görünümü, kullanıcı işi seçtiğinde açılıyor.
 - İlk görseldeki GitHub bağlantısının yerini kullanıcının iş akışındaki GitLab aldı. Önceki İzlek adı Asistan olarak değişti.
 - [Eski araştırma raporundaki](../arsiv/reports/Sade%20proje%20g%C3%B6rev%20takip%20uygulamalar%C4%B1.md) Tauri ve React önerisi yerine Electron ve Svelte seçildi. Gerekçe [teknoloji kaydında](Teknoloji.md).
+- 1.0.0’ın yeşil vurgusu 1.1.0’da çelik mavisine döndü, odak projenin rengini aldı (K07). Vurgu rengini hiç değiştirmemiş olan yeni tonu görür, başka renk seçmiş olanın seçimi durur.
 - Uygulamaya GPT başlamıştı. Kullanıcı işi Claude’a verdi, kod baştan yazıldı. GPT’nin başlangıcı Git geçmişinde `0981ba0` kaydında duruyor.

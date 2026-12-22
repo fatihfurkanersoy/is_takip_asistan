@@ -2,7 +2,7 @@
 
 [Başlangıç](../README.md) · [Çevrimdışı taslak](Asistan.html) · [Okunabilir kaynak](Kaynak/asistan.html)
 
-Bu rehber, 22 Aralık 2026 tarihli haftalık taslağın görünümünü yeniden üretmek içindir. Ölçüler ve renkler kaynak dosyadan alınmıştır. Uygulamanın temel stili [aynı kaynaktan üretilir](../../app/scripts/tasarim.ts), yalnız taslakta olmayan parçalar [app.css](../../app/src/ui/app.css) içindedir.
+Bu rehber, 22 Aralık 2026 tarihli haftalık taslağın görünümünü yeniden üretmek içindir. Ölçüler ve renkler kaynak dosyadan alınmıştır. Uygulamanın temel stili [aynı kaynaktan üretilir](../../app/scripts/tasarim.ts), yalnız taslakta olmayan parçalar [app.css](../../app/src/ui/app.css) içindedir. Taslaktaki altı proje örnektir, uygulamanın kendi örneğinde dördü vardır.
 
 ## Ekran dizini
 
@@ -10,7 +10,8 @@ Bu rehber, 22 Aralık 2026 tarihli haftalık taslağın görünümünü yeniden 
 |---|---|---|
 | [Planım](Ekranlar/plan.png) | İlk açılış | Haftanın tamamı, günün toplantıları ve kısa proje özetleri |
 | [Bekleyenler](Ekranlar/bekleyenler.png) | Planım → Bekleyenler | Konu, bağlı proje ve ne zamandır beklendiği |
-| [Odak](Ekranlar/odak.png) | 40 A koruma testini yap | Bir işin kaldığı yer, alt başlıkları ve diğer işlere geçiş |
+| [Odak](Ekranlar/odak.png) | 40 A koruma testini yap | Batarya’nın renginde bir iş: kaldığı yer, alt başlıkları ve diğer işlere geçiş |
+| [Odak kartı](Ekranlar/odak-hafta.png) | Eda ile şemayı incele → Hafta planı | Hafta planına dönünce listenin üstünde duran odak, Sensör Kartı’nın renginde |
 | [Projeler](Ekranlar/projeler.png) | Üst menü → Projeler | Projeler arasında son durum ve sıradaki adım karşılaştırması |
 | [Proje ayrıntısı](Ekranlar/motor-ecu.png) | Motor ECU kartı | Başlıklar, görevler, toplantı ve bağlı bilgiler |
 | [Takvim](Ekranlar/takvim.png) | Üst menü → Takvim | Yedi günlük toplantı ızgarası ve ayrı teslim listesi |
@@ -21,41 +22,50 @@ Bu rehber, 22 Aralık 2026 tarihli haftalık taslağın görünümünü yeniden 
 
 ![Asistan haftalık görünüm](Ekranlar/plan.png)
 
-1. **Sabit gezinme sırası.** Asistan işareti ve adı solda, ardından Planım, Projeler, Takvim gelir. Arama ile Hızlı ekle sağda kalır. Seçili bölümün altında 2 px mint çizgi bulunur.
+1. **Sabit gezinme sırası.** Asistan işareti ve adı solda, ardından Planım, Projeler, Takvim gelir. Arama ile Hızlı ekle sağda kalır. Seçili bölümün altında 2 px çelik mavisi çizgi bulunur.
 2. **Sol panel işi, sağ panel zamanı gösterir.** Sol tarafta seçili güne ayrılan işler ile haftanın diğer işleri gruplanır. Sağdaki toplantılar kronolojiktir. Soldaki öncelik değişikliği toplantı saatini etkilemez.
-3. **Göz önce eylemi bulur.** Satırın solunda tamamlama halkası ve kısa iş adı, yanında varsa alt adım sayısı vardır. Proje, güne taşıma ve odak seçimi sağda hizalıdır. Teslim günü ikincil satırda bayrakla görünür.
+3. **Göz önce eylemi bulur.** Satırın solunda tamamlama halkası ve kısa iş adı, yanında varsa alt adım sayısı vardır. Proje etiketi, güne taşıma ve odak seçimi sağda hizalıdır. Etikette projenin simgesi ve adı kendi rengiyle yazılır. Teslim günü ikincil satırda bayrakla görünür.
 4. **Odak isteğe bağlı bir ayrıntıdır.** İş seçildiğinde sol panelin yerini iş ayrıntısı alır. Sağda takvim korunur, altına İş değiştir gelir. Tek işe geçiş diğer projeleri görünmez kılmaz.
-5. **Kaldığın yer sayfanın tamamına yayılır.** Her kart proje simgesi, ad, son etkinlik ve bir cümlelik özet taşır. Daha uzun açıklamalar proje ayrıntısına aittir.
+5. **Odak projenin rengindedir.** Başlık alanı, işlemci, İşi bitir, adım sayacı ve hafta planındaki odak kartı işin projesinin rengini alır. Menü, Hızlı ekle, hafta başlığı, seçili gün ve saat çizgisi çelik mavisi kalır. Göz odağı bu farktan bulur. Odak yokken ekranda proje renginde büyük bir alan olmaz.
+6. **Kaldığın yer sayfanın tamamına yayılır.** Her kart proje simgesi, ad, son etkinlik ve bir cümlelik özet taşır. Daha uzun açıklamalar proje ayrıntısına aittir.
 
 ## Renkler
 
 | Rol | Değer | Kullanım |
 |---|---|---|
-| Sayfa / üst çubuk / panel | `#0C1015` / `#10151B` / `#141A21` | Kademeli koyu zemin |
-| Panel kenarı / iç ayraç | `#252E38` / `#262E37` | İnce yüzey ayrımı |
-| Ana yazı / yardımcı yazı / zaman | `#F0F3F7` / `#ABB4BF` / `#939FAE` | Metin önceliği |
-| Ana vurgu / üzerindeki koyu metin | `#71EBC4` / `#0B231F` | Birincil eylem, seçili gün, aktif odak |
-| Teslim / dikkat | `#D3B381` / `#FF9984` | Bayraklı tarih, uzun süredir güncellenmeyen proje örneği |
+| Sayfa / üst çubuk / panel | `#0E1117` / `#12161E` / `#171C25` | Kademeli koyu zemin |
+| Panel kenarı / iç ayraç | `#2A3240` / `#2C3440` | İnce yüzey ayrımı |
+| Ana yazı / yardımcı yazı / zaman | `#EEF2FA` / `#B1BDCD` / `#9AA7B9` | Metin önceliği |
+| Genel vurgu, çelik mavisi | `#7E9FD0` | Hafta başlığının ve proje ayrıntısının tonu, işlemci |
+| Vurgunun açık tonları | `#9EB8DF` / `#BBCDE8` | Menü çizgisi, seçili gün, saat çizgisi ve bağlantılar / marka işareti ve Hızlı ekle. Düğme yazısı `#142238` |
+| Odak | işin proje rengi | Odak başlığı, işlemci, İşi bitir, adım sayacı, odak kartı, seçili hedef. Düğme yazısı `#1F1A22` |
+| Teslim / dikkat | `#DEB77F` / `#EFAA8B` | Bayraklı tarih / uzun süredir güncellenmeyen proje, silme |
 
 | Örnek proje | Vurgu | Simge |
 |---|---|---|
-| Motor ECU | `#6DE9C0` | Mikroişlemci |
-| Batarya | `#F6C477` | Pil |
-| Telemetri | `#B99AFE` | Radyo anteni |
-| Sensör Kartı | `#84BAFF` | Dalga |
+| Motor ECU | Mercan `#FF7B61` | Mikroişlemci |
+| Batarya | Altın sarısı `#FFD052` | Pil |
+| Telemetri | Mor `#AA8AFF` | Radyo anteni |
+| Sensör Kartı | Camgöbeği `#41D9EE` | Dalga |
+| Test Standı | Pembe `#FC75D5` | Gösterge |
+| Şarj Ünitesi | Açık yeşil `#94DC58` | Fiş |
 
-Proje rengi aynı projenin satırında, toplantısında ve kartında aynı kalır. Rengin yanında yazı veya simge bulunur. Toplantı zemini panel rengine %8 proje rengi karıştırır. Soldaki renk şeridi 3 px genişliğindedir. Proje simgesi altında %11 renk kullanılır. Tamamlanan satırda dolu halka, onay işareti ve üstü çizilmiş metin birlikte görünür.
+Uygulamada proje rengi kullanıcının seçimidir. Seçicide bu altı tonun yanında `#4F8DFF` ve `#D9B896` da vardır. Yeni projeye henüz kullanılmayan renk ve simge önerilir. Hiçbir renk proje adına bağlı değildir. Projesiz işin rengi `#8A97A6` olur.
+
+Proje rengi aynı projenin satırında, toplantısında, kartında ve odağında aynı kalır. Rengin yanında yazı veya simge bulunur. Etiket zemini panel rengine %9 proje rengi karıştırır. Toplantının solundaki renk şeridi 3 px genişliğindedir. Tamamlanan satırda dolu halka, onay işareti ve üstü çizilmiş metin birlikte görünür.
+
+Kaynaktaki `light-dark()` çiftlerinin ilk değeri açık zemin içindir. Uygulama yalnız koyu temayla açılır, tema seçimi yoktur.
 
 ## Boyutlar ve tipografi
 
 | Öğe | Kaynaktaki ölçü |
 |---|---|
-| Üst çubuk | 67 px yükseklik, 34 × 30 px marka işareti, 24 px marka adı |
+| Üst çubuk | 67 px yükseklik, 34 × 30 px marka işareti, 22 px marka adı |
 | İçerik | Dış boşluk 16–32 px, sütun arası 14–22 px, panel içi 15–23 px. 1024 px genişlikte yaklaşık 27 / 19 / 20 px |
-| Haftalık görünüm | Sol ve sağ sütun oranı 1,8’e 1. Sağ panel en az 286 px. Proje ayrıntısında oran 1,62’ye 1 |
+| Haftalık görünüm | Sol ve sağ sütun oranı 1,8’e 1. Sağ panel en az 286 px. Proje ayrıntısında oran 1,62’ye 1. Proje kartları üçlü sıra |
 | Yuvarlatma | Dış çerçeve 17 px, ana panel 15 px, proje kartı 13 px, düğme 8 px |
-| Görev satırı | En az 45 px. Sütunlar 19 px, kalan alan, 94 px, 122 px. Aralık 9 px |
-| İşaretler | Görev halkası 17 px, proje noktası 7 px, kart simgesi 35 px kutuda 20 px |
+| Görev satırı | En az 45 px. Sütunlar 19 px, kalan alan, 108 px, 124 px. Aralık 8 px |
+| İşaretler | Görev halkası 17 px, etiketteki proje simgesi 15 px, kart simgesi 34 px kutuda 20 px |
 | Yazı ailesi | Inter → Segoe UI Variable Text → Segoe UI → sistem yazı tipi. Ağdan font indirilmez |
 | Metin | Temel 14 px, satır yüksekliği 1,42. İş adı 13,5 px, ikincil bilgi 11–13 px. Saatlerde eş genişlikli rakamlar |
 | Başlıklar | Hafta 22–28 px, odak 21–26 px, panel 17 px, günlük grup 14,5 px. Başlık ağırlıkları 600–650 |
@@ -65,9 +75,10 @@ Proje rengi aynı projenin satırında, toplantısında ve kartında aynı kalı
 Ölçüler kullanılabilir panel genişliğine bağlıdır. Dış tarayıcı penceresi aynı genişlikte olsa da çevre boşluğu bu değeri etkileyebilir.
 
 - **940 px ve altı** haftalık oran 1,65’e 1 olur. 860 px altında Ctrl K etiketi gizlenir, arama simgesi görünür.
+- **711–960 px** ve **480 px altı** İş değiştir’de proje adı işin üstüne geçer.
 - **711–830 px** taşıma düğmeleri ok simgeleriyle gösterilir. Küçük ilerleme sayaçları görünür kalır.
-- **710 px ve altı** görevlerin altında gün akışı yer alır. Proje kartları iki sütuna iner. Haftalık takvim seçili günün listesine dönüşür.
-- **590 px ve altı** gezinme ikinci satıra geçer. **550 px ve altı** proje etiketi görev adının altında yer alır. **410 px ve altı** taşıma eylemleri kısalır.
+- **710 px ve altı** görevlerin altında gün akışı yer alır. Haftalık takvim seçili günün listesine dönüşür.
+- **630 px ve altı** gezinme ikinci satıra geçer. **600 px ve altı** proje kartları ikili sıra olur. **550 px ve altı** proje etiketi görev adının altında yer alır. **410 px ve altı** taşıma eylemleri kısalır.
 - Sürüklenen her iş düğmeyle ve klavyeyle de taşınır. Dokunmatik ekran henüz denenmedi.
 
 ## Uygulamada farklı olanlar
@@ -77,6 +88,11 @@ Proje rengi aynı projenin satırında, toplantısında ve kartında aynı kalı
 | Yer | Fark | Neden |
 |---|---|---|
 | Üst çubuk | Sağda pencere düğmelerine yer, aramanın solunda Ayarlar | Taslak bir sayfaydı, uygulama bir penceredir. |
+| Vurgu rengi | Ayarlar’dan değişir. Odak rengi ondan etkilenmez. | Odağın rengi projeden gelir. |
+| Kalabalık gün | Beşten çok toplantıda takvim paneli uzar. | Taslak paneli 650 px’te kesiyordu, kutular alttaki kartların üstüne biniyordu. |
+| Kaldığın yer | Dört, yedi ya da sekiz proje varsa kartlar dörtlü sıra olur. | Üçlü sırada son kart tek başına kalıyordu. |
+| Uzun proje adı | Etikette en çok iki satır | Komşu sütuna taşmamalı. |
+| Klavye | Seçili düğmenin çevresinde çelik mavisi çizgi | Taslak bunu tarayıcıya bırakıyordu. |
 | Takvim | Satırlar saat, kutunun boyu süre. Şimdiki saat çizgisi ve Hafta / Ay seçimi var. | Taslaktaki ızgara yalnız örnek saatleri gösteriyordu. |
 | Hızlı ekle | **Son gün** alanı, anlaşılan sözcüklerde vurgu | Teslim tarihi girilemiyordu. |
 | Projeler | **Proje ekle**, proje ayrıntısında **Başlık ekle** | Taslağın proje listesi sabitti. |
@@ -86,12 +102,13 @@ Proje rengi aynı projenin satırında, toplantısında ve kartında aynı kalı
 
 [Marka işareti](Varliklar/asistan-isaret.svg) ve [işlemci](Varliklar/islemci.svg) taslaktan çıkarılmış bağımsız vektörlerdir. Marka işaretinin biçimi korundu. Yanındaki **Asistan** yazısı arayüz metnidir.
 
-İşlemci, izometrik düzlemlere yerleştirilen devre yolları, katmanlar, bacaklar ve ışık geçişlerinden oluşur. Başlıktaki koyu yeşil geçişin üzerine 12 px aralıklı bir nokta örgüsü gelir. Çizim sağda, alanın %42’si genişliğinde ve en çok 242 px olacak şekilde kırpılır. Sol kenarı metne doğru saydamlaşır.
+İşlemci, izometrik düzlemlere yerleştirilen devre yolları, katmanlar, bacaklar ve ışık geçişlerinden oluşur. Tonları bulunduğu başlığın renginden türetilir: haftada ve proje ayrıntısında çelik mavisi, odakta proje rengi. Üzerine 12 px aralıklı bir nokta örgüsü gelir. Çizim sağda durur, hafta başlığında alanın %41’i ve en çok 211 px, odakta %42’si ve en çok 242 px genişliktedir. Sol kenarı metne doğru saydamlaşır.
 
 | [Kaynak dosyada](Kaynak/asistan.html) ara | İçerik |
 |---|---|
 | `#asistan-weekly`, `.weekview`, `.ribbon`, `@container` | Renkler, yüzeyler, sütunlar ve dar görünüm |
-| `paths`, `logo`, `art(id)` | Satır simgeleri, marka işareti ve işlemci çizimini oluşturan SVG parçaları |
+| `paths`, `logo`, `art(id)`, `chipTone` | Satır simgeleri, marka işareti, işlemci çizimi ve çizimin renge uyması |
+| `paint` | Vurgu tonları ve odak renginin seçildiği yer |
 | `projects`, `initial`, `events` | Örnek projeler, işler ve takvim verisi |
 | `todayView`, `work`, `line`, `agenda` | Planım ekranı ve satır eylemleri |
 | `closeUp`, `switcher`, `board`, `detail`, `calendar` | Odak, projeler, proje ayrıntısı ve takvim |
@@ -99,10 +116,11 @@ Proje rengi aynı projenin satırında, toplantısında ve kartında aynı kalı
 
 ## Taslağı güncellerken
 
-**Düzenleme kaynağı** `Kaynak/asistan.html` dosyasıdır. HTML yapısı, CSS, gömülü SVG ve örnek etkileşimler aynı yerdedir. **Dağıtım kopyası** `Asistan.html` dosyasıdır. Çift tıklayarak açılır. Dağıtım kopyasının içindeki kodu tek başına değiştirirsen sonraki dışa aktarımda değişiklik kaybolur.
+**Düzenleme kaynağı** `Kaynak/asistan.html` dosyasıdır. HTML yapısı, CSS, gömülü SVG ve örnek etkileşimler aynı yerdedir. **Dağıtım kopyası** `Asistan.html` ondan üretilir ve çift tıklayınca tarayıcıda, ağa çıkmadan açılır. Kopyayı elle değiştirme, sonraki üretimde kaybolur.
 
-1. Kaynakta çalış ve aynı örnek verilerle karşılaştır. Görselleştirme aracının `scripts/render.py` dosyası mevcutsa önce kaynak yolu ve `--check` ile denetle. Ardından kaynak yolunu ve yeni çıktı yolunu vererek bağımsız bir kopya üret.
-2. Buradaki dışa aktarımda çevrimdışı kullanım için dış simge ve ipucu betikleri çıkarıldı. Simge çizimleri gömülü, ipuçları tarayıcının yerel başlıklarıdır. Dış kabuk koyu, Türkçe ve en çok 1200 px genişliktedir. Tarayıcının yerel durum desteği korundu.
-3. Yeni çıktıyı ağ bağlantısız aç. [Deneme akışlarını](../Akislar.md) kontrol et. Değişen ekranları varsayılan örneklerle, masaüstünde 1024 px ve dar görünümde 375 px içerik genişliğinde kaydet.
-4. `app` klasöründe `npm run tasarim` çalıştır. Uygulamanın stili kaynaktan yeniden yazılır. Unutulursa testler uyarır.
-5. Ekran ve dokümanı aynı değişiklikte güncelle. Örnek saati, tarayıcı depolamasını ve sabit proje listesini ürün gereksinimi olarak taşıma.
+1. Kaynakta çalış. Odak seçili gelmesin, örnek kişi ve veriler aynı kalsın.
+2. `app` klasöründe `npm run tasarim` çalıştır. Uygulamanın stili ve `Asistan.html` yeniden yazılır. Unutulursa testler uyarır.
+3. Simge ya da işlemci çizimi değiştiyse [cizim.ts](../../app/src/ui/design/cizim.ts) içindeki karşılığını da değiştir ve `npm run simge` çalıştır.
+4. `Asistan.html` dosyasını aç, [deneme akışlarını](../Akislar.md) kontrol et.
+5. `node scripts/derle.ts && node test/e2e/karsilastir.ts --yaz` uygulamayı taslakla piksel piksel karşılaştırır, bu sayfadaki ve başlangıç sayfasındaki görselleri yeniler.
+6. Ekran ve dokümanı aynı değişiklikte güncelle. Örnek saati, tarayıcı depolamasını ve sabit proje listesini ürün gereksinimi olarak taşıma.

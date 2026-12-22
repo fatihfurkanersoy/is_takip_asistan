@@ -14,7 +14,8 @@ Node.js 24 ya da yenisi gerekir, 26.15 ile denendi. Komutlar bu klasörde çalı
 | `npm run test:e2e` | Gerçek pencerede kabul senaryoları, ekrana hiçbir şey açılmaz |
 | `npm run test:paket` | Aynı senaryolar paketlenmiş programda |
 | `npm run paket` | Kurulum dosyası ve taşınabilir sürüm, `dist/` içine |
-| `npm run tasarim` | Stili [onaylanan taslaktan](../Docs/Tasarim/Kaynak/asistan.html) yeniden üretir |
+| `npm run tasarim` | Stili ve bağımsız taslağı [onaylanan kaynaktan](../Docs/Tasarim/Kaynak/asistan.html) yeniden üretir |
+| `npm run simge` | Program ve tepsi simgelerini, tasarım klasöründeki çizimleri yeniden üretir |
 
 ## Nerede ne var?
 
@@ -41,4 +42,5 @@ GitLab ve yapay zekâdan gelen bilgi `Store.external` ile yazılır ve geçmişe
 - `src/main/gitlab.ts` yalnız GET bilir. Yazan bir istek eklenmez ([K08](../Docs/Kararlar.md)).
 - Deneme bayrakları: `--ornek` örnek veri, `--tepsi` pencere açmadan başlangıç, `--hizli` yalnız hızlı ekleme.
 - Elle bakmak için: `node test/e2e/bak.ts takvim 1024 784 "tık:Takvim"`. Görüntü `test/e2e/cikti/` içine düşer.
-- Taslakla karşılaştırmak için: `node scripts/derle.ts && node test/e2e/karsilastir.ts`.
+- Taslakla karşılaştırmak için: `node scripts/derle.ts && node test/e2e/karsilastir.ts`. Sonuna `--yaz` eklenirse belgelerdeki görseller de yenilenir.
+- Renkler: genel vurgu `--steel`, projeninki `--pc`, odaktaki `--focus`. Yeni bir ekran sabit renk yazmaz, bunları kullanır ([K07](../Docs/Kararlar.md)).
