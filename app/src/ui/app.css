@@ -106,6 +106,8 @@ body{overflow:hidden;user-select:none;-webkit-user-select:none}
 .iz .below{position:absolute;left:50%;bottom:7px;transform:translateX(-50%);z-index:2;gap:5px;padding:5px 11px;border-radius:14px;font-size:12px;font-weight:550;white-space:nowrap;color:var(--hi);background:color-mix(in srgb,var(--raised) 60%,var(--surface));border:1px solid var(--stroke);box-shadow:0 5px 16px #0007;--sz:12px}
 .iz .below:hover{background:var(--raised)}
 .iz .below.away{pointer-events:none;opacity:.35}
+/* Sağdaki satırlar alçak: düğme panelin alt boşluğunda durur, son toplantının adını örtmez. */
+.iz .agenda .below{bottom:-20px}
 .iz .agenda .fitrows{display:flex;flex-direction:column;gap:17px;min-height:100%}
 .iz .agenda .fitlist{display:flex;flex-direction:column}
 .iz .agenda .fitrows{flex:1 0 auto}

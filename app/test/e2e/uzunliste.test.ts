@@ -116,3 +116,24 @@ dene('pencere büyüyünce sağdaki toplantılar da açılan yeri kullanır', as
   assert.ok(sonra.kayar < once.kayar - 100, JSON.stringify({ once, sonra }));
   assert.ok(Math.abs(sonra.bos - once.bos) < 3, JSON.stringify({ once, sonra }));
 });
+
+dene('sağda sığmayan toplantıların sayısı yazar, kaydırınca haftanın sonuna kadar görünür', async ({ p }) => {
+  await otur(p);
+  const say = () => p.evaluate(() => {
+    const liste = document.querySelector<HTMLElement>('.agenda .fitlist')!, alt = liste.getBoundingClientRect().bottom;
+    const hepsi = [...liste.querySelectorAll('.event,.laterrow')].map((x) => x.getBoundingClientRect());
+    return { hepsi: hepsi.length, altta: hepsi.filter((x) => (x.top + x.bottom) / 2 > alt).length };
+  });
+  const kalan = p.locator('.agenda').getByRole('button', { name: /^\d+ toplantı daha$/ }), x = await say();
+  assert.ok(x.altta > 0 && x.altta < x.hepsi, JSON.stringify(x));
+  assert.equal((await kalan.innerText()).trim(), `${x.altta} toplantı daha`);
+  // Düğme panelin alt boşluğunda durur, son toplantının adını örtmez.
+  const yer = await p.evaluate(() => {
+    const kutu = (s: string) => document.querySelector(s)!.getBoundingClientRect(), d = kutu('.agenda .below');
+    return { ortulen: kutu('.agenda .fitlist').bottom - d.top, kalan: kutu('.agenda').bottom - d.bottom };
+  });
+  assert.ok(yer.ortulen <= 10 && yer.kalan >= 2, JSON.stringify(yer));
+  await p.locator('.agenda .fitlist').evaluate((liste) => (liste.scrollTop = liste.scrollHeight));
+  await kalan.waitFor({ state: 'detached' });
+  assert.equal((await say()).altta, 0);
+});

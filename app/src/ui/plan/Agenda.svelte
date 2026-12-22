@@ -14,5 +14,5 @@
     <Arrows />
   </div>
   <Days />
-  <Fit rows={Math.min(a.settings.rows, 0)} row=".event"><Schedule /><Later /></Fit>
+  <Fit rows={Math.min(a.settings.rows, 0)} row=".event,.laterrow" what="toplantı"><Schedule /><Later /></Fit>
 </div>
