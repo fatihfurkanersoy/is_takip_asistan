@@ -18,7 +18,7 @@
 <!-- Başka pencereye geçilince boş form kapanır, yazılmış olan kalır. -->
 <svelte:window onblur={() => { if (!form || form.isBlank()) close(); }} onkeydown={(e) => e.key === 'Escape' && close()} />
 
-<div class="iz small-window" style:--hi={a.settings.accent}>
+<div class="iz small-window" style:--steel={a.settings.accent}>
   {#if a.ready}
     <div {@attach fit}>
       {#if saved}

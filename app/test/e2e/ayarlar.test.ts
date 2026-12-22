@@ -55,9 +55,19 @@ await dene('kapatılan bölüm her yerden kalkar, kayıtlar durur', {}, async ({
 });
 
 await dene('vurgu rengi hemen değişir', {}, async ({ p }) => {
+  const zemin = () => p.evaluate(() => getComputedStyle(document.querySelector('.addnew')!).backgroundColor);
   await dugme(p, 'Ayarlar').click();
-  await p.getByRole('radio', { name: 'Renk 2' }).click();
-  await p.waitForFunction(() => getComputedStyle(document.querySelector('.addnew')!).backgroundColor === 'rgb(132, 186, 255)');
+  assert.equal(await p.getByRole('radio', { name: 'Renk 1' }).getAttribute('aria-checked'), 'true');
+  const once = await zemin();
+  await p.getByRole('radio', { name: 'Renk 4' }).click();
+  await p.waitForFunction(() => getComputedStyle(document.querySelector('.iz')!).getPropertyValue('--steel') === '#b99afe');
+  assert.notEqual(await zemin(), once);
+  // Seçilen vurgu çizimin tonunu da değiştirir, odak rengi ondan bağımsızdır.
+  await dugme(p, 'Planım').click();
+  assert.equal(await p.evaluate(() => getComputedStyle(document.querySelector('.ribbon .drawing')!).getPropertyValue('--wash')), '#b99afe');
+  await dugme(p, 'Odaklan, 40 A koruma testini yap').first().click();
+  await p.locator('.closer').waitFor();
+  assert.equal(await p.evaluate(() => getComputedStyle(document.querySelector('.closer .focus-label')!).color), 'rgb(255, 208, 82)');
 });
 
 await dene('geçmişten bir ana dönülür ve bundan da vazgeçilir', {}, async (u) => {

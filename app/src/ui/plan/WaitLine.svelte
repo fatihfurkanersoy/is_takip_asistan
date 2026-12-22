@@ -1,7 +1,7 @@
 <script lang="ts">
   import { waitingSince } from '../../core/dates.ts';
   import type { Wait } from '../../core/model.ts';
-  import { a, colorOf, nameOf } from '../lib/app.svelte.ts';
+  import { a, colorOf, iconOf, nameOf } from '../lib/app.svelte.ts';
   import { flash } from '../lib/flash.ts';
   import { openMenu, waitMenu } from '../lib/menus.ts';
   import Icon from '../parts/Icon.svelte';
@@ -18,7 +18,7 @@
   <button type="button" class="icon more" aria-label="Seçenekler, {wait.title}" title="Seçenekler" onclick={menu}><Icon name="dots" /></button>
   <button
     type="button" class="tag" style:--pc={colorOf(wait.projectId)} disabled={!wait.projectId} onclick={() => a.go('projects', wait.projectId)}>
-    <i class="dot"></i>{nameOf(wait.projectId)}
+    <Icon name={iconOf(wait.projectId)} /><span>{nameOf(wait.projectId)}</span>
   </button>
   <span class="small muted end">{done ? 'Bitti' : waitingSince(wait.since, a.now)}</span>
 </div>

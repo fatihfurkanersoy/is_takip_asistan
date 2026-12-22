@@ -13,7 +13,7 @@ const OUTSIDE = { x: -4000, y: -4000 };
 export function createWindow(page: string, options: BrowserWindowConstructorOptions, preferences: WebPreferences = {}) {
   const win = new BrowserWindow({
     show: false,
-    backgroundColor: '#0c1015',
+    backgroundColor: '#0e1117',
     title: 'Asistan',
     ...(!app.isPackaged && { icon: asset(process.platform === 'win32' ? 'simge.ico' : 'simge.png') }),
     ...options,
@@ -55,7 +55,7 @@ function readSaved(): Saved {
 }
 
 export function createMainWindow() {
-  const area = screen.getPrimaryDisplay().workAreaSize, saved = readSaved(), overlay = { color: '#10151b', symbolColor: '#abb4bf' };
+  const area = screen.getPrimaryDisplay().workAreaSize, saved = readSaved(), overlay = { color: '#12161e', symbolColor: '#b1bdcd' };
   let { zoom } = saved;
   const win = createWindow('index.html', {
     width: Math.min(1240, area.width), height: Math.min(925, area.height), ...saved.bounds,

@@ -2,7 +2,7 @@
   import { allSteps, type Task } from '../../core/model.ts';
   import { nextStep, progress } from '../../core/plan.ts';
   import { art } from '../design/cizim.ts';
-  import { a, nameOf } from '../lib/app.svelte.ts';
+  import { a, iconOf, nameOf } from '../lib/app.svelte.ts';
   import { groupMenu, openMenu, stepMenu, taskMenu } from '../lib/menus.ts';
   import Ask from '../parts/Ask.svelte';
   import Entry from '../parts/Entry.svelte';
@@ -31,7 +31,8 @@
     {#if a.settings.drawing}<div class="drawing">{@html ART}</div>{/if}
     <button type="button" class="link" onclick={() => a.leaveZoom()}><Icon name="back" />Hafta planı</button>
     <div class="eyebrow">
-      <Icon name="target" /> ODAKTA {#if task.projectId}<span class="sep"></span> {nameOf(task.projectId).toLocaleUpperCase('tr-TR')}{/if}
+      <span class="focus-label"><Icon name="target" /> ODAKTA</span>
+      <span class="project-label"><Icon name={iconOf(task.projectId)} />{nameOf(task.projectId)}</span>
     </div>
     <h1>{task.title}</h1>
     <div class="row wrap">

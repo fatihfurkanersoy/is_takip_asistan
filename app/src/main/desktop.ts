@@ -199,7 +199,7 @@ export class Desktop {
   #small(page: string, width: number, sound = false) {
     const win = createWindow(page, {
       width, height: 120, frame: false, resizable: false, maximizable: false, minimizable: false, fullscreenable: false,
-      alwaysOnTop: true, skipTaskbar: true, backgroundColor: '#141a21',
+      alwaysOnTop: true, skipTaskbar: true, backgroundColor: '#171c25',
     }, sound ? { autoplayPolicy: 'no-user-gesture-required' } : {});
     if (process.platform === 'darwin') win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
     return win;

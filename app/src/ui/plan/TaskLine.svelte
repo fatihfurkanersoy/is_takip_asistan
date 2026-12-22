@@ -1,7 +1,7 @@
 <script lang="ts">
   import { dayName, dayShort, fmtDay, fmtShort } from '../../core/dates.ts';
   import type { PlannedTask } from '../../core/plan.ts';
-  import { a, colorOf, nameOf } from '../lib/app.svelte.ts';
+  import { a, colorOf, iconOf, nameOf } from '../lib/app.svelte.ts';
   import { flash } from '../lib/flash.ts';
   import { drag } from '../lib/drag.svelte.ts';
   import { openMenu, taskMenu } from '../lib/menus.ts';
@@ -27,7 +27,7 @@
 <!-- svelte-ignore a11y_no_static_element_interactions -->
 <div
   class={['line', { inactive: done, closed: done, chosen, dragged: drag.id === task.id, over: drag.over === task.id && drag.id !== task.id }]}
-  data-task={task.id} data-flash={a.flash === task.id || undefined} {@attach flash(task.id)} draggable={!done} oncontextmenu={menu} {onkeydown}
+  style:--pc={colorOf(task.projectId)} data-task={task.id} data-flash={a.flash === task.id || undefined} {@attach flash(task.id)} draggable={!done} oncontextmenu={menu} {onkeydown}
   ondragstart={(e) => drag.start(e, task.id)} ondragend={drag.end} {...ondropbefore ? drag.zone(task.id, ondropbefore) : {}}>
   <Tick {done} name={task.title} onclick={() => a.run({ type: 'task.done', id: task.id, done: !done })} />
   <div class="taskcopy">
@@ -48,13 +48,11 @@
   </div>
   <button type="button" class="icon more" aria-label="Seçenekler, {task.title}" title="Seçenekler" onclick={menu}><Icon name="dots" /></button>
   {#if task.projectId}
-    <button type="button" class="tag" style:--pc={colorOf(task.projectId)} onclick={() => a.go('projects', task.projectId)}>
-      <i class="dot"></i>{nameOf(task.projectId)}
-    </button>
+    <button type="button" class="tag" onclick={() => a.go('projects', task.projectId)}><Icon name={iconOf(task.projectId)} /><span>{nameOf(task.projectId)}</span></button>
   {:else}
-    <button
-      type="button" class="tag" style:--pc={colorOf(null)} title="Projesini seç"
-      onclick={() => a.show({ type: 'edit', kind: 'task', id: task.id, day: null })}><i class="dot"></i>Projesiz</button>
+    <button type="button" class="tag" title="Projesini seç" onclick={() => a.show({ type: 'edit', kind: 'task', id: task.id, day: null })}>
+      <Icon name={iconOf(null)} /><span>Projesiz</span>
+    </button>
   {/if}
   {#if done}
     <span class="small muted end">Bitti</span>
@@ -65,7 +63,7 @@
         onclick={() => a.run({ type: 'task.plan', id: task.id, day: assigned ? null : a.day })}>
         <Icon name={assigned ? 'down' : 'up'} /><span>{assigned ? 'Günü kaldır' : isToday ? 'Bugüne al' : fmtShort(a.day)}</span>
       </button>
-      <button type="button" class="icon pin" aria-label={chosen ? pin : `${pin}, ${task.title}`} title={pin} aria-pressed={chosen} onclick={() => a.open(task.id)}>
+      <button type="button" class="icon pin" aria-label={chosen ? pin : `${pin}, ${task.title}`} title={chosen ? pin : `${nameOf(task.projectId)} · ${pin}`} aria-pressed={chosen} onclick={() => a.open(task.id)}>
         <Icon name="target" />
       </button>
     </span>

@@ -2,7 +2,7 @@
   // GitLab’dan ya da yerel yapay zekâdan gelen iş önerisi. Kullanıcı eklemeden göreve dönüşmez.
   import { fmtDay } from '../../core/dates.ts';
   import { activeProjects, type Suggestion } from '../../core/model.ts';
-  import { a, colorOf, nameOf } from '../lib/app.svelte.ts';
+  import { a, colorOf, iconOf, nameOf } from '../lib/app.svelte.ts';
   import { openLink, openMenu } from '../lib/menus.ts';
   import Icon from '../parts/Icon.svelte';
   let { offer }: { offer: Suggestion } = $props();
@@ -27,9 +27,9 @@
     </span>
   </div>
   {#if offer.projectId}
-    <button type="button" class="tag" style:--pc={colorOf(offer.projectId)} onclick={() => a.go('projects', offer.projectId)}><i class="dot"></i>{nameOf(offer.projectId)}</button>
+    <button type="button" class="tag" style:--pc={colorOf(offer.projectId)} onclick={() => a.go('projects', offer.projectId)}><Icon name={iconOf(offer.projectId)} /><span>{nameOf(offer.projectId)}</span></button>
   {:else}
-    <button type="button" class="tag" style:--pc={colorOf(null)} title="Projesini seçip ekle" onclick={choose}><i class="dot"></i>Proje seç</button>
+    <button type="button" class="tag" style:--pc={colorOf(null)} title="Projesini seçip ekle" onclick={choose}><Icon name={iconOf(null)} /><span>Proje seç</span></button>
   {/if}
   <span class="commands">
     <button type="button" class="movejob bring" aria-label="Haftaya ekle, {offer.title}" title="Haftaya ekle" onclick={() => take()}><Icon name="plus" /><span>Ekle</span></button>

@@ -2,7 +2,7 @@
   // Proje ekranlarındaki sade görev satırı.
   import { waitingSince, weekOf } from '../../core/dates.ts';
   import type { Task, Wait } from '../../core/model.ts';
-  import { a } from '../lib/app.svelte.ts';
+  import { a, colorOf, nameOf } from '../lib/app.svelte.ts';
   import { flash } from '../lib/flash.ts';
   import { openMenu, taskMenu, waitMenu } from '../lib/menus.ts';
   import Ask from './Ask.svelte';
@@ -38,8 +38,8 @@
       </button>
       {#if t.week}
         <button
-          type="button" class="icon pin" aria-label={pinned ? 'Odağa dön' : `Odaklan, ${t.title}`} title={pinned ? 'Odağa dön' : 'Odaklan'} aria-pressed={pinned}
-          onclick={() => a.open(t.id)}><Icon name="target" /></button>
+          type="button" class="icon pin" style:--pc={colorOf(t.projectId)} aria-label={pinned ? 'Odağa dön' : `Odaklan, ${t.title}`}
+          title={pinned ? 'Odağa dön' : `${nameOf(t.projectId)} · Odaklan`} aria-pressed={pinned} onclick={() => a.open(t.id)}><Icon name="target" /></button>
       {:else}
         <button type="button" class="mini" aria-label="Bu haftaya al, {t.title}" onclick={plan}><Icon name="plus" />Bu haftaya al</button>
       {/if}

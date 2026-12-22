@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { a } from './lib/app.svelte.ts';
+  import { a, colorOf } from './lib/app.svelte.ts';
   import Calendar from './calendar/Calendar.svelte';
   import Dock from './dialogs/Dock.svelte';
   import History from './history/History.svelte';
@@ -45,7 +45,8 @@
 
 <svelte:window onkeydown={shortcut} />
 
-<div class="iz" style:--hi={a.settings.accent}>
+<!-- Açık tonlar app.css içinde vurgudan türetilir. Odak, işin projesinin rengindedir. -->
+<div class="iz" style:--steel={a.settings.accent} style:--focus={a.focus && colorOf(a.focus.projectId)}>
   {#if a.ready}
     <div class="shell">
       <Mast />

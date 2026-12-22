@@ -41,7 +41,7 @@
   }
 </script>
 
-<div class="iz small-window" style:--hi={view?.accent}>
+<div class="iz small-window" style:--steel={view?.accent}>
   {#if view}
     <div class="pings" {@attach fit}>
       {#each view.cards as card (card.key)}

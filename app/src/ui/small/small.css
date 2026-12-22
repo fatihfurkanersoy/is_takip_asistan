@@ -1,6 +1,6 @@
 /* Ana pencerenin dışındaki iki küçük pencere: hızlı ekleme ve hatırlatma. */
-html{background:#141a21}
-.iz.small-window{--in:18px;background:var(--surface);overflow:hidden;border:1px solid #33414f;height:100%}
+html{background:#171c25}
+.iz.small-window{--in:18px;background:var(--surface);overflow:hidden;border:1px solid var(--stroke);height:100%}
 .iz.small-window .formrow label.wider{flex-basis:100%}
 .iz.small-window .wider .field{font-size:16px;padding-block:11px}
 .iz.small-window .wider .marks{font-size:16px;padding-block:11px}
@@ -8,7 +8,6 @@ html{background:#141a21}
 .iz.small-window form>.pair{-webkit-app-region:drag}
 .iz.small-window form>.pair button{-webkit-app-region:no-drag}
 .iz.small-window .notice{border-radius:0;padding:15px 20px}
-.iz.small-window .notice.caution{background:#33211f;color:#ffc7bb}
 
 .iz .ping{position:relative;display:grid;gap:13px;padding:15px 16px 15px 20px}
 .iz .ping+.ping{border-top:1px solid var(--line)}

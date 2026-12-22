@@ -5,7 +5,7 @@
   import type { Id } from '../../core/model.ts';
   import { answeredWaits, openWaits, type PlannedTask } from '../../core/plan.ts';
   import { art } from '../design/cizim.ts';
-  import { a } from '../lib/app.svelte.ts';
+  import { a, nameOf } from '../lib/app.svelte.ts';
   import { drag } from '../lib/drag.svelte.ts';
   import { ms, receive, send } from '../lib/motion.ts';
   import Icon from '../parts/Icon.svelte';
@@ -59,8 +59,10 @@
   </div>
   <div class="inside">
     {#if focus}
-      <button type="button" class="resume" onclick={() => a.open(focus.id)}>
-        <Icon name="target" /><span class="flex ell">Odakta · {focus.title}</span><Icon name="arrow" />
+      <button type="button" class="resume" aria-label="Odağa dön, {focus.title}" onclick={() => a.open(focus.id)}>
+        <span class="res-mark"><Icon name="target" /></span>
+        <span class="res-copy flex ell"><span class="res-over">ODAKTA<span class="res-project">{nameOf(focus.projectId)}</span></span><b>{focus.title}</b></span>
+        <span class="res-next"><span>Devam et</span><Icon name="arrow" /></span>
       </button>
     {/if}
     {#if tab === 'waits'}
