@@ -6,30 +6,35 @@ import path from 'node:path';
 import { Refusal } from '../../src/core/commands.ts';
 import { diffStates } from '../../src/core/model.ts';
 import { AiLink } from '../../src/main/ai-link.ts';
+import type { Fetch } from '../../src/main/outside.ts';
 import { Records } from '../../src/main/records.ts';
 import { sahteModel } from '../sahte-model.ts';
 import { an, bul, ornek, PZT } from '../core/yardim.ts';
+import { bellek } from './kasa.ts';
 
 const m = await sahteModel(), temizlik: (() => void)[] = [];
-beforeEach(() => Object.assign(m, { istekler: [], modeller: ['kucuk:4b', 'metin-embed'], cevap: () => '{"cumle":"Sınır doğrulandı."}', araya: null }));
+beforeEach(() => m.sifirla());
 after(async () => {
   temizlik.forEach((is) => is());
   await m.kapat();
 });
 const itiraz = (parca: RegExp) => (e: unknown) => e instanceof Refusal && parca.test(e.message);
 const DK = 60_000;
+const SIRKET = 'https://yz.sirket.test';
+/** Şirketteki sunucunun adı burada çözülmez, istekleri sahte sunucuya çevrilir. */
+const sirketten: Fetch = (url, init) => fetch(url.replace(SIRKET, m.sunucu), init);
 
-function kur() {
+function kur({ kasa = bellek(), fetch }: { kasa?: ReturnType<typeof bellek>; fetch?: Fetch } = {}) {
   const klasor = fs.mkdtempSync(path.join(os.tmpdir(), 'asistan-yz-')), saat = { simdi: an(PZT, '11:00') };
   const records = new Records(klasor, () => saat.simdi);
   records.own.external(diffStates(records.own.state, ornek()));
-  const yz = new AiLink({ records, now: () => saat.simdi });
+  const yz = new AiLink({ records, vault: kasa, now: () => saat.simdi, ...(fetch && { fetch }) });
   temizlik.push(() => { records.close(); fs.rmSync(klasor, { recursive: true, force: true }); });
   const adim = (n: number) => {
     const t = bul(records.own.state, '40 A koruma testini yap');
     records.own.run({ type: 'step.done', id: t.id, step: t.steps[1]!.items[n]!.id, done: true });
   };
-  return { records, yz, saat, adim };
+  return { records, yz, saat, adim, kasa, klasor };
 }
 const cumleler = (r: Records) => Object.values(r.own.state.activities).filter((x) => x.kind === 'ai').map((x) => x.text);
 const sorular = () => m.istekler.filter((x) => x.yol.endsWith('/chat/completions'));
@@ -54,17 +59,131 @@ test('bağlanınca modeller listelenir, sohbet modeli olmayanlar seçilmez', asy
   await assert.rejects(yz.connect('http://127.0.0.1:9/v1'), itiraz(/ulaşılamadı/));
 });
 
-test('internetteki bir adres kabul edilmez', async () => {
-  const { records, yz, adim } = kur();
-  let gidilen = 0;
-  const kacak = new AiLink({ records, now: () => an(PZT, '12:00'), fetch: async () => { gidilen++; throw Error('gidilmemeli'); } });
-  await assert.rejects(kacak.connect('https://api.ornek.com/v1'), itiraz(/yerel ağdaki/));
+test('şirketin sunucusundaki adres kabul edilir, uzantısı eksikse bulunur', async () => {
+  const { records, yz, adim } = kur({ fetch: sirketten });
+  m.kok = '/llll/v1';
+  assert.deepEqual(await yz.connect(`${SIRKET}/llll`), ['kucuk:4b']);
+  assert.deepEqual([records.settings.ai.on, records.settings.ai.url], [true, `${SIRKET}/llll/v1`]);
+  assert.deepEqual(m.istekler.map((x) => [x.yontem, x.yol]), [['GET', '/llll/models'], ['GET', '/llll/v1/models']]);
+  yalnizDurum(records);
   adim(0); adim(1);
-  records.saveSettings({ ai: { on: true, url: 'https://api.ornek.com/v1', model: 'x' } });
-  await kacak.run();
-  assert.equal(gidilen, 0);
-  assert.match(kacak.status.problem!, /yerel ağdaki/);
-  assert.equal(yz.status.problem, null);
+  await yz.run();
+  assert.deepEqual([cumleler(records), yz.status.problem], [['Sınır doğrulandı.'], null]);
+});
+
+test('sohbet sayfasının adresi yapıştırılırsa sayfa değil API’si bulunur', async () => {
+  const { records, yz } = kur({ fetch: sirketten });
+  m.kok = '/api';
+  // Açık bir sohbet arayüzü, bilmediği her yola kendi sayfasını döndürür.
+  m.araya = (_, yanit, yol) => !yol.startsWith('/api/') && !!yanit.writeHead(200, { 'content-type': 'text/html' }).end('<!doctype html><title>Sohbet</title>');
+  await yz.connect(`${SIRKET}/c/3f2a`);
+  assert.equal(records.settings.ai.url, `${SIRKET}/api`);
+});
+
+test('anahtar isteyen sunucuda anahtar başlıkta gider, kayıtlara ve ayarlara yazılmaz', async () => {
+  const ANAHTAR = 'sk-deneme-123', { records, yz, adim, kasa, klasor } = kur({ fetch: sirketten });
+  m.kok = '/llll/v1';
+  m.anahtar = ANAHTAR;
+  await assert.rejects(yz.connect(`${SIRKET}/llll`), itiraz(/erişim anahtarı istiyor/));
+  await assert.rejects(yz.connect(`${SIRKET}/llll`, 'yanlis'), itiraz(/anahtarı geçersiz/));
+  assert.deepEqual([records.settings.ai.on, kasa.icerik], [false, null], 'başarısız deneme iz bırakmaz');
+  await yz.connect(`${SIRKET}/llll`, ` ${ANAHTAR} `);
+  yalnizDurum(records);
+  adim(0); adim(1);
+  await yz.run();
+  assert.deepEqual(cumleler(records), ['Sınır doğrulandı.']);
+  assert.ok(m.istekler.every((x) => !x.yol.includes(ANAHTAR)));
+  assert.ok(kasa.icerik!.includes(ANAHTAR));
+  records.own.backupTo(path.join(klasor, 'y.db'));
+  for (const ad of fs.readdirSync(klasor)) {
+    const yol = path.join(klasor, ad);
+    if (fs.statSync(yol).isFile()) assert.ok(!fs.readFileSync(yol).includes(ANAHTAR), ad);
+  }
+  assert.ok(!JSON.stringify([yz.status, records.settings]).includes(ANAHTAR));
+});
+
+test('kayıtlı anahtar yeniden açılınca kullanılır, başka sunucuya gönderilmez', async () => {
+  const { records, yz, kasa, saat } = kur({ fetch: sirketten }), oteki = await sahteModel();
+  try {
+    m.anahtar = 'sk-1';
+    await yz.connect(`${SIRKET}/v1`, 'sk-1');
+    const yeni = new AiLink({ records, vault: kasa, now: () => saat.simdi, fetch: sirketten });
+    assert.deepEqual(await yeni.models(), ['kucuk:4b']);
+    await yeni.connect(`${SIRKET}/v1`);
+    await yeni.connect(oteki.url);
+    assert.ok(oteki.istekler.length && oteki.istekler.every((x) => x.yetki === undefined));
+  } finally {
+    await oteki.kapat();
+  }
+});
+
+test('anahtarın süresi dolunca bağlantı formu geri gelir', async () => {
+  const { records, yz, adim } = kur({ fetch: sirketten });
+  m.anahtar = 'sk-1';
+  await yz.connect(`${SIRKET}/v1`, 'sk-1');
+  yalnizDurum(records);
+  assert.equal(yz.status.ready, true);
+  m.anahtar = 'sk-2';
+  adim(0); adim(1);
+  await yz.run();
+  assert.deepEqual([yz.status.ready, yz.status.problem], [false, 'Erişim anahtarı geçersiz ya da süresi dolmuş.']);
+  await yz.connect(`${SIRKET}/v1`, 'sk-2');
+  assert.deepEqual([yz.status.ready, yz.status.problem], [true, null]);
+});
+
+test('yönlendirme izlenmez, kayıtlar yalnız yazılan sunucuya gider', async () => {
+  const { records, yz } = kur({ fetch: sirketten }), oteki = await sahteModel();
+  try {
+    m.araya = (_, yanit, yol) => !!yanit.writeHead(302, { location: oteki.sunucu + yol }).end();
+    await assert.rejects(yz.connect(`${SIRKET}/llll`), itiraz(/yönlendiriyor/));
+    assert.deepEqual([oteki.istekler, records.settings.ai.on], [[], false]);
+  } finally {
+    await oteki.kapat();
+  }
+});
+
+test('model listesi vermeyen sunucuda adı yazılan model doğrudan denenir', async () => {
+  const { records, yz } = kur({ fetch: sirketten });
+  Object.assign(m, { kok: '/llll/v1', modeller: null });
+  assert.equal(await yz.connect(`${SIRKET}/llll`), null, 'model adı sorulmalı');
+  assert.equal(records.settings.ai.on, false);
+  assert.deepEqual(await yz.connect(`${SIRKET}/llll`, '', 'sirket-modeli'), ['sirket-modeli']);
+  assert.deepEqual([records.settings.ai.url, records.settings.ai.model], [`${SIRKET}/llll/v1`, 'sirket-modeli']);
+  assert.equal(sorular().at(-1)!.govde!.model, 'sirket-modeli');
+  assert.deepEqual(await yz.models(), [], 'liste yoksa seçili model kalır');
+});
+
+test('ulaşılamayan sunucuda her yol ayrı ayrı denenmez', async () => {
+  let deneme = 0;
+  const { yz } = kur({ fetch: async () => { deneme++; throw TypeError('fetch failed', { cause: Error('getaddrinfo ENOTFOUND') }); } });
+  await assert.rejects(yz.connect(`${SIRKET}/llll`), itiraz(/ulaşılamadı/));
+  assert.equal(deneme, 1);
+  const { yz: sertifikasiz } = kur({ fetch: async () => { throw Error('net::ERR_CERT_AUTHORITY_INVALID'); } });
+  await assert.rejects(sertifikasiz.connect(`${SIRKET}/llll`), itiraz(/sertifikası/));
+  await assert.rejects(yz.connect('iki kelime'), itiraz(/adresini yapıştır/));
+});
+
+test('elle çalıştırınca özetlenecek bir şey yoksa da modelin yanıt verdiği sınanır', async () => {
+  const { records, yz, saat } = kur();
+  await yz.connect(m.url);
+  yalnizDurum(records);
+  await yz.run();
+  assert.equal(sorular().length, 0, 'kendiliğinden sorulmaz');
+  await yz.run(true);
+  assert.deepEqual([sorular().length, yz.status.at, yz.status.problem], [1, saat.simdi, null]);
+  assert.match(yz.status.note!, /yanıt veriyor/);
+  assert.deepEqual(cumleler(records), []);
+  m.araya = (_, yanit) => !!yanit.writeHead(500).end();
+  await yz.run(true);
+  assert.match(yz.status.problem!, /yanıt vermedi/);
+});
+
+test('bağlantı kesilince anahtar silinir, adres formda kalır', async () => {
+  const { records, yz, kasa } = kur();
+  await yz.connect(m.url, 'sk-1');
+  assert.ok(kasa.icerik);
+  await yz.leave();
+  assert.deepEqual([kasa.icerik, records.settings.ai.on, records.settings.ai.url, yz.status.ready], [null, false, m.url, false]);
 });
 
 test('yeni hareketler tek cümle olur, aynı hareketler ikinci kez sorulmaz', async () => {

@@ -173,16 +173,3 @@ export function tidy(s: State, allowed: Allowed): Change[] {
   if (!allowed.tasks) for (const x of Object.values(s.suggestions)) if (x.source === 'ai' && x.state === 'open') d.remove('suggestions', x.id);
   return d.changes();
 }
-
-/** Yalnız bu bilgisayar ve yerel ağ. Kayıtlar internetteki bir modele gönderilmez. */
-export function isLocalAddress(text: string): boolean {
-  const u = URL.parse(text.trim());
-  if (!u || !['http:', 'https:'].includes(u.protocol) || u.username || u.password) return false;
-  const host = u.hostname.toLowerCase();
-  if (host.startsWith('[')) return host === '[::1]' || /^\[(f[cd]|fe[89ab])/.test(host);
-  if (/^\d+(\.\d+){3}$/.test(host)) {
-    const [a, b] = host.split('.').map(Number) as [number, number];
-    return a === 127 || a === 10 || (a === 192 && b === 168) || (a === 172 && b >= 16 && b <= 31);
-  }
-  return host === 'localhost' || host.endsWith('.localhost') || host.endsWith('.local') || (!!host && !host.includes('.'));
-}

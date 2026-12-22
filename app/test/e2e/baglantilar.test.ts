@@ -14,7 +14,7 @@ const git = await sahteGitLab(), model = await sahteModel(), kasa = fs.mkdtempSy
 async function dene(ad: string, is: (u: Uygulama) => Promise<void>) {
   await test(ad, async () => {
     Object.assign(git, { istekler: [], isler: [], birlesenler: [], olaylar: [], araya: null });
-    Object.assign(model, { istekler: [], araya: null });
+    model.sifirla();
     const u = await ac({ ornek: false });
     try {
       await is(u);
@@ -39,11 +39,21 @@ async function projeEkle(p: Page, ad: string) {
 async function baglan(p: Page) {
   await dugme(p, 'Ayarlar').click();
   await p.getByLabel('İş listesinin adresi').fill(`${git.url}/ekip/isler/-/issues`);
-  await p.getByLabel('Erişim anahtarı').fill(ANAHTAR);
-  await p.getByLabel('Erişim anahtarı').press('Enter');
+  await p.getByLabel('Erişim anahtarı', { exact: true }).fill(ANAHTAR);
+  await p.getByLabel('Erişim anahtarı', { exact: true }).press('Enter');
   await p.getByText('Son okuma').waitFor();
 }
 const oneri = (p: Page) => p.locator('.offer');
+/** Anahtar kasadadır, hiçbir dosyada açık durmaz. */
+function gizli(klasor: string, dosya: string, anahtar: string) {
+  const dosyalar = (fs.readdirSync(klasor, { recursive: true }) as string[]).map((ad) => path.join(klasor, ad)).filter((yol) => fs.statSync(yol).isFile());
+  assert.ok(dosyalar.some((yol) => yol.endsWith(dosya)));
+  for (const yol of dosyalar) {
+    let icerik = Buffer.alloc(0);
+    try { icerik = fs.readFileSync(yol); } catch { /* Chromium’un kilitli dosyası */ }
+    assert.ok(!icerik.includes(anahtar), yol);
+  }
+}
 
 await dene('GitLab işi satır arasında önerilir, onaylanınca görev olur', async ({ p, klasor }) => {
   await projeEkle(p, 'Motor ECU');
@@ -70,14 +80,7 @@ await dene('GitLab işi satır arasında önerilir, onaylanınca görev olur', a
   await satir(p, 'Hücre dengeleme').waitFor();
   await cek(p, 'oneriler-sonra');
   assert.ok(git.istekler.length && git.istekler.every((x) => x.yontem === 'GET'));
-  // Anahtar diskte açık durmaz.
-  const dosyalar = (fs.readdirSync(klasor, { recursive: true }) as string[]).map((ad) => path.join(klasor, ad)).filter((yol) => fs.statSync(yol).isFile());
-  assert.ok(dosyalar.some((yol) => yol.endsWith('gitlab.anahtar')));
-  for (const yol of dosyalar) {
-    let icerik = Buffer.alloc(0);
-    try { icerik = fs.readFileSync(yol); } catch { /* Chromium’un kilitli dosyası */ }
-    assert.ok(!icerik.includes(ANAHTAR), yol);
-  }
+  gizli(klasor, 'gitlab.anahtar', ANAHTAR);
 });
 
 await dene('GitLab’da kapanan iş kendi satırında sorulur', async ({ p }) => {
@@ -110,12 +113,12 @@ await dene('yönlendiren ve yanlış anahtar isteyen sunucuda kısa bir açıkla
     git.araya = (yol, yanit) => !!yanit.writeHead(302, { location: oteki.url + yol }).end();
     await dugme(p, 'Ayarlar').click();
     await p.getByLabel('İş listesinin adresi').fill(`${git.url}/ekip/isler`);
-    await p.getByLabel('Erişim anahtarı').fill(ANAHTAR);
+    await p.getByLabel('Erişim anahtarı', { exact: true }).fill(ANAHTAR);
     await dugme(p, 'Bağlan').first().click();
     await p.getByText('başka yere yönlendiriyor').waitFor();
     assert.deepEqual(oteki.istekler, [], 'anahtar öteki sunucuya gitmez');
     git.araya = null;
-    await p.getByLabel('Erişim anahtarı').fill('yanlis');
+    await p.getByLabel('Erişim anahtarı', { exact: true }).fill('yanlis');
     await dugme(p, 'Bağlan').first().click();
     await p.getByText('Erişim anahtarı geçersiz').waitFor();
     assert.equal(await p.getByText('Son okuma').count(), 0);
@@ -143,17 +146,38 @@ await dene('yerel model son durumu tek cümleyle tamamlar', async ({ p }) => {
   await p.getByText('2/3').first().waitFor();
   model.cevap = () => '{"cumle":"Prob bağlandı, sınır ölçüldü; eğri kaldı."}';
   await dugme(p, 'Ayarlar').click();
-  await p.getByLabel('Ollama ya da LM Studio adresi').fill(model.url);
-  await p.getByLabel('Ollama ya da LM Studio adresi').press('Enter');
+  await p.getByLabel('Sunucu adresi').fill(model.url);
+  await p.getByLabel('Sunucu adresi').press('Enter');
   await p.getByLabel('Model', { exact: true }).waitFor();
   assert.equal(await p.getByLabel('Model', { exact: true }).inputValue(), 'kucuk:4b');
-  await dugme(p, 'Şimdi çalıştır').click();
+  // Bağlanınca kendiliğinden bir kez çalışır.
   await p.getByText('Son çalışma').waitFor();
+  await dugme(p, 'Şimdi çalıştır').click();
+  await p.getByText('özetlenecek yeni bir şey yok').waitFor();
   await cek(p, 'ayarlar-yz');
   await dugme(p, 'Planım').click();
   await p.locator('.recent').getByText('Prob bağlandı, sınır ölçüldü; eğri kaldı.').waitFor();
   await p.locator('.recent').getByText('Sonraki adım → Eğriyi kaydet').waitFor();
   await cek(p, 'yz-ozet');
+});
+
+await dene('şirketin sunucusundaki modele eksik adresle ve anahtarla bağlanılır', async ({ p, klasor }) => {
+  Object.assign(model, { kok: '/llll/v1', anahtar: 'sk-deneme-123' });
+  await dugme(p, 'Ayarlar').click();
+  await p.getByLabel('Sunucu adresi').fill(`${model.sunucu}/llll`);
+  await p.getByLabel('Sunucu adresi').press('Enter');
+  await p.getByText('Bu sunucu erişim anahtarı istiyor.').waitFor();
+  await cek(p, 'ayarlar-yz-form');
+  await p.getByLabel('Erişim anahtarı (varsa)').fill('sk-deneme-123');
+  await p.getByLabel('Erişim anahtarı (varsa)').press('Enter');
+  await p.getByText('Model yanıt veriyor, özetlenecek yeni bir şey yok').waitFor();
+  assert.equal(await p.getByLabel('Model', { exact: true }).inputValue(), 'kucuk:4b');
+  assert.equal(model.istekler.at(-1)!.yol, '/llll/v1/chat/completions');
+  await cek(p, 'ayarlar-yz-sirket');
+  gizli(klasor, 'yapay-zeka.anahtar', 'sk-deneme-123');
+  await dugme(p, 'Bağlantıyı kes').click();
+  await p.getByLabel('Sunucu adresi').waitFor();
+  assert.ok(!fs.existsSync(path.join(klasor, 'sistem', 'yapay-zeka.anahtar')));
 });
 
 await dene('Markdown kopyası seçilen klasöre yazılır', async ({ p, app }) => {

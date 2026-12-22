@@ -11,17 +11,21 @@
   let address = $state(untrack(() => (a.settings.gitlab.url ? `${a.settings.gitlab.url}/${a.settings.gitlab.project}` : '')));
   let token = $state('');
   let busy = $state(false);
+  let trouble = $state('');
   const place = $derived(parseAddress(address));
   const problem = $derived(status.problem ?? status.note);
 
   async function connect(event: SubmitEvent) {
     event.preventDefault();
     busy = true;
-    await attempt(async () => {
+    trouble = '';
+    try {
       await api.connectGitLab(address, token);
       token = '';
       a.say('GitLab bağlandı. Sana atanan işler Planım’da öneri olarak çıkar.');
-    });
+    } catch (error) {
+      trouble = (error as Error).message;
+    }
     busy = false;
   }
   const leave = () => attempt(async () => {
@@ -52,7 +56,7 @@
         <input class="field" type="password" bind:value={token} autocomplete="off" required={!s.url || place?.url !== s.url || !!status.problem}>
       </label>
       {#if place?.url.startsWith('http:')}<p class="small warn">Bu adres şifresiz, anahtarın ağda açık gider.</p>{/if}
-      {#if s.on && status.problem}<p class="small warn">{status.problem}</p>{/if}
+      {#if trouble || (s.on && status.problem)}<p class="small warn" role="alert">{trouble || status.problem}</p>{/if}
       <div class="row wrap">
         <button class="solid" type="submit" disabled={busy}>{busy ? 'Bağlanıyor…' : 'Bağlan'}</button>
         <button

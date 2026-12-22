@@ -82,4 +82,4 @@
     {#if !a.demo}<GitLabPanel /><AiPanel />{/if}
   </div>
 </div>
-<p class="small muted">Asistan {a.info.version} · Kayıtların yalnız bu bilgisayarda durur.</p>
+<p class="small muted">Asistan {a.info.version} · Kayıtların bu bilgisayarda durur.</p>

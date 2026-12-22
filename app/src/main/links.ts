@@ -3,12 +3,12 @@ import { session } from 'electron';
 import type { Status } from '../core/protocol.ts';
 import { AiLink } from './ai-link.ts';
 import { now } from './env.ts';
-import type { Fetch } from './gitlab.ts';
 import { GitLabLink } from './gitlab-link.ts';
 import { log } from './log.ts';
 import { Mirror } from './mirror.ts';
+import type { Fetch } from './outside.ts';
 import type { Records } from './records.ts';
-import { vault } from './vault.ts';
+import { aiVault, gitlabVault } from './vault.ts';
 
 /**
  * Dışarı çıkan tek kapı. Arayüzün oturumu ağa tümüyle kapalıdır.
@@ -24,8 +24,8 @@ export class Links {
 
   constructor(records: Records) {
     const common = { records, now, log, fetch: fetchOutside, onStatus: () => this.onStatus() };
-    this.gitlab = new GitLabLink({ ...common, vault });
-    this.ai = new AiLink(common);
+    this.gitlab = new GitLabLink({ ...common, vault: gitlabVault });
+    this.ai = new AiLink({ ...common, vault: aiVault });
     this.mirror = new Mirror(common);
   }
   get status(): Pick<Status, 'gitlab' | 'ai' | 'mirror'> {

@@ -4,11 +4,10 @@ import { addDays, dayAt, diffDays } from '../core/dates.ts';
 import { absorb, forget, linkedIssues, parseAddress } from '../core/gitlab.ts';
 import { newId } from '../core/ids.ts';
 import { noLink, type LinkStatus } from '../core/protocol.ts';
-import { GitLab, GitLabError, type Access, type Fetch } from './gitlab.ts';
+import { GitLab, GitLabError } from './gitlab.ts';
+import { NOT_KEPT, ServerKey, type Fetch, type Vault } from './outside.ts';
 import type { Records } from './records.ts';
 
-/** Anahtarın şifreli saklandığı yer. Kayıtlara ve yedeklere girmez. */
-export interface Vault { save(secret: string): Promise<boolean>; load(): Promise<string | null>; clear(): Promise<void> }
 interface Options { records: Records; vault: Vault; now: () => number; fetch?: Fetch; onStatus?: () => void; log?: (where: string, error: unknown) => void }
 
 const EVERY = 15 * 60_000;
@@ -18,12 +17,14 @@ const LOOK_BACK = [14, 90] as const;
 export class GitLabLink {
   status = noLink;
   #o: Options;
-  #client: { access: Access; git: GitLab } | null = null;
+  #key: ServerKey;
+  #client: { url: string; git: GitLab } | null = null;
   #next = 0;
   #work: Promise<void> | null = null;
 
   constructor(options: Options) {
     this.#o = options;
+    this.#key = new ServerKey(options.vault);
   }
   get #settings() {
     return this.#o.records.settings.gitlab;
@@ -33,16 +34,12 @@ export class GitLabLink {
     this.#o.onStatus?.();
   }
 
-  /** Anahtar yalnız verildiği sunucu için kullanılır. */
   async #open(url: string): Promise<GitLab | null> {
-    if (this.#client?.access.url === url) return this.#client.git;
-    const access = await this.#o.vault.load().then((saved) => saved && (JSON.parse(saved) as Access)).catch(() => null);
-    return access && access.url === url ? this.#use(access) : null;
-  }
-  #use(access: Access) {
-    const git = new GitLab(access, this.#o.fetch);
-    this.#client = { access, git };
-    return git;
+    if (this.#client?.url === url) return this.#client.git;
+    const token = await this.#key.for(url);
+    if (!token) return null;
+    this.#client = { url, git: new GitLab({ url, token }, this.#o.fetch) };
+    return this.#client.git;
   }
 
   async connect(address: string, token: string) {
@@ -53,16 +50,15 @@ export class GitLabLink {
     if (!git) throw new Refusal('Bu sunucunun erişim anahtarını yaz.');
     const project = await git.project(place.project);
     if (typed) {
-      const kept = await this.#o.vault.save(JSON.stringify({ url, token: typed }));
-      this.#use({ url, token: typed });
-      this.#report({ note: kept ? null : 'Anahtar bu bilgisayarda saklanamadı, Asistan kapanınca yeniden istenir.' });
+      this.#client = { url, git };
+      this.#report({ note: (await this.#key.keep(url, typed)) ? null : NOT_KEPT });
     }
     this.#o.records.saveSettings({ gitlab: { on: true, url, project } });
     await this.read();
   }
   async leave() {
     await this.#work;
-    await this.#o.vault.clear();
+    await this.#key.clear();
     this.#client = null;
     const { own } = this.#o.records;
     this.#o.records.saveSettings({ gitlab: { on: false } });

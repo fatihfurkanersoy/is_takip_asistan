@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { isLocalAddress, oneSentence, parseAnswer, questions, tidy, type Question } from '../../src/core/brief.ts';
+import { oneSentence, parseAnswer, questions, tidy, type Question } from '../../src/core/brief.ts';
 import { applyChanges, type State } from '../../src/core/model.ts';
 import { projectStatus } from '../../src/core/status.ts';
 import { an, baglam, bul, gun, ornek, projeId, PZT, sirala, yap } from './yardim.ts';
@@ -100,15 +100,4 @@ test('kapatılan bölümün yazdıkları silinir', () => {
   const s2 = applyChanges(s1, tidy(s1, { ...ACIK, status: false }));
   assert.equal(projectStatus(s2, batarya, an(PZT, '15:00')).aside, null);
   assert.deepEqual(Object.keys(s2.activities), []);
-});
-
-test('yalnız bu bilgisayar ya da yerel ağ kabul edilir', () => {
-  for (const yerel of [
-    'http://localhost:11434/v1', 'http://127.0.0.1:1234/v1', 'http://[::1]:1234/v1', 'http://10.0.0.5:8080', 'http://192.168.1.20/v1',
-    'http://172.20.1.1/v1', 'http://sunucu:11434/v1', 'http://model.local/v1', 'http://[fd12::1]/v1',
-  ]) assert.ok(isLocalAddress(yerel), yerel);
-  for (const uzak of [
-    'https://api.openai.com/v1', 'http://172.32.0.1/v1', 'http://8.8.8.8/v1', 'http://10.0.0.5.ornek.com/v1', 'http://localhost.ornek.com', 'ftp://localhost', 'bozuk', '',
-    'http://192.169.1.1', 'http://[2001:db8::1]/v1', 'http://kullanici@api.openai.com/v1',
-  ]) assert.ok(!isLocalAddress(uzak), uzak);
 });

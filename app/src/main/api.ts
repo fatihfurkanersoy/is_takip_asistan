@@ -86,9 +86,15 @@ export function serveApi(records: Records, desktop: Desktop, links: Links) {
     connectGitLab: (address, token) => links.gitlab.connect(address, token),
     leaveGitLab: () => links.gitlab.leave(),
     readGitLab: () => links.gitlab.read(),
-    connectAi: (address) => links.ai.connect(address),
+    async connectAi(address, token, model) {
+      const models = await links.ai.connect(address, token, model);
+      // Çalıştığı hemen görülsün. Büyük model dakikalar sürebilir, form onu beklemez.
+      if (models) void links.ai.run(true);
+      return models;
+    },
+    leaveAi: () => links.ai.leave(),
     aiModels: () => links.ai.models(),
-    runAi: () => links.ai.run(),
+    runAi: () => links.ai.run(true),
     async pickMirror() {
       const { canceled, filePaths } = await dialog.showOpenDialog(win!, {
         title: 'Markdown kopyası hangi klasöre yazılsın?', defaultPath: records.settings.mirror.folder || app.getPath('documents'),

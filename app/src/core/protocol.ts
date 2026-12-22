@@ -74,8 +74,12 @@ export interface Api {
   connectGitLab(address: string, token: string): Promise<void>;
   leaveGitLab(): Promise<void>;
   readGitLab(): Promise<void>;
-  /** Yerel model sunucusunu sınar ve modellerini döndürür. */
-  connectAi(address: string): Promise<string[]>;
+  /**
+   * Model sunucusunu sınar, bağlanır ve modellerini döndürür. Anahtar boşsa o sunucu için kayıtlı olan kullanılır.
+   * Sunucu model listesi vermiyorsa null döner, `model` yazılınca doğrudan o denenir.
+   */
+  connectAi(address: string, token: string, model: string): Promise<string[] | null>;
+  leaveAi(): Promise<void>;
   aiModels(): Promise<string[]>;
   runAi(): Promise<void>;
   /** Markdown kopyasının yazılacağı klasörü seçtirir. Vazgeçilirse hiçbir şey değişmez. */

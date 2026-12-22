@@ -5,10 +5,11 @@ import os from 'node:os';
 import path from 'node:path';
 import { Refusal } from '../../src/core/commands.ts';
 import { GitLab } from '../../src/main/gitlab.ts';
-import { GitLabLink, type Vault } from '../../src/main/gitlab-link.ts';
+import { GitLabLink } from '../../src/main/gitlab-link.ts';
 import { Records } from '../../src/main/records.ts';
 import { ANAHTAR, sahteGitLab, sahteIs } from '../sahte-gitlab.ts';
 import { an, gun, PZT } from '../core/yardim.ts';
+import { bellek } from './kasa.ts';
 
 const s = await sahteGitLab(), temizlik: (() => void)[] = [];
 beforeEach(() => Object.assign(s, { istekler: [], isler: [], birlesenler: [], olaylar: [], araya: null }));
@@ -88,12 +89,6 @@ test('beklenmeyen biçimdeki yanıt uygulamayı bozmaz', async () => {
 
 // Kayıtlarla birlikte
 
-const bellek = (): Vault & { icerik: string | null } => ({
-  icerik: null,
-  async save(x) { this.icerik = x; return true; },
-  async load() { return this.icerik; },
-  async clear() { this.icerik = null; },
-});
 function kur(kasa = bellek(), klasor = fs.mkdtempSync(path.join(os.tmpdir(), 'asistan-git-'))) {
   const saat = { simdi: an(PZT, '09:50') }, records = new Records(klasor, () => saat.simdi);
   const git = new GitLabLink({ records, vault: kasa, now: () => saat.simdi });

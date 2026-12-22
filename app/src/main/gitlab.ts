@@ -2,8 +2,8 @@
 import { Refusal } from '../core/commands.ts';
 import { addDays, type Day } from '../core/dates.ts';
 import type { RawIssue, RawMerge, RawPush, Reading } from '../core/gitlab.ts';
+import { BAD_CERTIFICATE, failure, isToken, type Fetch } from './outside.ts';
 
-export type Fetch = (url: string, init: RequestInit) => Promise<Response>;
 export interface Access { url: string; token: string }
 type Query = Record<string, string | number | number[]>;
 
@@ -29,8 +29,7 @@ export class GitLab {
   #paths = new Map<number, string>();
 
   constructor(access: Access, fetch: Fetch = globalThis.fetch) {
-    // Başlığa konamayan metin zaten anahtar olamaz.
-    if (!/^[\x21-\x7e]+$/.test(access.token)) throw new GitLabError(BAD_TOKEN, 401);
+    if (!isToken(access.token)) throw new GitLabError(BAD_TOKEN, 401);
     this.#access = access;
     this.#fetch = fetch;
   }
@@ -46,9 +45,8 @@ export class GitLab {
         redirect: 'manual', credentials: 'omit', cache: 'no-store', signal: AbortSignal.timeout(TIMEOUT),
       });
     } catch (error) {
-      const cause = describe(error);
-      // Electron, izlenmeyen yönlendirmeyi yanıt olarak değil hata olarak bildirir.
-      throw new GitLabError(/redirect/i.test(cause) ? REDIRECTS : /CERT/i.test(cause) ? 'Sunucunun güvenlik sertifikası doğrulanamadı.' : 'GitLab’a ulaşılamadı.');
+      const cause = failure(error);
+      throw new GitLabError(cause === 'redirect' ? REDIRECTS : cause === 'certificate' ? BAD_CERTIFICATE : 'GitLab’a ulaşılamadı.');
     }
     if (!reply.ok) throw refusal(reply);
     let data: unknown;
@@ -133,7 +131,6 @@ function refusal({ status, headers, type }: Response) {
   if (type === 'opaqueredirect' || (status >= 300 && status < 400)) return new GitLabError(REDIRECTS);
   return new GitLabError(`GitLab yanıt vermiyor (${status}).`, status);
 }
-const describe = (error: unknown) => (error instanceof Error ? `${error.message} ${error.cause instanceof Error ? error.cause.message : ''} ${(error.cause as { code?: string })?.code ?? ''}` : '');
 
 // Yanıtlar güvenilmeyen veridir: yalnız beklenen alanlar, beklenen türde alınır.
 type Row = Record<string, unknown>;
