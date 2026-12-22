@@ -3,7 +3,7 @@ import { dayAt } from '../core/dates.ts';
 import { demoState } from '../core/demo.ts';
 import { newId } from '../core/ids.ts';
 import { diffStates, type Change } from '../core/model.ts';
-import { patchSettings, readSettings, type Settings, type SettingsPatch } from '../core/settings.ts';
+import { patchSettings, readSettings, storedSettings, type Settings, type SettingsPatch } from '../core/settings.ts';
 import { MEMORY, Store } from './store.ts';
 
 export class Records {
@@ -38,7 +38,7 @@ export class Records {
   }
   saveSettings(patch: SettingsPatch) {
     this.settings = patchSettings(this.settings, patch);
-    this.own.setMeta('settings', this.settings);
+    this.own.setMeta('settings', storedSettings(this.settings));
     this.onSettings(this.settings);
     return this.settings;
   }

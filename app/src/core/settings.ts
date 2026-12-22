@@ -22,7 +22,8 @@ export interface Settings {
 /** İç içe bölümlerde yalnız değişen alan gönderilebilir. */
 export type SettingsPatch = { [K in keyof Settings]?: Settings[K] extends object ? Partial<Settings[K]> : Settings[K] };
 
-export const ACCENTS = ['#71ebc4', '#84baff', '#b99afe', '#f6c477', '#ed9ac4', '#8fd97f'] as const;
+/** İlki tasarımın çelik mavisi. Diğerleri 1.0.0’da da seçilebiliyordu, seçmiş olanın ayarı bozulmaz. */
+export const ACCENTS = ['#7e9fd0', '#71ebc4', '#84baff', '#b99afe', '#f6c477', '#ed9ac4', '#8fd97f'] as const;
 export const HOTKEYS = ['Control+Alt+H', 'Control+Shift+Space', 'Alt+Shift+A'] as const;
 
 export const defaultSettings: Settings = {
@@ -51,5 +52,12 @@ function merge<T extends object>(base: T, saved: unknown, rules: Record<string, 
   }
   return out as T;
 }
-export const readSettings = (saved: unknown): Settings => merge(defaultSettings, saved, RULES);
+/** 1.0.0’ın varsayılan yeşili. O sürüm bütün ayarları birlikte yazdığı için seçilmemişken de kayıtta durur. */
+const OLD_ACCENT = '#71ebc4';
+export function readSettings(saved: unknown): Settings {
+  const s = merge(defaultSettings, saved, RULES);
+  return isObject(saved) && !saved.format && s.accent === OLD_ACCENT ? { ...s, accent: defaultSettings.accent } : s;
+}
+/** Kayda yazılan hâl. Biçim numarası, bundan sonra seçilen yeşili 1.0.0’dan kalandan ayırır. */
+export const storedSettings = (settings: Settings) => ({ format: 2, ...settings });
 export const patchSettings = (current: Settings, patch: SettingsPatch): Settings => merge(current, patch, RULES);

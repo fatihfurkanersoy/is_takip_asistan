@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
+import { defaultSettings } from '../../src/core/settings.ts';
 import { Records } from '../../src/main/records.ts';
 import { inspectBackup, Store } from '../../src/main/store.ts';
 import { Refusal } from '../../src/core/commands.ts';
@@ -351,4 +352,18 @@ test('dönüş yarıda kalırsa örnek kayıtlar açık kalır, ekran başka kay
   assert.throws(() => r.restore(bozuk), Refusal);
   assert.equal(r.demo, true);
   r.close();
+});
+
+test('eski sürümün yeşili çelik mavisine döner, kullanıcının sonradan seçtiği yeşil durur', () => {
+  const dir = klasor(), ac = () => new Records(dir, () => an(PZT));
+  const eski = ac();
+  eski.own.setMeta('settings', { ...defaultSettings, accent: '#71ebc4', lead: 15 });
+  eski.close();
+  const r = ac();
+  assert.deepEqual([r.settings.accent, r.settings.lead], ['#7e9fd0', 15]);
+  r.saveSettings({ accent: '#71ebc4' });
+  r.close();
+  const son = ac();
+  assert.equal(son.settings.accent, '#71ebc4');
+  son.close();
 });
