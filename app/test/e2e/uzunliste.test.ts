@@ -102,3 +102,19 @@ dene('bir satırdan az taşan liste kısılmaz, son satır yarım kalmaz', async
   assert.ok(olculen.includes(0) && olculen.some((x) => x > 24), String(olculen));
   assert.deepEqual(olculen.filter((x) => x > 0 && x < 24), [], String(olculen));
 });
+
+dene('pencere büyüyünce sağdaki toplantılar da açılan yeri kullanır', async ({ app, p }) => {
+  const sag = () => p.evaluate(() => {
+    const liste = document.querySelector<HTMLElement>('.agenda .fitlist')!, panel = liste.closest<HTMLElement>('.agenda')!;
+    return { kayar: liste.scrollHeight - liste.clientHeight, bos: panel.getBoundingClientRect().bottom - liste.getBoundingClientRect().bottom };
+  });
+  await otur(p);
+  const once = await sag();
+  assert.ok(once.kayar > 200, JSON.stringify(once));
+  await boyut(app, 1536, 1000);
+  await p.waitForFunction(() => Math.abs(innerHeight - 1000) < 3);
+  await otur(p);
+  const sonra = await sag();
+  assert.ok(sonra.kayar < once.kayar - 100, JSON.stringify({ once, sonra }));
+  assert.ok(Math.abs(sonra.bos - once.bos) < 3, JSON.stringify({ once, sonra }));
+});

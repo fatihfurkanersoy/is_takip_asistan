@@ -1,6 +1,6 @@
 # Asistan
 
-Kişisel, çevrimdışı proje ve görev takibi · Sürüm 1.2.0 · 22 Aralık 2026
+Kişisel, çevrimdışı proje ve görev takibi · Sürüm 1.3.0 · 22 Aralık 2026
 
 **[Kararlar](Kararlar.md)** · [Akışlar](Akislar.md) · [Tasarım](Tasarim/README.md) · [Kod](../app/README.md)
 
@@ -10,16 +10,17 @@ Asistan, birden fazla projeyi aynı hafta yürüten kişinin hangi işe dönece�
 
 ## Kur ve başla
 
-1. [Releases sayfasından](https://github.com/fatihfurkanersoy/is_takip_asistan/releases/latest) `Asistan-Kurulum-1.2.0.exe` dosyasını indir ve çalıştır. Kurulum internet ve yönetici izni istemez. Kurmadan kullanmak için `Asistan-Tasinabilir-1.2.0.zip` dosyasını indirip bir klasöre aç. Program imzasız olduğu için Windows uyarırsa **Ek bilgi**, sonra **Yine de çalıştır** de.
+1. [Releases sayfasından](https://github.com/fatihfurkanersoy/is_takip_asistan/releases/latest) `Asistan-Kurulum-1.3.0.exe` dosyasını indir ve çalıştır. Kurulum internet ve yönetici izni istemez. Kurmadan kullanmak için `Asistan-Tasinabilir-1.3.0.zip` dosyasını indirip bir klasöre aç. Program imzasız olduğu için Windows uyarırsa **Ek bilgi**, sonra **Yine de çalıştır** de.
 2. **Örnek verilerle gez** ile dene. Örnekler kendi kayıtlarınla karışmaz. Sonra ilk projeni ekle.
 3. `Ctrl N` ile aklındakini yaz. Aşağıdaki satırlar alanları kendisi doldurur.
 4. Pencereyi kapatınca Asistan saatin yanında bekler ve toplantıdan 10 dakika önce haber verir. Tamamen kapatmak için simgeye sağ tıkla, **Çıkış** de.
 
 | Yazılan | Olan |
 |---|---|
-| `yarın 14:00 Batarya toplantısı 45 dk` | Yarına 45 dakikalık toplantı, Batarya projesinde |
+| `yarın 14:00 Batarya toplantısı 45 dk @Toplantı odası` | Yarına 45 dakikalık toplantı, Batarya projesinde, konumu Toplantı odası |
 | `raporu cumaya kadar yaz` | Bu haftaya görev, son gün cuma |
 | `haftaya salı #motor sayaçları sıfırla` | Gelecek salıya görev, Motor ECU projesinde |
+| `#31 ölçümü tekrarla` ya da işin adresi | Bu haftaya görev, GitLab’daki 31 numaralı işe bağlı |
 | `bekle: tedarikçiden anten fiyatı` | Bekleyenlere kayıt |
 
 | Kısayol | İş |
@@ -29,6 +30,7 @@ Asistan, birden fazla projeyi aynı hafta yürüten kişinin hangi işe dönece�
 | `Ctrl Z` · `Ctrl Y` | Geri al · yinele |
 | `1` `2` `3` · `←` `→` · `B` | Ekranlar · önceki ve sonraki gün · bugün |
 | `Alt ↑` · `Alt ↓` | Seçili işi listede taşı |
+| `Ctrl V` | Proje sayfasında, kopyaladığın Rocket.Chat mesaj bağlantısını sakla |
 | `Ctrl +` · `Ctrl -` · `Ctrl 0` | Yazıyı büyüt · küçült · ekrana göre ayarla |
 
 ## Devam edecek kişi için
@@ -42,7 +44,7 @@ Asistan, birden fazla projeyi aynı hafta yürüten kişinin hangi işe dönece�
 | Neden Electron ve Svelte? | [Teknoloji kaydı](Teknoloji.md) |
 | Kodu nasıl çalıştırır, dener ve paketlerim? | [Kodla çalışmak](../app/README.md) |
 
-**Son durum.** 1.2.0 çalışıyor ve Windows 11’de denendi. Kullanıcı 1.1.0’ı şirketin GitLab’ına bağladı. Şirketin yapay zekâ sunucusu ve 1.2.0’ın yeni öneri sırası yalnız sahte sunucularla denendi, sırada gerçeğiyle denemek var ([B01, B02](Kararlar.md)).
+**Son durum.** 1.3.0 çalışıyor ve Windows 11’de denendi. Kullanıcı 1.1.0’ı şirketin GitLab’ına bağladı. Şirketin yapay zekâ ve Rocket.Chat sunucuları ile 1.3.0’ın GitLab işlerini projeye ve başlığa bağlaması yalnız sahte sunucularla denendi, sırada gerçeğiyle denemek var ([B01, B02, B04](Kararlar.md)).
 
 **Kaynakların önceliği.** Son kullanıcı kararları ve [karar kaydı](Kararlar.md) ürün davranışını, [onaylanan taslak](Tasarim/Asistan.html) görünümü tarif eder. `arsiv/referans/` ilk görsel fikri, `arsiv/reports/` ve `arsiv/research_notes/` önceki araştırmaları saklar. Eski adlar, tek odaklı açılış ve araştırmadaki teknoloji önerisi tarihsel bağlamdır.
 

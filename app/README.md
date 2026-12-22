@@ -9,7 +9,7 @@ Node.js 24 ya da yenisi gerekir, 26.15 ile denendi. Komutlar bu klasörde çalı
 | `npm start` | Derler ve açar. Kayıtlar `%APPDATA%\Asistan-gelistirme` içindedir, kurulu sürümün kayıtlarına dokunmaz. |
 | `npm run ornek` | Örnek verilerle açar |
 | `npm run dev` | Arayüz değişince anında yeniler, ana süreç değişince yeniden başlatır |
-| `npm test` | Kurallar, veritabanı, GitLab ve yapay zekâ istemcileri (saniyeler sürer) |
+| `npm test` | Kurallar, veritabanı, GitLab, Rocket.Chat ve yapay zekâ istemcileri (saniyeler sürer) |
 | `npm run check` | Tür ve erişilebilirlik denetimi |
 | `npm run test:e2e` | Gerçek pencerede kabul senaryoları, ekrana hiçbir şey açılmaz |
 | `npm run test:paket` | Aynı senaryolar paketlenmiş programda |
@@ -19,7 +19,7 @@ Node.js 24 ya da yenisi gerekir, 26.15 ile denendi. Komutlar bu klasörde çalı
 
 `npm run paket` “Can’t open output file” diye durursa virüs tarayıcı yeni yazılan dosyayı o an tutuyordur. Komutu yeniden çalıştır.
 
-**Yeni sürüm yayımlamak.** `npm version --no-git-tag-version 1.3.0` ile numarayı değiştir, `npm run test:paket` geçince commit’le. Sonra `git tag -a v1.3.0` ve `git push origin main v1.3.0`. GitHub [aynı kodu dener, paketler](../.github/workflows/surum.yml) ve [Releases](https://github.com/fatihfurkanersoy/is_takip_asistan/releases) bölümüne koyar. Etiketin açıklamasındaki satırlar “Yenilikler” olur. Pencere denemeleri orada çalışmaz.
+**Yeni sürüm yayımlamak.** `npm version --no-git-tag-version 1.4.0` ile numarayı değiştir, `npm run test:paket` geçince commit’le. Sonra `git tag -a v1.4.0` ve `git push origin main v1.4.0`. GitHub [aynı kodu dener, paketler](../.github/workflows/surum.yml) ve [Releases](https://github.com/fatihfurkanersoy/is_takip_asistan/releases) bölümüne koyar. Etiketin açıklamasındaki satırlar “Yenilikler” olur. Pencere denemeleri orada çalışmaz.
 
 ## Nerede ne var?
 
@@ -29,7 +29,7 @@ Node.js 24 ya da yenisi gerekir, 26.15 ile denendi. Komutlar bu klasörde çalı
 | `src/main` | Dosya, tepsi, hatırlatma ve ağ. Kayıtları yalnız `store.ts` yazar. |
 | `src/preload` | Arayüzle ana süreç arasındaki tek kapı |
 | `src/ui` | Svelte ekranları. `design/tasarim.css` üretilir, elle düzenlenmez. Uygulamaya özgü ekler `app.css` içindedir. |
-| `test` | `core` ve `main` doğrudan, `e2e` gerçek pencerede. `sahte-gitlab.ts` ve `sahte-model.ts` sunucuların yerini tutar. |
+| `test` | `core` ve `main` doğrudan, `e2e` gerçek pencerede. `sahte-gitlab.ts`, `sahte-rocket.ts` ve `sahte-model.ts` sunucuların yerini tutar. |
 
 ## Bir değişiklik nasıl ilerler?
 
@@ -38,13 +38,13 @@ Node.js 24 ya da yenisi gerekir, 26.15 ile denendi. Komutlar bu klasörde çalı
 3. `Store` değişikliği ve geçmiş satırını aynı işlemde diske yazar. Geri alma ve geçmişe dönme bu satırları kullanır.
 4. Yeni hâl bütün pencerelere aynı anda gider.
 
-GitLab ve yapay zekâdan gelen bilgi `Store.external` ile yazılır ve geçmişe girmez. Bu yol görev eklemez, görev bitirmez. İkisi de her zaman kullanıcının komutudur.
+GitLab, Rocket.Chat ve yapay zekâdan gelen bilgi `Store.external` ile yazılır ve geçmişe girmez. Bu yol görev eklemez, görev bitirmez. İkisi de her zaman kullanıcının komutudur.
 
 ## Değiştirirken
 
 - Yeni bir alan `model.ts` içindeki `TABLES` tablosuna, veritabanı adımı `database.ts` içindeki `MIGRATIONS` listesinin sonuna eklenir. Yayımlanan adım değiştirilmez.
-- `src/main/gitlab.ts` yalnız GET bilir. Yazan bir istek eklenmez ([K08](../Docs/Kararlar.md)).
+- `src/main/gitlab.ts` ve `src/main/rocket-link.ts` yalnız GET bilir. Yazan bir istek eklenmez ([K08](../Docs/Kararlar.md)).
 - Deneme bayrakları: `--ornek` örnek veri, `--tepsi` pencere açmadan başlangıç, `--hizli` yalnız hızlı ekleme.
 - Elle bakmak için: `node test/e2e/bak.ts takvim 1024 784 "tık:Takvim"`. Görüntü `test/e2e/cikti/` içine düşer.
 - Taslakla karşılaştırmak için: `node scripts/derle.ts && node test/e2e/karsilastir.ts`. Sonuna `--yaz` eklenirse belgelerdeki görseller de yenilenir.
-- Renkler: genel vurgu `--steel`, projeninki `--pc`, odaktaki `--focus`. Yeni bir ekran sabit renk yazmaz, bunları kullanır ([K07](../Docs/Kararlar.md)).
+- Renkler: genel vurgu `--steel` (projenin sayfasında o projenin rengi), projeninki `--pc`, odaktaki `--focus`. Yeni bir ekran sabit renk yazmaz, bunları kullanır ([K07](../Docs/Kararlar.md)).

@@ -2,7 +2,7 @@
 
 [Başlangıç](README.md) · [Kararlar](Kararlar.md) · [Teknoloji kaydı](Teknoloji.md)
 
-Bu sayfa 1.2.0 sürümünün davranışını anlatır.
+Bu sayfa 1.3.0 sürümünün davranışını anlatır.
 
 ## Bilgiler arasındaki ilişkiler
 
@@ -11,12 +11,13 @@ Aşağıdaki ayrım ekranların tutarlı davranmasını sağlar. Tabloların ala
 | Kavram | Anlamı | Örnek |
 |---|---|---|
 | Proje | Kişisel çalışma alanı, kısa son durum, ilgili kaynaklar | Motor ECU |
-| Proje başlığı | Aynı konudaki görevlerin grubu | CAN haberleşmesi |
+| Proje başlığı | Aynı konudaki görevlerin grubu. İstenirse bir GitLab işine bağlanır. | CAN haberleşmesi, #142 |
 | Görev | Tek kimliği olan bir iş. Proje ve plan ekranı aynı kayda bakar. | CAN hattını yükte test et |
 | Görev alt başlığı ve adım | Bir işin kendi içindeki gruplar ve tamamlanabilir maddeler | Hazırlık → Akım probunu kalibre et |
 | Plan haftası ve günü | Üzerinde çalışılmak istenen hafta ve isteğe bağlı tarih | 21–27 Aralık, gün henüz belirsiz |
 | Teslim tarihi | İşin son günü. Takvimde ayrıca görünür. | 24 Aralık |
-| Toplantı | Proje bağlantısı, başlangıç, süre ve hatırlatma | Pazartesi 10.00, 30 dakika |
+| Toplantı | Proje bağlantısı, başlangıç, süre, konum ve hatırlatma. Her günü için “katıldım” ayrı işaretlenir. | Pazartesi 10.00, 30 dakika, Toplantı odası |
+| Not | Birkaç satırlık yazı. Bir toplantının gününe ya da doğrudan projeye aittir. | Toplantıda konuşulanlar |
 | Bekleyen | Yanıt ya da dış bağımlılık, başlangıç ve kapanış bilgisi | Tedarikçinin anten fiyatı |
 | Odak | Kullanıcının seçtiği açık göreve bağlantı. Seçimsiz durum geçerlidir. | Bugün planlanmamış bir test de açılabilir. |
 | Görev notu / proje özeti | Biri işe dönerken, diğeri projeler arasında geçerken okunur. | “Grafik kaldı” / “Paket kaybı %1’e düştü” |
@@ -24,6 +25,8 @@ Aşağıdaki ayrım ekranların tutarlı davranmasını sağlar. Tabloların ala
 **Önemli ayrım.** Kullanıcı pazartesi planladığı işi çarşambaya taşırsa teslim günü perşembe kalır. Toplantı saati, dış işin durumu ve odak seçimi ayrı bilgilerdir. Günün boşaltılması bir silme işlemi değildir.
 
 Görevin kısa notu, görev değişiminde kendi üzerinde kalır. Proje kartı kullanıcının en yeni izini gösterir ([A02](Kararlar.md)). Karttaki tarih o izin tarihidir. GitLab’da daha yeni bir hareket varsa altında ayrı satırda görünür ve proje “uzun süredir dokunulmadı” sayılmaz.
+
+Toplantı silinirse notu silinmez, toplantının adıyla projede kalır. Katılım işareti toplantıyı görev listesinden düşürür, takvimdeki yerini değiştirmez.
 
 ## GitLab iş akışı
 
@@ -35,15 +38,24 @@ Kullanıcının ekip yapısında iş planlama ve geliştirme farklı depolarda y
 | X, Y ve Z kod depoları | Dal, gönderim, commit ve birleştirme hareketleri | Bir gönderim tek başına belirli bir işin bittiği anlamına gelmez. |
 | Proje wiki’si | Sayfaların adı ve adresi | İçeriği okunmaz, tarayıcıda açılır. Kişisel notlar oraya yazılmaz. |
 
-**Ne okunur?** Ayarlar’da K projesinin adresi ve bir erişim anahtarı girilir (`read_api`, `read_user`). Uygulama 15 dakikada bir şunları okur: kullanıcıya atanmış açık işler, yerelde bir göreve bağlı işler, kullanıcının gönderimleri ve birleştirilen istekleri. En son değişen işler önce istenir.
+**Ne okunur?** Ayarlar’da K projesinin adresi ve bir erişim anahtarı girilir (`read_api`, `read_user`). Uygulama 15 dakikada bir şunları okur: kullanıcıya atanmış açık işler, yerelde bir göreve ya da başlığa bağlı işler, kullanıcının gönderimleri ve birleştirilen istekleri. En son değişen işler önce istenir.
 
 **Wiki nasıl bağlanır?** Proje ekranındaki Bağlantılar bölümünde **Wiki bağla** denir ve wiki’nin adresi yapıştırılır. GitLab bağlıysa ve wiki aynı sunucudaysa sayfaların adı listelenir, tıklanan sayfa tarayıcıda açılır. Ortak bir wiki’de bir klasörün adresi verilirse yalnız o klasör listelenir. Başka bir site ya da `obsidian://` adresi tek bağlantı olarak durur.
 
-**Eşleştirme.** İş, başlığındaki ön eke ve etiketlerine göre projeye bağlanır: “X — Termokapül okuma” X projesinin işidir. Projenin adı farklıysa Projeyi düzenle ekranındaki GitLab etiketleri ve kod depoları önceliklidir. Birden çok proje uyarsa seçim yapılmaz, öneride **Proje seç** görünür.
+**Eşleştirme.** İş, başlığının önündeki ada göre projeye bağlanır: “X — Termokapül okuma” X projesinin işidir. Önünde ad yoksa ya da ad tanınmıyorsa işin GitLab etiketlerine bakılır. Tanınmayan adlar Ayarlar’da “X hangi proje?” diye listelenir, bir kez seçilince bekleyen ve sonradan gelen bütün işler yerini bulur. Aynı seçim öneride **Proje seç** ile ya da Projeyi düzenle ekranında da yapılır. Birden çok proje uyarsa seçim kullanıcıya kalır.
+
+**Bir iş nasıl bağlanır?** Adresi ya da `#31` gibi numarası yeter.
+
+| Nereye? | Nasıl? |
+|---|---|
+| Yeni göreve | Hızlı ekle’de cümleye ya da **GitLab işi** alanına yazılır. İş önerilerdeyse projesi, adımları ve son günü de gelir. |
+| Var olan göreve | Göreve sağ tıklanır, **GitLab işi bağla** denir. |
+| Projedeki başlığa | Başlığa sağ tıklanır, **GitLab işi bağla** denir. Altındaki görevler o işin parçası sayılır. |
+| Öneriden | **Ekle** denir ya da öneri bir güne veya başlığa sürüklenir. |
 
 | GitLab’da ne oldu? | Asistan ne yapar? |
 |---|---|
-| Yeni iş atandı | Haftanın işlerinin altında önerir, en son değişen önce gelir. 30 gündür dokunulmayan iş “eski öneri” sayılır, son günü yaklaşan sayılmaz. Eklenince açıklamadaki maddeler alt adım, teslim tarihi son gün olur. |
+| Yeni iş atandı | Haftanın işlerinin altında önerir, en son değişen önce gelir. 30 gündür dokunulmayan iş “eski öneri” sayılır, son günü yaklaşan sayılmaz. Eklenince açıklamadaki maddeler alt adım, teslim tarihi son gün olur. Geçilen öneri “geçilen öneriler” altında bekler. |
 | Aynı ad ve projede açık bir yerel iş var | İkinci kez önermez, var olan işe bağlar. |
 | Bağlı iş kapandı ya da işi anan istek birleşti | İşin satırında “bitti mi?” diye sorar. |
 | Teslim tarihi değişti | Kullanıcı son günü elle değiştirmediyse izler. |
@@ -53,9 +65,20 @@ Kullanıcının ekip yapısında iş planlama ve geliştirme farklı depolarda y
 
 ## Rocket.Chat
 
-Kullanıcı seçtiği mesajları ilgili projeyle ilişkilendirmek istiyor. İletilen çalışma koşulunda mesajlar altı ay sonra silinebiliyor. Bu yüzden yalnız bağlantı veya ID saklamak kalıcı bağlam sağlamayabilir.
+Kullanıcı seçtiği mesajları ilgili projeyle ilişkilendirmek istiyor. İletilen çalışma koşulunda mesajlar altı ay sonra silinebiliyor. Bu yüzden yalnız bağlantı veya ID saklamak kalıcı bağlam sağlamayabilir, metin de burada durur.
 
-Proje ekranındaki **+** ile mesajın metni, göndereni, tarihi ve istenirse bağlantısı ya da kimliği elle saklanır. Kayıt yalnız bu bilgisayarda durur. Rocket.Chat’e otomatik erişim yoktur. Saklanan metnin kurum kurallarına uygunluğu kullanıcının sorumluluğundadır.
+**Nasıl saklanır?** Rocket.Chat’te mesajın menüsünden bağlantısı kopyalanır, proje sayfasında `Ctrl V` denir. Aynı bağlantı **+** ile açılan alana da yapıştırılır. Asistan mesajın metnini, göndereni ve gününü sunucudan bir kez okuyup bu bilgisayarda saklar. Mesaj sonradan Rocket.Chat’ten silinse de burada kalır. **Mesaja git** özgün mesajı tarayıcıda açar.
+
+**Nasıl bağlanır?** Ayarlar’da sunucunun adresi yazılır, **Anahtar sayfasını aç** denir. Rocket.Chat’in açılan sayfasında bir anahtar oluşturulur, orada bir kez gösterilen kullanıcı kimliği ile anahtar Asistan’a yapıştırılır. Sayfa açılmıyorsa Rocket.Chat yöneticisinden kişisel anahtar oluşturma izni (`create-personal-access-tokens`) istenir.
+
+| Durum | Davranış |
+|---|---|
+| Bağlı değil | Bağlantı yine saklanır, metni bağlanınca okunur. Metin elle de yazılabilir. |
+| Mesaj silinmiş ya da odaya erişim yok | Nedeni yazar. **Yeniden dene** ile tekrar sorulur, metin elle de yazılabilir. |
+| Sunucuya ulaşılamıyor | 10 dakika sonra kendiliğinden yeniden denenir. |
+| Bağlantı kesildi | Anahtar silinir, saklanan mesajlar kalır. |
+
+Yalnız bağlantısı yapıştırılan mesajlar okunur, odalar taranmaz. Mesaj gönderilmez, okundu sayılmaz. Anahtar yalnız yazılan sunucuya gider. Saklanan metnin kurum kurallarına uygunluğu kullanıcının sorumluluğundadır.
 
 ## Yapay zekâ
 
@@ -67,12 +90,14 @@ Kapalı gelir. Ayarlar’da sunucunun adresi ve varsa erişim anahtarı girilinc
 | Günün özeti | Son çalışılan günü Planım’da tek cümleyle gösterir. | Açık |
 | İş öner | Notlarda geçen ama listede olmayan bir işi önerir. | Kapalı |
 
+**Nottan görev.** Toplantı ya da proje notunda **AI ile görev çıkar** denince yalnız o not ve projenin açık işlerinin adları sunucuya gider. Dönen her işin yanında dayandığı satır durur, notta karşılığı olmayan iş gösterilmez. Satırda bir gün yazıyorsa son gün olur. İşi başkasının yapacağı yazıyorsa o iş seçili gelmez. Yapay zekâ yoksa **Satırlardan görev seç** aynı işi notun satırlarıyla yapar.
+
 | Durum | Davranış |
 |---|---|
 | Cevapta kayıtlarda olmayan bir sayı var, cevap uzun ya da biçimsiz | Gösterilmez. |
 | Veri yok veya model kapalı | Hiçbir şey görünmez, temel akışlar çalışır. |
 | Kullanıcı notu mevcut | Özet ayrı satırda durur. Kullanıcının metni değişmez. |
-| İş önerisi geldi | Kullanıcı eklemeden göreve dönüşmez. |
+| İş önerisi geldi ya da nottan iş çıktı | Kullanıcı eklemeden göreve dönüşmez. |
 
 ## Saklama ve geçmiş
 
@@ -82,7 +107,7 @@ Kapalı gelir. Ayarlar’da sunucunun adresi ve varsa erişim anahtarı girilinc
 | Günlük yedekler | aynı klasörde `yedekler/` | İlk kayıttan sonra aynı gün başlar, son 30’u saklanır. Ayarlar’dan başka yere de yedek alınır ve yedeğe dönülür. Dönmeden önce o anki kayıtlar da yedeklenir. |
 | Geçmiş | kayıt dosyasının içinde | Son bir yıldaki her işlem. Herhangi bir ana dönülür, dönüş de geri alınabilir. |
 | Örnek veriler | yalnız bellekte | Klasöre yazılmaz, kendi kayıtlarına dönünce ya da uygulama kapanınca silinir. |
-| GitLab ve yapay zekâ anahtarları | `sistem/` altında, şifreli | Yedeğe girmez, başka bilgisayarda açılmaz. |
-| Markdown kopyası | kullanıcının seçtiği klasörde `Asistan/` | Haftalar ve projeler, Obsidian bağlantılarıyla. Tek yönlüdür, kullanıcının kendi dosyalarına dokunmaz. |
+| GitLab, Rocket.Chat ve yapay zekâ anahtarları | `sistem/` altında, şifreli | Yedeğe girmez, başka bilgisayarda açılmaz. |
+| Markdown kopyası | kullanıcının seçtiği klasörde `Asistan/` | Haftalar, projeler ve notları, Obsidian bağlantılarıyla. Tek yönlüdür, kullanıcının kendi dosyalarına dokunmaz. |
 
-Kayıt dosyası bozulursa uygulama son sağlam yedeğe döner, bozuk dosyayı silmez ve durumu söyler. GitLab’dan ve yapay zekâdan gelen bilgi geçmişe yazılmaz, geri alma yalnız kullanıcının işlemlerini kapsar.
+Kayıt dosyası bozulursa uygulama son sağlam yedeğe döner, bozuk dosyayı silmez ve durumu söyler. GitLab’dan, Rocket.Chat’ten ve yapay zekâdan gelen bilgi geçmişe yazılmaz, geri alma yalnız kullanıcının işlemlerini kapsar.

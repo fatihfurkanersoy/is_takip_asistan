@@ -33,7 +33,8 @@
     const view = list.closest<HTMLElement>('.weekview')!, page = view.parentElement!, scroll = page.parentElement!, column = list.closest<HTMLElement>('.weekview>*')!;
     if (!page.querySelector('.cards') || getComputedStyle(view).gridTemplateColumns.split(' ').length < 2) return null;
     const panels = column.matches('.panel') ? [column] : ([...column.children] as HTMLElement[]);
-    const around = panels.reduce((sum, x) => sum + x.offsetHeight, 0) + (panels.length - 1) * (parseFloat(getComputedStyle(column).rowGap) || 0) - list.offsetHeight;
+    // Kısa kalan listenin altındaki boşluk da onundur: listenin değil, içinde durduğu kutunun boyu düşülür.
+    const around = panels.reduce((sum, x) => sum + x.offsetHeight, 0) + (panels.length - 1) * (parseFloat(getComputedStyle(column).rowGap) || 0) - list.parentElement!.offsetHeight;
     return Math.max(LEAST, scroll.clientHeight - (page.offsetHeight - view.offsetHeight) - around);
   }
   function measure() {

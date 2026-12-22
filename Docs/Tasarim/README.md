@@ -26,7 +26,7 @@ Bu rehber, 22 Aralık 2026 tarihli haftalık taslağın görünümünü yeniden 
 2. **Sol panel işi, sağ panel zamanı gösterir.** Sol tarafta seçili güne ayrılan işler ile haftanın diğer işleri gruplanır. Sağdaki toplantılar kronolojiktir. Soldaki öncelik değişikliği toplantı saatini etkilemez.
 3. **Göz önce eylemi bulur.** Satırın solunda tamamlama halkası ve kısa iş adı, yanında varsa alt adım sayısı vardır. Proje etiketi, güne taşıma ve odak seçimi sağda hizalıdır. Etikette projenin simgesi ve adı kendi rengiyle yazılır. Teslim günü ikincil satırda bayrakla görünür.
 4. **Odak isteğe bağlı bir ayrıntıdır.** İş seçildiğinde sol panelin yerini iş ayrıntısı alır. Sağda takvim korunur, altına İş değiştir gelir. Tek işe geçiş diğer projeleri görünmez kılmaz.
-5. **Odak projenin rengindedir.** Başlık alanı, işlemci, İşi bitir, adım sayacı ve hafta planındaki odak kartı işin projesinin rengini alır. Menü, Hızlı ekle, hafta başlığı, seçili gün ve saat çizgisi çelik mavisi kalır. Göz odağı bu farktan bulur. Odak yokken ekranda proje renginde büyük bir alan olmaz.
+5. **Odak projenin rengindedir.** Başlık alanı, işlemci, İşi bitir, adım sayacı ve hafta planındaki odak kartı işin projesinin rengini alır. Menü, Hızlı ekle, hafta başlığı, seçili gün ve saat çizgisi çelik mavisi kalır. Göz odağı bu farktan bulur. Odak yokken Planım’da proje renginde büyük bir alan olmaz. Uygulamada projenin kendi sayfası da projenin rengindedir.
 6. **Kaldığın yer sayfanın tamamına yayılır.** Her kart proje simgesi, ad, son etkinlik ve bir cümlelik özet taşır. Daha uzun açıklamalar proje ayrıntısına aittir.
 
 ## Renkler
@@ -96,7 +96,9 @@ Kaynaktaki `light-dark()` çiftlerinin ilk değeri açık zemin içindir. Uygula
 | Takvim | 08:00–21:00 arası iki saatlik çizgilerle tek ekranda. Kutunun soldaki çizgisi gerçek süre, kısa toplantı boş yere doğru büyür. Şimdiki saat çizgisi ve Hafta / Ay seçimi var. | Taslaktaki ızgara yalnız örnek saatleri gösteriyordu, kısa toplantılar okunmuyordu. |
 | Yazı ve genişlik | Yazı ekrana göre büyür: 1920×1080’de %125, 2560×1440’ta %165. İçerik pencerenin %96’sına yayılır, en çok 2100 px. | Taslağın sabit ölçüleri büyük ekranda küçük kalıyor, içerik ortada toplanıyordu. |
 | Proje simgeleri | Seçicinin başında motorlar ve işlemciler var, her simgenin adı üstüne gelince görünür. | Taslakta yalnız altı örnek projenin simgesi vardı. |
-| Hızlı ekle | **Son gün** alanı, anlaşılan sözcüklerde vurgu | Teslim tarihi girilemiyordu. |
+| Hızlı ekle | **Son gün**, **Proje başlığı**, **GitLab işi** ve toplantıda **Konum** alanları. Anlaşılan proje, gün, saat, konum ve iş ayrı renkte | Teslim tarihi girilemiyordu, neyin anlaşıldığı görünmüyordu. |
+| Planım | Aynı başlığın görevleri tek blokta, günün toplantıları listenin başında, haftanın diğer toplantıları sağda. Uzun liste kendi içinde kayar. | Kullanıcı istedi (K17, K18, K22). |
+| Proje ayrıntısı | Kaldığın yer alanı ve vurgular projenin renginde, **Notlar** bölümü var. | Kullanıcı istedi (K07, K21). |
 | Projeler | **Proje ekle**, proje ayrıntısında **Başlık ekle** | Taslağın proje listesi sabitti. |
 | Yeni ekranlar | Geçmiş, Ayarlar, karşılama, hatırlatma kartı | Aynı renk ve ölçülerle eklendi. |
 
@@ -104,7 +106,7 @@ Kaynaktaki `light-dark()` çiftlerinin ilk değeri açık zemin içindir. Uygula
 
 [Marka işareti](Varliklar/asistan-isaret.svg) ve [işlemci](Varliklar/islemci.svg) taslaktan çıkarılmış bağımsız vektörlerdir. Marka işaretinin biçimi korundu. Yanındaki **Asistan** yazısı arayüz metnidir.
 
-İşlemci, izometrik düzlemlere yerleştirilen devre yolları, katmanlar, bacaklar ve ışık geçişlerinden oluşur. Tonları bulunduğu başlığın renginden türetilir: haftada ve proje ayrıntısında çelik mavisi, odakta proje rengi. Üzerine 12 px aralıklı bir nokta örgüsü gelir. Çizim sağda durur, hafta başlığında alanın %41’i ve en çok 211 px, odakta %42’si ve en çok 242 px genişliktedir. Sol kenarı metne doğru saydamlaşır.
+İşlemci, izometrik düzlemlere yerleştirilen devre yolları, katmanlar, bacaklar ve ışık geçişlerinden oluşur. Tonları bulunduğu başlığın renginden türetilir: haftada çelik mavisi, odakta proje rengi. Proje ayrıntısında taslakta çelik mavisi, uygulamada proje rengidir. Üzerine 12 px aralıklı bir nokta örgüsü gelir. Çizim sağda durur, hafta başlığında alanın %41’i ve en çok 211 px, odakta %42’si ve en çok 242 px genişliktedir. Sol kenarı metne doğru saydamlaşır.
 
 | [Kaynak dosyada](Kaynak/asistan.html) ara | İçerik |
 |---|---|
