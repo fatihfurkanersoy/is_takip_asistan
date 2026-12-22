@@ -343,3 +343,12 @@ test('veri klasöründeki “ornek” klasörü kullanıcınındır, örnek veri
   r.close();
   assert.deepEqual(fs.readdirSync(path.dirname(dosya)), ['notlarım.txt']);
 });
+
+test('dönüş yarıda kalırsa örnek kayıtlar açık kalır, ekran başka kayda yazmaz', () => {
+  const dir = klasor(), r = new Records(dir, () => an(PZT)), bozuk = path.join(dir, 'x.db');
+  fs.writeFileSync(bozuk, 'merhaba');
+  r.setDemo(true);
+  assert.throws(() => r.restore(bozuk), Refusal);
+  assert.equal(r.demo, true);
+  r.close();
+});

@@ -44,8 +44,9 @@ export class Records {
   }
   /** Yedekteki kayıtlara ve ayarlara döner. Şimdiki hâl önce ayrıca yedeklenir. */
   restore(file: string) {
-    this.setDemo(false);
+    // Dönüş reddedilirse örnek veriler açık kalır, ekrandaki işlem kullanıcının kayıtlarına yazılmaz.
     this.own.restoreFrom(file);
+    this.setDemo(false);
     this.settings = readSettings(this.own.getMeta('settings'));
   }
   close() {
