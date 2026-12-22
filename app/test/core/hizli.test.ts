@@ -160,3 +160,17 @@ test('tırnak içindeki cümle olduğu gibi başlık olur', () => {
   assert.deepEqual(oku('"yarın 14:00 ne olacak?"'), { title: 'yarın 14:00 ne olacak?' });
   assert.deepEqual(oku('“Batarya: ilk sürüm”'), { title: 'Batarya: ilk sürüm' });
 });
+
+test('cümleye yapıştırılan iş adresi ve “#31” görevi o işe bağlar', () => {
+  const link = (iid: number) => ({ project: 'ekip/isler', iid, url: `https://git.test/ekip/isler/-/issues/${iid}`, state: 'opened' as const, due: null, spent: 0, estimate: 0 });
+  const issue = (yazi: string) => (/(?:issues\/|#)(\d+)/.test(yazi) && Number(RegExp.$1) !== 99 ? link(Number(RegExp.$1)) : null);
+  const oku = (metin: string) => {
+    const q = parseQuick(metin, { today: PZT, projects: Object.values(s.projects), issue });
+    return [q.title, q.link?.iid ?? null, q.marks.map((m) => `${m.kind} ${metin.slice(m.from, m.to)}`).join()];
+  };
+  assert.deepEqual(oku('#31 raporu yaz'), ['Raporu yaz', 31, 'issue #31']);
+  assert.deepEqual(oku('raporu yaz https://git.test/ekip/isler/-/issues/31#note_4'), ['Raporu yaz', 31, 'issue https://git.test/ekip/isler/-/issues/31#note_4']);
+  assert.deepEqual(oku('#99 raporu yaz'), ['#99 raporu yaz', null, ''], 'bulunamayan numara başlıkta kalır');
+  assert.deepEqual(oku('#motor raporu yaz')[1], null, 'proje etiketi iş sanılmaz');
+});
+

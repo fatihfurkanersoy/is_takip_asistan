@@ -1,10 +1,10 @@
 import { addDays, diffDays, isDay, makeDay, weekday, weekOf, yearOf, type Day } from './dates.ts';
-import type { Id, Project } from './model.ts';
+import type { Id, IssueLink, Project } from './model.ts';
 import { capitalize, clean, escapeRegExp, fold, wordIndex } from './text.ts';
 
 /** Cümlenin tanınan parçası. Her tür formda kendi rengiyle görünür. */
 export interface Mark {
-  from: number; to: number; kind: 'project' | 'day' | 'time' | 'place' | 'wait';
+  from: number; to: number; kind: 'project' | 'day' | 'time' | 'place' | 'wait' | 'issue';
   /** Yalnız renklenir, başlıkta da kalır. */
   stays?: true;
 }
@@ -14,7 +14,7 @@ export interface Quick {
   kind: 'meeting' | 'wait' | null;
   projectId: Id | null;
   day: Day | null; week: Day | null; due: Day | null;
-  start: number | null; duration: number | null; place: string | null;
+  start: number | null; duration: number | null; place: string | null; link: IssueLink | null;
   /** Tanınan parçaların özgün metindeki yeri, soldan sağa. */
   marks: Mark[];
 }
@@ -59,6 +59,7 @@ const PLACE_SPOKEN = new RegExp(`${START}(?:${[
 ].join('|')})${END}`, 'du');
 /** Başlığın önüne yazılan konumun bittiği yer: “2. kat toplantı odası Haftalık durum”. */
 const PLACE_HEAD = re(`^(?:\\S+ ){0,3}?(?:${ROOMS}|kat|blo[kg])(?:s?[iu])?(?: \\d{1,3})?${END}`);
+const ISSUE = /(?<=^|\s)(?:https?:\/\/\S+\/-\/(?:issues|work_items)\/\d+\S*|#\d+)(?=\s|$)/u;
 const WAIT_START = /^\s*bekle(?:yen)?\s*:\s*/u;
 const WAIT_END = /\s+(?:bekliyorum|bekliyoruz|bekleniyor)[.!]?\s*$/u;
 const WORD_NUMBERS: Record<string, number> = { yarim: 0.5, bir: 1, 'bir bucuk': 1.5, iki: 2, uc: 3 };
@@ -84,10 +85,12 @@ export interface QuickContext {
   places?: readonly string[];
   /** Kullanıcı türü elle seçtiyse toplantı olup olmadığı. */
   meeting?: boolean;
+  /** Yazılan adresin ya da “#31”in GitLab işi. Bulunamazsa cümlede kalır. */
+  issue?(text: string): IssueLink | null;
 }
 export function parseQuick(text: string, ctx: QuickContext): Quick {
   const q: Quick = {
-    title: '', kind: null, projectId: null, day: null, week: null, due: null, start: null, duration: null, place: null, marks: [],
+    title: '', kind: null, projectId: null, day: null, week: null, due: null, start: null, duration: null, place: null, link: null, marks: [],
   };
   const literal = /^\s*["“](.+)["”]\s*$/u.exec(text);
   if (literal) return { ...q, title: clean(literal[1]!) };
@@ -107,6 +110,9 @@ export function parseQuick(text: string, ctx: QuickContext): Quick {
     q.kind = 'wait';
     take(wait, 'wait');
   }
+
+  const issue = ISSUE.exec(rest);
+  if (issue && (q.link = ctx.issue?.(text.slice(issue.index, issue.index + issue[0].length)) ?? null)) take(issue, 'issue');
 
   const projects = [...ctx.projects].sort((a, b) => b.name.length - a.name.length);
   const tag = /(?<=^|\s)#([\p{L}\p{N}_-]+)/u.exec(rest);

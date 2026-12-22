@@ -4,7 +4,7 @@ import {
   type Change, type Id, type IssueLink, type ProjectIcon, type Repeat, type State, type StepGroup, type TableName, type Tables,
 } from './model.ts';
 import { occursOn } from './calendar.ts';
-import { splitTitle } from './gitlab.ts';
+import { sameIssue, splitTitle } from './gitlab.ts';
 import { planned } from './plan.ts';
 import { capitalize, clean, cleanLines, fold } from './text.ts';
 import { wikiAddress } from './wiki.ts';
@@ -25,12 +25,14 @@ export type Command =
   | { type: 'section.add'; projectId: Id; title: string }
   | { type: 'section.rename'; id: Id; title: string }
   | { type: 'section.move'; id: Id; before: Id | null }
+  /** Başlığı bir GitLab işine bağlar. Boşsa bağı kaldırır. */
+  | { type: 'section.link'; id: Id; link: IssueLink | null }
   | { type: 'section.remove'; id: Id }
   | {
       type: 'task.add'; title: string; projectId: Id | null; sectionId?: Id | null; week?: Day | null; day?: Day | null;
-      due?: Day | null; link?: IssueLink | null; steps?: StepGroup[];
+      due?: Day | null; link?: IssueLink | null; steps?: StepGroup[]; before?: Id | null;
     }
-  | { type: 'task.edit'; id: Id; title?: string; projectId?: Id | null; sectionId?: Id | null; due?: Day | null }
+  | { type: 'task.edit'; id: Id; title?: string; projectId?: Id | null; sectionId?: Id | null; due?: Day | null; link?: IssueLink | null }
   | {
       type: 'task.plan'; id: Id; week?: Day | null; day?: Day | null; before?: Id | null;
       /** Bırakıldığı yerdeki başlık. Verilmezse görevin başlığı değişmez. */
@@ -75,8 +77,13 @@ export type Command =
   | { type: 'message.add'; projectId: Id; text: string; author: string; day: Day; ref: string | null }
   | { type: 'message.remove'; id: Id }
   | { type: 'focus.set'; id: Id | null }
-  | { type: 'suggestion.take'; id: Id; projectId?: Id | null; day?: Day | null }
-  | { type: 'suggestion.skip'; id: Id };
+  | {
+      type: 'suggestion.take'; id: Id; projectId?: Id | null;
+      /** Bırakıldığı başlık, gün ve sıra. Haftası boş verilirse yalnız projeye eklenir. */
+      sectionId?: Id | null; week?: Day | null; day?: Day | null; before?: Id | null;
+    }
+  | { type: 'suggestion.skip'; id: Id }
+  | { type: 'suggestion.back'; id: Id };
 
 export interface Result {
   changes: Change[];
@@ -143,6 +150,16 @@ const placed = (text: string | null | undefined) => clean(text ?? '', 120) || nu
 function putIn(d: Draft, id: Id, sectionId: Id | null) {
   const s = sectionId === null ? null : need(d, 'sections', sectionId);
   d.patch('tasks', id, s ? { sectionId: s.id, projectId: s.projectId } : { sectionId: null });
+}
+const offersOf = (d: Draft, link: IssueLink | null) => (link ? d.all('suggestions').filter((x) => x.kind === 'task' && sameIssue(x.link, link)) : []);
+/** Elle bağlanan işin önerisi kalkar. */
+function claim(d: Draft, link: IssueLink | null) {
+  for (const x of offersOf(d, link)) d.patch('suggestions', x.id, { state: 'taken' });
+}
+/** Bağı kaldırılan iş başka kayda bağlı değilse yeniden önerilir. */
+function release(d: Draft, link: IssueLink | null) {
+  if ([...d.all('tasks'), ...d.all('sections')].some((x) => sameIssue(x.link, link))) return;
+  for (const x of offersOf(d, link)) if (x.state === 'taken') d.patch('suggestions', x.id, { state: 'open' });
 }
 const releaseFocus = (d: Draft, gone: (taskId: Id) => boolean) => {
   const focus = d.get('app', 'app')!.focus;
@@ -248,7 +265,15 @@ const handlers: Handlers = {
     const s = need(d, 'sections', c.id);
     for (const t of d.all('tasks')) if (t.sectionId === s.id) d.patch('tasks', t.id, { sectionId: null });
     d.remove('sections', s.id);
+    release(d, s.link);
     return { text: 'Başlık silindi, görevler projede duruyor.', about: s.title };
+  },
+  'section.link'(d, c) {
+    const s = need(d, 'sections', c.id);
+    d.patch('sections', s.id, { link: c.link });
+    claim(d, c.link);
+    release(d, s.link);
+    return { text: c.link ? `Başlık #${c.link.iid} işine bağlandı` : 'Başlığın GitLab bağı kaldırıldı', about: s.title };
   },
 
   'task.add'(d, c, ctx) {
@@ -257,8 +282,10 @@ const handlers: Handlers = {
     const week = day ? weekOf(day) : c.week === null ? null : c.week === undefined ? now : weekOf(dated(c.week));
     d.put('tasks', {
       id, projectId, sectionId: sectionIn(d, c.sectionId, projectId), title, week, day, due: datedOrNull(c.due), doneAt: null,
-      pos: top(d.all('tasks')), memo: null, steps: c.steps ?? [], link: c.link ?? null, createdAt: ctx.now,
+      pos: c.before === undefined ? top(d.all('tasks')) : place(d, 'tasks', id, c.before), memo: null, steps: c.steps ?? [], link: c.link ?? null,
+      createdAt: ctx.now,
     });
+    claim(d, c.link ?? null);
     return { text: week ? 'Hafta planına eklendi' : 'Projeye eklendi', about: title, created: id };
   },
   'task.edit'(d, c) {
@@ -267,7 +294,12 @@ const handlers: Handlers = {
     if (c.due !== undefined) next.due = datedOrNull(c.due);
     if (c.projectId !== undefined) next.projectId = projectOrNull(d, c.projectId);
     next.sectionId = sectionIn(d, c.sectionId === undefined ? t.sectionId : c.sectionId, next.projectId);
+    if (c.link !== undefined) next.link = c.link;
     d.put('tasks', next);
+    if (c.link !== undefined) {
+      claim(d, c.link);
+      release(d, t.link);
+    }
     return { text: 'Görev güncellendi', about: next.title };
   },
   'task.plan'(d, c, ctx) {
@@ -509,11 +541,13 @@ const handlers: Handlers = {
     const s = need(d, 'suggestions', c.id);
     d.patch('suggestions', s.id, { state: 'taken' });
     if (s.kind === 'done') return handlers['task.done'](d, { type: 'task.done', id: s.taskId!, done: true }, ctx);
-    const projectId = c.projectId === undefined ? s.projectId : c.projectId;
+    const into = c.sectionId == null ? null : need(d, 'sections', c.sectionId);
+    const projectId = into ? into.projectId : c.projectId === undefined ? s.projectId : c.projectId;
     // Projesi bulunamayan işin projesini kullanıcı seçtiyse, başlığın önündeki ad o projeye bağlanır.
     const { prefix, rest } = s.source === 'gitlab' && !s.projectId && projectId ? splitTitle(s.title) : { prefix: null, rest: s.title };
     const added = handlers['task.add'](d, {
-      type: 'task.add', title: prefix ? capitalize(rest) : s.title, projectId, day: c.day ?? null, due: s.due, link: s.link, steps: s.steps,
+      type: 'task.add', title: prefix ? capitalize(rest) : s.title, projectId, sectionId: into?.id ?? null, due: s.due, link: s.link, steps: s.steps,
+      day: c.day ?? null, ...(c.week !== undefined && { week: c.week }), ...(c.before !== undefined && { before: c.before }),
     }, ctx);
     if (!prefix) return added;
     const p = need(d, 'projects', projectId!);
@@ -528,6 +562,11 @@ const handlers: Handlers = {
     const s = need(d, 'suggestions', c.id);
     d.patch('suggestions', s.id, { state: 'skipped' });
     return { text: 'Öneri geçildi', about: s.title };
+  },
+  'suggestion.back'(d, c) {
+    const s = need(d, 'suggestions', c.id);
+    d.patch('suggestions', s.id, { state: 'open' });
+    return { text: 'Öneri geri geldi', about: s.title };
   },
 };
 

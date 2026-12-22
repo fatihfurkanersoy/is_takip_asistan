@@ -83,13 +83,19 @@ const RECENT = 30, SOON = 14, LATE = 7;
 /** Önerinin dayandığı bilginin zamanı: işin GitLab’daki son değişikliği ya da yapay zekânın onu bulduğu an. */
 export const offeredAt = (x: Suggestion) => (x.link ? (x.link.at ?? 0) : x.createdAt);
 /** Onay bekleyen iş önerileri, en son değişen önce. Eskiler ayrılır, kendiliğinden gösterilmez. */
-export function offers(s: State, today: Day): { fresh: Suggestion[]; old: Suggestion[] } {
+export interface Offers {
+  fresh: Suggestion[]; old: Suggestion[];
+  /** Kullanıcının geçtikleri. Silinmez, istenince geri gelir. */
+  skipped: Suggestion[];
+}
+export function offers(s: State, today: Day): Offers {
   const isFresh = (x: Suggestion) =>
     dayAt(offeredAt(x)) >= addDays(today, -RECENT) || (!!x.due && x.due >= addDays(today, -LATE) && x.due <= addDays(today, SOON));
   // Aynı gün değişenlerde yeni açılan önce gelir. Toplu bir düzenleme eski işleri öne çıkarmasın.
-  const all = Object.values(s.suggestions).filter((x) => x.kind === 'task' && x.state === 'open' && !shelved(s, x.projectId))
+  const all = Object.values(s.suggestions).filter((x) => x.kind === 'task' && x.state !== 'taken' && !shelved(s, x.projectId))
     .sort((a, b) => dayAt(offeredAt(b)).localeCompare(dayAt(offeredAt(a))) || b.createdAt - a.createdAt);
-  return { fresh: all.filter(isFresh), old: all.filter((x) => !isFresh(x)) };
+  const open = all.filter((x) => x.state === 'open');
+  return { fresh: open.filter(isFresh), old: open.filter((x) => !isFresh(x)), skipped: all.filter((x) => x.state === 'skipped') };
 }
 
 /** Teslimi verilen günler arasında olan açık işler. */

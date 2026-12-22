@@ -33,6 +33,10 @@ const pathOf = (x: { references?: { full: string }; web_url: string }) =>
   x.references?.full.split(/[#!]/)[0] || (URL.parse(x.web_url)?.pathname.split('/-/')[0]!.replace(/^\/+/, '') ?? '');
 const issueKey = (i: RawIssue) => `${pathOf(i)}#${i.iid}`;
 const linkKey = (l: IssueLink) => `${l.project}#${l.iid}`;
+/** GitLab yolları büyük küçük harf ayırmaz, elle yapıştırılan adres farklı yazılmış olabilir. */
+const norm = (name: string) => name.toLowerCase();
+const siteOf = (l: IssueLink) => norm(l.url.split('/-/')[0]!);
+export const sameIssue = (a: IssueLink | null, b: IssueLink | null) => !!a && !!b && a.iid === b.iid && siteOf(a) === siteOf(b);
 const dayOrNull = (value: string | null | undefined): Day | null => (isDay(value) ? value : null);
 const timeOf = (value: string | null) => Date.parse(value ?? '') || 0;
 const dueOf = (i: RawIssue) => dayOrNull(i.due_date) ?? dayOrNull(i.milestone?.due_date);
@@ -95,21 +99,56 @@ function mentions(m: RawMerge, link: IssueLink): boolean {
   return reference.test(`${m.title}\n${m.description ?? ''}`) || (here && m.source_branch.startsWith(`${link.iid}-`));
 }
 
-/** Hâlâ açık görevlerin bu sunucuda bağlı olduğu işler, GitLab projesine göre. */
+/** Hâlâ açık görevlerin ve başlıkların bu sunucuda bağlı olduğu işler, GitLab projesine göre. */
 export function linkedIssues(s: State, server: string): Map<string, number[]> {
   const out = new Map<string, number[]>();
-  for (const { link, doneAt } of Object.values(s.tasks)) {
-    if (link && !doneAt && link.url.startsWith(`${server}/`)) out.set(link.project, [...(out.get(link.project) ?? []), link.iid]);
+  for (const { link } of [...Object.values(s.tasks).filter((t) => !t.doneAt), ...Object.values(s.sections)]) {
+    if (!link?.url.startsWith(`${server}/`)) continue;
+    const list = out.get(link.project) ?? [];
+    if (!list.includes(link.iid)) out.set(link.project, [...list, link.iid].sort((a, b) => a - b));
   }
-  for (const list of out.values()) list.sort((a, b) => a - b);
   return out;
+}
+
+/** GitLab’dan okunan, henüz göreve dönüşmemiş işler: geçilenler de içinde, en son değişen önce. */
+export const knownIssues = (s: State) =>
+  Object.values(s.suggestions).filter((x) => x.source === 'gitlab' && x.kind === 'task' && x.link && x.state !== 'taken')
+    .sort((a, b) => (b.link!.at ?? 0) - (a.link!.at ?? 0));
+
+/**
+ * Yazılan ya da yapıştırılan iş: tam adresi, “ekip/isler#31” ya da “#31”.
+ * Yalnız numara yazıldıysa bilinen işlere, sonra işlerin durduğu projeye bakılır. Ayrıntılar sonraki okumada dolar.
+ */
+export function parseIssue(text: string, s: State, home: { url: string; project: string | null } | null): IssueLink | null {
+  const typed = text.trim();
+  const known = [...knownIssues(s), ...Object.values(s.tasks), ...Object.values(s.sections)].map((x) => x.link).filter((l) => l !== null);
+  const make = (server: string, project: string, iid: number): IssueLink | null => {
+    if (iid < 1) return null;
+    const link: IssueLink = { project, iid, url: `${server}/${project}/-/issues/${iid}`, state: 'opened', due: null, spent: 0, estimate: 0 };
+    return known.find((l) => sameIssue(l, link)) ?? link;
+  };
+  const u = /\/-\/(?:issues|work_items)\/\d/.test(typed) && !/\s/.test(typed) ? URL.parse(/^https?:\/\//i.test(typed) ? typed : `https://${typed}`) : null;
+  if (u) {
+    const [, path, iid] = /^(.+?)\/-\/(?:issues|work_items)\/(\d+)\/?$/.exec(decodeURI(u.pathname)) ?? [];
+    if (!path || !['http:', 'https:'].includes(u.protocol)) return null;
+    const server = home && norm(`${u.origin}${path}/`).startsWith(norm(`${home.url}/`)) ? home.url : u.origin;
+    return make(server, `${u.origin}${path}`.slice(server.length + 1), Number(iid));
+  }
+  const named = /^([\w.-]+(?:\/[\w.-]+)+)#(\d+)$/.exec(typed), number = /^#(\d+)(?:\s.*)?$|^(\d+)$/.exec(typed);
+  if (named) return home && make(home.url, named[1]!, Number(named[2]));
+  if (!number) return null;
+  const iid = Number(number[1] ?? number[2]), hits = known.filter((l) => l.iid === iid);
+  const there = hits.find((l) => home?.project && norm(l.project) === norm(home.project));
+  if (there) return there;
+  if (home?.project) return make(home.url, home.project, iid);
+  return new Set(hits.map(siteOf)).size === 1 ? hits[0]! : null;
 }
 
 /** Okunan bilginin kayıtlarda yaptığı değişiklikler. Görev eklemez, görev bitirmez. */
 export function absorb(s: State, r: Reading, ctx: Context): Change[] {
   const d = new Draft(s);
   const opened = new Map(r.issues.map((i) => [issueKey(i), i]));
-  const known = new Map([...r.linked, ...r.issues].map((i) => [issueKey(i), i]));
+  const known = new Map([...r.linked, ...r.issues].map((i) => [norm(issueKey(i)), i]));
   const linked = Object.values(s.tasks).filter((t): t is Task & { link: IssueLink } => !!t.link);
 
   const ask = (t: Task, cause: string, reason: string) => {
@@ -120,7 +159,7 @@ export function absorb(s: State, r: Reading, ctx: Context): Change[] {
     });
   };
   for (const t of linked) {
-    const issue = known.get(linkKey(t.link));
+    const issue = known.get(norm(linkKey(t.link)));
     if (issue) {
       const link = toLink(issue);
       // Teslimi kullanıcı değiştirmediyse GitLab’daki tarihi izler.
@@ -133,10 +172,16 @@ export function absorb(s: State, r: Reading, ctx: Context): Change[] {
     if (merge) ask(t, `mr:${merge.id}`, 'GitLab’da birleştirildi');
   }
 
-  const taken = new Set(linked.map((t) => linkKey(t.link)));
+  const headings = Object.values(s.sections).filter((x) => x.link);
+  for (const x of headings) {
+    const issue = known.get(norm(linkKey(x.link!)));
+    if (issue) d.patch('sections', x.id, { link: toLink(issue) });
+  }
+
+  const taken = new Set([...linked, ...headings].map((x) => norm(linkKey(x.link!))));
   for (const [name, issue] of opened) {
     const id = `gl:is:${name}`, old = s.suggestions[id];
-    if (taken.has(name) || (old && old.state !== 'open')) continue;
+    if (taken.has(norm(name)) || (old && old.state !== 'open')) continue;
     const offer = suggest(s, issue, id, old, ctx);
     // Kullanıcı aynı işi elle yazdıysa ikincisi önerilmez, var olan göreve bağlanır.
     const twin = d.all('tasks').find((t) => !t.link && !t.doneAt && t.projectId === offer.projectId && key(t.title) === key(offer.title));
