@@ -1,6 +1,6 @@
 /* Ana pencerenin dışındaki iki küçük pencere: hızlı ekleme ve hatırlatma. */
 html{background:#171c25}
-.iz.small-window{--in:18px;background:var(--surface);overflow:hidden;border:1px solid var(--stroke);height:100%}
+.iz.small-window{--in:18px;box-sizing:border-box;background:var(--surface);overflow:hidden;border:1px solid var(--stroke);height:100%}
 .iz.small-window .formrow label.wider{flex-basis:100%}
 .iz.small-window .wider .field{font-size:16px;padding-block:11px}
 .iz.small-window .wider .marks{font-size:16px;padding-block:11px}

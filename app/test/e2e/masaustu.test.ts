@@ -1,6 +1,8 @@
 // Hatırlatma kartı, tepsi ve her yerden hızlı ekleme. Pencereler ekranın dışında açılır.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import type { Page } from 'playwright-core';
 import { ac, cikti, dugme, type Uygulama } from './yardim.ts';
@@ -74,6 +76,61 @@ await dene('pencere kapanınca uygulama tepside kalır, bunu bir kez söyler', {
   await kapat();
   await u.p.waitForTimeout(400);
   assert.equal(u.app.windows().length, 1, 'ikinci kez açıklama çıkmaz');
+});
+
+/** Yazı büyüklüğü, yüzde. Windows’un kendi ölçeği sayılmaz. */
+const buyukluk = async (u: Uygulama, p: Page) => {
+  const ekran = await u.app.evaluate(({ screen, BrowserWindow }) => screen.getDisplayMatching(BrowserWindow.getAllWindows()[0]!.getBounds()).scaleFactor);
+  return Math.round((await p.evaluate(() => devicePixelRatio)) / ekran * 100);
+};
+/** Seçilen boyut pencereye biraz sonra yansır. */
+async function buyudu(u: Uygulama, p: Page, beklenen: number) {
+  for (let i = 0; i < 60 && (await buyukluk(u, p)) !== beklenen; i++) await p.waitForTimeout(50);
+  assert.equal(await buyukluk(u, p), beklenen);
+}
+/** Playwright’ın tuşları ana sürece uğramaz, bu yüzden Electron’un kendisiyle basılır. */
+const ctrl = (u: Uygulama, keyCode: string) => u.app.evaluate(({ BrowserWindow }, tus) => {
+  const win = BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().endsWith('index.html'))!;
+  win.webContents.sendInputEvent({ type: 'keyDown', keyCode: tus, modifiers: ['control'] });
+}, keyCode);
+const kasa = fs.mkdtempSync(path.join(os.tmpdir(), 'asistan-yazi-'));
+
+await dene('yazı boyutu ayardan ve klavyeden değişir', { ornek: false, klasor: kasa }, async (u) => {
+  const { p } = u, kutu = p.getByLabel('Yazı boyutu');
+  await dugme(p, 'Ayarlar').click();
+  assert.equal(await kutu.locator('option:checked').textContent(), 'Otomatik, %100');
+  await kutu.selectOption('140');
+  await buyudu(u, p, 140);
+  await ctrl(u, '-');
+  await buyudu(u, p, 125);
+  assert.equal(await kutu.inputValue(), '125', 'ayar ekranı klavyeyle değişeni de gösterir');
+  await ctrl(u, '0');
+  await buyudu(u, p, 100);
+  assert.equal(await kutu.inputValue(), '0');
+  await kutu.selectOption('155');
+  await buyudu(u, p, 155);
+});
+await dene('seçilen yazı boyutu yeniden açılınca durur', { ornek: false, klasor: kasa }, (u) => buyudu(u, u.p, 155));
+fs.rmSync(kasa, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+
+await dene('büyük ekranda yazı kendiliğinden büyür, küçük pencereler de sığar', { ornek: false, saat: '2026-12-21T09:55:00', ortam: { ASISTAN_EKRAN: '2560x1440' } }, async (u) => {
+  await buyudu(u, u.p, 165);
+  await dugme(u.p, 'Ayarlar').click();
+  assert.equal(await u.p.getByLabel('Yazı boyutu').locator('option:checked').textContent(), 'Otomatik, %165');
+  await toplanti(u.p, 'Şema incelemesi', 600);
+  const kart = await pencere(u, 'reminder.html');
+  await kart.getByText('Şema incelemesi').waitFor();
+  await u.app.evaluate(({ app }) => app.emit('second-instance', {}, ['asistan', '--hizli']));
+  const hizli = await pencere(u, 'quick.html');
+  await hizli.getByRole('textbox').first().waitFor();
+  for (const [p, en] of [[kart, 372], [hizli, 760]] as const) {
+    await buyudu(u, p, 165);
+    await p.waitForFunction((w) => Math.abs(innerWidth - w) <= 1, en);
+    await p.waitForFunction(() => {
+      const kutu = document.documentElement;
+      return kutu.scrollWidth <= innerWidth && kutu.scrollHeight <= innerHeight + 1;
+    });
+  }
 });
 
 await dene('küçük pencereden yazılan toplantı ana pencerede görünür', { ornek: false }, async (u) => {

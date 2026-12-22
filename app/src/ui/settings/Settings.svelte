@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { ACCENTS, HOTKEYS, type Settings } from '../../core/settings.ts';
+  import { ACCENTS, HOTKEYS, TEXT_SIZES, type Settings } from '../../core/settings.ts';
   import { a } from '../lib/app.svelte.ts';
   import { api } from '../lib/bridge.ts';
   import Switch from '../parts/Switch.svelte';
@@ -23,6 +23,12 @@
     <div class="panel spaced">
       <h2>Görünüm</h2>
       <div>
+        <Row title="Yazı boyutu" hint="Ctrl tuşuna basıp fare tekerleğini çevirmek de büyütür">
+          <select class="field" aria-label="Yazı boyutu" value={String(s.textSize)} onchange={(e) => a.set({ textSize: Number(valueOf(e)) })}>
+            <option value="0">{s.textSize ? 'Otomatik' : `Otomatik, %${a.status.textSize}`}</option>
+            {#each TEXT_SIZES as n (n)}<option value={String(n)}>%{n}</option>{/each}
+          </select>
+        </Row>
         <Row title="Vurgu rengi">
           <div class="row" role="radiogroup" aria-label="Vurgu rengi">
             {#each ACCENTS as c, i (c)}

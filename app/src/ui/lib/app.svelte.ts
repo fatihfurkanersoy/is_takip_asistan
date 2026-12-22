@@ -36,7 +36,7 @@ class Asistan {
   undoInfo = $state.raw<UndoInfo>({ undo: null, redo: null });
   demo = $state(false);
   info = $state.raw({ version: '', folder: '' });
-  status = $state.raw<Status>({ platform: '', hotkey: 'off', backup: { last: null, failed: false }, gitlab: noLink, ai: noLink, mirror: noLink });
+  status = $state.raw<Status>({ platform: '', hotkey: 'off', backup: { last: null, failed: false }, textSize: 100, gitlab: noLink, ai: noLink, mirror: noLink });
 
   now = $state(Date.now());
   today = $derived(dayAt(this.now));

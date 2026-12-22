@@ -1,15 +1,15 @@
 // Pencereler, tepsi simgesi, hatırlatma kartı ve her yerden hızlı ekleme.
-import { app, BrowserWindow, globalShortcut, Menu, Notification, powerMonitor, screen, Tray } from 'electron';
+import { app, BrowserWindow, globalShortcut, Menu, Notification, powerMonitor, screen, Tray, type Display } from 'electron';
 import { clock, dayAt, minutesAt } from '../core/dates.ts';
 import type { Card, CardAction, CardView, Place, Push, Status } from '../core/protocol.ts';
 import { nextMeeting, nextMeetingLine } from '../core/reminders.ts';
-import type { Settings } from '../core/settings.ts';
+import { nextTextSize, type Settings } from '../core/settings.ts';
 import { asset, HIDDEN, now, QUICK, quiet, shift, startHidden, testing } from './env.ts';
 import type { Links } from './links.ts';
 import { log } from './log.ts';
 import type { Records } from './records.ts';
 import { ReminderWatch } from './reminder.ts';
-import { createMainWindow, createWindow, place, reveal } from './windows.ts';
+import { createMainWindow, createWindow, fitFrame, place, reveal, textSizeOn } from './windows.ts';
 
 const CARD_WIDTH = 372, QUICK_WIDTH = 760, SAMPLE = 'deneme', EXPLAIN = 'tepsi';
 /** Projesi olmayan toplantının rengi. */
@@ -30,6 +30,10 @@ export class Desktop {
   #extra: Card[] = [];
   #place: Place | null = null;
   #loaded = false;
+  /** Yazı büyüklüğü, kat olarak. Chromium aynı adresteki sayfaları birlikte büyütür, bu yüzden bütün pencerelerde ortaktır. */
+  #scale = 1;
+  /** Küçük pencerelerin istediği son yükseklik, büyütülmemiş. */
+  #heights = new WeakMap<BrowserWindow, number>();
   #hotkey: Status['hotkey'] = 'off';
   #backupFailed = false;
   #backupDay = '';
@@ -53,6 +57,7 @@ export class Desktop {
   start() {
     this.apply();
     this.#records.own.onChange(() => this.check());
+    screen.on('display-metrics-changed', () => this.#rescale());
     powerMonitor.on('resume', this.#tick);
     powerMonitor.on('unlock-screen', this.#tick);
     app.on('before-quit', () => (this.leaving = true));
@@ -105,7 +110,32 @@ export class Desktop {
     if (before?.autostart !== autostart && (before || autostart) && app.isPackaged && !quiet && process.platform !== 'linux') {
       app.setLoginItemSettings({ openAtLogin: autostart, args: [HIDDEN] });
     }
+    this.#rescale();
     if (before) this.check();
+  }
+
+  // Yazı boyutu
+
+  #scaleOn = (display: Display) => (this.#settings.textSize || textSizeOn(display)) / 100;
+  /** Ayar değişince ve pencere başka ekrana geçince çağrılır. */
+  #rescale(display?: Display) {
+    const main = this.#main, bounds = main && (main.isMinimized() ? main.getNormalBounds() : main.getBounds());
+    const scale = this.#scaleOn(bounds ? screen.getDisplayMatching(bounds) : (display ?? screen.getPrimaryDisplay()));
+    if (scale === this.#scale) return;
+    this.#scale = scale;
+    for (const win of [main, this.#quick, this.#cards]) win?.webContents.setZoomFactor(scale);
+    if (main) fitFrame(main, scale);
+    for (const win of [this.#quick, this.#cards]) if (win) this.fit(win, this.#heights.get(win) ?? NaN);
+    this.report();
+  }
+  /** Chromium önceki açılıştan kalan boyutu uygulayabilir, sayfa yüklenince doğrusu verilir. */
+  #keepScale(win: BrowserWindow) {
+    win.webContents.on('did-finish-load', () => win.webContents.setZoomFactor(this.#scale));
+    return win;
+  }
+  #stepText(step: 1 | -1 | 0) {
+    this.#records.saveSettings({ textSize: step && nextTextSize(Math.round(this.#scale * 100), step) });
+    this.#rescale();
   }
   #setHotkey(hotkey: string) {
     if (!quiet) globalShortcut.unregisterAll();
@@ -119,7 +149,8 @@ export class Desktop {
   get status(): Status {
     return {
       platform: process.platform, hotkey: this.#hotkey,
-      backup: { last: this.#records.own.backups()[0]?.label ?? null, failed: this.#backupFailed }, ...this.#links.status,
+      backup: { last: this.#records.own.backups()[0]?.label ?? null, failed: this.#backupFailed }, textSize: Math.round(this.#scale * 100),
+      ...this.#links.status,
     };
   }
   /** Ayarlar ekranındaki canlı bilgileri yeniler. */
@@ -167,7 +198,14 @@ export class Desktop {
       if (this.#loaded) this.#place = null;
       return reveal(this.#main);
     }
-    const win = (this.#main = createMainWindow());
+    const win = (this.#main = this.#keepScale(createMainWindow({ scaleOn: this.#scaleOn, onStep: (step) => this.#stepText(step) })));
+    this.#rescale();
+    // Pencere başka ekrana taşınınca yazı oranın boyutuna geçer.
+    let settle: NodeJS.Timeout | undefined;
+    win.on('move', () => {
+      clearTimeout(settle);
+      settle = setTimeout(() => this.#rescale(), 250);
+    });
     win.once('ready-to-show', () => reveal(win));
     win.on('session-end', () => (this.leaving = true));
     win.on('close', (event) => {
@@ -180,6 +218,7 @@ export class Desktop {
       this.#showCards();
     });
     win.on('closed', () => {
+      clearTimeout(settle);
       this.#main = null;
       this.#loaded = false;
       if (!this.#inTray) app.quit();
@@ -198,18 +237,21 @@ export class Desktop {
 
   #small(page: string, width: number, sound = false) {
     const win = createWindow(page, {
-      width, height: 120, frame: false, resizable: false, maximizable: false, minimizable: false, fullscreenable: false,
+      width: Math.round(width * this.#scale), height: 120, frame: false, resizable: false, maximizable: false, minimizable: false, fullscreenable: false,
       alwaysOnTop: true, skipTaskbar: true, backgroundColor: '#171c25',
-    }, sound ? { autoplayPolicy: 'no-user-gesture-required' } : {});
+    }, { zoomFactor: this.#scale, ...(sound && { autoplayPolicy: 'no-user-gesture-required' }) });
     if (process.platform === 'darwin') win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
-    return win;
+    return this.#keepScale(win);
   }
   fit(win: BrowserWindow | null, height: number) {
     if (!win || (win !== this.#cards && win !== this.#quick) || !Number.isFinite(height)) return;
-    const card = win === this.#cards, { workArea: area } = card ? screen.getPrimaryDisplay() : screen.getDisplayMatching(win.getBounds());
-    const width = Math.min(card ? CARD_WIDTH : QUICK_WIDTH, area.width - 24), h = Math.round(Math.max(48, Math.min(area.height - 24, height)));
+    const card = win === this.#cards, { x, y } = win.getContentBounds();
+    const { workArea: area } = card ? screen.getPrimaryDisplay() : screen.getDisplayMatching(win.getContentBounds());
+    this.#heights.set(win, height);
+    const width = Math.min(Math.round((card ? CARD_WIDTH : QUICK_WIDTH) * this.#scale), area.width - 24);
+    const h = Math.ceil(Math.max(48, Math.min(area.height - 24, height * this.#scale)));
     if (card) place(win, { x: area.x + area.width - width - 14, y: area.y + area.height - h - 14, width, height: h });
-    else place(win, { x: win.getBounds().x, y: win.getBounds().y, width, height: h });
+    else place(win, { x, y, width, height: h });
     if (win.isVisible()) return;
     if (card || testing) win.showInactive();
     else reveal(win);
@@ -222,9 +264,10 @@ export class Desktop {
       else reveal(this.#quick);
       return;
     }
-    const win = (this.#quick = this.#small('quick.html', QUICK_WIDTH));
+    const display = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()), { workArea: area } = display;
+    this.#rescale(display);
+    const win = (this.#quick = this.#small('quick.html', QUICK_WIDTH)), width = Math.min(Math.round(QUICK_WIDTH * this.#scale), area.width - 24);
     win.on('closed', () => (this.#quick = null));
-    const { workArea: area } = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()), width = Math.min(QUICK_WIDTH, area.width - 24);
     place(win, { x: Math.round(area.x + (area.width - width) / 2), y: Math.round(area.y + area.height * 0.2), width, height: 120 });
   }
 

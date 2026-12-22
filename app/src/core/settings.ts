@@ -1,5 +1,7 @@
 export interface Settings {
   // Görünüm
+  /** Yazı boyutu, yüzde. Sıfır “Otomatik”tir, ekranla birlikte büyür. */
+  textSize: number;
   accent: string;
   drawing: boolean;
   recent: boolean;
@@ -26,8 +28,16 @@ export type SettingsPatch = { [K in keyof Settings]?: Settings[K] extends object
 export const ACCENTS = ['#7e9fd0', '#71ebc4', '#84baff', '#b99afe', '#f6c477', '#ed9ac4', '#8fd97f'] as const;
 export const HOTKEYS = ['Control+Alt+H', 'Control+Shift+Space', 'Alt+Shift+A'] as const;
 
+export const TEXT_SIZES = [90, 100, 110, 125, 140, 155, 170, 185, 200, 225, 250] as const;
+
+/** Ekrana uyan yazı boyutu. Tasarım 1536×864 ekranda okunaklıdır, ekran büyüdükçe aynı oranda büyür. */
+export const autoTextSize = (width: number, height: number) =>
+  Math.round(Math.min(2, Math.max(1, Math.min(width / 1536, height / 864))) * 20) * 5;
+export const nextTextSize = (now: number, step: 1 | -1): number =>
+  (step > 0 ? TEXT_SIZES.find((x) => x > now) : TEXT_SIZES.findLast((x) => x < now)) ?? TEXT_SIZES.at(step > 0 ? -1 : 0)!;
+
 export const defaultSettings: Settings = {
-  accent: ACCENTS[0], drawing: true, recent: true,
+  textSize: 0, accent: ACCENTS[0], drawing: true, recent: true,
   waits: true, chat: true,
   lead: 10, remind: 'card', sound: true, tray: true, autostart: false, hotkey: HOTKEYS[0],
   gitlab: { on: false, url: '', project: '' },
@@ -37,6 +47,7 @@ export const defaultSettings: Settings = {
 
 const isObject = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null && !Array.isArray(x);
 const RULES: Partial<Record<keyof Settings, (v: never) => boolean>> = {
+  textSize: (v: number) => v === 0 || TEXT_SIZES.some((x) => x === v),
   accent: (v: string) => /^#[0-9a-f]{6}$/i.test(v),
   lead: (v: number) => Number.isInteger(v) && v >= 0 && v <= 120,
   remind: (v: string) => v === 'card' || v === 'system',

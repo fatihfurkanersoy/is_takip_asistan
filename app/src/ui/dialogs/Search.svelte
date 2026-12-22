@@ -16,7 +16,7 @@
     { icon: 'sun', title: 'Planım', words: 'bugün hafta', run: () => { a.go('today'); a.picked = null; } },
     { icon: 'calendar', title: 'Takvim', run: () => a.go('calendar') },
     { icon: 'history', title: 'Geçmiş', words: 'önceki hâl geri dön', run: () => a.go('history') },
-    { icon: 'gear', title: 'Ayarlar', words: 'tema renk bildirim gitlab yapay zeka yedek', run: () => a.go('settings') },
+    { icon: 'gear', title: 'Ayarlar', words: 'yazı boyutu font tema renk bildirim gitlab yapay zeka yedek', run: () => a.go('settings') },
   ];
   let query = $state('');
   let active = $state(0);

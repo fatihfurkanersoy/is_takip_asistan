@@ -30,6 +30,8 @@ export interface Status {
   /** Kısayolu başka bir program kullanıyorsa “taken”. */
   hotkey: 'ok' | 'taken' | 'off';
   backup: { last: string | null; failed: boolean };
+  /** Şu anki yazı boyutu, yüzde. */
+  textSize: number;
   gitlab: LinkStatus; ai: LinkStatus; mirror: LinkStatus;
 }
 export interface BackupInfo { name: string; projects: number; tasks: number; meetings: number }

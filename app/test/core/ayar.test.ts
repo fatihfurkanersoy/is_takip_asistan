@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ACCENTS, defaultSettings, patchSettings, readSettings, storedSettings } from '../../src/core/settings.ts';
+import { ACCENTS, autoTextSize, defaultSettings, nextTextSize, patchSettings, readSettings, storedSettings, TEXT_SIZES } from '../../src/core/settings.ts';
 
 test('kayıt yokken tasarımdaki hâl geçerlidir, dış bağlantılar kapalıdır', () => {
   const a = readSettings(undefined);
@@ -37,4 +37,25 @@ test('bu sürümde seçilen her vurgu, eski yeşil de olsa korunur', () => {
     assert.equal(readSettings(kayit).accent, accent);
     assert.deepEqual(Object.keys(readSettings(kayit)), Object.keys(defaultSettings));
   }
+});
+
+test('yazı ekranla birlikte büyür, küçük ekranda tasarımdaki boyunda kalır', () => {
+  const boy = (en: number, yuk: number) => autoTextSize(en, yuk);
+  assert.deepEqual([boy(1366, 768), boy(1536, 864)], [100, 100]);
+  assert.deepEqual([boy(1920, 1080), boy(2048, 1152), boy(2560, 1440)], [125, 135, 165]);
+  assert.equal(boy(3440, 1440), 165, 'geniş ekranda yükseklik belirler');
+  assert.equal(boy(1080, 1920), 100, 'dik ekranda genişlik belirler');
+  assert.equal(boy(3840, 2160), 200, 'en çok iki kat');
+});
+
+test('Ctrl + ve Ctrl − bir sonraki boyuta geçer, uçlarda durur', () => {
+  assert.deepEqual([nextTextSize(100, 1), nextTextSize(165, 1), nextTextSize(165, -1)], [110, 170, 155]);
+  assert.deepEqual([nextTextSize(TEXT_SIZES.at(-1)!, 1), nextTextSize(TEXT_SIZES[0], -1)], [TEXT_SIZES.at(-1), TEXT_SIZES[0]]);
+});
+
+test('yazı boyutu listedekilerden biri ya da otomatiktir', () => {
+  assert.equal(defaultSettings.textSize, 0);
+  assert.deepEqual([125, 37, '125', 0].map((textSize) => readSettings({ textSize }).textSize), [125, 0, 0, 0]);
+  const buyuk = patchSettings(defaultSettings, { textSize: 140 });
+  assert.deepEqual([buyuk.textSize, patchSettings(buyuk, { textSize: 0 }).textSize], [140, 0], 'otomatiğe geri dönülür');
 });
