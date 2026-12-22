@@ -85,7 +85,7 @@ export class Desktop {
     const today = dayAt(now());
     if (this.#backupDay === today) return;
     try {
-      this.#records.own.dailyBackup();
+      if (!this.#records.own.dailyBackup()) return;
       this.#backupDay = today;
       this.#backupFailed = false;
     } catch (error) {

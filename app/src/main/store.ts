@@ -237,12 +237,14 @@ export class Store {
       .sort((a, b) => b.day.localeCompare(a.day))
       .map(({ file, label }) => ({ file, label }));
   }
+  /** Bugünün yedeği duruyorsa true. Yedeklenecek kayıt yoksa false döner, ilk kayıtla birlikte yeniden denenir. */
   dailyBackup() {
-    if (TABLE_NAMES.every((t) => t === 'app' || !Object.keys(this.state[t]).length)) return;
+    if (TABLE_NAMES.every((t) => t === 'app' || !Object.keys(this.state[t]).length)) return false;
     const file = path.join(this.folder, BACKUPS, `asistan-${dayAt(this.#now())}.db`);
-    if (fs.existsSync(file)) return;
+    if (fs.existsSync(file)) return true;
     this.backupTo(file);
     for (const old of this.backups().slice(KEEP_BACKUPS)) fs.rmSync(old.file);
+    return true;
   }
   /** Tutarlı tek dosyalık kopya. Yarım kalan yazım gerçek yedeğin yerine geçmez. */
   backupTo(file: string) {

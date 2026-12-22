@@ -193,11 +193,11 @@ const yedekler = (dir: string) => (fs.existsSync(path.join(dir, 'yedekler')) ? f
 
 test('günde bir yedek alınır, en yeni 30 tanesi kalır', () => {
   const { s, dir, saat } = ac();
-  s.dailyBackup();
+  assert.equal(s.dailyBackup(), false, 'yedeklenecek kayıt yok, gün tamamlanmış sayılmaz');
   assert.deepEqual(yedekler(dir), [], 'boş kayıt yedeklenmez');
   is(s, 'A');
-  s.dailyBackup();
-  s.dailyBackup();
+  assert.equal(s.dailyBackup(), true);
+  assert.equal(s.dailyBackup(), true, 'bugünkü zaten duruyor');
   assert.deepEqual(yedekler(dir), ['asistan-2026-12-21.db']);
   for (let i = 1; i <= 32; i++) {
     saat.simdi = an(gun(i));

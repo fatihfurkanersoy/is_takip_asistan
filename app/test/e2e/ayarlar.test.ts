@@ -116,6 +116,19 @@ await dene('yedek alınır, yedeğe dönülür', { ornek: false }, async (u) => 
   }
 });
 
+await dene('ilk gün eklenen kayıtlar yeniden başlatmayı beklemeden yedeklenir', { ornek: false, saat: '2026-12-21T09:49:55' }, async (u) => {
+  const { p } = u, klasor = path.join(u.klasor, 'yedekler');
+  assert.ok(!fs.existsSync(klasor), 'boşken yedek yok');
+  await p.keyboard.press('Control+n');
+  await p.keyboard.type('İlk iş');
+  await p.keyboard.press('Enter');
+  await satir(p, 'İlk iş').waitFor();
+  await dugme(p, 'Ayarlar').click();
+  // Dakika başında alınır, Ayarlar ekranı da kendiliğinden yenilenir.
+  await p.getByText('Son yedek 21 Aralık').waitFor({ timeout: 9000 });
+  assert.deepEqual(fs.readdirSync(klasor), ['asistan-2026-12-21.db']);
+});
+
 await dene('klavye: Alt ve ok tuşu sıralar, sayılar ekran değiştirir', {}, async (u) => {
   const { p } = u;
   assert.deepEqual(await adlar(u, 'day'), ['Dünkü testin raporunu yaz', 'Telemetri dalını birleştir', 'Eda ile şemayı incele']);
