@@ -18,6 +18,16 @@ export interface Uygulama { app: ElectronApplication; p: Page; klasor: string; h
 /** Paketlenmiş sürüm denenecekse onun program dosyası (npm run test:paket). */
 const PROGRAM = process.env.ASISTAN_PROGRAM && path.resolve(process.env.ASISTAN_PROGRAM);
 
+/** Hatırlatma vakti gelmişse kart ana pencereden önce açılabilir, bu yüzden ilk pencereye güvenilmez. */
+async function anaPencere(app: ElectronApplication) {
+  for (let i = 0; i < 200; i++) {
+    const p = app.windows().find((w) => w.url().endsWith('index.html'));
+    if (p) return p;
+    await new Promise((r) => setTimeout(r, 50));
+  }
+  throw Error('Ana pencere açılmadı.');
+}
+
 export async function ac(a: Acilis = {}): Promise<Uygulama> {
   const klasor = a.klasor ?? fs.mkdtempSync(path.join(os.tmpdir(), 'asistan-e2e-'));
   const program = a.program ?? PROGRAM;
@@ -29,8 +39,16 @@ export async function ac(a: Acilis = {}): Promise<Uygulama> {
       ASISTAN_SAAT: a.saat ?? '2026-12-21T09:50:05', ...a.ortam,
     },
   });
-  const p = await app.firstWindow();
-  const hatalar: string[] = [];
+  try {
+    return await hazirla(app, a, klasor);
+  } catch (error) {
+    // Açılış yarıda kalırsa program açık kalıp testleri bekletmesin.
+    await app.evaluate(({ app }) => app.exit()).catch(() => {});
+    throw error;
+  }
+}
+async function hazirla(app: ElectronApplication, a: Acilis, klasor: string): Promise<Uygulama> {
+  const p = await anaPencere(app), hatalar: string[] = [];
   p.on('pageerror', (e) => hatalar.push(String(e)));
   p.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') hatalar.push(m.text()); });
   p.setDefaultTimeout(4000);
@@ -38,7 +56,8 @@ export async function ac(a: Acilis = {}): Promise<Uygulama> {
   await p.waitForSelector('.iz .mast');
   // Pencere ilk çizimden sonra görünür olur, ondan önce kapatılamaz.
   await app.evaluate(async ({ BrowserWindow }) => {
-    for (let i = 0; i < 100 && !BrowserWindow.getAllWindows()[0]!.isVisible(); i++) await new Promise((r) => setTimeout(r, 20));
+    const win = BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().endsWith('index.html'))!;
+    for (let i = 0; i < 100 && !win.isVisible(); i++) await new Promise((r) => setTimeout(r, 20));
   });
   await boyut(app, a.en ?? 1240, a.boy ?? 925);
   return {
@@ -53,7 +72,7 @@ export async function ac(a: Acilis = {}): Promise<Uygulama> {
 /** Sayfanın iç ölçüsünü tam olarak verilen piksele getirir. */
 export async function boyut(app: ElectronApplication, en: number, boy: number) {
   await app.evaluate(async ({ BrowserWindow }, [w, h]) => {
-    const win = BrowserWindow.getAllWindows()[0]!, ic = () => win.webContents.executeJavaScript('[innerWidth, innerHeight]') as Promise<number[]>;
+    const win = BrowserWindow.getAllWindows().find((x) => x.webContents.getURL().endsWith('index.html'))!, ic = () => win.webContents.executeJavaScript('[innerWidth, innerHeight]') as Promise<number[]>;
     win.setMinimumSize(300, 300);
     for (let i = 0; i < 4; i++) {
       const [iw, ih] = await ic(), { width, height } = win.getBounds();
