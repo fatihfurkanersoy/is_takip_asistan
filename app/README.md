@@ -17,6 +17,8 @@ Node.js 24 ya da yenisi gerekir, 26.15 ile denendi. Komutlar bu klasörde çalı
 | `npm run tasarim` | Stili ve bağımsız taslağı [onaylanan kaynaktan](../Docs/Tasarim/Kaynak/asistan.html) yeniden üretir |
 | `npm run simge` | Program ve tepsi simgelerini, tasarım klasöründeki çizimleri yeniden üretir |
 
+`npm run paket` “Can’t open output file” diye durursa virüs tarayıcı yeni yazılan dosyayı o an tutuyordur. Komutu yeniden çalıştır.
+
 ## Nerede ne var?
 
 | Klasör | Sorumluluk |
