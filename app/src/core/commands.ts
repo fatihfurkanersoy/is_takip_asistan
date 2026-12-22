@@ -31,8 +31,13 @@ export type Command =
   | {
       type: 'task.add'; title: string; projectId: Id | null; sectionId?: Id | null; week?: Day | null; day?: Day | null;
       due?: Day | null; link?: IssueLink | null; steps?: StepGroup[]; before?: Id | null;
+      /** Görevle birlikte açılacak başlık. Projede bu adda başlık varsa o kullanılır. */
+      newSection?: string;
     }
-  | { type: 'task.edit'; id: Id; title?: string; projectId?: Id | null; sectionId?: Id | null; due?: Day | null; link?: IssueLink | null }
+  | {
+      type: 'task.edit'; id: Id; title?: string; projectId?: Id | null; sectionId?: Id | null; due?: Day | null; link?: IssueLink | null;
+      newSection?: string;
+    }
   | {
       type: 'task.plan'; id: Id; week?: Day | null; day?: Day | null; before?: Id | null;
       /** Bırakıldığı yerdeki başlık. Verilmezse görevin başlığı değişmez. */
@@ -120,6 +125,15 @@ const projectOrNull = (d: Draft, id: Id | null | undefined) => (id == null ? nul
 function sectionIn(d: Draft, id: Id | null | undefined, projectId: Id | null) {
   if (id == null) return null;
   return need(d, 'sections', id).projectId === projectId ? id : null;
+}
+function sectionNamed(d: Draft, text: string, projectId: Id | null, ctx: Context) {
+  const title = clean(text, 80);
+  if (!title || !projectId) return null;
+  const there = d.all('sections').find((x) => x.projectId === projectId && fold(x.title) === fold(title));
+  if (there) return there.id;
+  const id = ctx.id();
+  d.put('sections', { id, projectId, title, pos: bottom(d.all('sections')), link: null });
+  return id;
 }
 const top = (rows: { pos: number }[]) => Math.min(0, ...rows.map((r) => r.pos)) - 1;
 const bottom = (rows: { pos: number }[]) => Math.max(0, ...rows.map((r) => r.pos)) + 1;
@@ -281,19 +295,20 @@ const handlers: Handlers = {
     const projectId = projectOrNull(d, c.projectId), day = datedOrNull(c.day);
     const week = day ? weekOf(day) : c.week === null ? null : c.week === undefined ? now : weekOf(dated(c.week));
     d.put('tasks', {
-      id, projectId, sectionId: sectionIn(d, c.sectionId, projectId), title, week, day, due: datedOrNull(c.due), doneAt: null,
+      id, projectId, sectionId: c.newSection ? sectionNamed(d, c.newSection, projectId, ctx) : sectionIn(d, c.sectionId, projectId), title, week, day, due: datedOrNull(c.due), doneAt: null,
       pos: c.before === undefined ? top(d.all('tasks')) : place(d, 'tasks', id, c.before), memo: null, steps: c.steps ?? [], link: c.link ?? null,
       createdAt: ctx.now,
     });
     claim(d, c.link ?? null);
     return { text: week ? 'Hafta planına eklendi' : 'Projeye eklendi', about: title, created: id };
   },
-  'task.edit'(d, c) {
+  'task.edit'(d, c, ctx) {
     const t = need(d, 'tasks', c.id), next = { ...t };
     if (c.title !== undefined) next.title = titled(c.title);
     if (c.due !== undefined) next.due = datedOrNull(c.due);
     if (c.projectId !== undefined) next.projectId = projectOrNull(d, c.projectId);
     next.sectionId = sectionIn(d, c.sectionId === undefined ? t.sectionId : c.sectionId, next.projectId);
+    if (c.newSection) next.sectionId = sectionNamed(d, c.newSection, next.projectId, ctx);
     if (c.link !== undefined) next.link = c.link;
     d.put('tasks', next);
     if (c.link !== undefined) {

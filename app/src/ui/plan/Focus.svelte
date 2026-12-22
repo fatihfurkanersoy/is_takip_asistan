@@ -2,11 +2,12 @@
   import { allSteps, type Task } from '../../core/model.ts';
   import { nextStep, progress } from '../../core/plan.ts';
   import { art } from '../design/cizim.ts';
-  import { a, iconOf, nameOf } from '../lib/app.svelte.ts';
+  import { a, headingOf, iconOf, nameOf } from '../lib/app.svelte.ts';
   import { groupMenu, openMenu, stepMenu, taskMenu } from '../lib/menus.ts';
   import Ask from '../parts/Ask.svelte';
   import Entry from '../parts/Entry.svelte';
   import Icon from '../parts/Icon.svelte';
+  import IssueChip from '../parts/IssueChip.svelte';
   let { task }: { task: Task } = $props();
 
   const ART = art('odak');
@@ -33,6 +34,8 @@
     <div class="eyebrow">
       <span class="focus-label"><Icon name="target" /> ODAKTA</span>
       <span class="project-label"><Icon name={iconOf(task.projectId)} />{nameOf(task.projectId)}</span>
+      {#if headingOf(task)}<span class="under">{headingOf(task)}</span>{/if}
+      {#if task.link}<IssueChip link={task.link} />{/if}
     </div>
     <h1>{task.title}</h1>
     <div class="row wrap">

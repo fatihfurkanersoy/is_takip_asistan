@@ -3,7 +3,7 @@ import { prefersReducedMotion } from 'svelte/motion';
 import { Refusal, type Command } from '../../core/commands.ts';
 import { addDays, clock, dateOf, dayAt, daysInMonth, fmtShort, makeDay, minutesAt, monthOf, weekOf, yearOf, type Day } from '../../core/dates.ts';
 import { applyChanges, emptyState, type Change, type Id, type ProjectIcon, type State, type Suggestion, type Task } from '../../core/model.ts';
-import { focused, offers, planned, planView } from '../../core/plan.ts';
+import { attendedIn, focused, offers, planned, planView, toAttend } from '../../core/plan.ts';
 import { noLink, type Place, type Push, type RunResult, type Status, type UndoInfo } from '../../core/protocol.ts';
 import { defaultSettings, type Settings, type SettingsPatch } from '../../core/settings.ts';
 import { api } from './bridge.ts';
@@ -15,7 +15,8 @@ export interface Preset { projectId?: Id | null; day?: Day | null; week?: Day | 
 export type Dialog =
   | { type: 'search' }
   | { type: 'add'; kind: Kind; preset: Preset }
-  | { type: 'edit'; kind: Kind; id: Id; day: Day | null }
+  /** `heading` doluysa görev formu yeni başlık yazmaya hazır açılır. */
+  | { type: 'edit'; kind: Kind; id: Id; day: Day | null; heading?: boolean }
   | { type: 'meeting'; id: Id; day: Day }
   | { type: 'note'; projectId: Id }
   | { type: 'project'; id: Id | null }
@@ -54,6 +55,7 @@ class Asistan {
   /** Üçten çok öneri varsa hepsi, uzun süredir değişmeyenler de açık mı? */
   allOffers = $state(false);
   oldOffers = $state(false);
+  skippedOffers = $state(false);
   /** Takvimde hafta yerine ay görünür. */
   month = $state(false);
 
@@ -65,6 +67,9 @@ class Asistan {
   menu = $state.raw<OpenMenu | null>(null);
 
   plan = $derived(planView(this.state, this.day, this.today));
+  /** Seçili günün katılınacak toplantıları ve haftada katılınanlar. */
+  meets = $derived(this.settings.meetings ? toAttend(this.state, this.day, this.today) : []);
+  met = $derived(this.settings.meetings ? attendedIn(this.state, this.day) : []);
   focus = $derived(focused(this.state));
   offers = $derived(offers(this.state, this.today));
   /** Görev → GitLab’da kapandığı için sorulan “Bitti mi?”. */
@@ -288,3 +293,5 @@ export const PLAIN = '#8a97a6';
 export const colorOf = (id: Id | null) => a.project(id)?.color ?? PLAIN;
 export const iconOf = (id: Id | null): ProjectIcon => a.project(id)?.icon ?? 'layers';
 export const nameOf = (id: Id | null) => a.project(id)?.name ?? 'Projesiz';
+/** Görevin proje içindeki başlığının adı. */
+export const headingOf = (t: Pick<Task, 'sectionId'>) => a.state.sections[t.sectionId ?? '']?.title ?? null;

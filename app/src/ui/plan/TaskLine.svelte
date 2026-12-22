@@ -1,15 +1,21 @@
 <script lang="ts">
   import { dayName, dayShort, fmtFar, fmtShort } from '../../core/dates.ts';
   import type { PlannedTask } from '../../core/plan.ts';
-  import { a, colorOf, iconOf, nameOf } from '../lib/app.svelte.ts';
+  import { a, colorOf, headingOf, iconOf, nameOf } from '../lib/app.svelte.ts';
   import { flash } from '../lib/flash.ts';
-  import { drag } from '../lib/drag.svelte.ts';
+  import { drag, type Cargo } from '../lib/drag.svelte.ts';
   import { openMenu, taskMenu } from '../lib/menus.ts';
   import Ask from '../parts/Ask.svelte';
   import Icon from '../parts/Icon.svelte';
+  import IssueChip from '../parts/IssueChip.svelte';
   import Stamp from '../parts/Stamp.svelte';
   import Tick from '../parts/Tick.svelte';
-  let { task, ondropbefore, onkeydown }: { task: PlannedTask; ondropbefore?: (id: string) => void; onkeydown?: (event: KeyboardEvent) => void } = $props();
+  let { task, inside = false, ondropbefore, onkeydown }: {
+    task: PlannedTask;
+    /** Başlığının altında duruyor: başlık ve proje üstteki satırda yazar. */
+    inside?: boolean;
+    ondropbefore?: (cargo: Cargo) => void; onkeydown?: (event: KeyboardEvent) => void;
+  } = $props();
 
   const done = $derived(!!task.doneAt);
   const assigned = $derived(task.day === a.day);
@@ -19,6 +25,7 @@
   const info = $derived(
     done || assigned ? '' : task.carried ? (task.carried === 1 ? 'Geçen haftadan' : `${task.carried} haftadır`) : task.day ? dayShort(task.day) : '',
   );
+  const heading = $derived(inside ? null : headingOf(task));
   const due = $derived(done ? null : task.due);
   const menu = (event: MouseEvent) => openMenu(event, task.title, taskMenu(task));
   const pin = $derived(chosen ? 'Odağa dön' : 'Odaklan');
@@ -26,9 +33,9 @@
 
 <!-- svelte-ignore a11y_no_static_element_interactions -->
 <div
-  class={['line', { inactive: done, closed: done, chosen, dragged: drag.id === task.id, over: drag.over === task.id && drag.id !== task.id }]}
+  class={['line', { inactive: done, closed: done, chosen, dragged: drag.has(task.id), over: drag.over === task.id && !drag.has(task.id) }]}
   style:--pc={colorOf(task.projectId)} data-task={task.id} data-flash={a.flash === task.id || undefined} {@attach flash(task.id)} draggable={!done} oncontextmenu={menu} {onkeydown}
-  ondragstart={(e) => drag.start(e, task.id)} ondragend={drag.end} {...ondropbefore ? drag.zone(task.id, ondropbefore) : {}}>
+  ondragstart={(e) => drag.start(e, { kind: 'task', ids: [task.id], projectId: task.projectId })} ondragend={drag.end} {...ondropbefore ? drag.zone(task.id, ondropbefore) : {}}>
   <Tick {done} name={task.title} onclick={() => a.run({ type: 'task.done', id: task.id, done: !done })} />
   <div class="taskcopy">
     {#if done}
@@ -36,8 +43,10 @@
     {:else}
       <button type="button" class="namebtn" aria-label="Odaklan, {task.title}" onclick={() => a.open(task.id)}><span>{task.title}</span><Stamp {task} /></button>
     {/if}
-    {#if info || due}
+    {#if heading || info || due || task.link}
       <span class="lineinfo">
+        {#if heading}<span class="under ell" title="Başlık: {heading}">{heading}</span>{/if}
+        {#if task.link}<IssueChip link={task.link} />{/if}
         {#if info}<span class={{ warn: task.carried > 1 }}>{info}</span>{/if}
         {#if due}
           <span class={['duedate', { warn: due <= a.today }]}><Icon name="flag" />{due === a.today ? 'Bugün son gün' : `Son gün ${fmtFar(due, a.today)}`}</span>
@@ -47,7 +56,9 @@
     {#if !done}<Ask taskId={task.id} />{/if}
   </div>
   <button type="button" class="icon more" aria-label="Seçenekler, {task.title}" title="Seçenekler" onclick={menu}><Icon name="dots" /></button>
-  {#if task.projectId}
+  {#if inside}
+    <span></span>
+  {:else if task.projectId}
     <button type="button" class="tag" onclick={() => a.go('projects', task.projectId)}><Icon name={iconOf(task.projectId)} /><span>{nameOf(task.projectId)}</span></button>
   {:else}
     <button type="button" class="tag" title="Projesini seç" onclick={() => a.show({ type: 'edit', kind: 'task', id: task.id, day: null })}>

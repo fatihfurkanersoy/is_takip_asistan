@@ -1,12 +1,20 @@
 // Sağ tık (ve klavyedeki menü tuşu) seçenekleri. Aynı işlemlerin düğmeyle yapılan yolu da vardır.
 import { addDays, weekDays, weekOf, type Day } from '../../core/dates.ts';
-import type { Meeting, Project, Section, Step, StepGroup, Task, Wait } from '../../core/model.ts';
+import { byPos, type Id, type Meeting, type Project, type Section, type Step, type StepGroup, type Suggestion, type Task, type Wait } from '../../core/model.ts';
 import { planned } from '../../core/plan.ts';
-import { a, attempt, type MenuItem } from './app.svelte.ts';
+import { a, attempt, type MenuItem, type OpenMenu } from './app.svelte.ts';
 import { api } from './bridge.ts';
 
 /** Adresi varsayılan tarayıcıda açar. */
 export const openLink = (url: string) => void attempt(() => api.openLink(url));
+/** Seçilen maddenin kendi seçenekleri, aynı yerde açılır. */
+let last: Omit<OpenMenu, 'items' | 'label'>;
+const submenu = (label: string, items: MenuItem[]) => (a.menu = { ...last, label, items });
+export const headingsOf = (projectId: Id | null) => Object.values(a.state.sections).filter((s) => s.projectId === projectId).sort(byPos);
+/** Projenin başlıkları arasından seçtirir. */
+const headings = (projectId: Id, current: Id | null, pick: (sectionId: Id | null) => void): MenuItem[] =>
+  headingsOf(projectId).map((s): MenuItem => ({ icon: s.id === current ? 'check' : 'layers', label: s.title, run: () => pick(s.id) }));
+
 const link = (url: string | null | undefined, label: string): MenuItem[] => (url ? [{ icon: 'git', label, run: () => openLink(url) }] : []);
 
 export function taskMenu(t: Task): MenuItem[] {
@@ -16,14 +24,38 @@ export function taskMenu(t: Task): MenuItem[] {
   if (t.doneAt) return [{ icon: 'undo', label: 'Yeniden aç', run: () => void a.run({ type: 'task.done', id, done: false }) }, ...link(t.link?.url, 'GitLab’da aç'), null, remove];
   const plan = (day: Day) => void a.run({ type: 'task.plan', id, day });
   const week = (day: Day | null) => void a.run({ type: 'task.plan', id, week: day });
+  const toHeading = () => {
+    const list = headings(t.projectId!, t.sectionId, (sectionId) => void a.run({ type: 'task.move', id, sectionId }));
+    submenu(`Başlığa taşı, ${t.title}`, [
+      ...list, ...(list.length ? [null] : []),
+      { icon: 'plus', label: 'Yeni başlık…', run: () => a.show({ type: 'edit', kind: 'task', id, day: null, heading: true }) },
+      ...(t.sectionId ? [{ icon: 'x', label: 'Başlıktan çıkar', run: () => void a.run({ type: 'task.move', id, sectionId: null }) } as const] : []),
+    ]);
+  };
   return [
     { icon: 'target', label: a.focus?.id === id ? 'Odağa dön' : 'Odaklan', run: () => void a.open(id) }, edit, ...link(t.link?.url, 'GitLab’da aç'),
     null, { days: weekDays(shown), current: p.day, run: plan },
     ...(p.day ? [{ icon: 'down', label: 'Günü kaldır', run: () => void a.run({ type: 'task.plan', id, day: null }) } as const] : []),
     ...(p.week !== now ? [{ icon: 'calendar', label: 'Bu haftaya al', run: () => week(now) } as const] : []),
     ...(p.week !== addDays(now, 7) ? [{ icon: 'arrow', label: 'Gelecek haftaya bırak', run: () => week(addDays(now, 7)) } as const] : []),
-    ...(p.week ? [{ icon: 'layers', label: 'Plandan çıkar', run: () => week(null) } as const] : []),
+    ...(p.week ? [{ icon: 'undo', label: 'Plandan çıkar', run: () => week(null) } as const] : []),
+    ...(t.projectId ? [null, { icon: 'layers', label: 'Başlığa taşı…', run: toHeading } as const] : []),
     null, remove,
+  ];
+}
+/** Önerinin sürüklemeden yapılan yolu: güne, haftaya, başlığa ya da yalnız projeye. */
+export function offerMenu(x: Suggestion): MenuItem[] {
+  const id = x.id, list = x.projectId ? headings(x.projectId, null, (sectionId) => void a.run({ type: 'suggestion.take', id, sectionId })) : [];
+  return [
+    ...link(x.link?.url, 'GitLab’da aç'), ...(x.link ? [null] : []),
+    { days: weekDays(a.today), current: null, run: (day) => void a.run({ type: 'suggestion.take', id, day }) },
+    { icon: 'calendar', label: 'Bu haftaya ekle', run: () => void a.run({ type: 'suggestion.take', id }) },
+    ...(list.length ? [{ icon: 'layers', label: 'Başlığa ekle…', run: () => submenu(`Başlığa ekle, ${x.title}`, list) } as const] : []),
+    ...(x.projectId ? [{ icon: 'plus', label: 'Yalnız projeye ekle', run: () => void a.run({ type: 'suggestion.take', id, week: null }) } as const] : []),
+    null,
+    x.state === 'skipped'
+      ? { icon: 'undo', label: 'Önerilere geri al', run: () => void a.run({ type: 'suggestion.back', id }) }
+      : { icon: 'x', label: 'Öneriyi geç', run: () => void a.run({ type: 'suggestion.skip', id }) },
   ];
 }
 export const waitMenu = (w: Wait): MenuItem[] => [
@@ -71,5 +103,6 @@ export function openMenu(event: MouseEvent, label: string, items: MenuItem[]) {
   event.stopPropagation();
   const from = document.activeElement as HTMLElement | null;
   const box = event.type === 'contextmenu' && (event.clientX || event.clientY) ? null : (event.currentTarget as HTMLElement).getBoundingClientRect();
-  a.menu = { x: box ? box.left : event.clientX, y: box ? box.bottom + 4 : event.clientY, items, label, from };
+  last = { x: box ? box.left : event.clientX, y: box ? box.bottom + 4 : event.clientY, from };
+  a.menu = { ...last, items, label };
 }

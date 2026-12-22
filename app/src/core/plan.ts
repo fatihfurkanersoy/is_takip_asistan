@@ -56,6 +56,20 @@ export function stepped(list: readonly Block[], id: Id, step: 1 | -1): { id: Id;
   return step < 0 ? { id: mine.id, before: other.id } : { id: other.id, before: mine.id };
 }
 
+/**
+ * Sürüklenenin `target` satırına bırakılınca gideceği yer. Satır boşsa listenin sonudur.
+ * Blok bölünmez: uyan iş başlığa katılır, uymayan bloğun önüne geçer, bloktan çıkamayan satır bloğu yanında götürür.
+ */
+export function landing(list: readonly Block[], cargo: { ids: readonly Id[]; projectId: Id | null }, target: Id | null): { ids: Id[]; before: Id | null; sectionId?: Id } | null {
+  const ids = [...cargo.ids], holds = (b: Block, id: Id | null) => b.tasks.some((t) => t.id === id);
+  if (target && ids.includes(target)) return null;
+  const home = list.find((b) => holds(b, ids[0]!)), block = list.find((b) => holds(b, target)), section = block?.section;
+  if (block && block === home) return { ids, before: target };
+  const fits = section && block.tasks.length > 1 && (!cargo.projectId || cargo.projectId === section.projectId);
+  if (fits && ids.length === 1) return { ids, before: target, sectionId: section.id };
+  return { ids: home?.section ? home.tasks.map((t) => t.id) : ids, before: block?.tasks[0]!.id ?? null };
+}
+
 /** Günün henüz katılınmamış toplantıları, görev listesinde de bekler. Geçen haftalarınki sorulmaz. */
 export const toAttend = (s: State, day: Day, today: Day): Occurrence[] =>
   weekOf(day) < weekOf(today) ? [] : meetingsOn(s, day).filter((m) => !attended(m));

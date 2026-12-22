@@ -144,12 +144,12 @@ await dene('klavye: Alt ve ok tuşu sıralar, sayılar ekran değiştirir', {}, 
   assert.deepEqual(await adlar(u, 'day'), ['Dünkü testin raporunu yaz', 'Telemetri dalını birleştir', 'Eda ile şemayı incele']);
   await dugme(p, 'Odaklan, Dünkü testin raporunu yaz').first().focus();
   await p.keyboard.press('Alt+ArrowDown');
-  await p.waitForFunction(() => document.querySelector('[data-group=day] .line .namebtn')!.textContent!.includes('Telemetri'));
+  await p.waitForFunction(() => document.querySelector('[data-group=day] .line:not(.meet) .namebtn')!.textContent!.includes('Telemetri'));
   await p.keyboard.press('Alt+ArrowDown');
-  await p.waitForFunction(() => [...document.querySelectorAll('[data-group=day] .line')].at(-1)!.textContent!.includes('Dünkü'));
+  await p.waitForFunction(() => [...document.querySelectorAll('[data-group=day] .line:not(.meet)')].at(-1)!.textContent!.includes('Dünkü'));
   assert.deepEqual(await adlar(u, 'day'), ['Telemetri dalını birleştir', 'Eda ile şemayı incele', 'Dünkü testin raporunu yaz']);
   await p.keyboard.press('Alt+ArrowUp');
-  await p.waitForFunction(() => document.querySelectorAll('[data-group=day] .line')[1]!.textContent!.includes('Dünkü'));
+  await p.waitForFunction(() => document.querySelectorAll('[data-group=day] .line:not(.meet)')[1]!.textContent!.includes('Dünkü'));
   await p.keyboard.press('3');
   await p.getByRole('heading', { name: 'Takvim' }).waitFor();
   await p.keyboard.press('2');

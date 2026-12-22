@@ -1,6 +1,6 @@
 <script lang="ts">
   import { fmtDay, dateOf, dayName, dayShort } from '../../core/dates.ts';
-  import { a, type MenuItem } from '../lib/app.svelte.ts';
+  import { a } from '../lib/app.svelte.ts';
   import Icon from './Icon.svelte';
   let box = $state<HTMLElement>();
   let place = $state({ left: 0, top: 0 });
@@ -32,7 +32,6 @@
     event.preventDefault();
     event.stopPropagation();
   }
-  const keyOf = (item: MenuItem, i: number) => (item && 'label' in item ? item.label : i);
 </script>
 
 <svelte:window
@@ -42,7 +41,7 @@
   <div
     bind:this={box} class="menu" role="menu" tabindex="-1" aria-label={a.menu.label} style:left="{place.left}px" style:top="{place.top}px"
     onkeydown={key} oncontextmenu={(e) => e.preventDefault()}>
-    {#each a.menu.items as item, i (keyOf(item, i))}
+    {#each a.menu.items as item, i (i)}
       {#if !item}
         <hr>
       {:else if 'days' in item}

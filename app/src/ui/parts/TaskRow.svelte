@@ -3,13 +3,19 @@
   import { waitingSince, weekOf } from '../../core/dates.ts';
   import type { Task, Wait } from '../../core/model.ts';
   import { a, colorOf, nameOf } from '../lib/app.svelte.ts';
+  import { drag, type Cargo } from '../lib/drag.svelte.ts';
   import { flash } from '../lib/flash.ts';
   import { openMenu, taskMenu, waitMenu } from '../lib/menus.ts';
   import Ask from './Ask.svelte';
   import Icon from './Icon.svelte';
+  import IssueChip from './IssueChip.svelte';
   import Stamp from './Stamp.svelte';
   import Tick from './Tick.svelte';
-  let { task, wait }: { task?: Task; wait?: Wait } = $props();
+  let { task, wait, ondropbefore }: {
+    task?: Task; wait?: Wait;
+    /** Verilirse satır tutulup taşınır, üstüne bırakılan da önüne girer. */
+    ondropbefore?: (cargo: Cargo) => void;
+  } = $props();
   const plan = () => a.run({ type: 'task.plan', id: task!.id, week: weekOf(a.today) });
   const pinned = $derived(!!task && a.focus?.id === task.id);
 </script>
@@ -27,7 +33,9 @@
 
 {#snippet row(t: Task)}
   <!-- svelte-ignore a11y_no_static_element_interactions -->
-  <div class="task solo" data-flash={a.flash === t.id || undefined} {@attach flash(t.id)} oncontextmenu={(e) => openMenu(e, t.title, taskMenu(t))}>
+  <div
+    class={['task solo', { over: drag.over === t.id && !drag.has(t.id), dragged: drag.has(t.id) }]} data-flash={a.flash === t.id || undefined} {@attach flash(t.id)} oncontextmenu={(e) => openMenu(e, t.title, taskMenu(t))}
+    {...ondropbefore ? { draggable: true, ondragstart: (e: DragEvent) => drag.start(e, { kind: 'task', ids: [t.id], projectId: t.projectId }), ondragend: drag.end, ...drag.zone(t.id, ondropbefore) } : {}}>
     <Tick done={!!t.doneAt} name={t.title} onclick={() => a.run({ type: 'task.done', id: t.id, done: !t.doneAt })} />
     {#if t.doneAt}
       <span class="flex ell cross">{t.title}</span>
@@ -36,6 +44,7 @@
         {t.title}<Stamp task={t} />
         {#if t.due && t.due <= a.today}<span class="due"><Icon name="flag" />{t.due === a.today ? 'Bugün son gün' : 'Son günü geçti'}</span>{/if}
       </button>
+      {#if ondropbefore && t.link}<IssueChip link={t.link} />{/if}
       {#if t.week}
         <button
           type="button" class="icon pin" style:--pc={colorOf(t.projectId)} aria-label={pinned ? 'Odağa dön' : `Odaklan, ${t.title}`}

@@ -1,0 +1,89 @@
+// Görev listesi uzadıkça altındaki proje kartları ekrandan kaymaz: liste kendi içinde kayar.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import type { Page } from 'playwright-core';
+import { ac, boyut, dugme, satir, type Uygulama } from './yardim.ts';
+
+const dene = (ad: string, govde: (u: Uygulama) => Promise<void>) =>
+  test(ad, async () => {
+    // 1920×1080 ekranda %125 yazı boyutunun gördüğü ölçü.
+    const u = await ac({ en: 1536, boy: 826 });
+    try {
+      const komut = (c: object) => u.p.evaluate((x) => (window as any).asistan.call('run', x), c);
+      for (let i = 0; i < 12; i++) await komut({ type: 'task.add', title: `Ek iş ${i + 1}`, projectId: null, week: '2026-12-21', day: null });
+      for (let i = 0; i < 6; i++) await komut({ type: 'meeting.add', title: `Görüşme ${i + 1}`, projectId: null, day: '2026-12-21', start: 1020 + i * 30, duration: 30 });
+      await satir(u.p, 'Ek iş 12').waitFor();
+      await govde(u);
+      assert.deepEqual(u.hatalar, []);
+    } finally {
+      await u.kapat();
+    }
+  });
+/** Listenin görünen satırları ve ilk kart sırasının ekrandaki yeri. */
+const olc = (p: Page) => p.evaluate(() => {
+  const kutu = document.querySelector<HTMLElement>('.weekwork .fitlist')!, k = kutu.getBoundingClientRect();
+  const satirlar = [...kutu.querySelectorAll('.line')].map((x) => x.getBoundingClientRect());
+  return {
+    tam: satirlar.filter((x) => x.top >= k.top - 1 && x.bottom <= k.bottom + 1).length, hepsi: satirlar.length,
+    kart: document.querySelector('.cards .recent')!.getBoundingClientRect().bottom, boy: innerHeight, kayar: kutu.scrollHeight - kutu.clientHeight,
+    akis: document.querySelector('.agenda')!.getBoundingClientRect().bottom, raf: document.querySelector('.shelf')!.getBoundingClientRect().top,
+  };
+});
+/** Ölçü, çizimden bir kare sonra oturur. */
+const otur = (p: Page) => p.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(r)))));
+
+dene('uzun listede kartlar ekranda kalır, kalan işler listenin içinde kayar', async ({ app, p }) => {
+  for (const odak of [false, true]) {
+    if (odak) {
+      await dugme(p, 'Odaklan, Dünkü testin raporunu yaz').first().click();
+      await p.locator('.closer').waitFor();
+      await dugme(p, 'Planım').click();
+      await p.locator('.resume').waitFor();
+    }
+    await otur(p);
+    const x = await olc(p);
+    assert.ok(x.kart <= x.boy && x.akis <= x.raf + 1, JSON.stringify({ odak, ...x }));
+    assert.ok(x.kayar > 100 && x.tam >= 5 && x.tam < x.hepsi, JSON.stringify({ odak, ...x }));
+  }
+  const kalan = p.locator('.weekwork').getByRole('button', { name: /^\d+ iş daha$/ });
+  const once = Number.parseInt((await kalan.innerText()).trim(), 10);
+  await kalan.click();
+  await p.waitForFunction((n) => Number.parseInt(document.querySelector('.weekwork .below')?.textContent ?? '0', 10) < n, once);
+  await p.locator('.weekwork .fitlist').evaluate((x) => (x.scrollTop = x.scrollHeight));
+  await kalan.waitFor({ state: 'detached' });
+  // Odaktan dönünce liste kaldığı yerdedir, gün değişince başa döner.
+  const yer = () => p.locator('.weekwork .fitlist').evaluate((x) => Math.round(x.scrollTop));
+  const eski = await yer();
+  assert.ok(eski > 0);
+  await dugme(p, /^Odağa dön/).first().click();
+  await p.locator('.closer').waitFor();
+  await dugme(p, 'Planım').click();
+  await p.locator('.weekwork').waitFor();
+  assert.ok(Math.abs((await yer()) - eski) <= 2);
+  await p.locator('.agenda .day').nth(2).click();
+  await otur(p);
+  assert.equal(await yer(), 0);
+  // Tek sütunda sayfa zaten kayar, liste kısılmaz.
+  await boyut(app, 640, 900);
+  await otur(p);
+  assert.equal((await olc(p)).kayar, 0);
+});
+
+dene('kaç işin kaydırmadan görüneceğini kullanıcı da yazabilir', async ({ p }) => {
+  const sec = async (ne: string, sayi?: string) => {
+    await dugme(p, 'Ayarlar').click();
+    await p.getByLabel('Görev listesinin boyu').selectOption({ label: ne });
+    if (sayi) {
+      await p.getByLabel('Görünen iş sayısı').fill(sayi);
+      await p.getByLabel('Görünen iş sayısı').press('Enter');
+    }
+    await dugme(p, 'Planım').click();
+    await otur(p);
+    return olc(p);
+  };
+  assert.equal((await sec('Sayıyı ben yazayım', '6')).tam, 6);
+  assert.equal((await sec('Sayıyı ben yazayım', '15')).tam, 15);
+  const hepsi = await sec('Hepsini göster');
+  assert.deepEqual([hepsi.tam, hepsi.kayar], [hepsi.hepsi, 0]);
+  assert.ok((await sec('Otomatik, ekrana sığdır')).kart <= 826);
+});

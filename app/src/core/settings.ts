@@ -5,9 +5,15 @@ export interface Settings {
   accent: string;
   drawing: boolean;
   recent: boolean;
+  /** Planım’da kaydırmadan görünen iş sayısı. Sıfır ekrana sığdırır, −1 hepsini gösterir. */
+  rows: number;
   // Kapatılabilen bölümler. Takvim çekirdektir, kapatılmaz.
   waits: boolean;
   chat: boolean;
+  /** Günün toplantıları görev listesinde de “toplantıya katılım” diye bekler. */
+  meetings: boolean;
+  /** GitLab ve yapay zekâ önerileri. Kapalıyken silinmez, yalnız gizlenir. */
+  offers: boolean;
   // Hatırlatma ve pencere
   lead: number;
   remind: 'card' | 'system';
@@ -37,8 +43,8 @@ export const nextTextSize = (now: number, step: 1 | -1): number =>
   (step > 0 ? TEXT_SIZES.find((x) => x > now) : TEXT_SIZES.findLast((x) => x < now)) ?? TEXT_SIZES.at(step > 0 ? -1 : 0)!;
 
 export const defaultSettings: Settings = {
-  textSize: 0, accent: ACCENTS[0], drawing: true, recent: true,
-  waits: true, chat: true,
+  textSize: 0, accent: ACCENTS[0], drawing: true, recent: true, rows: 0,
+  waits: true, chat: true, meetings: true, offers: true,
   lead: 10, remind: 'card', sound: true, tray: true, autostart: false, hotkey: HOTKEYS[0],
   gitlab: { on: false, url: '', project: '' },
   ai: { on: false, url: 'http://localhost:11434/v1', model: '', status: true, tasks: false, day: true },
@@ -48,6 +54,7 @@ export const defaultSettings: Settings = {
 const isObject = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null && !Array.isArray(x);
 const RULES: Partial<Record<keyof Settings, (v: never) => boolean>> = {
   textSize: (v: number) => v === 0 || TEXT_SIZES.some((x) => x === v),
+  rows: (v: number) => v === 0 || v === -1 || (Number.isInteger(v) && v >= 3 && v <= 50),
   accent: (v: string) => /^#[0-9a-f]{6}$/i.test(v),
   lead: (v: number) => Number.isInteger(v) && v >= 0 && v <= 120,
   remind: (v: string) => v === 'card' || v === 'system',

@@ -94,6 +94,55 @@ await dene('GitLab işi satır arasında önerilir, onaylanınca görev olur', a
   gizli(klasor, 'gitlab.anahtar', ANAHTAR);
 });
 
+await dene('öneri sürüklenip güne ya da bir başlığın içine bırakılır', async ({ p }) => {
+  const komut = (c: object) => p.evaluate(async (x) => (await (window as any).asistan.call('run', x)).value, c) as Promise<{ created: string }>;
+  const { created: motor } = await komut({ type: 'project.add', name: 'Motor ECU', color: '#ff7b61', icon: 'chip' });
+  const { created: bolum } = await komut({ type: 'section.add', projectId: motor, title: 'Soğutma' });
+  for (const title of ['Pompa debisi', 'Fan eğrisi']) await komut({ type: 'task.add', title, projectId: motor, sectionId: bolum, day: '2026-12-21' });
+  git.isler = [31, 32, 33, 34].map((n) => sahteIs(git, n, `Motor ECU — İş ${n}`));
+  await baglan(p);
+  await dugme(p, 'Planım').click();
+  const is = (n: number) => oneri(p).filter({ hasText: `İş ${n}` });
+  await is(31).dragTo(grup(p, 'day').locator('.inblock .line', { hasText: 'Pompa debisi' }));
+  await grup(p, 'day').locator('.inblock .line', { hasText: 'İş 31' }).waitFor();
+  await is(32).dragTo(p.locator('.agenda .day').nth(4));
+  await grup(p, 'pool').locator('.line', { hasText: 'İş 32' }).getByText('Cum').waitFor();
+  // Proje ekranında projenin kendi önerileri de durur, başlığa sürüklenir ya da düğmeyle eklenir.
+  await dugme(p, 'Projeler').click();
+  await p.locator('.tile .phead').click();
+  const kutu = p.locator('.sectionbox', { hasText: 'Soğutma' });
+  await p.locator('.offerrow', { hasText: 'İş 33' }).dragTo(kutu.locator('.subhead'));
+  await kutu.locator('.task', { hasText: 'İş 33' }).waitFor();
+  await dugme(p, 'Projeye ekle, İş 34').click();
+  await p.locator('.sectionbox', { hasText: 'Diğer işler' }).locator('.task', { hasText: 'İş 34' }).waitFor();
+  assert.equal(await p.locator('.offerrow').count(), 0);
+});
+
+await dene('öneriler tek düğmeyle gizlenir, geçilen öneri sonradan geri alınır', async ({ p }) => {
+  await projeEkle(p, 'Motor ECU');
+  git.isler = [31, 32, 33, 34, 35].map((n) => sahteIs(git, n, `Motor ECU — İş ${n}`));
+  await baglan(p);
+  await dugme(p, 'Planım').click();
+  const bolum = p.locator('[data-group=offers]');
+  assert.match((await bolum.locator('h3').innerText()).replace(/\s+/g, ' '), /^Öneriler 5$/);
+  const ilk = (await oneri(p).locator('.taskcopy > :first-child').first().innerText()).trim();
+  await dugme(p, `Öneriyi geç, ${ilk}`).click();
+  await dugme(p, '1 geçilen öneri').click();
+  await dugme(p, `Öneriyi geri al, ${ilk}`).click();
+  await p.getByText('Öneri geri geldi').waitFor();
+  assert.equal(await dugme(p, '1 geçilen öneri').count(), 0);
+  assert.match((await bolum.locator('h3').innerText()).replace(/\s+/g, ' '), /^Öneriler 5$/);
+  // Hepsi birden kapanır, sayısı durur, istenince geri açılır.
+  await dugme(p, 'Önerileri gizle').click();
+  await oneri(p).first().waitFor({ state: 'detached' });
+  assert.match((await bolum.innerText()).replace(/\s+/g, ' '), /^Öneriler 5 Göster$/);
+  await dugme(p, 'Ayarlar').click();
+  assert.equal(await p.getByRole('switch', { name: 'Öneriler' }).getAttribute('aria-checked'), 'false');
+  await dugme(p, 'Planım').click();
+  await dugme(p, 'Önerileri göster').click();
+  await oneri(p).nth(2).waitFor();
+});
+
 await dene('proje ekranından wiki bağlanır, sayfaları listelenir ve tarayıcıda açılır', async ({ app, p }) => {
   await app.evaluate(({ shell }) => {
     shell.openExternal = async (url) => void ((globalThis as { acilan?: string }).acilan = url);

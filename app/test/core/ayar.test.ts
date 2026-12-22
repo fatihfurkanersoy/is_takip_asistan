@@ -59,3 +59,8 @@ test('yazı boyutu listedekilerden biri ya da otomatiktir', () => {
   const buyuk = patchSettings(defaultSettings, { textSize: 140 });
   assert.deepEqual([buyuk.textSize, patchSettings(buyuk, { textSize: 0 }).textSize], [140, 0], 'otomatiğe geri dönülür');
 });
+
+test('görev listesinin boyu otomatik, sınırsız ya da 3 ile 50 iş arasındadır', () => {
+  assert.equal(defaultSettings.rows, 0);
+  assert.deepEqual([8, 50, -1, 0, 2, 51, 7.5, '8'].map((rows) => readSettings({ rows }).rows), [8, 50, -1, 0, 0, 0, 0, 0]);
+});

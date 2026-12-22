@@ -26,7 +26,7 @@ async function cek(p: Page, kutu: Locator, dx: number, dy: number, nereden: { x:
 }
 
 dene('iş sürüklenerek güne alınır, başka güne ve haftaya taşınır', async ({ p }) => {
-  await satir(p, TEST).dragTo(grup(p, 'day').locator('.line').nth(1));
+  await satir(p, TEST).dragTo(satirlar(p, 'day').nth(1));
   await satirlar(p, 'day').nth(3).waitFor();
   assert.match((await satirlar(p, 'day').nth(1).textContent())!, /40 A koruma/, 'bırakıldığı satırın önüne girer');
   await satir(p, TEST).dragTo(p.locator('.agenda .day').nth(3));

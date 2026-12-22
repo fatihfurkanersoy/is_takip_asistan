@@ -1,10 +1,11 @@
 <script lang="ts">
   import { addDays, weekOf } from '../../core/dates.ts';
   import { a } from '../lib/app.svelte.ts';
-  import { drag } from '../lib/drag.svelte.ts';
+  import { drag, type Cargo } from '../lib/drag.svelte.ts';
+  import { land } from '../lib/moves.ts';
   import Icon from './Icon.svelte';
   let { month = false }: { month?: boolean } = $props();
-  const moveTo = (n: number) => (id: string) => a.run({ type: 'task.plan', id, week: addDays(weekOf(a.day), n) });
+  const moveTo = (n: number) => (cargo: Cargo) => land(cargo, { week: addDays(weekOf(a.day), n) });
 </script>
 
 <div class="arrows">

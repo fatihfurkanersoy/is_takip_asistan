@@ -16,7 +16,7 @@ const senaryo = (ad: string, govde: (u: Uygulama) => Promise<void>) =>
 
 senaryo('S01 ilk açılış', async ({ p }) => {
   assert.deepEqual(await sayi(p), [3, 3]);
-  assert.equal(await dugme(p, /^Görevler/).textContent().then((x) => x!.replace(/\D/g, '')), '6');
+  assert.equal(await dugme(p, /^Görevler/).textContent().then((x) => x!.replace(/\D/g, '')), '9', 'altı görev, günün üç toplantısı');
   assert.equal(await dugme(p, /^Bekleyenler/).textContent().then((x) => x!.replace(/\D/g, '')), '2');
   assert.equal(await p.locator('.agenda .event').count(), 3);
   assert.equal(await p.locator('.cards .recent').count(), 4);
@@ -31,7 +31,7 @@ senaryo('S02, S03, S04 bugüne al, günü boşalt, geri al', async ({ p }) => {
   assert.match((await satir(p, '40 A koruma testini yap').textContent())!, /Son gün 24 Aralık/);
 
   await dugme(p, 'Günü boşalt').click();
-  await grup(p, 'day').getByText('Bugün için planlı görev yok.').waitFor();
+  await satirlar(p, 'day').first().waitFor({ state: 'detached' });
   assert.deepEqual(await sayi(p), [0, 6]);
   assert.equal(await p.locator('.agenda .event').count(), 3);
   assert.equal(await p.locator('.duedate').count(), 2);

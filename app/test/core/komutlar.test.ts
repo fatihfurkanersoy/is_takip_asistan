@@ -120,6 +120,18 @@ test('projesiz görev başlığa alınınca o projeye geçer, biten görev de ba
   assert.deepEqual([s.tasks[created!]!.projectId, s.tasks[created!]!.sectionId], [bolum.projectId, bolum.id]);
 });
 
+test('görev yeni bir başlıkla birlikte eklenir, aynı adda başlık varsa o kullanılır', () => {
+  const s0 = ornek(), motor = projeId(s0, 'Motor ECU'), sayi = Object.keys(s0.sections).length;
+  const yeni = yap(s0, { type: 'task.add', title: 'Fan eğrisi', projectId: motor, newSection: ' Soğutma ' });
+  const bolum = yeni.state.sections[yeni.state.tasks[yeni.created!]!.sectionId!]!;
+  assert.deepEqual([bolum.title, bolum.projectId], ['Soğutma', motor]);
+  assert.deepEqual(applyChanges(yeni.state, revert(yeni.state, yeni.changes)), s0, 'tek adımda geri alınır');
+  const is = bul(s0, 'CAN hattını yükte test et');
+  const eski = sirala(yeni.state, { type: 'task.edit', id: is.id, newSection: 'soğutma' });
+  assert.deepEqual([eski.tasks[is.id]!.sectionId, Object.keys(eski.sections).length], [bolum.id, sayi + 1]);
+  assert.equal(yap(s0, { type: 'task.add', title: 'Projesiz', projectId: null, newSection: 'Soğutma' }).changes.length, 1, 'projesiz görevin başlığı olmaz');
+});
+
 test('planda bir başlığın içine bırakılan görev hem güne hem başlığa geçer', () => {
   const s0 = ornek(), bolum = Object.values(s0.sections).find((b) => b.title === 'CAN haberleşmesi')!, hedef = bul(s0, 'Dünkü testin raporunu yaz');
   const { state, created } = yap(s0, { type: 'task.add', title: 'Yeni iş', projectId: bolum.projectId });

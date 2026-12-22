@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { State } from '../../src/core/model.ts';
-import { answeredWaits, attendedIn, blocks, dueBetween, openWaits, planView, progress, stepped, toAttend } from '../../src/core/plan.ts';
+import { answeredWaits, attendedIn, blocks, dueBetween, landing, openWaits, planView, progress, stepped, toAttend } from '../../src/core/plan.ts';
 import { meetingsOn, otherDays } from '../../src/core/calendar.ts';
 import { demoState } from '../../src/core/demo.ts';
 import { an, baglam, bul, gun, ornek, projeId, PZT, sirala, yap } from './yardim.ts';
@@ -171,6 +171,19 @@ test('başlık bütün görevleriyle birlikte taşınır, sıraları bozulmaz', 
   assert.deepEqual(planView(state, gun(2), PZT).day.map((t) => t.title), ['A', 'B']);
   assert.equal(notice, '2 iş çarşamba gününe alındı.');
   assert.deepEqual(gorunen(sirala(s, { type: 'task.plan', id: id.A, along: [id.A, id.B], before: null })), [[null, 'X'], ['CAN haberleşmesi', 'AB']]);
+});
+
+test('satıra bırakılan iş nereye gider: blok içinde sıralanır, uyan bloğa katılır, uymayan bloğun önüne geçer', () => {
+  const { s, can, id } = bloklu(), liste = blocks(s, planView(s, PZT, PZT).day), motor = can.projectId;
+  const birak = (ids: string[], projectId: string | null, target: string | null) => landing(liste, { ids, projectId }, target);
+  assert.deepEqual(birak([id.B], motor, id.A), { ids: [id.B], before: id.A }, 'kendi bloğunda yalnız sıra değişir');
+  assert.deepEqual(birak(['yeni'], motor, id.B), { ids: ['yeni'], before: id.B, sectionId: can.id }, 'aynı projenin işi başlığa katılır');
+  assert.deepEqual(birak([id.X], null, id.B), { ids: [id.X], before: id.B, sectionId: can.id }, 'projesiz iş de katılır');
+  assert.deepEqual(birak(['yeni'], 'baska', id.B), { ids: ['yeni'], before: id.A }, 'başka projenin işi bloğu bölmez');
+  assert.deepEqual(birak(['yeni'], motor, id.X), { ids: ['yeni'], before: id.X }, 'tek duran satır başlık değiştirmez');
+  assert.deepEqual(birak([id.B], motor, null), { ids: [id.A, id.B], before: null }, 'bloktan çıkamayan satır bloğu yanında götürür');
+  assert.deepEqual(birak([id.A, id.B], motor, id.X), { ids: [id.A, id.B], before: id.X }, 'başlık satırından tutulan bloğun tamamı');
+  assert.deepEqual([birak([id.X], null, id.X), birak([id.A, id.B], motor, id.B)], [null, null], 'kendi üstüne bırakmak bir şey yapmaz');
 });
 
 test('sıralamak devreden işin kaç haftadır beklediğini unutturmaz', () => {

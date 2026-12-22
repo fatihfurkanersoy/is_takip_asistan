@@ -37,6 +37,18 @@
           </div>
         </Row>
         <Row title="İşlemci çizimi">{@render flag('drawing', 'İşlemci çizimi')}</Row>
+        <Row title="Görev listesinin boyu" hint="Fazlası listenin içinde kayar, proje kartları yerinde kalır">
+          <div class="row">
+            {#if s.rows > 0}
+              <input class="field short" type="number" min="3" max="50" aria-label="Görünen iş sayısı" value={s.rows} onchange={(e) => a.set({ rows: Math.min(50, Math.max(3, Math.round(Number(valueOf(e))) || 8)) })}>
+            {/if}
+            <select class="field" aria-label="Görev listesinin boyu" value={String(Math.min(s.rows, 1))} onchange={(e) => a.set({ rows: Number(valueOf(e)) && (valueOf(e) === '1' ? 8 : -1) })}>
+              <option value="0">Otomatik, ekrana sığdır</option>
+              <option value="1">Sayıyı ben yazayım</option>
+              <option value="-1">Hepsini göster</option>
+            </select>
+          </div>
+        </Row>
         <Row title="Kaldığın yer kartları" hint="Planım’ın altındaki proje özetleri">{@render flag('recent', 'Kaldığın yer kartları')}</Row>
       </div>
     </div>
@@ -44,6 +56,8 @@
       <h2>Bölümler</h2>
       <div>
         <Row title="Bekleyenler" hint="Kapatınca kayıtlar silinmez, yalnız gizlenir">{@render flag('waits', 'Bekleyenler')}</Row>
+        <Row title="Toplantılar görev listesinde" hint="Günün toplantıları “toplantıya katılım” diye görev gibi bekler">{@render flag('meetings', 'Toplantılar görev listesinde')}</Row>
+        <Row title="Öneriler" hint="GitLab ve yapay zekâdan gelenler. Kapatınca silinmez, yalnız gizlenir">{@render flag('offers', 'Öneriler')}</Row>
         <Row title="Rocket.Chat mesajları" hint="Projelerde elle sakladığın mesajlar">{@render flag('chat', 'Rocket.Chat mesajları')}</Row>
       </div>
     </div>

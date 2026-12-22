@@ -3,7 +3,9 @@
   import { a } from '../lib/app.svelte.ts';
   import Arrows from '../parts/Arrows.svelte';
   import Days from '../parts/Days.svelte';
+  import Fit from '../parts/Fit.svelte';
   import Schedule from '../parts/Schedule.svelte';
+  import Later from './Later.svelte';
 </script>
 
 <div class="panel agenda">
@@ -12,5 +14,5 @@
     <Arrows />
   </div>
   <Days />
-  <Schedule />
+  <Fit rows={Math.min(a.settings.rows, 0)} row=".event"><Schedule /><Later /></Fit>
 </div>

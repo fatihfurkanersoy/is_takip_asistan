@@ -45,6 +45,64 @@ body{overflow:hidden;user-select:none;-webkit-user-select:none}
 .iz .origin{color:var(--soft);--sz:13px}
 .iz .origin .ic{display:inline-block;vertical-align:-2px;margin-right:6px}
 
+/* Proje başlığının adı: projenin yanında ya da görevin altında, kendi parçası olarak durur. */
+.iz .under{color:var(--sub);font-size:11.5px;font-weight:510;letter-spacing:0;min-width:0}
+.iz .res-over .under{font-weight:490}
+.iz :is(.res-over,.eyebrow) .under:before{content:"›";margin-right:7px;color:var(--soft)}
+.iz .eyebrow .under{font-size:13px;color:var(--ink)}
+.iz .eyebrow{flex-wrap:wrap}
+.iz .otherjobs .under{display:block;color:var(--soft);font-size:11px;font-weight:460;overflow:hidden;text-overflow:ellipsis}
+.iz .issue{display:inline-flex;align-items:center;gap:3px;font-size:11px;font-weight:530;color:var(--sub);--sz:12px;border-radius:4px;font-variant-numeric:tabular-nums;flex:none}
+.iz .issue:hover{color:var(--hi)}
+.iz .issue.closed{color:var(--soft);text-decoration:line-through}
+
+/* Aynı başlığın görevleri: başlık satırı ve altındakiler, projenin renginde tek blok. */
+.iz .inblock{padding-left:11px;box-shadow:inset 2px 0 color-mix(in srgb,var(--pc),transparent 42%)}
+.iz .rowbox+.inblock:has(.blockhead),.iz .inblock+.rowbox:not(.inblock){margin-top:7px}
+.iz .inblock:has(.blockhead)+.inblock .line,.iz .rowbox:not(.inblock)+.inblock .line{border-top:0}
+.iz .blockhead{display:flex;align-items:center;gap:8px;min-height:36px;padding:4px 0 1px;--sz:15px;cursor:grab}
+.iz .blockhead>.ic{color:var(--pc)}
+.iz .blockhead b{font-size:13px;font-weight:600;letter-spacing:-.01em;color:color-mix(in srgb,var(--pc) 62%,var(--ink))}
+.iz .blockname{display:flex;align-items:center;gap:8px;min-width:0;flex:1}
+.iz .blockhead .tag{width:fit-content;max-width:100%;--sz:14px;font-size:11.5px;font-weight:550;letter-spacing:-.01em;padding:5px 7px;color:var(--pc);background:color-mix(in srgb,var(--pc) 9%,var(--surface));border-radius:7px;min-width:0;gap:6px}
+.iz .blockhead .tag:hover{background:color-mix(in srgb,var(--pc) 18%,var(--surface))}
+.iz .blockhead .movejob{flex:none;justify-self:start}
+
+/* Toplantıya katılım satırı */
+.iz .meet .lineinfo{min-width:0;--sz:12px}
+.iz .meet .commands{justify-content:flex-start}
+
+/* Uzun liste sayfayı uzatmaz, kendi içinde kayar. Çubuk sağ boşlukta durur, düzen oynamaz. */
+.iz .fit{position:relative;display:flex;flex-direction:column;flex:1 1 auto;min-height:0;min-width:0}
+.iz .fitlist{position:relative;flex:1 1 auto;min-width:0}
+.iz .fitlist.capped{overflow:hidden auto;scrollbar-gutter:stable;margin-right:-10px;scroll-padding-block:40px 34px}
+.iz .fitrows{position:relative}
+.iz .fitlist.capped .grouphead{position:sticky;top:0;z-index:1;background:var(--surface)}
+.iz .below{position:absolute;left:50%;bottom:7px;transform:translateX(-50%);z-index:2;gap:5px;padding:5px 11px;border-radius:14px;font-size:12px;font-weight:550;white-space:nowrap;color:var(--hi);background:color-mix(in srgb,var(--raised) 60%,var(--surface));border:1px solid var(--stroke);box-shadow:0 5px 16px #0007;--sz:12px}
+.iz .below:hover{background:var(--raised)}
+.iz .below.away{pointer-events:none;opacity:.35}
+.iz .agenda .fitrows{display:flex;flex-direction:column;gap:17px;min-height:100%}
+.iz .agenda .fitlist{display:flex;flex-direction:column}
+.iz .agenda .fitrows{flex:1 0 auto}
+/* Yer darsa günün kutuları alçalır: yarının toplantıları da ilk bakışta görünsün. */
+.iz .weekview .capped .slot .event{min-height:52px;gap:3px;padding-block:7px}
+.iz .weekview .capped .slot .time{padding:3px 0}
+.iz .weekview .capped .slots{gap:8px}
+.iz .weekview .capped .slots .slot:nth-child(n){min-height:52px}
+.iz .weekview .capped .schedule{gap:10px;padding-top:14px}
+.iz .others{max-height:240px;overflow:hidden auto;scrollbar-gutter:stable;margin-right:-10px}
+
+/* Haftanın diğer toplantıları */
+.iz .later{display:grid;gap:1px;padding-top:15px;border-top:1px solid var(--line)}
+.iz .later h3{font-size:15px;letter-spacing:-.015em;font-weight:600;margin-bottom:3px}
+.iz .laterday{justify-content:flex-start;gap:7px;padding:8px 0 3px;font-size:12px;color:var(--soft)}
+.iz .laterday b{font-weight:580;color:var(--sub)}
+.iz .laterday:hover b{color:var(--hi)}
+.iz .laterrow{display:grid;grid-template-columns:38px minmax(0,1fr) minmax(0,auto);align-items:center;gap:7px;min-height:30px;padding:4px 7px 4px 9px;border-radius:6px;font-size:12.5px;text-align:left;box-shadow:inset 2px 0 var(--pc);background:color-mix(in srgb,var(--pc) 6%,transparent)}
+.iz .laterrow+.laterrow{margin-top:3px}
+.iz .laterrow:hover{background:color-mix(in srgb,var(--pc) 15%,transparent)}
+.iz .laterrow .where{font-size:11.5px;color:var(--soft);max-width:150px}
+
 /* Öneriler: kullanıcı ekleyene kadar kesikli ve soluk durur. */
 .iz .line.offer{border-top:1px dashed var(--border)}
 .iz .offer .offermark{color:var(--soft);--sz:15px;display:grid;place-items:center}
@@ -52,7 +110,10 @@ body{overflow:hidden;user-select:none;-webkit-user-select:none}
 .iz .offer .namebtn:hover{color:var(--ink)}
 .iz .offer .movejob{color:var(--hi)}
 .iz .offer .lineinfo{min-width:0}
-.iz .moreoffers{display:flex;gap:18px;padding:7px 0 7px 28px}
+.iz .offer.skipped{opacity:.62}
+.iz .offer.skipped:is(:hover,:focus-within){opacity:1}
+.iz .grouphead+.offer{border-top-color:transparent}
+.iz .moreoffers{display:flex;flex-wrap:wrap;gap:4px 18px;padding:7px 0 7px 28px}
 .iz .moreoffers .link{color:var(--soft);font-size:12px;--sz:12px}
 .iz .ask{display:flex;align-items:center;gap:6px;min-width:0;font-size:11.5px;color:var(--hi);--sz:12px;margin:1px 0 3px}
 .iz .ask .yes{font-size:11.5px;font-weight:600;padding:2px 8px;background:color-mix(in srgb,currentColor,transparent 86%);border-radius:6px}
@@ -97,6 +158,10 @@ body{overflow:hidden;user-select:none;-webkit-user-select:none}
 .iz .pick[aria-checked=true]{color:var(--pc);background:color-mix(in srgb,var(--pc) 16%,transparent);box-shadow:0 0 0 1.5px var(--pc)}
 
 /* Projeler */
+.iz .sectionbox{border-radius:6px}
+.iz .sectionbox.over{box-shadow:0 0 0 2px var(--hi)}
+.iz .task.over{box-shadow:inset 0 2px 0 var(--hi);background:var(--tint)}
+.iz .subhead>.blockname{flex:0 1 auto}
 .iz .tile.over{box-shadow:0 0 0 2px var(--hi)}
 .iz .addin{width:25px;height:22px;margin-block:-3px;--sz:14px;opacity:0}
 .iz :is(.subhead,.monthday,.remarks):is(:hover,:focus-within) .addin{opacity:1}
@@ -170,6 +235,7 @@ body{overflow:hidden;user-select:none;-webkit-user-select:none}
 .iz .setting .small.warn{color:var(--warn)}
 .iz .setting+.foot{padding-top:12px;border-top:1px solid var(--hair)}
 .iz .setting select.field{width:auto;min-width:154px}
+.iz .setting .short{width:66px}
 .iz .switch{flex:none;width:40px;height:23px;border-radius:12px;background:var(--stroke);position:relative}
 .iz .switch:after{content:"";position:absolute;left:3px;top:3px;width:17px;height:17px;border-radius:50%;background:var(--sub);transition:transform .16s,background-color .16s}
 .iz .switch:hover{background:color-mix(in srgb,var(--stroke),var(--ink) 9%)}
@@ -210,6 +276,15 @@ body{overflow:hidden;user-select:none;-webkit-user-select:none}
   .iz .chip{font-size:10px;padding:2px 4px}
 }
 @container iz (max-width:860px){.iz .lane .event{padding:5px 3px 0 8px}}
+/* Dar pencerede takvim iki sütuna bölünür, akış sağdakinde durur. */
+@container iz (min-width:591px) and (max-width:710px){
+  .iz .agenda .fit{grid-column:2;grid-row:1/3;padding-left:18px;border-left:1px solid var(--line)}
+  .iz .agenda .fit .schedule{padding:0;border-left:0}
+}
+/* Başlık satırı, altındaki görevlerle aynı sütunları kullanır. */
+@container iz (min-width:941px){.iz .blockhead{display:grid;grid-template-columns:19px minmax(0,1fr) 108px 124px}.iz .blockhead .movejob{padding-inline:5px}}
+@container iz (min-width:831px) and (max-width:940px){.iz .blockhead{display:grid;grid-template-columns:18px minmax(0,1fr) 100px 109px;gap:6px}}
+@container iz (max-width:830px){.iz .blockhead .movejob span{display:none}}
 @container iz (max-width:590px){
   .iz .mast{padding-inline:var(--pad)}
   .iz .brand{justify-content:flex-start}
@@ -234,7 +309,7 @@ body{overflow:hidden;user-select:none;-webkit-user-select:none}
 }
 /* Geniş pencerede proje adı tek satıra sığar. Projeler yan yana çoğalır, son sırada tek kart kalmamasına bakılır. */
 @container iz (min-width:1400px){
-  .iz .line{grid-template-columns:19px minmax(0,1fr) 176px 124px}
+  .iz :is(.line,.blockhead){grid-template-columns:19px minmax(0,1fr) 176px 124px}
   .iz .line .more{right:calc(124px + 176px + 16px)}
   .iz .board:has(>.tile:nth-child(3):last-child),.iz .board:has(>.tile:nth-child(5)){grid-template-columns:repeat(3,minmax(0,1fr))}
 }

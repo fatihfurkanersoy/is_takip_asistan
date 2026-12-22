@@ -1,17 +1,20 @@
 <script lang="ts">
   import { meetingsBetween } from '../../core/calendar.ts';
   import { addDays, dayName, fmtDay, fmtSpent, instant, weekOf } from '../../core/dates.ts';
-  import { byPos, type Project, type Task } from '../../core/model.ts';
+  import { byPos, type Id, type Project, type Section, type Task } from '../../core/model.ts';
   import { projectStatus } from '../../core/status.ts';
   import { art } from '../design/cizim.ts';
   import { a } from '../lib/app.svelte.ts';
+  import { drag, type Cargo } from '../lib/drag.svelte.ts';
   import { flash } from '../lib/flash.ts';
   import { openLink, openMenu, projectMenu, sectionMenu } from '../lib/menus.ts';
   import Entry from '../parts/Entry.svelte';
   import Event from '../parts/Event.svelte';
   import Icon from '../parts/Icon.svelte';
+  import IssueChip from '../parts/IssueChip.svelte';
   import StatusText from '../parts/StatusText.svelte';
   import TaskRow from '../parts/TaskRow.svelte';
+  import OfferRow from './OfferRow.svelte';
   import Wiki from './Wiki.svelte';
   let { project }: { project: Project } = $props();
 
@@ -30,6 +33,9 @@
   );
   const issues = $derived(tasks.filter((t) => t.link).sort((x, y) => Number(!!x.doneAt) - Number(!!y.doneAt) || x.pos - y.pos).slice(0, 5));
   const messages = $derived(Object.values(a.state.messages).filter((m) => m.projectId === id).sort((x, y) => y.day.localeCompare(x.day) || y.createdAt - x.createdAt));
+  const offered = $derived(a.settings.offers ? [...a.offers.fresh, ...a.offers.old].filter((x) => x.projectId === id) : []);
+  const SHOWN = 4;
+  let allOffers = $state(false);
   let showDone = $state(false);
   let allMessages = $state(false);
   // Aramadan gelinen kayıt kapalı bir listedeyse o liste açılır.
@@ -40,25 +46,35 @@
   /** Açık satır içi giriş: yeni başlık ya da adı değişen başlık. */
   let entry = $state<string | null>(null);
   const cancel = () => (entry = null);
+  /** Tutulan görev ya da öneri bırakıldığı başlığa geçer. Öneri böylece göreve dönüşür, haftaya eklenmez. */
+  function put({ kind, ids: [moved] }: Cargo, sectionId: Id | null, before: Id | null = null) {
+    if (moved === before) return;
+    if (kind === 'offer') void a.run({ type: 'suggestion.take', id: moved!, projectId: id, sectionId, week: null, before });
+    else void a.run({ type: 'task.move', id: moved!, sectionId, before });
+  }
+  const idOf = (s: Section | null) => s?.id ?? null, boxOf = (s: Section | null) => `başlık ${idOf(s)}`;
   const webUrl = (ref: string | null) => (ref && /^https?:\/\//i.test(ref) ? ref : null);
 </script>
 
-{#snippet block(name: string, list: Task[], sectionId: string | null)}
-  <div>
+{#snippet block(name: string, list: Task[], section: Section | null)}
+  <div class={['sectionbox', { over: drag.over === boxOf(section) }]} role="group" aria-label={name} {...drag.zone(boxOf(section), (cargo) => put(cargo, idOf(section)), ['task', 'offer'])}>
     <!-- svelte-ignore a11y_no_static_element_interactions -->
-    <div class="pair subhead" oncontextmenu={(e) => { const s = a.state.sections[sectionId ?? '']; if (s) openMenu(e, s.title, sectionMenu(s, () => (entry = s.id))); }}>
-      {name}
+    <div class="pair subhead" oncontextmenu={(e) => { if (section) openMenu(e, name, sectionMenu(section, () => (entry = section.id))); }}>
+      <span class="blockname"><span class="ell">{name}</span>{#if section?.link}<IssueChip link={section.link} />{/if}</span>
       <span class="row">
-        <button type="button" class="icon addin" aria-label="Görev ekle, {name}" title="Bu başlığa görev ekle" onclick={() => (entry = 'görev:' + sectionId)}><Icon name="plus" /></button>
+        {#if section}
+          <button type="button" class="icon addin" aria-label="Başlık seçenekleri, {name}" title="Başlık seçenekleri" onclick={(e) => openMenu(e, name, sectionMenu(section, () => (entry = section.id)))}><Icon name="dots" /></button>
+        {/if}
+        <button type="button" class="icon addin" aria-label="Görev ekle, {name}" title="Bu başlığa görev ekle" onclick={() => (entry = 'görev:' + idOf(section))}><Icon name="plus" /></button>
         <span class="count">{list.filter((t) => t.doneAt).length}/{list.length}</span>
       </span>
     </div>
-    {#if entry === 'görev:' + sectionId}
+    {#if entry === 'görev:' + idOf(section)}
       <Entry
-        hint="Yeni görev" action="Ekle" keep oncancel={cancel} onsave={(title) => a.run({ type: 'task.add', title, projectId: id, sectionId, week: null })}
-        onlines={async (titles) => { for (const title of titles.reverse()) await a.run({ type: 'task.add', title, projectId: id, sectionId, week: null }); }} />
+        hint="Yeni görev" action="Ekle" keep oncancel={cancel} onsave={(title) => a.run({ type: 'task.add', title, projectId: id, sectionId: idOf(section), week: null })}
+        onlines={async (titles) => { for (const title of titles.reverse()) await a.run({ type: 'task.add', title, projectId: id, sectionId: idOf(section), week: null }); }} />
     {/if}
-    {#each list.filter((t) => !t.doneAt) as task (task.id)}<TaskRow {task} />{/each}
+    {#each list.filter((t) => !t.doneAt) as task (task.id)}<TaskRow {task} ondropbefore={(cargo) => put(cargo, idOf(section), task.id)} />{/each}
   </div>
 {/snippet}
 
@@ -85,11 +101,18 @@
         {#if entry === s.id}
           <Entry hint="Başlık adı" action="Kaydet" limit={80} value={s.title} oncancel={cancel} onsave={(title) => a.run({ type: 'section.rename', id: s.id, title }).then((r) => { if (r) entry = null; return r; })} />
         {:else}
-          {@render block(s.title, tasks.filter((t) => t.sectionId === s.id), s.id)}
+          {@render block(s.title, tasks.filter((t) => t.sectionId === s.id), s)}
         {/if}
       {/each}
-      {#if loose.length || !sections.length}{@render block(sections.length ? 'Diğer işler' : 'Görevler', loose, null)}{/if}
+      {#if loose.length || !sections.length || (drag.cargo && drag.cargo.kind !== 'project')}{@render block(sections.length ? 'Diğer işler' : 'Görevler', loose, null)}{/if}
       {#if !tasks.length}<div class="stub">Henüz görev yok. “Görev ekle” ile başla ya da listeni buraya yapıştır.</div>{/if}
+      {#if offered.length}
+        <div>
+          <div class="pair subhead">Öneriler<span class="count">{offered.length}</span></div>
+          {#each allOffers ? offered : offered.slice(0, SHOWN) as offer (offer.id)}<OfferRow {offer} />{/each}
+          {#if offered.length > SHOWN}<button type="button" class="link quietlink" aria-expanded={allOffers} onclick={() => (allOffers = !allOffers)}>{allOffers ? 'Daha az' : `${offered.length - SHOWN} öneri daha`}</button>{/if}
+        </div>
+      {/if}
       {#if waits.length && a.settings.waits}
         <div>
           <div class="pair subhead">Bekleyenler<span class="count">{waits.filter((w) => w.doneAt).length}/{waits.length}</span></div>

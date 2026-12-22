@@ -189,23 +189,27 @@ await dene('uzun iş ve proje adı hiçbir genişlikte taşmaz, düğmeler gör�
   }
 });
 
-await dene('kalabalık günde toplantılar panelden taşmaz, uzun görev listesinde kutular şişmez', taslakAc, async ({ app, p }) => {
+await dene('kalabalık gün ve uzun liste hiçbir genişlikte panelden taşmaz, kutular şişmez', taslakAc, async ({ app, p }) => {
   const komut = (c: object) => p.evaluate((x) => (window as any).asistan.call('run', x), c);
   const olc = () => p.evaluate(() => {
     const kutu = (s: string) => [...document.querySelectorAll(s)].at(-1)!.getBoundingClientRect();
-    return { panel: kutu('.agenda').bottom, boy: kutu('.agenda').height, son: kutu('.slot').bottom, gorevler: kutu('.weekwork').bottom, raf: kutu('.shelf').top };
+    return {
+      panel: kutu('.agenda').bottom, son: kutu('.slot').bottom, slot: kutu('.slot').height, gorevler: kutu('.weekwork').bottom, sonIs: kutu('.weekwork .line').bottom,
+      raf: kutu('.shelf').top, kayar: !!document.querySelector('.weekwork .capped'),
+    };
   });
   for (let i = 0; i < 12; i++) await komut({ type: 'task.add', title: `Ek iş ${i + 1}`, projectId: null, week: '2026-12-21', day: null });
   await satir(p, 'Ek iş 12').waitFor();
-  const uzunListe = await olc();
-  assert.ok(uzunListe.boy <= 650 && uzunListe.gorevler > uzunListe.panel, JSON.stringify(uzunListe));
+  assert.ok((await olc()).slot <= 90, 'liste uzayınca toplantı kutusu şişmez');
   for (let i = 0; i < 6; i++) await komut({ type: 'meeting.add', title: `Görüşme ${i + 1}`, projectId: null, day: '2026-12-21', start: 1020 + i * 30, duration: 30 });
   await p.locator('.slot').nth(8).waitFor();
   for (const en of [1240, 1024, 820, 600]) {
     await boyut(app, en, 900);
     await p.waitForFunction((w) => Math.abs(innerWidth - w) < 3, en);
     const x = await olc();
-    assert.ok(x.son <= x.panel && x.panel <= x.raf, `${en} px: ${JSON.stringify(x)}`);
+    // İki sütunda listeler kendi içinde kayar, tek sütunda sayfa uzar.
+    assert.ok(x.panel <= x.raf && x.gorevler <= x.raf && x.kayar === en > 710, `${en} px: ${JSON.stringify(x)}`);
+    if (!x.kayar) assert.ok(x.son <= x.panel && x.sonIs <= x.gorevler, `${en} px: ${JSON.stringify(x)}`);
   }
 });
 
