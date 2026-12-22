@@ -78,7 +78,12 @@ export async function boyut(app: ElectronApplication, en: number, boy: number) {
       const [iw, ih] = await ic(), { width, height } = win.getBounds();
       if (iw === w && ih === h) return;
       win.setBounds({ width: width + w! - iw!, height: height + h! - ih! });
-      await new Promise((r) => setTimeout(r, 80));
+      // Sayfa yeni ölçüyü görmeden yeniden ölçülürse aynı fark iki kez uygulanır.
+      for (let j = 0; j < 80; j++) {
+        await new Promise((r) => setTimeout(r, 20));
+        const [a, b] = await ic();
+        if (a !== iw || b !== ih) break;
+      }
     }
   }, [en, boy]);
 }
