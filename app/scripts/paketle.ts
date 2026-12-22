@@ -3,6 +3,8 @@
 //   npm run paket -- --deneme yalnız klasör; otomatik denemeler bu sürüme bağlanabilir (npm run test:paket)
 import fs from 'node:fs';
 import path from 'node:path';
+// Electron’un kendisi npm install ile değil, ilk kullanımda iner. Temiz bir kopyada da paketlemeden önce hazır olsun.
+import 'electron';
 import type { Configuration } from 'electron-builder';
 import { derle, kok } from './derle.ts';
 
@@ -18,6 +20,8 @@ const ayar = (windows: 'dir' | 'nsis' | 'zip'): Configuration => ({
   copyright: 'Asistan',
   directories: { output: cikti, buildResources: 'assets' },
   files: ['out/**/*', 'assets/tepsi.*', 'package.json'],
+  // Asistan’ın ve arayüze derlenen Svelte’in lisansı. Electron kendininkini zaten getirir.
+  extraFiles: [{ from: '../LICENSE', to: 'LICENSE.txt' }, { from: 'node_modules/svelte/LICENSE.md', to: 'LICENSE.svelte.txt' }],
   electronDist: 'node_modules/electron/dist',
   electronLanguages: ['tr', 'en-US'],
   npmRebuild: false,
