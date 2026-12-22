@@ -1,5 +1,5 @@
 // Haftanın ve projelerin düz Markdown kopyası. Obsidian’da [[proje]] bağlantılarıyla okunur.
-import { meetingsBetween } from './calendar.ts';
+import { attended, meetingsBetween, type Occurrence } from './calendar.ts';
 import { addDays, clock, dayAt, dayName, fmtDay, fmtRange, weekDays, weekOf, yearOf, type Day } from './dates.ts';
 import { activeProjects, allSteps, byPos, type Id, type Project, type State, type Task } from './model.ts';
 import { openWaits, planned, progress, shelved } from './plan.ts';
@@ -49,10 +49,14 @@ function weekFile(s: State, week: Day, today: Day, tag: (id: Id | null) => strin
     const { done, total } = progress(t);
     return `${box(t.doneAt)} ${plain(t.title)}${total ? ` (${done}/${total})` : ''}${tag(t.projectId)}${dueOf(t)}`;
   };
+  const meeting = (m: Occurrence) => {
+    const more = [m.place && plain(m.place), attended(m) && 'katıldın'].filter(Boolean).join(', ');
+    return `- ${clock(m.start)}–${clock(m.start + m.duration)} ${plain(m.title)}${more && ` (${more})`}${tag(m.projectId)}`;
+  };
   const tasks = Object.values(s.tasks).filter((t) => !shelved(s, t.projectId)).map((t) => planned(t, today)).filter((t) => t.week === week).sort(byPos);
   const days = weekDays(week).map((day) => {
     const lines = [
-      ...meetingsBetween(s, day, day).map((m) => `- ${clock(m.start)}–${clock(m.start + m.duration)} ${plain(m.title)}${tag(m.projectId)}`),
+      ...meetingsBetween(s, day, day).map(meeting),
       ...tasks.filter((t) => t.day === day).map(line),
     ];
     return lines.length ? [`## ${dayName(day)}, ${fmtDay(day)}`, '', ...lines] : null;

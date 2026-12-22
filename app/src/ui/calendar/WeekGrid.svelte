@@ -5,6 +5,7 @@
   import { clock, dateOf, dayShort, fmtDay, weekDays } from '../../core/dates.ts';
   import { a, colorOf, nameOf } from '../lib/app.svelte.ts';
   import { meetingMenu, openMenu } from '../lib/menus.ts';
+  import { spoken } from '../lib/options.ts';
   import Icon from '../parts/Icon.svelte';
 
   /** Pikseller: kutular arası boşluk, tek satırlık kutu, saatiyle başlığı rahat gösteren kutu ve bir satır yazı. */
@@ -28,7 +29,7 @@
   const columns = $derived(days.map((day) =>
     roomy(lanes(list.filter((m) => m.day === day), Math.min(30, minutes(LEAST + GAP))), need, first * 60, last * 60).map((m) => {
       const px = Math.max(LEAST, height(m.end - m.top)), slim = px < 34, from = clock(m.start), till = clock(m.start + m.duration);
-      const tight = inner(m) < 80, when = tight && slim ? '' : tight || slim ? from : [`${from} – ${till}`, m.projectId && nameOf(m.projectId)].filter(Boolean).join(' · ');
+      const tight = inner(m) < 80, when = tight && slim ? '' : tight || slim ? from : [`${from} – ${till}`, m.place, m.projectId && nameOf(m.projectId)].filter(Boolean).join(' · ');
       return { ...m, px, slim, till, when, lines: Math.max(1, Math.floor((px - 24) / LINE)) };
     })));
 
@@ -103,7 +104,7 @@
         <button
           type="button" class={['event', { slim: m.slim, ghosted: hold?.moved && hold.m?.id === m.id && hold.m.day === m.day }]}
           style:--pc={colorOf(m.projectId)} style:--lines={m.lines} style:--from="{top(m.start) - top(m.top)}px" style:--to="{top(m.start + m.duration) - top(m.top) - GAP}px" style:top="{top(m.top)}px" style:height="{m.px}px" style:left="{(100 / m.of) * m.lane}%"
-          style:width="calc({100 / m.of}% - {m.of > 1 ? 2 : 0}px)" aria-label="{clock(m.start)} {m.title}" title="{clock(m.start)} – {m.till} {m.title}"
+          style:width="calc({100 / m.of}% - {m.of > 1 ? 2 : 0}px)" aria-label={spoken(m)} title="{clock(m.start)} – {m.till} {m.title}{m.place ? ` · ${m.place}` : ''}"
           onpointerdown={(e) => grab(e, 'move', j, m, m.start, m.duration)} oncontextmenu={(e) => openMenu(e, m.title, meetingMenu(m, m.day))}
           onclick={() => justDragged || a.show({ type: 'meeting', id: m.id, day: m.day })}>
           <b>{m.title}</b><span class="event-sub">{m.when}</span>

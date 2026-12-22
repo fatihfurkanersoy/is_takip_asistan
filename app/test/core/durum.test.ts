@@ -101,3 +101,9 @@ test('aramada saklanan mesajlar kayıtlardan sonra gelir', () => {
   const turler = ara('test').map(([tur]) => tur);
   assert.ok(turler.indexOf('message') > turler.lastIndexOf('task'), turler.join());
 });
+
+test('toplantı konumuyla da bulunur', () => {
+  const s0 = ornek(), m = Object.values(s0.meetings).find((x) => x.title === 'Anten seçimi')!;
+  const s = sirala(s0, { type: 'meeting.edit', id: m.id, place: 'Kırmızı oda' });
+  assert.deepEqual(search(s, 'kirmizi oda', PZT).map((r) => r.title), ['Anten seçimi']);
+});

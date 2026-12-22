@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { attended, hourRange, lanes, meetingsBetween, meetingsOn, monthGrid, roomy } from '../../src/core/calendar.ts';
+import { attended, hourRange, lanes, meetingsBetween, meetingsOn, monthGrid, placesOf, roomy } from '../../src/core/calendar.ts';
 import { dueReminders, nextMeeting, nextMeetingLine, reminderKey } from '../../src/core/reminders.ts';
 import { Refusal, type Command } from '../../src/core/commands.ts';
 import type { Repeat, State } from '../../src/core/model.ts';
@@ -56,6 +56,13 @@ test('toplantının yeri yazılır, değişir, boş bırakılınca kalkar', () =
   assert.equal(s.meetings[id]!.place, '2. kat toplantı odası');
   assert.equal(sirala(s, { type: 'meeting.edit', id, start: 615 }).meetings[id]!.place, '2. kat toplantı odası', 'yer verilmeyince durur');
   assert.equal(sirala(s, { type: 'meeting.edit', id, place: ' ' }).meetings[id]!.place, null);
+});
+
+test('yazılmış konumlar en yenisi önce ve birer kez listelenir', () => {
+  const ekle = (place: string | null, saat: string, s: State) =>
+    yap(s, { type: 'meeting.add', title: 'Haftalık', projectId: null, day: PZT, start: 600, duration: 30, place }, baglam(PZT, saat)).state;
+  const s = ekle('toplantı odası', '12:00', ekle('Zoom', '11:00', ekle(null, '10:30', ekle('Toplantı odası', '10:00', ornek()))));
+  assert.deepEqual(placesOf(s), ['toplantı odası', 'Zoom']);
 });
 
 test('tekrarlanan toplantıya katılım gün gün işaretlenir', () => {
@@ -130,6 +137,11 @@ test('toplantıya 10 dakika kala tek uyarı çıkar', () => {
   assert.deepEqual(hatirlat(s, PZT, '09:50'), [['Batarya toplantısı', 10]]);
   const [r] = dueReminders(s, an(PZT, '09:50'), new Set(), 10);
   assert.deepEqual(hatirlat(s, PZT, '09:51', [r!.key]), []);
+});
+
+test('uyarı toplantının konumunu da söyler', () => {
+  const { s } = tek(null, PZT, { place: 'Toplantı odası' });
+  assert.equal(dueReminders(s, an(PZT, '09:50'), new Set(), 10)[0]!.place, 'Toplantı odası');
 });
 
 test('bilgisayar uykudan geç uyanırsa kalan süreyle ya da başladı diye uyarır, bitmişse susar', () => {

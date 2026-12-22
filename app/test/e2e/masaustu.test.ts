@@ -41,11 +41,12 @@ const kapandi = async (u: Uygulama, sayfa: string) => {
 const gorunur = (u: Uygulama) => u.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().map((w) => [w.webContents.getURL().split('/').pop()!, w.isVisible()] as const));
 
 await dene('10 dakika kala tek kart çıkar, ertelenince kapanır', { ornek: false, saat: '2026-12-21T09:49:56' }, async (u) => {
-  await toplanti(u.p, 'Batarya toplantısı', 600);
+  await toplanti(u.p, 'Batarya toplantısı', 600, { place: 'Toplantı odası 2' });
   assert.equal(u.app.windows().length, 1, 'henüz erken');
   const kart = await pencere(u, 'reminder.html');
   await kart.getByText('10 dk sonra').waitFor();
   assert.equal(await kart.locator('.ping').count(), 1);
+  await kart.getByText('Toplantı odası 2').waitFor();
   await kart.waitForTimeout(250);
   await kart.screenshot({ path: path.join(cikti, 'hatirlatma.png') });
   await dugme(kart, '5 dk sonra').click();

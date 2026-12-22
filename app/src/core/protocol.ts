@@ -38,7 +38,7 @@ export interface BackupInfo { name: string; projects: number; tasks: number; mee
 
 /** Sağ altta açılan küçük kart: yaklaşan toplantı ya da tek seferlik açıklama. */
 export type Card =
-  | { kind: 'meeting'; key: string; title: string; project: string; color: string; day: Day; start: number; duration: number }
+  | { kind: 'meeting'; key: string; title: string; project: string; color: string; day: Day; start: number; duration: number; place: string | null }
   | { kind: 'tray'; key: string };
 export type CardAction = 'ok' | 'later' | 'open' | 'quit';
 export interface CardView { cards: Card[]; shift: number; accent: string; sound: boolean }

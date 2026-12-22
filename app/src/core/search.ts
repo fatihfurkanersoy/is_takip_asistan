@@ -53,7 +53,7 @@ export function search(s: State, query: string, today: Day, { limit = 8, hide = 
   }
   if (!hide.includes('wait')) for (const w of Object.values(s.waits)) add('wait', w, w.title, () => [], () => ({ done: !!w.doneAt, penalty: w.doneAt ? 45 : 0 }));
   for (const m of Object.values(s.meetings)) {
-    add('meeting', m, m.title, () => [], () => {
+    add('meeting', m, m.title, () => [m.place ?? ''], () => {
       const day = shownDay(m, today);
       return { day, penalty: day < today ? Math.min(40, 10 + diffDays(day, today)) : 0 };
     });

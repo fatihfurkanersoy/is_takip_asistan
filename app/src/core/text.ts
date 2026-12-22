@@ -17,7 +17,7 @@ export function fold(text: string) {
   return out;
 }
 
-const escapeRegExp = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+export const escapeRegExp = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 export const wordIndex = (text: string, word: string) => {
   const needle = fold(clean(word));
   if (!needle) return -1;

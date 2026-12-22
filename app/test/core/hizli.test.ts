@@ -5,8 +5,8 @@ import { gun, ornek, projeId, PZT } from './yardim.ts';
 
 // Bugün 21 Aralık 2026 Pazartesi.
 const s = ornek();
-const oku = (metin: string): Partial<Quick> => {
-  const { marks: _, ...q } = parseQuick(metin, { today: PZT, projects: Object.values(s.projects) });
+const oku = (metin: string, ek: { places?: string[]; meeting?: boolean } = {}): Partial<Quick> => {
+  const { marks: _, ...q } = parseQuick(metin, { today: PZT, projects: Object.values(s.projects), ...ek });
   return Object.fromEntries(Object.entries(q).filter(([, v]) => v !== null));
 };
 const batarya = projeId(s, 'Batarya'), motor = projeId(s, 'Motor ECU');
@@ -99,10 +99,61 @@ test('yalnız zaman yazılırsa başlık boş kalmaz', () => {
   assert.equal(oku('yarın 14:00').title, '');
 });
 
-test('tanınan parçaların yeri bildirilir', () => {
-  const metin = 'yarın 14:00 Batarya toplantısı';
-  const { marks } = parseQuick(metin, { today: PZT, projects: Object.values(s.projects) });
-  assert.deepEqual(marks.map((m) => metin.slice(m.from, m.to)), ['yarın', '14:00']);
+test('tanınan her parçanın yeri ve türü bildirilir: tarih, saat, konum ve proje ayrı renklenir', () => {
+  const isaretler = (metin: string) =>
+    parseQuick(metin, { today: PZT, projects: Object.values(s.projects) }).marks.map((m) => [metin.slice(m.from, m.to), m.kind]);
+  assert.deepEqual(isaretler('yarın 14:00 Batarya toplantısı 45 dk @Toplantı odası'),
+    [['yarın', 'day'], ['14:00', 'time'], ['Batarya', 'project'], ['45 dk', 'time'], ['@Toplantı odası', 'place']]);
+  assert.deepEqual(isaretler('#motor raporu cumaya kadar bitir'), [['#motor', 'project'], ['cumaya kadar', 'day']]);
+  assert.deepEqual(isaretler('bekle: fiyat'), [['bekle:', 'wait']]);
+});
+
+test('başlıkta geçen proje adı renklenir ama başlıktan çıkmaz', () => {
+  assert.equal(oku('yarın 14:00 Batarya toplantısı').title, 'Batarya toplantısı');
+});
+
+test('konum @ ile ya da “yer:”, “konum:” diye yazılır', () => {
+  const beklenen = { title: 'Batarya toplantısı', kind: 'meeting', day: gun(1), start: 840, projectId: batarya };
+  assert.deepEqual(oku('yarın 14:00 Batarya toplantısı @Toplantı odası 2'), { ...beklenen, place: 'Toplantı odası 2' });
+  assert.deepEqual(oku('Batarya toplantısı @toplantı odası yarın 14:00'), { ...beklenen, place: 'Toplantı odası' });
+  assert.deepEqual(oku('Batarya toplantısı yarın 14:00 yer: 2. kat'), { ...beklenen, place: '2. kat' });
+  assert.deepEqual(oku('konum: Zoom, Batarya toplantısı yarın 14:00'), { ...beklenen, place: 'Zoom' });
+  assert.deepEqual(oku('yarın 14:00 @"B blok 3. kat" Batarya toplantısı'), { ...beklenen, place: 'B blok 3. kat' });
+});
+
+test('@ başlığın önünde kalırsa yalnız ilk kelime konumdur, başlık boş kalmaz', () => {
+  assert.deepEqual(oku('yarın 14:00 @Zoom haftalık durum'), { title: 'Haftalık durum', kind: 'meeting', day: gun(1), start: 840, place: 'Zoom' });
+  assert.deepEqual(oku('14:00 @Zoom'), { title: '', kind: 'meeting', start: 840, place: 'Zoom' });
+});
+
+test('günlük dilde söylenen konum anlaşılır', () => {
+  for (const [yazi, yer] of [
+    ['toplantı odasında', 'Toplantı odası'], ['2. kat toplantı odasında', '2. kat toplantı odası'], ['3. katta', '3. kat'], ['B blokta', 'B blok'],
+    ['Atatürk salonunda', 'Atatürk salonu'], ['hangarda', 'Hangar'], ['Zoom’da', 'Zoom'], ["Teams'te", 'Teams'], ['Teams üzerinden', 'Teams'],
+  ] as const) {
+    assert.deepEqual(oku(`yarın 14:00 sürüm planı ${yazi}`), { title: 'Sürüm planı', kind: 'meeting', day: gun(1), start: 840, place: yer }, yazi);
+  }
+});
+
+test('daha önce yazılmış konum @ olmadan da tanınır', () => {
+  const places = ['Kırmızı oda', 'Kırmızı oda 2'];
+  assert.deepEqual(oku('14:00 sürüm planı kırmızı oda 2’de', { places }), { title: 'Sürüm planı', kind: 'meeting', start: 840, place: 'Kırmızı oda 2' });
+  assert.deepEqual(oku('14:00 kırmızı odada sürüm planı', { places }), { title: 'Sürüm planı', kind: 'meeting', start: 840, place: 'Kırmızı oda' });
+});
+
+test('konum yalnız toplantıda aranır, görevin cümlesi olduğu gibi kalır', () => {
+  assert.deepEqual(oku('toplantı odasında projeksiyonu değiştir'), { title: 'toplantı odasında projeksiyonu değiştir' });
+  assert.deepEqual(oku('@ahmet için not hazırla'), { title: '@ahmet için not hazırla' });
+  assert.deepEqual(oku('sürüm planı @Zoom', { meeting: true }), { title: 'Sürüm planı', place: 'Zoom' }, 'Toplantı elle seçildi, saat formda duruyor');
+  assert.deepEqual(oku('14:00 @Zoom sürüm planı', { meeting: false }).place, undefined, 'Görev elle seçildi');
+});
+
+test('toplantıda “24.12” ve iki haneli yıl tarih sayılır, görevde ölçü olarak kalır', () => {
+  assert.deepEqual(oku('24.12 14:00 sürüm planı'), { title: 'Sürüm planı', kind: 'meeting', day: gun(3), start: 840 });
+  assert.deepEqual(oku('24.12.26 14:00 sürüm planı'), { title: 'Sürüm planı', kind: 'meeting', day: gun(3), start: 840 });
+  assert.deepEqual(oku('24.12’de 14:00 sürüm planı'), { title: 'Sürüm planı', kind: 'meeting', day: gun(3), start: 840 });
+  assert.deepEqual(oku('yarın 14:00 v3.12 planı @Oda 3.12'), { title: 'V3.12 planı', kind: 'meeting', day: gun(1), start: 840, place: 'Oda 3.12' }, 'gün yazılıysa sayı tarih değildir');
+  assert.deepEqual(oku('24.12 mm boruyu ölç'), { title: '24.12 mm boruyu ölç' });
 });
 
 test('tırnak içindeki cümle olduğu gibi başlık olur', () => {

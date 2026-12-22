@@ -51,6 +51,7 @@
               <span class="row pingtime"><Icon name="bell" />{when(card)}</span>
               <b>{card.title}</b>
               <span class="time">{clock(card.start)} – {clock(card.start + card.duration)}{card.project && ` · ${card.project}`}</span>
+              {#if card.place}<span class="row time"><Icon name="pin" />{card.place}</span>{/if}
             </button>
             <div class="row">
               <button type="button" class="solid" onclick={() => act(card, 'ok')}>Tamam</button>

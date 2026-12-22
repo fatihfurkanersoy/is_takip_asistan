@@ -27,6 +27,12 @@ test('proje dosyasında kaldığın yer, başlıklar, adımlar ve saklanan mesaj
   ]);
 });
 
+test('hafta dosyasında toplantının konumu ve katılım yazar', () => {
+  const s0 = ornek(), m = Object.values(s0.meetings).find((x) => x.title === 'Batarya toplantısı')!;
+  const s = sirala(s0, { type: 'meeting.edit', id: m.id, place: '2. kat' }, { type: 'meeting.attend', id: m.id, day: PZT, done: true });
+  icerir(yaz(s).get(BU_HAFTA)!, ['- 10:00–10:30 Batarya toplantısı (2. kat, katıldın) · [[Batarya]]']);
+});
+
 test('dosya adları Windows’ta geçerlidir ve birbirinin üstüne yazmaz', () => {
   assert.equal(fileName('A/B: test?'), 'A-B- test-');
   assert.equal(fileName('con'), 'con_');

@@ -2,7 +2,7 @@
 import { app, BrowserWindow, globalShortcut, Menu, Notification, powerMonitor, screen, Tray, type Display } from 'electron';
 import { clock, dayAt, minutesAt } from '../core/dates.ts';
 import type { Card, CardAction, CardView, Place, Push, Status } from '../core/protocol.ts';
-import { nextMeeting, nextMeetingLine } from '../core/reminders.ts';
+import { nextMeeting, nextMeetingLine, type Reminder } from '../core/reminders.ts';
 import { nextTextSize, type Settings } from '../core/settings.ts';
 import { asset, HIDDEN, now, QUICK, quiet, shift, startHidden, testing } from './env.ts';
 import type { Links } from './links.ts';
@@ -273,9 +273,9 @@ export class Desktop {
 
   // Hatırlatma
 
-  #card({ key, title, projectId, day, start, duration }: { key: string; title: string; projectId: string | null; day: string; start: number; duration: number }): Meeting {
+  #card({ key, title, projectId, day, start, duration, place }: Reminder): Meeting {
     const project = this.#records.own.state.projects[projectId ?? ''];
-    return { kind: 'meeting', key, title, project: project?.name ?? '', color: project?.color ?? PLAIN, day, start, duration };
+    return { kind: 'meeting', key, title, project: project?.name ?? '', color: project?.color ?? PLAIN, day, start, duration, place };
   }
   get cards(): CardView {
     const meetings = this.#settings.remind === 'card' ? this.#watch.open.map((r) => this.#card(r)) : [];
@@ -306,7 +306,7 @@ export class Desktop {
   /** Ayarlar’daki “Dene”: gerçek uyarının aynısı, kayıt oluşturmaz. */
   sample() {
     const at = now() + this.#settings.lead * 60_000;
-    const card: Card = { kind: 'meeting', key: SAMPLE, title: 'Deneme toplantısı', project: 'Asistan', color: this.#settings.accent, day: dayAt(at), start: minutesAt(at), duration: 30 };
+    const card: Card = { kind: 'meeting', key: SAMPLE, title: 'Deneme toplantısı', project: 'Asistan', color: this.#settings.accent, day: dayAt(at), start: minutesAt(at), duration: 30, place: null };
     if (this.#settings.remind === 'system') return this.#notify(card);
     this.#extra = [...this.#extra.filter((c) => c.key !== SAMPLE), card];
     this.#showCards();
@@ -316,7 +316,7 @@ export class Desktop {
     const left = Math.round((new Date(`${card.day}T${clock(card.start)}`).getTime() - now()) / 60_000);
     const n = new Notification({
       title: card.title, silent: !this.#settings.sound,
-      body: [`${clock(card.start)}, ${left > 0 ? `${left} dk sonra` : 'başladı'}`, card.project].filter(Boolean).join(' · '),
+      body: [`${clock(card.start)}, ${left > 0 ? `${left} dk sonra` : 'başladı'}`, card.place, card.project].filter(Boolean).join(' · '),
     });
     // Tıklanana kadar bellekte tutulmazsa Windows tıklamayı iletmez.
     this.#notices.add(n);

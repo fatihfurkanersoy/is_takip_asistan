@@ -1,5 +1,6 @@
 import { addDays, dateOf, daysInMonth, diffDays, makeDay, monthOf, weekday, yearOf, type Day } from './dates.ts';
 import type { Meeting, State } from './model.ts';
+import { fold } from './text.ts';
 
 /** Takvimde görünen tek bir toplantı günü. Tekrarlananlarda aynı kayıttan birden çok üretilir. */
 export type Occurrence = Omit<Meeting, 'day'> & { day: Day };
@@ -29,6 +30,13 @@ export function meetingsBetween(s: State, from: Day, to: Day): Occurrence[] {
 /** Toplantının o gününe “katıldım” dendi mi. */
 export const attended = (m: Occurrence) => !!m.attended?.includes(m.day);
 export const meetingsOn = (s: State, day: Day) => meetingsBetween(s, day, day);
+
+/** Daha önce yazılmış konumlar, en yenisi önce. */
+export function placesOf(s: State): string[] {
+  const out = new Map<string, string>();
+  for (const { place } of Object.values(s.meetings).sort((a, b) => b.createdAt - a.createdAt)) if (place && !out.has(fold(place))) out.set(fold(place), place);
+  return [...out.values()];
+}
 
 export const monthGrid = (day: Day): Day[] => {
   const first = makeDay(yearOf(day), monthOf(day), 1);

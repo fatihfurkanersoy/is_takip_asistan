@@ -27,6 +27,7 @@
     </div>
     <div class="row wrap">
       <Icon name="calendar" /> {fmtDay(day)} {dayName(day)} · {clock(m.start)} – {clock(m.start + m.duration)}
+      {#if m.place}<span class="row place"><Icon name="pin" /> <span>{m.place}</span></span>{/if}
       <span class="row muted small"><Icon name="bell" /> {a.settings.lead ? `${a.settings.lead} dk önce hatırlat` : 'Başlarken hatırlat'}</span>
       {#if m.repeat}<span class="row muted small"><Icon name="repeat" /> {repeatName(m.repeat)}</span>{/if}
     </div>

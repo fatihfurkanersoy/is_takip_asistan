@@ -5,7 +5,7 @@ import type { Id, State } from './model.ts';
 export interface Reminder {
   /** Toplantı, gün ve saat aynı kaldıkça değişmez. Her anahtar için bir kez uyarılır. */
   key: string;
-  id: Id; title: string; projectId: Id | null; day: Day; start: number; duration: number;
+  id: Id; title: string; projectId: Id | null; day: Day; start: number; duration: number; place: string | null;
   /** Başlamasına kalan dakika. Başladıysa sıfır ya da eksi. */
   left: number;
 }
@@ -18,7 +18,7 @@ export function dueReminders(s: State, now: number, sent: ReadonlySet<string>, l
     const over = now >= startsAt + m.duration * 60_000;
     // Başladıktan sonra elle girilen toplantı için uyarı çıkarılmaz.
     if (left > lead || over || m.createdAt > startsAt || sent.has(key)) return [];
-    return [{ key, id: m.id, title: m.title, projectId: m.projectId, day: m.day, start: m.start, duration: m.duration, left }];
+    return [{ key, id: m.id, title: m.title, projectId: m.projectId, day: m.day, start: m.start, duration: m.duration, place: m.place, left }];
   });
 }
 

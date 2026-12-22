@@ -2,12 +2,13 @@
   // Görev, toplantı ve bekleyen için tek form: Hızlı ekle ve Düzenle.
   // Yazılan cümle anlaşıldıkça alanlar kendiliğinden dolar. Elle değiştirilen alana bir daha dokunulmaz.
   import { onMount, untrack } from 'svelte';
+  import { placesOf } from '../../core/calendar.ts';
   import { addDays, clock, dayAt, dayName, fmtDay, fmtRange, parseClock, weekOf, type Day } from '../../core/dates.ts';
   import { activeProjects, byPos, type Id, type Repeat } from '../../core/model.ts';
   import { planned } from '../../core/plan.ts';
-  import { parseQuick } from '../../core/quick.ts';
+  import { parseQuick, type Mark } from '../../core/quick.ts';
   import type { RunResult } from '../../core/protocol.ts';
-  import { a, nameOf, type Dialog, type Kind } from '../lib/app.svelte.ts';
+  import { a, colorOf, nameOf, type Dialog, type Kind } from '../lib/app.svelte.ts';
   import { REPEATS, spans } from '../lib/options.ts';
   import Icon from '../parts/Icon.svelte';
 
@@ -19,7 +20,7 @@
 
   const KINDS = ([['task', 'Görev'], ['meeting', 'Toplantı'], ['wait', 'Bekleyen']] as const).filter(([id]) => id !== 'wait' || a.settings.waits);
   const EDITS = { task: 'Görevi düzenle', meeting: 'Toplantıyı düzenle', wait: 'Bekleyeni düzenle' };
-  const HINTS = { task: 'Ne yapacaksın?', meeting: 'Toplantı adı', wait: 'Ne bekliyorsun?' };
+  const HINTS = { task: 'Ne yapacaksın?', meeting: 'Haftalık durum yarın 14:00 @Toplantı odası', wait: 'Ne bekliyorsun?' };
   // Panel her açılışta yeniden kurulur, bu yüzden başlangıç değerleri bir kez okunur.
   const { type, kind: startKind } = untrack(() => dialog);
   const editing = type === 'edit';
@@ -27,7 +28,7 @@
 
   interface Fields {
     projectId: Id | null; sectionId: Id | null; plan: string; due: Day | ''; day: Day; time: string; duration: number;
-    repeat: Repeat | ''; until: Day | ''; since: Day;
+    place: string; repeat: Repeat | ''; until: Day | ''; since: Day;
   }
   let input: HTMLInputElement;
   let shade = $state<HTMLElement>();
@@ -40,13 +41,19 @@
   let busy = false;
 
   const projects = $derived(activeProjects(a.state));
-  const quick = $derived(editing ? null : parseQuick(text, { today: a.today, projects }));
+  const places = $derived(placesOf(a.state));
+  const quick = $derived.by(() => {
+    if (editing) return null;
+    // Tür elle seçildiyse ya da form toplantı diye açıldıysa saat yazılmadan da konum aranır.
+    const meeting = chosenKind ? chosenKind === 'meeting' : startKind === 'meeting' || undefined;
+    return parseQuick(text, { today: a.today, projects, places, meeting });
+  });
   const kind = $derived(chosenKind ?? (KINDS.some(([id]) => id === quick?.kind) ? quick!.kind! : startKind));
   const read = $derived.by((): Partial<Fields> => {
     if (!quick) return {};
-    const { projectId, day, week, due, start: at, duration } = quick;
+    const { projectId, day, week, due, start: at, duration, place } = quick;
     return {
-      ...(projectId && { projectId }), ...(due && { due }), ...(at !== null && { time: clock(at) }), ...(duration && { duration }),
+      ...(projectId && { projectId }), ...(due && { due }), ...(at !== null && { time: clock(at) }), ...(duration && { duration }), ...(place && { place }),
       ...(day ? { day, plan: 'd' + day } : week ? { plan: 'w' + week } : {}),
     };
   });
@@ -55,13 +62,13 @@
   const showDue = $derived(more.due || !!f.due);
   const series = $derived(editing && dialog.type === 'edit' && !!a.state.meetings[dialog.id]?.repeat);
   const parts = $derived.by(() => {
-    const out: { text: string; mark: boolean }[] = [];
+    const out: { text: string; kind?: Mark['kind'] }[] = [];
     let at = 0;
     for (const m of quick?.marks ?? []) {
-      out.push({ text: text.slice(at, m.from), mark: false }, { text: text.slice(m.from, m.to), mark: true });
+      out.push({ text: text.slice(at, m.from) }, { text: text.slice(m.from, m.to), kind: m.kind });
       at = m.to;
     }
-    return [...out, { text: text.slice(at), mark: false }];
+    return [...out, { text: text.slice(at) }];
   });
   const plans = $derived.by(() => {
     const name = (v: string) => {
@@ -78,7 +85,7 @@
     const half = Math.ceil((a.minutes + 10) / 30) * 30;
     const fields: Fields = {
       projectId: null, sectionId: null, plan: 'w' + weekOf(a.day), due: '', day: a.day, time: clock(a.day === a.today && half < 1440 ? half : 600),
-      duration: 30, repeat: '', until: '', since: a.today,
+      duration: 30, place: '', repeat: '', until: '', since: a.today,
     };
     if (dialog.type === 'add') {
       const { projectId = null, day, week, start: at, duration, title = '' } = dialog.preset;
@@ -102,7 +109,8 @@
       return {
         title: m.title,
         fields: {
-          ...fields, projectId: m.projectId, day: dialog.day ?? m.day, time: clock(m.start), duration: m.duration, repeat: m.repeat ?? '', until: m.until ?? '',
+          ...fields, projectId: m.projectId, day: dialog.day ?? m.day, time: clock(m.start), duration: m.duration, place: m.place ?? '',
+          repeat: m.repeat ?? '', until: m.until ?? '',
         },
       };
     }
@@ -122,7 +130,7 @@
     const title = quick ? quick.title : text.trim();
     if (!title) return input.focus();
     busy = true;
-    const { projectId, due, day, duration, plan } = f, at = parseClock(f.time) ?? -1;
+    const { projectId, due, day, duration, place, plan } = f, at = parseClock(f.time) ?? -1;
     const week = plan[0] === 'w' ? plan.slice(1) : null, onDay = plan[0] === 'd' ? plan.slice(1) : null;
     const sectionId = sections.some((s) => s.id === f.sectionId) ? f.sectionId : null;
     const repeat = f.repeat || null, until = f.until || null;
@@ -130,13 +138,13 @@
     if (dialog.type === 'add') {
       if (kind === 'task') r = await a.run({ type: 'task.add', title, projectId, sectionId, week, day: onDay, due: due || null });
       else if (kind === 'wait') r = await a.run({ type: 'wait.add', title, projectId });
-      else r = await a.run({ type: 'meeting.add', title, projectId, day, start: at, duration, repeat, until });
+      else r = await a.run({ type: 'meeting.add', title, projectId, day, start: at, duration, place, repeat, until });
     } else {
       const { id } = dialog;
       if (kind === 'wait') r = await a.run({ type: 'wait.edit', id, title, projectId, ...(own.since && { since: own.since }) });
       else if (kind === 'meeting') {
         r = await a.run({
-          type: 'meeting.edit', id, title, projectId, day, start: at, duration, from: dialog.day ?? day, only, ...(only ? {} : { repeat, until }),
+          type: 'meeting.edit', id, title, projectId, day, start: at, duration, place, from: dialog.day ?? day, only, ...(only ? {} : { repeat, until }),
         });
       } else {
         r = await a.run({ type: 'task.edit', id, title, projectId, sectionId, due: due || null });
@@ -180,7 +188,12 @@
   });
 </script>
 
-<form class="panel spaced" onsubmit={(e) => save(e)} aria-label={editing ? EDITS[startKind] : 'Hızlı ekle'}>
+<!-- Alan cümleden dolduysa etiketinde, cümledeki parçanın renginde nokta durur. -->
+{#snippet from(key: keyof Fields, kind: Mark['kind'])}
+  {#if key in read && !(key in own)}<i class="from" data-kind={kind}></i>{/if}
+{/snippet}
+
+<form class="panel spaced" style:--pc={colorOf(f.projectId)} onsubmit={(e) => save(e)} aria-label={editing ? EDITS[startKind] : 'Hızlı ekle'}>
   <div class="pair">
     {#if editing}
       <h2>{EDITS[startKind]}</h2>
@@ -208,12 +221,12 @@
           bind:this={input} bind:value={text} class="field" required maxlength="200" autocomplete="off" placeholder={HINTS[kind]} onkeydown={key}
           onscroll={() => shade && (shade.scrollLeft = input.scrollLeft)}>
         {#if quick?.marks.length}
-          <span class="marks" aria-hidden="true" bind:this={shade}>{#each parts as p, i (i)}{#if p.mark}<mark>{p.text}</mark>{:else}{p.text}{/if}{/each}</span>
+          <span class="marks" aria-hidden="true" bind:this={shade}>{#each parts as p, i (i)}{#if p.kind}<mark data-kind={p.kind}>{p.text}</mark>{:else}{p.text}{/if}{/each}</span>
         {/if}
       </span>
     </label>
     <label>
-      Proje
+      <span>Proje{@render from('projectId', 'project')}</span>
       <select class="field" value={f.projectId ?? ''} onchange={(e) => set('projectId', valueOf(e) || null)}>
         <option value="">Projesiz</option>
         {#each projects as p (p.id)}<option value={p.id}>{p.name}</option>{/each}
@@ -230,7 +243,7 @@
         </label>
       {/if}
       <label>
-        Plan
+        <span>Plan{@render from('plan', 'day')}</span>
         {#if pickDay}
           <input class="field" type="date" value={f.plan[0] === 'd' ? f.plan.slice(1) : a.day} onchange={(e) => valueOf(e) && set('plan', 'd' + valueOf(e))}>
         {:else}
@@ -241,16 +254,23 @@
         {/if}
       </label>
       {#if showDue}
-        <label>Son gün<input class="field" type="date" value={f.due} onchange={(e) => set('due', valueOf(e))}></label>
+        <label><span>Son gün{@render from('due', 'day')}</span><input class="field" type="date" value={f.due} onchange={(e) => set('due', valueOf(e))}></label>
       {/if}
     {:else if kind === 'meeting'}
-      <label>Gün<input class="field" type="date" required value={f.day} onchange={(e) => valueOf(e) && set('day', valueOf(e))}></label>
-      <label>Başlangıç<input class="field" type="time" required value={f.time} onchange={(e) => set('time', valueOf(e))}></label>
+      <label><span>Gün{@render from('day', 'day')}</span><input class="field" type="date" required value={f.day} onchange={(e) => valueOf(e) && set('day', valueOf(e))}></label>
+      <label><span>Başlangıç{@render from('time', 'time')}</span><input class="field" type="time" required value={f.time} onchange={(e) => set('time', valueOf(e))}></label>
       <label>
-        Süre
+        <span>Süre{@render from('duration', 'time')}</span>
         <select class="field" value={String(f.duration)} onchange={(e) => set('duration', Number(valueOf(e)))}>
           {#each spans(f.duration) as [value, name] (value)}<option value={String(value)}>{name}</option>{/each}
         </select>
+      </label>
+      <label>
+        <span>Konum{@render from('place', 'place')}</span>
+        <input
+          class="field" maxlength="120" autocomplete="off" list="konumlar" placeholder="Oda, kat ya da Zoom" value={f.place}
+          oninput={(e) => set('place', valueOf(e))}>
+        <datalist id="konumlar">{#each places as value (value)}<option {value}></option>{/each}</datalist>
       </label>
       {#if more.repeat}
         <label>
