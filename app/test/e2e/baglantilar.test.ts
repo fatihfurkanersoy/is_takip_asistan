@@ -345,6 +345,35 @@ await dene('Markdown kopyası seçilen klasöre yazılır', async ({ p, app }) =
   assert.match(fs.readFileSync(path.join(kasa, 'Asistan/Projeler/Ev taşıma.md'), 'utf8'), /# Ev taşıma/);
 });
 
+await dene('GitLab ayarı adım adım anlatır, projesi bulunamayan işler oradan yerine konur', async ({ p }) => {
+  await projeEkle(p, 'Batarya');
+  git.isler = [sahteIs(git, 32, 'PRJ-B — Hücre dengeleme'), sahteIs(git, 34, 'PRJ-B — Isıl test'), sahteIs(git, 35, 'Adsız iş'), sahteIs(git, 36, 'Kutu X — Vida')];
+  await dugme(p, 'Ayarlar').click();
+  const adres = p.getByLabel('İş listesinin adresi');
+  await adres.fill('https://gitlab.sirket.com');
+  await p.getByText('Bu adreste proje görünmüyor').waitFor();
+  await adres.fill(`${git.url}/ekip/isler/-/issues`);
+  await p.getByText('ekip/isler projesindeki işlerin okunacak').waitFor();
+  await cek(p, 'ayarlar-gitlab-adim');
+  await baglan(p);
+  await p.getByText('Önünde ad olmayan 1 iş').waitFor();
+  await cek(p, 'ayarlar-gitlab-yer');
+  const sec = (ad: string) => p.getByRole('combobox', { name: `“${ad}” hangi proje?`, exact: true });
+  await sec('PRJ-B').selectOption({ label: 'Batarya' });
+  await p.getByText('“PRJ-B” bundan sonra Batarya projesi sayılacak').waitFor();
+  await sec('PRJ-B').waitFor({ state: 'detached' });
+  // Projesi daha açılmamışsa adı yazılı gelen formla açılır, işleri hemen altına düşer.
+  await sec('Kutu X').selectOption({ label: 'Yeni proje…' });
+  assert.equal(await p.getByLabel('Proje adı').inputValue(), 'Kutu X');
+  await dugme(p, 'Ekle').click();
+  await p.getByRole('heading', { name: 'Kutu X' }).waitFor();
+  await p.locator('.offer, .offerrow', { hasText: 'Vida' }).first().waitFor();
+  await dugme(p, 'Ayarlar').click();
+  await p.getByText('Son okuma').waitFor();
+  assert.equal(await p.getByRole('combobox', { name: /hangi proje/ }).count(), 0);
+  await p.getByText('Var olan göreve').waitFor();
+});
+
 await git.kapat();
 await model.kapat();
 fs.rmSync(kasa, { recursive: true, force: true });

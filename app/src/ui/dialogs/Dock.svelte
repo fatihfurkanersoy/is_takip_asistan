@@ -19,7 +19,7 @@
       {:else if d.type === 'meeting'}<MeetingPanel id={d.id} day={d.day} ask={d.ask} />
       {:else if d.type === 'note'}<NoteForm projectId={d.projectId} />
       {:else if d.type === 'page'}<NotePanel id={d.id} projectId={d.projectId} />
-      {:else if d.type === 'project'}<ProjectForm id={d.id} />
+      {:else if d.type === 'project'}<ProjectForm id={d.id} called={d.name} />
       {:else}<MessageForm projectId={d.projectId} />{/if}
     {/key}
   </div>

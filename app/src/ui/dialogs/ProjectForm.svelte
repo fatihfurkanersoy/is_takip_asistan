@@ -4,12 +4,12 @@
   import { COLORS, ICON_NAMES, ICONS, type Id } from '../../core/model.ts';
   import { a } from '../lib/app.svelte.ts';
   import Icon from '../parts/Icon.svelte';
-  let { id }: { id: Id | null } = $props();
+  let { id, called = '' }: { id: Id | null; called?: string } = $props();
   const old = untrack(() => a.project(id));
   // Yeni projede henüz kullanılmayan bir renk ve simge seçili gelir.
   const used = untrack(() => Object.values(a.state.projects));
   const freshIcon = () => ICONS.find((x) => !used.some((p) => p.icon === x)) ?? ICONS[used.length % ICONS.length]!;
-  let name = $state(old?.name ?? '');
+  let name = $state(untrack(() => old?.name ?? called));
   let color = $state<string>(old?.color ?? freshColor(used.map((p) => p.color)));
   let icon = $state(old?.icon ?? freshIcon());
   // Projenin rengi listede yoksa (önceki sürümden) o da seçenek olarak durur, kullanıcı istemeden değişmez.
@@ -66,7 +66,7 @@
     <div class="formrow">
       <label class="wider">Wiki adresi<input bind:value={wiki} class="field" placeholder="https://gitlab.sirket.com/ekip/proje/-/wikis/home" maxlength="500" autocomplete="off" spellcheck="false"></label>
       {#if a.settings.gitlab.on}
-        <label>GitLab etiketleri<input bind:value={labels} class="field" placeholder="virgülle ayır" autocomplete="off"></label>
+        <label title="İşlerin başlığının önündeki ad da olur">GitLab etiketleri<input bind:value={labels} class="field" placeholder="virgülle ayır" autocomplete="off"></label>
         <label>Kod depoları<input bind:value={repos} class="field" placeholder="grup/depo" autocomplete="off"></label>
       {/if}
     </div>

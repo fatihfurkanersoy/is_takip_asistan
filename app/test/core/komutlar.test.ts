@@ -193,6 +193,7 @@ test('her komutun tersi, durumu birebir geri getirir', () => {
     { type: 'meeting.attend', id: toplanti.id, day: toplanti.day, done: true },
     { type: 'meeting.remove', id: toplanti.id },
     { type: 'note.add', projectId: motor, day: PZT, text: 'Not' },
+    { type: 'project.label', id: motor, label: 'PRJ-X' },
     { type: 'message.add', projectId: motor, text: 'Merhaba', author: 'Eda', day: PZT, ref: null },
   ];
   for (const k of komutlar) {

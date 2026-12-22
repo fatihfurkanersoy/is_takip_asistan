@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { absorb, forget, knownIssues, linkedIssues, parseAddress, parseIssue, splitTitle, stepsFrom, type RawIssue, type RawMerge, type RawPush, type Reading } from '../../src/core/gitlab.ts';
+import { absorb, forget, knownIssues, linkedIssues, parseAddress, parseIssue, splitTitle, stepsFrom, unplaced, type RawIssue, type RawMerge, type RawPush, type Reading } from '../../src/core/gitlab.ts';
 import { applyChanges, type State } from '../../src/core/model.ts';
 import { offers } from '../../src/core/plan.ts';
 import { projectStatus } from '../../src/core/status.ts';
@@ -54,6 +54,7 @@ test('proje; ayarlı etiket, depo adı ya da başlığın önündeki addan bulun
   assert.equal(bagli('Genel toplantı notu', ['belge']), null);
   assert.equal(bagli('İki projeli iş', ['prj-y', 'proje::motor-ecu']), batarya, 'elle ayarlanan etiket ada göre önceliklidir');
   assert.equal(bagli('İki projeli iş', ['motor ecu', 'telemetri']), null, 'belirsizse seçim kullanıcıda');
+  assert.equal(bagli('Motor ECU — Telemetri kartıyla deneme', ['prj-y', 'telemetri']), motor, 'başlıktaki ad etiketlerden önce gelir');
 });
 
 test('başlıktaki proje adı yalnız eşleşince atılır', () => {
@@ -221,6 +222,38 @@ test('projesi elle seçilen işin önündeki ad o projeye bağlanır, sonraki i�
   assert.equal(r.state.suggestions[oneri(302)]!.projectId, null);
   assert.deepEqual(yap(s1, { type: 'suggestion.take', id: oneri(302), projectId: motor }).state.projects[motor]!.labels, []);
   assert.deepEqual(yap(s1, { type: 'suggestion.take', id: oneri(300) }).state.projects[motor]!.labels, [], 'proje seçilmediyse bir şey öğrenilmez');
+});
+
+test('projesi bulunamayan işler başlıklarının önündeki ada göre toplanır', () => {
+  const kayit = { issues: [
+    isKaydi(300, 'PRJ-X — Termokapül okuma'), isKaydi(301, 'Adsız iş'), isKaydi(302, '[PRJ-Z] Kutu'), isKaydi(303, 'prj-x: Kalibrasyon'), isKaydi(304, 'Motor ECU — Sayaç'), isKaydi(305, 'PRJ-Q — Alınan'),
+  ] };
+  const s = sirala(oku(ornek(), kayit), { type: 'suggestion.skip', id: oneri(303) }, { type: 'suggestion.take', id: oneri(305), projectId: null });
+  assert.deepEqual(unplaced(s), [
+    { name: 'PRJ-X', titles: ['Termokapül okuma', 'Kalibrasyon'] }, { name: 'PRJ-Z', titles: ['Kutu'] }, { name: null, titles: ['Adsız iş'] },
+  ]);
+  assert.deepEqual(unplaced(ornek()), []);
+});
+
+test('ad bir kez projeye bağlanınca o adı taşıyan bütün işler yerini bulur', () => {
+  const kayit = { issues: [isKaydi(300, 'PRJ-X — Termokapül okuma'), isKaydi(301, 'PRJ-X: Kalibrasyon'), isKaydi(302, 'Adsız iş')] };
+  const s0 = sirala(oku(ornek(), kayit), { type: 'suggestion.skip', id: oneri(301) }), motor = projeId(s0, 'Motor ECU'), batarya = projeId(s0, 'Batarya');
+  const r = yap(s0, { type: 'project.label', id: motor, label: 'PRJ-X' });
+  assert.equal(r.notice, '“PRJ-X” bundan sonra Motor ECU projesi sayılacak');
+  const yer = (s: State) => [300, 301].map((iid) => [s.suggestions[oneri(iid)]!.title, s.suggestions[oneri(iid)]!.projectId]);
+  for (const s of [r.state, oku(r.state, kayit)]) assert.deepEqual([yer(s), unplaced(s)], [[['Termokapül okuma', motor], ['Kalibrasyon', motor]], [{ name: null, titles: ['Adsız iş'] }]]);
+  assert.equal(r.state.suggestions[oneri(301)]!.state, 'skipped', 'geçilen öneri geçilmiş kalır');
+  // Ad tek projenindir: ikisinde birden dursa hangisi olduğu yine bilinemezdi.
+  const tasinan = yap(r.state, { type: 'project.label', id: batarya, label: 'prj-x' }).state;
+  assert.deepEqual([tasinan.projects[motor]!.labels, tasinan.projects[batarya]!.labels], [[], ['prj-x']]);
+  assert.throws(() => yap(s0, { type: 'project.label', id: motor, label: ' ' }));
+});
+
+test('işlerin önündeki adla açılan proje bekleyen işlerini hemen alır', () => {
+  const s0 = oku(ornek(), { issues: [isKaydi(300, 'PRJ-X — Termokapül okuma'), isKaydi(301, 'Adsız iş')] });
+  const r = yap(s0, { type: 'project.add', name: 'prj-x', color: '#84baff', icon: 'chip' });
+  assert.deepEqual([r.state.suggestions[oneri(300)]!.projectId, r.state.suggestions[oneri(300)]!.title], [r.created, 'Termokapül okuma']);
+  assert.deepEqual([r.state.suggestions[oneri(301)]!.projectId, r.state.projects[r.created!]!.labels, r.notice], [null, [], 'Proje eklendi']);
 });
 
 test('elle yazılmış aynı iş varsa öneri çıkmaz, iki kayıt birbirine bağlanır', () => {

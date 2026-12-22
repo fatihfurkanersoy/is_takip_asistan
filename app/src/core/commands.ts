@@ -4,7 +4,7 @@ import {
   type Change, type Id, type IssueLink, type ProjectIcon, type Repeat, type State, type StepGroup, type TableName, type Tables,
 } from './model.ts';
 import { occursOn } from './calendar.ts';
-import { sameIssue, splitTitle } from './gitlab.ts';
+import { placeOffers, sameIssue, sameName, splitTitle } from './gitlab.ts';
 import { planned } from './plan.ts';
 import { MESSAGE_MAX, messageLink, messageName } from './rocket.ts';
 import { capitalize, clean, cleanLines, fold } from './text.ts';
@@ -19,6 +19,8 @@ export interface Context { now: number; today: Day; id(): Id }
 export type Command =
   | { type: 'project.add'; name: string; color: string; icon: ProjectIcon }
   | { type: 'project.edit'; id: Id; name?: string; color?: string; icon?: ProjectIcon; labels?: string[]; repos?: string[]; wiki?: string | null }
+  /** GitLab işlerinin başlığının önündeki ad bu projenin olur. */
+  | { type: 'project.label'; id: Id; label: string }
   | { type: 'project.note'; id: Id; text: string }
   | { type: 'project.move'; id: Id; before: Id | null }
   | { type: 'project.archive'; id: Id; archived: boolean }
@@ -222,6 +224,7 @@ const handlers: Handlers = {
       id, name, color: color(c.color), icon: icon(c.icon), pos: bottom(d.all('projects')), note: null, labels: [], repos: [],
       wiki: null, archivedAt: null, createdAt: ctx.now,
     });
+    placeOffers(d);
     return { text: 'Proje eklendi', about: name, created: id };
   },
   'project.edit'(d, c) {
@@ -234,7 +237,16 @@ const handlers: Handlers = {
     if (c.wiki !== undefined) next.wiki = c.wiki?.trim() ? wikiAddress(c.wiki) : null;
     if (c.wiki?.trim() && !next.wiki) throw new Refusal('Wiki’nin adresini tarayıcıdan ya da Obsidian’dan kopyala.');
     d.put('projects', next);
+    placeOffers(d);
     return { text: 'Proje güncellendi', about: next.name };
+  },
+  'project.label'(d, c) {
+    const p = need(d, 'projects', c.id), label = titled(c.label, 60);
+    // Ad tek projenindir. İkisinde birden dursa işin hangisine ait olduğu yine bilinemezdi.
+    for (const x of d.all('projects')) if (x.labels.some((l) => sameName(l, label))) d.patch('projects', x.id, { labels: x.labels.filter((l) => !sameName(l, label)) });
+    d.patch('projects', p.id, { labels: [...need(d, 'projects', p.id).labels, label] });
+    placeOffers(d);
+    return { text: `“${label}” bundan sonra ${p.name} projesi sayılacak` };
   },
   'project.note'(d, c, ctx) {
     const p = need(d, 'projects', c.id), text = clean(c.text, 200);
@@ -579,13 +591,8 @@ const handlers: Handlers = {
       day: c.day ?? null, ...(c.week !== undefined && { week: c.week }), ...(c.before !== undefined && { before: c.before }),
     }, ctx);
     if (!prefix) return added;
-    const p = need(d, 'projects', projectId!);
-    d.patch('projects', p.id, { labels: [...new Set([...p.labels, prefix])] });
-    for (const x of d.all('suggestions')) {
-      const name = x.state === 'open' && x.source === 'gitlab' && !x.projectId ? splitTitle(x.title) : null;
-      if (name?.prefix && fold(name.prefix) === fold(prefix)) d.patch('suggestions', x.id, { projectId: p.id, title: capitalize(name.rest) });
-    }
-    return { ...added, text: `Eklendi. “${prefix}” bundan sonra ${p.name} projesi sayılacak` };
+    const { text } = handlers['project.label'](d, { type: 'project.label', id: projectId!, label: prefix }, ctx);
+    return { ...added, text: `Eklendi. ${text}` };
   },
   'suggestion.skip'(d, c) {
     const s = need(d, 'suggestions', c.id);

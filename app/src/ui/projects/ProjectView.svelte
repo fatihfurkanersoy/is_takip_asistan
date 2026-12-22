@@ -204,7 +204,7 @@
               <span class="flex ell">#{t.link!.iid} · {t.title}</span>{#if t.link!.spent}<span class="time" title="GitLab’a girilen süre">{fmtSpent(t.link!.spent, t.link!.estimate)}</span>{/if}
             </button>
           {:else}
-            <div class="summary muted">Bağlı iş yok.</div>
+            <div class="summary muted">Bağlı iş yok. Önerisini ekle ya da göreve sağ tıklayıp “GitLab işi bağla” de.</div>
           {/each}
         </div>
       {/if}

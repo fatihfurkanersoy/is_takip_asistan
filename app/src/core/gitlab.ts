@@ -53,14 +53,24 @@ export function splitTitle(title: string): { prefix: string | null; rest: string
 }
 
 /** Kullanıcının projeye yazdığı etiket ve depolar, proje adından önce gelir. Birden çok proje uyarsa seçim yapılmaz. */
-function findProject(s: State, hints: (string | null)[]): Project | null {
+function findProject(projects: Project[], hints: (string | null)[]): Project | null {
   const wanted = new Set(hints.flatMap((h) => (h ? [key(h), key(lastPart(h, '::')), key(lastPart(h, '/'))] : [])));
-  const matching = (names: (p: Project) => string[]) => Object.values(s.projects).filter((p) => names(p).some((n) => wanted.has(key(n))));
+  const matching = (names: (p: Project) => string[]) => projects.filter((p) => names(p).some((n) => wanted.has(key(n))));
   const chosen = matching((p) => [...p.labels, ...p.repos, ...p.repos.map((r) => lastPart(r, '/'))]);
   const hits = chosen.length ? chosen : matching((p) => [p.name]);
   return hits.length === 1 ? hits[0]! : null;
 }
-const calledBy = (p: Project, name: string) => [p.name, ...p.labels, ...p.repos.map((r) => lastPart(r, '/'))].some((n) => key(n) === key(name));
+export const sameName = (a: string, b: string) => key(a) === key(b);
+const calledBy = (p: Project, name: string) => [p.name, ...p.labels, ...p.repos.map((r) => lastPart(r, '/'))].some((n) => sameName(n, name));
+
+/** Projesi bilinmeyen öneriler: proje eklenince ya da adı ve etiketi değişince, sonraki okumayı beklemeden yerini bulur. */
+export function placeOffers(d: Draft) {
+  for (const x of d.all('suggestions')) {
+    if (x.projectId || x.source !== 'gitlab' || x.kind !== 'task' || x.state === 'taken') continue;
+    const { prefix, rest } = splitTitle(x.title), p = findProject(d.all('projects'), [prefix]);
+    if (p) d.patch('suggestions', x.id, { projectId: p.id, title: calledBy(p, prefix!) ? capitalize(rest) : x.title });
+  }
+}
 
 const MAX_STEPS = 20;
 const plain = (text: string) =>
@@ -114,6 +124,13 @@ export function linkedIssues(s: State, server: string): Map<string, number[]> {
 export const knownIssues = (s: State) =>
   Object.values(s.suggestions).filter((x) => x.source === 'gitlab' && x.kind === 'task' && x.link && x.state !== 'taken')
     .sort((a, b) => (b.link!.at ?? 0) - (a.link!.at ?? 0));
+
+/** Projesi bulunamayan işler, başlıklarının önündeki ada göre. Kalabalık olan önce gelir, önünde ad olmayanlar sonda. */
+export function unplaced(s: State): { name: string | null; titles: string[] }[] {
+  const lost = knownIssues(s).filter((x) => !x.projectId).map((x) => splitTitle(x.title));
+  return [...Map.groupBy(lost, (x) => key(x.prefix ?? '')).values()].map((l) => ({ name: l[0]!.prefix, titles: l.map((x) => x.rest) }))
+    .sort((a, b) => Number(!a.name) - Number(!b.name) || b.titles.length - a.titles.length);
+}
 
 /**
  * Yazılan ya da yapıştırılan iş: tam adresi, “ekip/isler#31” ya da “#31”.
@@ -196,7 +213,8 @@ export function absorb(s: State, r: Reading, ctx: Context): Change[] {
 }
 
 function suggest(s: State, issue: RawIssue, id: Id, old: Suggestion | undefined, ctx: Context): Suggestion {
-  const { prefix, rest } = splitTitle(issue.title), project = findProject(s, [prefix, ...issue.labels]);
+  // Başlıktaki ad açıkça yazılmıştır, etiketlere ancak o yoksa ya da tanınmıyorsa bakılır.
+  const { prefix, rest } = splitTitle(issue.title), projects = Object.values(s.projects), project = findProject(projects, [prefix]) ?? findProject(projects, issue.labels);
   const steps = stepsFrom(issue.description, ctx);
   return {
     id, kind: 'task', source: 'gitlab', projectId: project?.id ?? null, taskId: null,
@@ -213,15 +231,16 @@ function recordMoves(s: State, d: Draft, r: Reading) {
     const row: Activity = { id: `gl:${kind}:${projectId}`, projectId, kind, text: clean(text, 120), url, at };
     if (at >= (d.get('activities', row.id)?.at ?? 0)) d.put('activities', row);
   };
+  const projects = Object.values(s.projects);
   const real = r.pushes.filter((p) => p.push_data.commit_count > 0 && p.push_data.commit_title && Date.parse(p.created_at));
-  for (const [projectId, list] of Map.groupBy(real, (p) => findProject(s, [p.path])?.id)) {
+  for (const [projectId, list] of Map.groupBy(real, (p) => findProject(projects, [p.path])?.id)) {
     if (!projectId) continue;
     const at = (p: RawPush) => Date.parse(p.created_at), last = list.reduce((a, b) => (at(b) > at(a) ? b : a));
     const count = list.filter((p) => dayAt(at(p)) === dayAt(at(last))).reduce((n, p) => n + p.push_data.commit_count, 0);
     keep('push', projectId, `${count > 1 ? `${count} commit` : 'Gönderim'} → ${last.push_data.commit_title}`, null, at(last));
   }
   for (const m of r.merges) {
-    const projectId = findProject(s, [pathOf(m)])?.id;
+    const projectId = findProject(projects, [pathOf(m)])?.id;
     if (projectId && m.merged_at) keep('merge', projectId, `Birleştirildi → ${m.title}`, m.web_url, Date.parse(m.merged_at));
   }
 }

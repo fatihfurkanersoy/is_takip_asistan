@@ -22,7 +22,7 @@ export type Dialog =
   | { type: 'note'; projectId: Id }
   /** Projenin notu. Kimliği boşsa yenisi yazılır. */
   | { type: 'page'; id: Id | null; projectId: Id | null }
-  | { type: 'project'; id: Id | null }
+  | { type: 'project'; id: Id | null; name?: string }
   | { type: 'message'; projectId: Id };
 export interface Notice { id: number; text: string; undo: boolean; warn: boolean }
 
