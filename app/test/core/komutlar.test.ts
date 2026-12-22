@@ -99,6 +99,35 @@ test('iş başka projeye geçince eski projenin başlığında kalmaz', () => {
   assert.equal(s.tasks[is.id]!.sectionId, null);
 });
 
+test('görev bir başlığa alınır, sırası verilir, başlıktan çıkarılır', () => {
+  const s0 = ornek(), is = bul(s0, 'CAN hattını yükte test et'), motor = projeId(s0, 'Motor ECU');
+  const [can, test] = Object.values(s0.sections).filter((b) => b.projectId === motor).sort((a, b) => a.pos - b.pos);
+  const ilk = Object.values(s0.tasks).filter((t) => t.sectionId === test!.id)[0]!;
+  const { state, notice } = yap(s0, { type: 'task.move', id: is.id, sectionId: test!.id, before: ilk.id });
+  assert.equal(notice, `“${test!.title}” başlığına alındı`);
+  assert.equal(state.tasks[is.id]!.sectionId, test!.id);
+  assert.ok(state.tasks[is.id]!.pos < state.tasks[ilk.id]!.pos);
+  assert.deepEqual([state.tasks[is.id]!.week, state.tasks[is.id]!.day], [is.week, is.day], 'planı değişmez');
+  const cikan = yap(state, { type: 'task.move', id: is.id, sectionId: null });
+  assert.deepEqual([cikan.state.tasks[is.id]!.sectionId, cikan.state.tasks[is.id]!.projectId, cikan.notice], [null, motor, 'Başlıktan çıkarıldı']);
+  assert.equal(yap(s0, { type: 'task.move', id: is.id, sectionId: can!.id, before: null }).notice, null, 'aynı başlıkta yalnız sıra değişir');
+});
+
+test('projesiz görev başlığa alınınca o projeye geçer, biten görev de başlık değiştirir', () => {
+  const s0 = ornek(), bolum = Object.values(s0.sections).find((b) => b.title === 'CAN haberleşmesi')!;
+  const { state, created } = yap(s0, { type: 'task.add', title: 'Projesiz iş', projectId: null });
+  const s = sirala(state, { type: 'task.done', id: created!, done: true }, { type: 'task.move', id: created!, sectionId: bolum.id });
+  assert.deepEqual([s.tasks[created!]!.projectId, s.tasks[created!]!.sectionId], [bolum.projectId, bolum.id]);
+});
+
+test('planda bir başlığın içine bırakılan görev hem güne hem başlığa geçer', () => {
+  const s0 = ornek(), bolum = Object.values(s0.sections).find((b) => b.title === 'CAN haberleşmesi')!, hedef = bul(s0, 'Dünkü testin raporunu yaz');
+  const { state, created } = yap(s0, { type: 'task.add', title: 'Yeni iş', projectId: bolum.projectId });
+  const s = sirala(state, { type: 'task.plan', id: created!, day: PZT, before: hedef.id, sectionId: bolum.id }), t = s.tasks[created!]!;
+  assert.deepEqual([t.day, t.sectionId], [PZT, bolum.id]);
+  assert.ok(t.pos < s.tasks[hedef.id]!.pos);
+});
+
 test('bekleyeni kapatmak başka hiçbir kaydı değiştirmez', () => {
   const s0 = ornek(), w = Object.values(s0.waits)[0]!;
   const { state, changes, notice } = yap(s0, { type: 'wait.done', id: w.id, done: true });
@@ -138,6 +167,7 @@ test('her komutun tersi, durumu birebir geri getirir', () => {
     { type: 'task.add', title: 'Yeni iş', projectId: motor, day: gun(1), due: gun(3) },
     { type: 'task.edit', id: t.id, title: 'Değişti', due: null },
     { type: 'task.plan', id: t.id, day: gun(4), before: null },
+    { type: 'task.move', id: t.id, sectionId: null, before: null },
     { type: 'task.memo', id: t.id, text: 'Not' },
     { type: 'task.done', id: t.id, done: true },
     { type: 'task.remove', id: t.id },

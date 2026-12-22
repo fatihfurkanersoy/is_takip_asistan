@@ -1,5 +1,6 @@
+import { attended, meetingsBetween, meetingsOn, type Occurrence } from './calendar.ts';
 import { addDays, dayAt, diffDays, instant, weekOf, type Day } from './dates.ts';
-import { allSteps, byPos, type Id, type State, type Suggestion, type Task } from './model.ts';
+import { allSteps, byPos, type Id, type Section, type State, type Suggestion, type Task } from './model.ts';
 
 /** Haftada görünen iş. `carried` kaç haftadır devrettiğini söyler; kayıt değişmez, yalnız görünüm taşınır. */
 export type PlannedTask = Task & { carried: number };
@@ -27,6 +28,39 @@ export function planView(s: State, day: Day, today: Day): PlanView {
     done: rows.filter((t) => t.doneAt).sort((a, b) => b.doneAt! - a.doneAt!),
   };
 }
+
+/** Listede bir arada duran işler: aynı başlığın görevleri ya da başlığı olmayan tek bir görev. */
+export interface Block { section: Section | null; tasks: PlannedTask[] }
+/** Aynı başlığın görevleri, ilkinin bulunduğu yerde tek blokta toplanır. */
+export function blocks(s: State, tasks: readonly PlannedTask[]): Block[] {
+  const out: Block[] = [], known = new Map<Id, Block>();
+  for (const t of tasks) {
+    const section = s.sections[t.sectionId ?? ''] ?? null, there = section && known.get(section.id);
+    if (there) there.tasks.push(t);
+    else {
+      const block: Block = { section, tasks: [t] };
+      out.push(block);
+      if (section) known.set(section.id, block);
+    }
+  }
+  return out;
+}
+/**
+ * Bir satır yukarı ya da aşağı: bloğun içinde görev, kenarında bloğun tamamı yer değiştirir.
+ * Aşağı inmek, alttakini üste almaktır. Böylece bloğun yeri kaymaz.
+ */
+export function stepped(list: readonly Block[], id: Id, step: 1 | -1): { id: Id; before: Id } | null {
+  const b = list.findIndex((x) => x.tasks.some((t) => t.id === id)), tasks = list[b]?.tasks ?? [], i = tasks.findIndex((t) => t.id === id);
+  const inside = tasks[i + step], [mine, other] = inside ? [tasks[i], inside] : [tasks[0], list[b + step]?.tasks[0]];
+  if (!mine || !other) return null;
+  return step < 0 ? { id: mine.id, before: other.id } : { id: other.id, before: mine.id };
+}
+
+/** Günün henüz katılınmamış toplantıları, görev listesinde de bekler. Geçen haftalarınki sorulmaz. */
+export const toAttend = (s: State, day: Day, today: Day): Occurrence[] =>
+  weekOf(day) < weekOf(today) ? [] : meetingsOn(s, day).filter((m) => !attended(m));
+/** Günün haftasında katılınan toplantılar. */
+export const attendedIn = (s: State, day: Day): Occurrence[] => meetingsBetween(s, weekOf(day), addDays(weekOf(day), 6)).filter(attended);
 
 export function progress(t: Pick<Task, 'steps'>) {
   const all = allSteps(t);

@@ -31,7 +31,15 @@ export type Command =
       due?: Day | null; link?: IssueLink | null; steps?: StepGroup[];
     }
   | { type: 'task.edit'; id: Id; title?: string; projectId?: Id | null; sectionId?: Id | null; due?: Day | null }
-  | { type: 'task.plan'; id: Id; week?: Day | null; day?: Day | null; before?: Id | null }
+  | {
+      type: 'task.plan'; id: Id; week?: Day | null; day?: Day | null; before?: Id | null;
+      /** Bırakıldığı yerdeki başlık. Verilmezse görevin başlığı değişmez. */
+      sectionId?: Id | null;
+      /** Birlikte taşınan görevler, sırasıyla: başlığın tamamı. */
+      along?: Id[];
+    }
+  /** Projenin içinde: görevi başlığa koyar ya da başlıktan çıkarır, planına dokunmaz. */
+  | { type: 'task.move'; id: Id; sectionId: Id | null; before?: Id | null }
   | { type: 'task.done'; id: Id; done: boolean }
   | { type: 'task.memo'; id: Id; text: string }
   | { type: 'task.remove'; id: Id }
@@ -131,6 +139,11 @@ function noteText(text: unknown) {
 /** Toplantının notları. `day` verilirse yalnız o gününküler. */
 const notesOf = (d: Draft, meetingId: Id, day?: Day) => d.all('notes').filter((n) => n.meetingId === meetingId && (!day || n.day === day));
 const placed = (text: string | null | undefined) => clean(text ?? '', 120) || null;
+/** Görevi başlığa koyar. Başka projenin başlığıysa görev o projeye geçer. */
+function putIn(d: Draft, id: Id, sectionId: Id | null) {
+  const s = sectionId === null ? null : need(d, 'sections', sectionId);
+  d.patch('tasks', id, s ? { sectionId: s.id, projectId: s.projectId } : { sectionId: null });
+}
 const releaseFocus = (d: Draft, gone: (taskId: Id) => boolean) => {
   const focus = d.get('app', 'app')!.focus;
   if (focus && gone(focus)) d.patch('app', 'app', { focus: null });
@@ -259,7 +272,8 @@ const handlers: Handlers = {
   },
   'task.plan'(d, c, ctx) {
     const t = need(d, 'tasks', c.id), now = weekOf(ctx.today), old = planned(t, ctx.today);
-    if (t.doneAt) throw new Refusal('Biten işi önce yeniden aç.');
+    const all = c.along?.length ? c.along.map((id) => need(d, 'tasks', id)) : [t];
+    if (all.some((x) => x.doneAt)) throw new Refusal('Biten işi önce yeniden aç.');
     let { week, day } = old;
     if (c.day) {
       day = dated(c.day);
@@ -271,17 +285,28 @@ const handlers: Handlers = {
       day = null;
       week ??= now;
     }
-    d.patch('tasks', t.id, { week, day });
-    if (c.before !== undefined) d.patch('tasks', t.id, { pos: place(d, 'tasks', t.id, c.before) });
+    for (const { id } of all) {
+      // Yalnız sırası değişen işin haftası yeniden yazılmaz, kaç haftadır devrettiği unutulmaz.
+      if (c.day !== undefined || c.week !== undefined) d.patch('tasks', id, { week, day });
+      if (c.sectionId !== undefined) putIn(d, id, c.sectionId);
+      if (c.before !== undefined) d.patch('tasks', id, { pos: place(d, 'tasks', id, c.before) });
+    }
 
     let text = 'Hafta planı güncellendi';
-    if (day && day !== old.day) text = `İş ${lower(dayName(day))} gününe alındı.`;
+    if (day && day !== old.day) text = `${all.length > 1 ? `${all.length} iş` : 'İş'} ${lower(dayName(day))} gününe alındı.`;
     else if (week === null && old.week) text = 'Plandan çıkarıldı, projede duruyor.';
     else if (week !== null && week !== old.week) {
       text = week === now ? 'Bu haftaya eklendi'
         : week === addDays(now, 7) ? 'Gelecek haftaya bırakıldı.' : `${fmtRange(week)} haftasına alındı.`;
     } else if (!day && old.day) text = week === now ? 'İş bu haftada kaldı, günü kaldırıldı.' : 'İş haftasında kaldı, günü kaldırıldı.';
-    return { text, about: t.title };
+    return { text, about: all.length > 1 ? (d.get('sections', t.sectionId)?.title ?? t.title) : t.title };
+  },
+  'task.move'(d, c) {
+    const t = need(d, 'tasks', c.id);
+    putIn(d, t.id, c.sectionId);
+    if (c.before !== undefined) d.patch('tasks', t.id, { pos: place(d, 'tasks', t.id, c.before) });
+    if (t.sectionId === c.sectionId) return { text: 'Görev sırası değişti', about: t.title, quiet: true };
+    return { text: c.sectionId === null ? 'Başlıktan çıkarıldı' : `“${need(d, 'sections', c.sectionId).title}” başlığına alındı`, about: t.title };
   },
   'task.done'(d, c, ctx) {
     const t = need(d, 'tasks', c.id);

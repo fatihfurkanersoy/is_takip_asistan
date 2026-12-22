@@ -1,4 +1,4 @@
-import { addDays, dateOf, daysInMonth, diffDays, makeDay, monthOf, weekday, yearOf, type Day } from './dates.ts';
+import { addDays, dateOf, daysInMonth, diffDays, makeDay, monthOf, weekday, weekOf, yearOf, type Day } from './dates.ts';
 import type { Meeting, State } from './model.ts';
 import { fold } from './text.ts';
 
@@ -30,6 +30,16 @@ export function meetingsBetween(s: State, from: Day, to: Day): Occurrence[] {
 /** Toplantının o gününe “katıldım” dendi mi. */
 export const attended = (m: Occurrence) => !!m.attended?.includes(m.day);
 export const meetingsOn = (s: State, day: Day) => meetingsBetween(s, day, day);
+
+/** Haftanın seçili gün dışındaki toplantıları, gün gün. Geçmiş günler gösterilmez. Yarın, gelecek haftada bile olsa listededir. */
+export function otherDays(s: State, day: Day, today: Day): { day: Day; meetings: Occurrence[] }[] {
+  const week = weekOf(day), end = addDays(week, 6), here = week === weekOf(today), tomorrow = addDays(today, 1);
+  const out = new Map<Day, Occurrence[]>();
+  for (const m of meetingsBetween(s, here ? today : week, here && tomorrow > end ? tomorrow : end)) {
+    if (m.day !== day) out.set(m.day, [...(out.get(m.day) ?? []), m]);
+  }
+  return [...out].map(([day, meetings]) => ({ day, meetings }));
+}
 
 /** Daha önce yazılmış konumlar, en yenisi önce. */
 export function placesOf(s: State): string[] {

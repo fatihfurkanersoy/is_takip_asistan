@@ -1,8 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { State } from '../../src/core/model.ts';
-import { answeredWaits, dueBetween, openWaits, planView, progress } from '../../src/core/plan.ts';
-import { meetingsOn } from '../../src/core/calendar.ts';
+import { answeredWaits, attendedIn, blocks, dueBetween, openWaits, planView, progress, stepped, toAttend } from '../../src/core/plan.ts';
+import { meetingsOn, otherDays } from '../../src/core/calendar.ts';
 import { demoState } from '../../src/core/demo.ts';
 import { an, baglam, bul, gun, ornek, projeId, PZT, sirala, yap } from './yardim.ts';
 
@@ -128,4 +128,73 @@ test('yanıtı gelen konu hafta sonuna kadar bekleyenlerin altında durur, rafta
   const adlar = (x: State, day = PZT) => answeredWaits(x, day).map((w) => w.id).sort();
   assert.deepEqual([adlar(s), adlar(s, gun(6)), adlar(s, gun(7))], [[ilk, ikinci].sort(), [ilk, ikinci].sort(), []]);
   assert.deepEqual(adlar(sirala(s, { type: 'project.archive', id: s.waits[ilk]!.projectId!, archived: true })), [ikinci]);
+});
+
+/** Motor’un CAN başlığında sırayla A, B; arasında projesiz X. Hepsi seçili günde. */
+function bloklu() {
+  const s0: State = { ...ornek(), tasks: {}, meetings: {} }, can = Object.values(s0.sections).find((x) => x.title === 'CAN haberleşmesi')!;
+  let s = s0;
+  const id: Record<string, string> = {};
+  for (const [ad, sectionId] of [['B', can.id], ['X', null], ['A', can.id]] as const) {
+    const r = yap(s, { type: 'task.add', title: ad, projectId: sectionId ? can.projectId : null, sectionId, day: PZT });
+    s = r.state;
+    id[ad] = r.created!;
+  }
+  return { s, can, id: id as { A: string; B: string; X: string } };
+}
+const gorunen = (s: State) => blocks(s, planView(s, PZT, PZT).day).map((b) => [b.section?.title ?? null, b.tasks.map((t) => t.title).join('')]);
+
+test('aynı başlığın görevleri, ilkinin bulunduğu yerde tek blok olur', () => {
+  const { s, can, id } = bloklu();
+  assert.deepEqual(gorunen(s), [['CAN haberleşmesi', 'AB'], [null, 'X']]);
+  assert.deepEqual(gorunen(sirala(s, { type: 'section.remove', id: can.id })), [[null, 'A'], [null, 'X'], [null, 'B']], 'başlıksız işler ayrı durur');
+  assert.deepEqual(gorunen(sirala(s, { type: 'task.edit', id: id.B, sectionId: null })), [['CAN haberleşmesi', 'A'], [null, 'X'], [null, 'B']]);
+});
+
+test('Alt ve oklar bloğun içinde görevi, kenarında bloğun tamamını taşır', () => {
+  const { s, id } = bloklu();
+  const oynat = (x: State, t: string, yon: 1 | -1) => {
+    const y = stepped(blocks(x, planView(x, PZT, PZT).day), t, yon);
+    return y ? sirala(x, { type: 'task.plan', ...y }) : null;
+  };
+  assert.deepEqual(gorunen(oynat(s, id.A, 1)!), [['CAN haberleşmesi', 'BA'], [null, 'X']]);
+  assert.deepEqual(gorunen(oynat(s, id.B, -1)!), [['CAN haberleşmesi', 'BA'], [null, 'X']]);
+  assert.deepEqual(gorunen(oynat(s, id.B, 1)!), [[null, 'X'], ['CAN haberleşmesi', 'AB']]);
+  assert.deepEqual(gorunen(oynat(s, id.X, -1)!), [[null, 'X'], ['CAN haberleşmesi', 'AB']]);
+  assert.equal(oynat(s, id.A, -1), null);
+  assert.equal(oynat(s, id.X, 1), null);
+});
+
+test('başlık bütün görevleriyle birlikte taşınır, sıraları bozulmaz', () => {
+  const { s, id } = bloklu();
+  const { state, notice } = yap(s, { type: 'task.plan', id: id.A, along: [id.A, id.B], day: gun(2) });
+  assert.deepEqual(planView(state, gun(2), PZT).day.map((t) => t.title), ['A', 'B']);
+  assert.equal(notice, '2 iş çarşamba gününe alındı.');
+  assert.deepEqual(gorunen(sirala(s, { type: 'task.plan', id: id.A, along: [id.A, id.B], before: null })), [[null, 'X'], ['CAN haberleşmesi', 'AB']]);
+});
+
+test('sıralamak devreden işin kaç haftadır beklediğini unutturmaz', () => {
+  const { s, id } = bloklu(), once = sirala(s, { type: 'task.plan', id: id.X, week: gun(-7) });
+  const sonra = sirala(once, { type: 'task.plan', id: id.X, before: null });
+  assert.equal(planView(sonra, PZT, PZT).pool.find((t) => t.id === id.X)!.carried, 1);
+});
+
+test('günün toplantıları katılınana kadar görev gibi bekler, katılınca haftanın bitenlerine geçer', () => {
+  const s0 = ornek(), adlar = (s: State, day = PZT, today = PZT) => toAttend(s, day, today).map((m) => m.title);
+  assert.deepEqual(adlar(s0), ['Batarya toplantısı', 'CAN test sonuçları', 'Tasarım incelemesi']);
+  const m = Object.values(s0.meetings).find((x) => x.title === 'CAN test sonuçları')!;
+  const s = sirala(s0, { type: 'meeting.attend', id: m.id, day: PZT, done: true });
+  assert.deepEqual(adlar(s), ['Batarya toplantısı', 'Tasarım incelemesi']);
+  assert.deepEqual(attendedIn(s, gun(3)).map((x) => [x.title, x.day]), [['CAN test sonuçları', PZT]]);
+  assert.deepEqual(adlar(s0, PZT, gun(3)), ['Batarya toplantısı', 'CAN test sonuçları', 'Tasarım incelemesi'], 'aynı haftanın geçen gününde sorulur');
+  assert.deepEqual(adlar(s0, PZT, gun(7)), [], 'geçen haftanınki sorulmaz');
+});
+
+test('haftanın diğer toplantıları gün gün listelenir, yarın her zaman içindedir', () => {
+  const s = ornek(), gunler = (day: string, today: string) => otherDays(s, day, today).map((g) => [g.day, g.meetings.map((m) => m.title).join()]);
+  assert.deepEqual(gunler(PZT, PZT), [[gun(1), 'Akım limiti kontrolü'], [gun(2), 'Anten seçimi'], [gun(3), 'Sürüm planı'], [gun(4), 'Kart revizyonu']]);
+  assert.deepEqual(gunler(gun(2), gun(1)).map((g) => g[0]), [gun(1), gun(3), gun(4)], 'geçmiş gün yok, seçili gün kendi yerinde');
+  const pazartesi = sirala(s, { type: 'meeting.add', title: 'Yeni hafta', projectId: null, day: gun(7), start: 600, duration: 30 });
+  assert.deepEqual(otherDays(pazartesi, gun(6), gun(6)).map((g) => g.day), [gun(7)], 'pazar günü yarın, gelecek haftadadır');
+  assert.deepEqual(gunler(PZT, gun(9)).map((g) => g[0]), [gun(1), gun(2), gun(3), gun(4)], 'geçen haftaya bakınca hepsi');
 });
