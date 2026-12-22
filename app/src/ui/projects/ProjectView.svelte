@@ -3,11 +3,11 @@
   import { addDays, dayName, fmtDay, fmtSpent, instant, weekOf } from '../../core/dates.ts';
   import { byPos, type Id, type Project, type Section, type Task } from '../../core/model.ts';
   import { byNewest, noteName } from '../../core/notes.ts';
+  import { messageLink } from '../../core/rocket.ts';
   import { projectStatus } from '../../core/status.ts';
   import { art } from '../design/cizim.ts';
   import { a, hasNote } from '../lib/app.svelte.ts';
   import { drag, type Cargo } from '../lib/drag.svelte.ts';
-  import { flash } from '../lib/flash.ts';
   import { openLink, openMenu, projectMenu, sectionMenu } from '../lib/menus.ts';
   import { ISSUE_HELP, issueOptions, readIssue } from '../lib/options.ts';
   import Entry from '../parts/Entry.svelte';
@@ -17,6 +17,7 @@
   import StatusText from '../parts/StatusText.svelte';
   import TaskRow from '../parts/TaskRow.svelte';
   import OfferRow from './OfferRow.svelte';
+  import Remark from './Remark.svelte';
   import Wiki from './Wiki.svelte';
   let { project }: { project: Project } = $props();
 
@@ -73,8 +74,16 @@
     return r;
   }
   const idOf = (s: Section | null) => s?.id ?? null, boxOf = (s: Section | null) => `başlık ${idOf(s)}`;
-  const webUrl = (ref: string | null) => (ref && /^https?:\/\//i.test(ref) ? ref : null);
+  /** Bu sayfadayken yapıştırılan mesaj bağlantısı form açılmadan saklanır. Yazı alanına yapıştırılana karışılmaz. */
+  function paste(event: ClipboardEvent) {
+    const ref = event.clipboardData?.getData('text/plain') ?? '';
+    if (!a.settings.chat || a.dialog || (event.target as Element).closest?.('input, textarea') || !messageLink(ref)) return;
+    event.preventDefault();
+    void a.run({ type: 'message.add', projectId: id, text: '', author: '', day: a.today, ref: ref.trim() });
+  }
 </script>
+
+<svelte:document onpaste={paste} />
 
 {#snippet block(name: string, list: Task[], section: Section | null)}
   <div class={['sectionbox', { over: drag.over === boxOf(section) }]} role="group" aria-label={name} {...drag.zone(boxOf(section), (cargo) => put(cargo, idOf(section)), ['task', 'offer'])}>
@@ -207,17 +216,9 @@
             <button type="button" class="icon addin" aria-label="Mesaj ekle" title="Mesaj sakla" onclick={() => a.show({ type: 'message', projectId: id })}><Icon name="plus" /></button>
           </div>
           {#each allMessages ? messages : messages.slice(0, 2) as m (m.id)}
-            <!-- svelte-ignore a11y_no_static_element_interactions -->
-            <div
-              class="summary quote" data-flash={a.flash === m.id || undefined} {@attach flash(m.id)}
-              oncontextmenu={(e) => openMenu(e, 'Mesaj', [{ icon: 'trash', label: 'Mesajı sil', danger: true, run: () => void a.run({ type: 'message.remove', id: m.id }) }])}>
-              “{m.text}”
-              <div class="time">
-                {[m.author, fmtDay(m.day)].filter(Boolean).join(' · ')}{#if webUrl(m.ref)} · <button type="button" class="inline" onclick={() => openLink(m.ref!)}>Mesaja git</button>{:else if m.ref} · {m.ref}{/if}
-              </div>
-            </div>
+            <Remark {m} />
           {:else}
-            <div class="summary muted">Sakladığın mesaj yok.</div>
+            <div class="summary muted">Sakladığın mesaj yok. Rocket.Chat’te mesajın bağlantısını kopyala, bu sayfadayken Ctrl+V yap.</div>
           {/each}
           {#if messages.length > 2}<button type="button" class="link" onclick={() => (allMessages = !allMessages)}>{allMessages ? 'Daha az' : `${messages.length - 2} mesaj daha`}</button>{/if}
         </div>

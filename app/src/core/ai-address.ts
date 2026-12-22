@@ -1,9 +1,5 @@
 // Yapay zekâ sunucusunun adresi: bu bilgisayar (Ollama, LM Studio), yerel ağ ya da şirketin sunucusu.
-
-const webUrl = (text: string) => {
-  const u = URL.parse(text);
-  return u && ['http:', 'https:'].includes(u.protocol) && !u.username && !u.password ? u : null;
-};
+import { webUrl } from './text.ts';
 
 /**
  * Yapıştırılan adresten denenecek kökler, en olasısı önce. Kullanıcının “/v1” gibi ayrıntıları bilmesi gerekmez.

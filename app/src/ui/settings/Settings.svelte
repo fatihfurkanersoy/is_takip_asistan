@@ -6,6 +6,7 @@
   import AiPanel from './AiPanel.svelte';
   import GitLabPanel from './GitLabPanel.svelte';
   import RecordsPanel from './RecordsPanel.svelte';
+  import RocketPanel from './RocketPanel.svelte';
   import Row from './Row.svelte';
 
   const s = $derived(a.settings);
@@ -58,7 +59,7 @@
         <Row title="Bekleyenler" hint="Kapatınca kayıtlar silinmez, yalnız gizlenir">{@render flag('waits', 'Bekleyenler')}</Row>
         <Row title="Toplantılar görev listesinde" hint="Günün toplantıları “toplantıya katılım” diye görev gibi bekler">{@render flag('meetings', 'Toplantılar görev listesinde')}</Row>
         <Row title="Öneriler" hint="GitLab ve yapay zekâdan gelenler. Kapatınca silinmez, yalnız gizlenir">{@render flag('offers', 'Öneriler')}</Row>
-        <Row title="Rocket.Chat mesajları" hint="Projelerde elle sakladığın mesajlar">{@render flag('chat', 'Rocket.Chat mesajları')}</Row>
+        <Row title="Rocket.Chat mesajları" hint="Projelerde sakladığın mesajlar">{@render flag('chat', 'Rocket.Chat mesajları')}</Row>
       </div>
     </div>
     <div class="panel spaced">
@@ -99,7 +100,7 @@
   <div class="stack">
     <RecordsPanel />
     <!-- Bağlantılar yalnız kullanıcının kendi kayıtlarıyla çalışır. -->
-    {#if !a.demo}<GitLabPanel /><AiPanel />{/if}
+    {#if !a.demo}<GitLabPanel />{#if s.chat}<RocketPanel />{/if}<AiPanel />{/if}
   </div>
 </div>
 <p class="small muted">Asistan {a.info.version} · Kayıtların bu bilgisayarda durur.</p>

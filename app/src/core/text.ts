@@ -31,6 +31,11 @@ export const clean = (text: string, max = Infinity) => {
 };
 /** Çok satırlı metin: satırlar durur, satır sonu boşlukları ve art arda boş satırlar gider. */
 export const cleanLines = (text: string) => text.replace(/\r\n?/g, '\n').replace(/[^\S\n]+$/gm, '').replace(/\n{3,}/g, '\n\n').trim();
+/** Tarayıcının açabileceği adres. İçinde kullanıcı adı ya da parola taşıyan adres kabul edilmez. */
+export function webUrl(text: string): URL | null {
+  const u = URL.parse(text);
+  return u && ['http:', 'https:'].includes(u.protocol) && !u.username && !u.password ? u : null;
+}
 export const capitalize = (text: string) => (text ? text[0]!.toLocaleUpperCase('tr-TR') + text.slice(1) : text);
 
 /** Yapıştırılan listenin satırları, madde ve kutu işaretleri olmadan. “3.3V” ve “-40” işaret değildir, ardından boşluk aranır. */

@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Refusal } from '../../src/core/commands.ts';
 import { applyChanges } from '../../src/core/model.ts';
-import { fillMessage, messageLink, serverUrl, splitMessage, toMessage, unread } from '../../src/core/rocket.ts';
+import { fillMessage, knownServer, messageLink, serverUrl, splitMessage, toMessage, unread } from '../../src/core/rocket.ts';
 import { search } from '../../src/core/search.ts';
 import { an, ornek, projeId, PZT, sirala, yap } from './yardim.ts';
 
@@ -60,6 +60,12 @@ test('yalnız bağlantısı verilen mesaj saklanır, metni sonra dolar', () => {
   assert.deepEqual([unread(dolu, SUNUCU), fillMessage(dolu, created!, { text: 'Başka', author: '', day: null }), fillMessage(s0, 'yok', { text: 'x', author: '', day: null })], [[], [], []]);
   assert.throws(() => yap(state, ekle), (e) => e instanceof Refusal && /zaten saklı/.test(e.message));
   assert.ok(yap(state, { ...ekle, projectId: projeId(s0, 'Batarya') }).created, 'başka projeye de saklanabilir');
+});
+
+test('bağlanırken adres, saklanan son mesajdan bilinir', () => {
+  const s = ornek(), ekle = { type: 'message.add', projectId: projeId(s, 'Motor ECU'), text: 'x', author: '', day: PZT } as const;
+  assert.equal(knownServer(s), '');
+  assert.equal(knownServer(sirala(s, { ...ekle, ref: BAG }, { ...ekle, ref: '1234' })), SUNUCU);
 });
 
 test('bağlantısız mesajın metni boş olamaz', () => {

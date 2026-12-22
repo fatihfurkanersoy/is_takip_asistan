@@ -196,6 +196,8 @@ body{overflow:hidden;user-select:none;-webkit-user-select:none}
 .iz .linkline:hover{color:var(--ink);text-decoration:underline;text-underline-offset:3px}
 .iz .inline{color:var(--sub);text-decoration:underline;text-underline-offset:2px;font-size:inherit}
 .iz .quote{user-select:text;-webkit-user-select:text}
+.iz .said{white-space:pre-line}
+.iz .said.clipped{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:8;overflow:hidden}
 .iz .remarks .muted{color:var(--soft)}
 .iz .remarks .warn{color:var(--warn)}
 .iz .pages{display:grid;justify-items:start;gap:7px}
@@ -253,6 +255,10 @@ body{overflow:hidden;user-select:none;-webkit-user-select:none}
 .iz p.muted{color:var(--soft)}
 .iz form p.small{margin:0;line-height:1.45}
 .iz .link:disabled{opacity:.4}
+.iz .steps{display:grid;gap:16px;margin:0;padding:0;list-style:none;counter-reset:adim}
+.iz .steps>li{display:grid;grid-template-columns:20px minmax(0,1fr);gap:6px 11px;counter-increment:adim}
+.iz .steps>li::before{content:counter(adim);display:grid;place-items:center;width:20px;height:20px;border:1px solid var(--line);border-radius:50%;color:var(--sub);font-size:11px}
+.iz .steps>li>*{grid-column:2}
 .iz .setting{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:10px 0;min-height:56px}
 .iz .setting+.setting,.iz .setting+.notice{border-top:1px solid var(--hair)}
 .iz .setting b{display:block;font-size:13.5px;font-weight:510}

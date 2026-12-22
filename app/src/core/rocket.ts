@@ -1,7 +1,7 @@
 // Rocket.Chat mesajı: bağlantısının okunması ve sunucudan gelen yanıtın süzülmesi.
 import { dayAt, type Day } from './dates.ts';
 import { Draft, type Change, type Id, type Message, type State } from './model.ts';
-import { cleanLines, fold } from './text.ts';
+import { cleanLines, webUrl } from './text.ts';
 
 /** Kopyalanan mesaj bağlantısı: sunucunun adresi ve mesajın kimliği. */
 export interface MessageLink { url: string; id: string; href: string }
@@ -12,10 +12,6 @@ export const MESSAGE_MAX = 5000;
 /** Odaların ve hesap sayfalarının yolu. Bundan öncesi sunucunun kendisidir. */
 const ROOM = /\/(?:channel|group|direct)\//, PAGE = /\/(?:channel|group|direct|home|directory|account|admin|login)(?:\/|$)/;
 
-const webUrl = (text: string) => {
-  const u = URL.parse(text);
-  return u && ['http:', 'https:'].includes(u.protocol) && !u.username && !u.password ? u : null;
-};
 const before = (u: URL, page: RegExp) => u.origin + u.pathname.slice(0, u.pathname.search(page));
 
 export function messageLink(text: string): MessageLink | null {
@@ -47,12 +43,15 @@ export function toMessage(reply: unknown): ChatMessage | null {
   return text ? { text: text.slice(0, MESSAGE_MAX), author: (str(m.alias) || str(u.name) || str(u.username)).slice(0, 60), day: Number.isNaN(at) ? null : dayAt(at) } : null;
 }
 
-/** O sunucuda metni daha okunmamış mesajlar. */
+/** Metni daha okunmamış mesajlar. Anahtar yalnız kendi sunucusuna gider, öteki sunucuların mesajları sayılmaz. */
 export const unread = (s: State, url: string): { id: Id; msgId: string }[] =>
   Object.values(s.messages).flatMap((m) => {
     const link = m.text ? null : messageLink(m.ref ?? '');
-    return link && fold(link.url) === fold(url) ? [{ id: m.id, msgId: link.id }] : [];
+    return link?.url === url ? [{ id: m.id, msgId: link.id }] : [];
   });
+/** En son saklanan mesajın sunucusu. Bağlanırken adres yeniden sorulmasın. */
+export const knownServer = (s: State): string =>
+  Object.values(s.messages).sort((a, b) => b.createdAt - a.createdAt).map((m) => messageLink(m.ref ?? '')?.url).find(Boolean) ?? '';
 export function fillMessage(s: State, id: Id, { text, author, day }: ChatMessage): Change[] {
   const d = new Draft(s), m = d.get('messages', id);
   if (m && !m.text) d.patch('messages', id, { text, author, day: day ?? m.day });
