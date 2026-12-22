@@ -123,5 +123,7 @@ senaryo('S10 dar görünümde hiçbir şey taşmaz, simge düğmelerinin adı va
     const adsiz = await p.evaluate(() =>
       [...document.querySelectorAll('button')].filter((b) => !(b.ariaLabel || b.textContent!.trim())).map((b) => b.className));
     assert.deepEqual(adsiz, [], `${en} px`);
+    const binen = await p.evaluate(() => [...document.querySelectorAll('[data-task] .lineinfo')].filter((x) => x.scrollWidth > x.clientWidth + 1).map((x) => x.textContent!.trim()));
+    assert.deepEqual(binen, [], `${en} px, adın altındaki bilgi düğmelerin altına girmez`);
   }
 });

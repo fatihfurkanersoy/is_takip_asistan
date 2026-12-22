@@ -20,7 +20,8 @@ export interface NoteQuestion {
 }
 
 /** Notun kendi adı, yoksa toplantısınınki, yoksa ilk satırı. */
-export const noteName = (s: State, n: NotePage) => n.title || (s.meetings[n.meetingId ?? '']?.title ?? clean(listLines(n.text)[0] ?? n.text, 80));
+export const noteName = (s: State, n: NotePage) => n.title || (s.meetings[n.meetingId ?? '']?.title ?? shortened(clean(listLines(n.text)[0] ?? n.text)));
+const shortened = (line: string) => (line.length > 80 ? `${line.slice(0, 80).replace(/\s+\S*$/, '')}…` : line);
 /** En yeni gün önce. */
 export const byNewest = (a: NotePage, b: NotePage) => b.day.localeCompare(a.day) || b.createdAt - a.createdAt;
 

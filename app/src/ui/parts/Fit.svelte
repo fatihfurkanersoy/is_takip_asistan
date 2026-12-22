@@ -17,8 +17,8 @@
     place?: string;
     children: Snippet;
   } = $props();
-  /** Pencere ne kadar kısa olursa olsun listeye kalan en az yer. */
-  const LEAST = 320;
+  /** Pencere ne kadar kısa olursa olsun listeye kalan en az yer. Taşma bundan azsa liste kısılmaz, son satır yarım kalmaz. */
+  const LEAST = 320, SLIGHT = 24;
   let list: HTMLElement, inner: HTMLElement;
   let below = $state(0);
 
@@ -38,8 +38,8 @@
   }
   function measure() {
     // Sayı yazıldıysa sıradaki satırın yarısı da görünür: listenin sürdüğü anlaşılır.
-    const next = rows > 0 ? lines()[rows] : undefined;
-    const most = rows > 0 ? (next ? topOf(next) + next.offsetHeight / 2 : null) : rows ? null : room();
+    const next = rows > 0 ? lines()[rows] : undefined, free = rows ? null : room();
+    const most = next ? topOf(next) + next.offsetHeight / 2 : free !== null && inner.offsetHeight - free >= SLIGHT ? free : null;
     // Sınıf doğrudan verilir: kaydırma yeri aynı anda geri yüklenebilsin.
     list.classList.toggle('capped', most !== null);
     list.style.maxHeight = most === null ? '' : `${Math.floor(most)}px`;

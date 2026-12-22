@@ -87,3 +87,18 @@ dene('kaç işin kaydırmadan görüneceğini kullanıcı da yazabilir', async (
   assert.deepEqual([hepsi.tam, hepsi.kayar], [hepsi.hepsi, 0]);
   assert.ok((await sec('Otomatik, ekrana sığdır')).kart <= 826);
 });
+
+dene('bir satırdan az taşan liste kısılmaz, son satır yarım kalmaz', async ({ app, p }) => {
+  const tasma = async (boy: number) => {
+    await boyut(app, 1536, boy);
+    await p.waitForFunction((h) => Math.abs(innerHeight - h) < 3, boy);
+    await otur(p);
+    return (await olc(p)).kayar;
+  };
+  let boy = 1900;
+  while (!(await tasma(boy))) boy -= 100;
+  const olculen: number[] = [];
+  for (let h = boy + 100; h >= boy; h -= 10) olculen.push(await tasma(h));
+  assert.ok(olculen.includes(0) && olculen.some((x) => x > 24), String(olculen));
+  assert.deepEqual(olculen.filter((x) => x > 0 && x < 24), [], String(olculen));
+});

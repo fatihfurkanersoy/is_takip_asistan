@@ -130,6 +130,8 @@ test('notun adı: kendi adı, yoksa toplantısı, yoksa ilk satırı', () => {
   assert.equal(noteName(s, n), 'CAN test sonuçları');
   assert.equal(noteName(s, { ...n, title: 'Kararlar' }), 'Kararlar');
   assert.equal(noteName(s, { ...n, meetingId: null, text: '- İlk satır\nİkinci' }), 'İlk satır');
+  const uzun = 'Kablo demetinin uzunluğunu yeniden ölçüp bağlantı noktalarını işaretledikten sonra çizimi güncelle';
+  assert.equal(noteName(s, { ...n, meetingId: null, text: uzun }), 'Kablo demetinin uzunluğunu yeniden ölçüp bağlantı noktalarını işaretledikten…', 'uzun satır sözcük bitince kesilir');
 });
 
 test('arama notun içindeki sözcüğü de bulur', () => {
