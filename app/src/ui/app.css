@@ -4,7 +4,7 @@ html{background:#0e1117;color-scheme:dark}
 body{overflow:hidden;user-select:none;-webkit-user-select:none}
 :where(input,textarea){user-select:text;-webkit-user-select:text}
 
-.iz{height:100%;border:0;border-radius:0;--wide:1200px;--side:max(0px,calc((100cqw - var(--wide)) / 2))}
+.iz{height:100%;border:0;border-radius:0}
 .iz button,.iz select,.iz summary{cursor:pointer}
 .iz button:disabled{cursor:default}
 /* Taslaktaki paint() karşılığı: menü, düğme ve seçili gün tonları vurgu renginden türetilir. */
@@ -13,7 +13,8 @@ body{overflow:hidden;user-select:none;-webkit-user-select:none}
   --strong:light-dark(color-mix(in srgb,var(--steel) 57%,#011632),color-mix(in srgb,var(--steel) 48%,#f3f7ff))
 }
 .iz button:focus-visible{outline:2px solid var(--hi);outline-offset:-2px}
-.iz .shell{height:100%;--controls:max(0px,calc(100vw - env(titlebar-area-x,0px) - env(titlebar-area-width,100vw)));--edge:max(0px,calc((100cqw - var(--wide)) / 2))}
+/* İçerik pencereyle birlikte yanlara açılır. */
+.iz .shell{height:100%;--wide:clamp(1200px,96cqw,2100px);--controls:max(0px,calc(100vw - env(titlebar-area-x,0px) - env(titlebar-area-width,100vw)));--edge:max(0px,calc((100cqw - var(--wide)) / 2))}
 .iz .mast{flex:none;-webkit-app-region:drag;padding-inline:calc(var(--edge) + var(--pad));padding-left:max(calc(var(--edge) + var(--pad)),calc(env(titlebar-area-x,0px) + 12px))}
 .iz .mast button{-webkit-app-region:no-drag}
 .iz .actions{margin-right:max(0px,calc(var(--controls) + 14px - var(--edge) - var(--pad)))}
@@ -213,6 +214,13 @@ body{overflow:hidden;user-select:none;-webkit-user-select:none}
 }
 @container iz (min-width:601px) and (max-width:865px){
   .iz .cards:has(.recent:nth-child(4):last-child) .recent{grid-column:span 3}
+}
+/* Geniş pencerede projeler yan yana çoğalır, son sırada tek kart kalmamasına bakılır. */
+@container iz (min-width:1400px){
+  .iz .board:has(>.tile:nth-child(3):last-child),.iz .board:has(>.tile:nth-child(5)){grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+@container iz (min-width:1850px){
+  .iz .board:has(>.tile:nth-child(4):last-child),.iz .board:has(>.tile:nth-child(7)){grid-template-columns:repeat(4,minmax(0,1fr))}
 }
 
 ::view-transition-old(root),::view-transition-new(root){animation-duration:150ms}

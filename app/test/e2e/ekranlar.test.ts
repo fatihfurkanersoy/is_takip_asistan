@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { Locator, Page } from 'playwright-core';
-import { ac, dugme, grup, satir, satirlar, sayi, type Uygulama } from './yardim.ts';
+import { ac, boyut, dugme, grup, satir, satirlar, sayi, type Uygulama } from './yardim.ts';
 
 const dene = (ad: string, is: (u: Uygulama) => Promise<void>) =>
   test(ad, async () => {
@@ -69,6 +69,23 @@ dene('takvimde toplantı sürüklenir, uzatılır, boş yere çizilir', async ({
   assert.deepEqual([await p.getByLabel('Gün', { exact: true }).inputValue(), await p.getByLabel('Başlangıç', { exact: true }).inputValue()], ['2026-12-26', '13:00']);
   await p.keyboard.press('Enter');
   await p.locator('.calendar .event', { hasText: 'Hafta sonu denemesi' }).waitFor();
+});
+
+dene('pencere genişledikçe içerik de sağa sola açılır', async ({ app, p }) => {
+  /** İçeriğin solundaki ve sağındaki boşluk, bir de yana taşan piksel. */
+  const bosluk = () => p.evaluate(() => {
+    const { left, right } = document.querySelector('.page')!.getBoundingClientRect(), kutu = document.querySelector('.scroll')!;
+    return [Math.round(left), Math.round(innerWidth - right), kutu.scrollWidth - kutu.clientWidth];
+  });
+  assert.deepEqual(await bosluk(), [20, 20, 0], 'tasarımdaki ölçü değişmez');
+  await boyut(app, 1900, 925);
+  for (const ekran of ['Planım', 'Projeler', 'Takvim', 'Ayarlar']) {
+    await dugme(p, ekran).first().click();
+    assert.deepEqual(await bosluk(), [38, 38, 0], ekran);
+  }
+  await dugme(p, 'Projeler').click();
+  const ust = await p.locator('.board .tile').evaluateAll((l) => l.map((x) => Math.round(x.getBoundingClientRect().top)));
+  assert.equal(new Set(ust).size, 1, 'dört proje yan yana sığar');
 });
 
 dene('aramadan gelinen tamamlanmış iş, projesinde açık listede görünür', async ({ p }) => {
