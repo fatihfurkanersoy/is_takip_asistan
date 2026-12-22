@@ -58,6 +58,23 @@ await dene('odaksız açılış çelik mavisi, hiçbir iş seçili gelmez', tasl
   assert.deepEqual([menu, saat, ekle], [beklenen[0], beklenen[0], beklenen[1]]);
 });
 
+await dene('projenin içi kendi renginde, üst çubuk ve Planım vurgu renginde kalır', taslakAc, async ({ p }) => {
+  const once = await sabitler(p);
+  await dugme(p, 'Projeler').click();
+  const menu = await stil(p, '.navs [aria-current]', 'background-color', '::after');
+  for (const i of [0, 3]) {
+    const kart = p.locator('.tile').nth(i), renk = await kart.evaluate((x) => getComputedStyle(x).getPropertyValue('--pc').trim());
+    await kart.locator('.phead').click();
+    await p.locator('.hero').waitFor();
+    assert.deepEqual([await stil(p, '.hero .drawing', '--wash'), await stil(p, '.hero .eyebrow'), await stil(p, '.toolrow .link')], [renk, rgb(renk), rgb(renk)]);
+    assert.equal(await stil(p, '.navs [aria-current]', 'background-color', '::after'), menu, 'menü çizgisi değişmez');
+    await dugme(p, 'Tüm projeler').click();
+  }
+  await dugme(p, 'Planım').click();
+  assert.equal(await stil(p, '.ribbon .drawing', '--wash'), CELIK);
+  assert.deepEqual(await sabitler(p), once);
+});
+
 await dene('altı projede odak, kart ve satır aynı renktedir, menü ve takvim değişmez', taslakAc, async ({ p }) => {
   const once = await sabitler(p);
   assert.equal(new Set(once.kartlar).size, 6);

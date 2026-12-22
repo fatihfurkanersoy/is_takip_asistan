@@ -55,7 +55,8 @@
       {/if}
       <main class="scroll" bind:this={scroller}>
         <Dock />
-        <div class="page">
+        <!-- Projenin içi projenin renginde, üst çubuk ve Planım vurgu renginde. -->
+        <div class={['page', { inproject: project }]} style:--steel={project?.color}>
           {#if a.nav === 'calendar'}<Calendar />
           {:else if a.nav === 'history'}<History />
           {:else if a.nav === 'settings'}<Settings />
