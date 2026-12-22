@@ -79,7 +79,9 @@ export class GitLab {
 
   /** `limited`, anahtarın gönderimleri okumaya yetmediğini söyler. */
   async read(project: string, linked: Map<string, number[]>, since: Day): Promise<{ reading: Reading; limited: boolean }> {
-    const issues = await this.#list(`projects/${encodeURIComponent(project)}/issues`, { scope: 'assigned_to_me', state: 'opened' }, toIssue, 5);
+    // En son değişen önce istenir: iş çoksa okunmayan sayfalarda yalnız eskiler kalır.
+    const query = { scope: 'assigned_to_me', state: 'opened', order_by: 'updated_at', sort: 'desc' };
+    const issues = await this.#list(`projects/${encodeURIComponent(project)}/issues`, query, toIssue, 5);
     const seen = new Set(issues.map((i) => i.iid));
     const others: RawIssue[] = [];
     for (const [path, all] of linked) {
@@ -146,7 +148,8 @@ const toIssue = (x: Row): RawIssue => ({
   project_id: number(x.project_id), iid: number(x.iid), title: text(x.title), description: textOrNull(x.description),
   state: x.state === 'closed' ? 'closed' : 'opened', labels: Array.isArray(x.labels) ? x.labels.map((l) => text(isRow(l) ? l.name : l)).filter(Boolean) : [],
   milestone: isRow(x.milestone) ? { title: text(x.milestone.title), due_date: textOrNull(x.milestone.due_date) } : null,
-  due_date: textOrNull(x.due_date), closed_at: textOrNull(x.closed_at), web_url: webUrl(x.web_url), references: { full: text(row(x.references).full) },
+  due_date: textOrNull(x.due_date), created_at: textOrNull(x.created_at), updated_at: textOrNull(x.updated_at), closed_at: textOrNull(x.closed_at),
+  web_url: webUrl(x.web_url), references: { full: text(row(x.references).full) },
   time_stats: { time_estimate: number(row(x.time_stats).time_estimate), total_time_spent: number(row(x.time_stats).total_time_spent) },
 });
 const toMerge = (x: Row): RawMerge => ({

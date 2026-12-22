@@ -51,7 +51,8 @@ body{overflow:hidden;user-select:none;-webkit-user-select:none}
 .iz .offer .namebtn:hover{color:var(--ink)}
 .iz .offer .movejob{color:var(--hi)}
 .iz .offer .lineinfo{min-width:0}
-.iz .moreoffers{color:var(--soft);font-size:12px;padding:7px 0 7px 28px;--sz:12px}
+.iz .moreoffers{display:flex;gap:18px;padding:7px 0 7px 28px}
+.iz .moreoffers .link{color:var(--soft);font-size:12px;--sz:12px}
 .iz .ask{display:flex;align-items:center;gap:6px;min-width:0;font-size:11.5px;color:var(--hi);--sz:12px;margin:1px 0 3px}
 .iz .ask .yes{font-size:11.5px;font-weight:600;padding:2px 8px;background:color-mix(in srgb,currentColor,transparent 86%);border-radius:6px}
 .iz .ask .yes:hover{background:color-mix(in srgb,currentColor,transparent 76%)}

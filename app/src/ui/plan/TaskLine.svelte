@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { dayName, dayShort, fmtDay, fmtShort } from '../../core/dates.ts';
+  import { dayName, dayShort, fmtFar, fmtShort } from '../../core/dates.ts';
   import type { PlannedTask } from '../../core/plan.ts';
   import { a, colorOf, iconOf, nameOf } from '../lib/app.svelte.ts';
   import { flash } from '../lib/flash.ts';
@@ -40,7 +40,7 @@
       <span class="lineinfo">
         {#if info}<span class={{ warn: task.carried > 1 }}>{info}</span>{/if}
         {#if due}
-          <span class={['duedate', { warn: due <= a.today }]}><Icon name="flag" />{due === a.today ? 'Bugün son gün' : `Son gün ${fmtDay(due)}`}</span>
+          <span class={['duedate', { warn: due <= a.today }]}><Icon name="flag" />{due === a.today ? 'Bugün son gün' : `Son gün ${fmtFar(due, a.today)}`}</span>
         {/if}
       </span>
     {/if}

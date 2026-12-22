@@ -28,6 +28,8 @@ export interface IssueLink {
   due: Day | null;
   /** GitLab’a girilen ve planlanan süre, saniye. */
   spent: number; estimate: number;
+  /** GitLab’daki son değişiklik. 1.1.0’ın kaydettiği bağlantılarda bulunmaz. */
+  at?: number;
 }
 export interface Task {
   id: Id; projectId: Id | null; sectionId: Id | null; title: string;

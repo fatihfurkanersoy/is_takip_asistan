@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  addDays, ago, clock, dayAt, dayName, diffDays, fmtDay, fmtRange, fmtShort, fmtSpan, instant, isDay,
+  addDays, ago, clock, dayAt, dayName, diffDays, fmtDay, fmtFar, fmtRange, fmtShort, fmtSpan, instant, isDay,
   minutesAt, parseClock, waitingSince, weekday, weekName, weekOf,
 } from '../../src/core/dates.ts';
 
@@ -66,6 +66,12 @@ test('son durum zamanı tasarımdaki dille okunur', () => {
   assert.equal(ago(an('2026-12-18', '23:00'), simdi), '3 gün önce');
   assert.equal(ago(an('2026-12-09', '08:00'), simdi), '12 gün önce');
   assert.equal(ago(an('2026-10-05', '08:00'), simdi), '5 Ekim');
+  assert.equal(ago(an('2025-02-20', '08:00'), simdi), '20 Şubat 2025');
+});
+
+test('yıl yalnız karışabilecek kadar uzak günde yazılır', () => {
+  const bugun = '2026-12-21';
+  assert.deepEqual(['2027-01-05', '2026-03-01', '2026-02-01', '2027-11-30'].map((g) => fmtFar(g, bugun)), ['5 Ocak', '1 Mart', '1 Şubat 2026', '30 Kasım 2027']);
 });
 
 test('bekleme süresi gün üzerinden sayılır', () => {

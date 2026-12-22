@@ -3,7 +3,7 @@ import { prefersReducedMotion } from 'svelte/motion';
 import { Refusal, type Command } from '../../core/commands.ts';
 import { addDays, clock, dateOf, dayAt, daysInMonth, fmtShort, makeDay, minutesAt, monthOf, weekOf, yearOf, type Day } from '../../core/dates.ts';
 import { applyChanges, emptyState, type Change, type Id, type ProjectIcon, type State, type Suggestion, type Task } from '../../core/model.ts';
-import { focused, planned, planView } from '../../core/plan.ts';
+import { focused, offers, planned, planView } from '../../core/plan.ts';
 import { noLink, type Place, type Push, type RunResult, type Status, type UndoInfo } from '../../core/protocol.ts';
 import { defaultSettings, type Settings, type SettingsPatch } from '../../core/settings.ts';
 import { api } from './bridge.ts';
@@ -51,8 +51,9 @@ class Asistan {
   zoom = $state(false);
   entry = $state<string | null>(null);
   showDone = $state(false);
-  /** Üçten çok öneri varsa hepsi açık mı? */
+  /** Üçten çok öneri varsa hepsi, uzun süredir değişmeyenler de açık mı? */
   allOffers = $state(false);
+  oldOffers = $state(false);
   /** Takvimde hafta yerine ay görünür. */
   month = $state(false);
 
@@ -65,11 +66,7 @@ class Asistan {
 
   plan = $derived(planView(this.state, this.day, this.today));
   focus = $derived(focused(this.state));
-  /** Onay bekleyen iş önerileri: önce projesi belli olanlar, sonra yeni gelenler. */
-  offers = $derived(
-    Object.values(this.state.suggestions).filter((x) => x.kind === 'task' && x.state === 'open' && !this.project(x.projectId)?.archivedAt)
-      .sort((x, y) => Number(!x.projectId) - Number(!y.projectId) || (x.due ?? '9').localeCompare(y.due ?? '9') || y.createdAt - x.createdAt),
-  );
+  offers = $derived(offers(this.state, this.today));
   /** Görev → GitLab’da kapandığı için sorulan “Bitti mi?”. */
   asks = $derived(new Map<Id | null, Suggestion>(Object.values(this.state.suggestions).filter((x) => x.kind === 'done' && x.state === 'open').map((x) => [x.taskId, x])));
   /** Kullanıcı daha hiçbir şey eklemedi. */

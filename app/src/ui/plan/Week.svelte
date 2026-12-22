@@ -21,9 +21,9 @@
   const waits = $derived(openWaits(a.state));
   const answered = $derived(answeredWaits(a.state, a.today));
   const tab = $derived(a.settings.waits ? a.tab : 'tasks');
-  // Öneriler yalnız içinde bulunulan haftada, en çok üçü birden görünür.
+  // Öneriler yalnız içinde bulunulan haftada görünür: en son değişen üçü, istenirse kalanı ve eskiler.
   const SHOWN = 3;
-  const offers = $derived(weekOf(a.day) !== weekOf(a.today) ? [] : a.allOffers ? a.offers : a.offers.slice(0, SHOWN));
+  const { fresh, old } = $derived(weekOf(a.day) === weekOf(a.today) ? a.offers : { fresh: [], old: [] });
   const move = { duration: () => ms(200) };
 
   /** Alt ve ok tuşlarıyla sıralama: sürüklemenin klavye karşılığı. */
@@ -98,12 +98,22 @@
         {:else}
           <div class="quiet">{plan.open.length ? 'Bu haftaki tüm işler seçili günde.' : 'Açık iş yok.'}</div>
         {/each}
-        {#each offers as offer (offer.id)}<Offer {offer} />{/each}
-        {#if a.offers.length > SHOWN && offers.length}
-          <button type="button" class="link moreoffers" aria-expanded={a.allOffers} onclick={() => (a.allOffers = !a.allOffers)}>
-            {a.allOffers ? 'Daha az öneri' : `${a.offers.length - SHOWN} öneri daha`} <Icon name={a.allOffers ? 'down' : 'right'} />
-          </button>
+        {#each a.allOffers ? fresh : fresh.slice(0, SHOWN) as offer (offer.id)}<Offer {offer} />{/each}
+        {#if fresh.length > SHOWN || old.length}
+          <div class="moreoffers">
+            {#if fresh.length > SHOWN}
+              <button type="button" class="link" aria-expanded={a.allOffers} onclick={() => (a.allOffers = !a.allOffers)}>
+                {a.allOffers ? 'Daha az öneri' : `${fresh.length - SHOWN} öneri daha`} <Icon name={a.allOffers ? 'down' : 'right'} />
+              </button>
+            {/if}
+            {#if old.length}
+              <button type="button" class="link" title="30 günden uzun süredir değişmeyen işler" aria-expanded={a.oldOffers} onclick={() => (a.oldOffers = !a.oldOffers)}>
+                {old.length} eski öneri <Icon name={a.oldOffers ? 'down' : 'right'} />
+              </button>
+            {/if}
+          </div>
         {/if}
+        {#if a.oldOffers}{#each old as offer (offer.id)}<Offer {offer} />{/each}{/if}
       </div>
       {#if plan.done.length}
         <div class="completed" data-group="done">

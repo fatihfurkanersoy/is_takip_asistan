@@ -7,7 +7,8 @@ import { capitalize, clean, fold } from './text.ts';
 
 export interface RawIssue {
   project_id: number; iid: number; title: string; description: string | null; state: 'opened' | 'closed'; labels: string[];
-  milestone: { title: string; due_date: string | null } | null; due_date: string | null; closed_at: string | null; web_url: string;
+  milestone: { title: string; due_date: string | null } | null; due_date: string | null; web_url: string;
+  created_at: string | null; updated_at: string | null; closed_at: string | null;
   references?: { full: string }; time_stats?: { time_estimate: number; total_time_spent: number };
 }
 export interface RawMerge {
@@ -19,7 +20,7 @@ export interface RawPush {
   push_data: { commit_count: number; ref: string | null; ref_type: string; commit_title: string | null };
 }
 export interface Reading {
-  /** Bana atanmış açık işlerin tamamı. */
+  /** Bana atanmış açık işler, en son değişen önce. */
   issues: RawIssue[];
   /** Yerelde bir göreve bağlı olup açık listede görünmeyenler. */
   linked: RawIssue[];
@@ -33,10 +34,11 @@ const pathOf = (x: { references?: { full: string }; web_url: string }) =>
 const issueKey = (i: RawIssue) => `${pathOf(i)}#${i.iid}`;
 const linkKey = (l: IssueLink) => `${l.project}#${l.iid}`;
 const dayOrNull = (value: string | null | undefined): Day | null => (isDay(value) ? value : null);
+const timeOf = (value: string | null) => Date.parse(value ?? '') || 0;
 const dueOf = (i: RawIssue) => dayOrNull(i.due_date) ?? dayOrNull(i.milestone?.due_date);
 const toLink = (i: RawIssue): IssueLink => ({
   project: pathOf(i), iid: i.iid, url: i.web_url, state: i.state, due: dueOf(i),
-  spent: i.time_stats?.total_time_spent ?? 0, estimate: i.time_stats?.time_estimate ?? 0,
+  spent: i.time_stats?.total_time_spent ?? 0, estimate: i.time_stats?.time_estimate ?? 0, at: timeOf(i.updated_at) || timeOf(i.created_at),
 });
 
 /** “X — Termokapül okuma”, “X: okuma” ve “[X] okuma” biçimlerinde baştaki adı ayırır. */
@@ -156,7 +158,7 @@ function suggest(s: State, issue: RawIssue, id: Id, old: Suggestion | undefined,
     title: project && prefix && calledBy(project, prefix) ? capitalize(rest) : clean(issue.title, 200),
     reason: [`#${issue.iid}`, issue.milestone?.title].filter(Boolean).join(' · '), due: dueOf(issue), link: toLink(issue),
     // Adımlar aynıysa eski kimlikleriyle kalır, böylece her okumada yeniden yazılmaz.
-    steps: old && same(outline(old.steps), outline(steps)) ? old.steps : steps, state: 'open', createdAt: old?.createdAt ?? ctx.now,
+    steps: old && same(outline(old.steps), outline(steps)) ? old.steps : steps, state: 'open', createdAt: timeOf(issue.created_at) || (old?.createdAt ?? ctx.now),
   };
 }
 

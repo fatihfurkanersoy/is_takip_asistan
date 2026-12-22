@@ -65,6 +65,8 @@ export const dayName = (day: Day) => DAYS[weekday(day)]!;
 export const dayShort = (day: Day) => DAYS_SHORT[weekday(day)]!;
 export const fmtDay = (day: Day) => `${dateOf(day)} ${monthName(day)}`;
 export const fmtShort = (day: Day) => `${dateOf(day)} ${monthName(day).slice(0, 3)}`;
+/** Günü bir yıla yakın ya da daha uzaksa yılıyla yazar: “20 Şubat 2025”. */
+export const fmtFar = (day: Day, today: Day) => (Math.abs(diffDays(day, today)) > 300 ? `${fmtDay(day)} ${yearOf(day)}` : fmtDay(day));
 export function fmtRange(day: Day) {
   const first = weekOf(day), last = addDays(first, 6);
   return `${monthOf(first) === monthOf(last) ? dateOf(first) : fmtDay(first)} – ${fmtDay(last)}`;
@@ -80,7 +82,7 @@ export function ago(at: number, now: number) {
   const time = clock(minutesAt(at)).replace(':', '.');
   if (days <= 0) return `Bugün, ${time}`;
   if (days === 1) return `Dün, ${time}`;
-  return days < 31 ? `${days} gün önce` : fmtDay(dayAt(at));
+  return days < 31 ? `${days} gün önce` : fmtFar(dayAt(at), dayAt(now));
 }
 export function waitingSince(at: number, now: number) {
   const days = diffDays(dayAt(at), dayAt(now));

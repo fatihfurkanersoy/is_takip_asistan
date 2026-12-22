@@ -53,6 +53,7 @@ export async function sahteGitLab(): Promise<Sahte> {
 /** GitLab’ın döndürdüğü biçimde bir iş. */
 export const sahteIs = (s: Sahte, iid: number, title: string, ek: Kayit = {}): Kayit => ({
   id: 1000 + iid, iid, project_id: 7, title, description: null, state: 'opened', labels: [], milestone: null, due_date: null, closed_at: null,
+  created_at: '2026-12-10T09:00:00.000Z', updated_at: '2026-12-20T09:00:00.000Z',
   web_url: `${s.url}/ekip/isler/-/issues/${iid}`, references: { short: `#${iid}`, relative: `#${iid}`, full: `ekip/isler#${iid}` },
   time_stats: { time_estimate: 0, total_time_spent: 0, human_time_estimate: null, human_total_time_spent: null }, ...ek,
 });

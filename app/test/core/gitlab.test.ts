@@ -2,12 +2,14 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { absorb, forget, linkedIssues, parseAddress, splitTitle, stepsFrom, type RawIssue, type RawMerge, type RawPush, type Reading } from '../../src/core/gitlab.ts';
 import { applyChanges, type State } from '../../src/core/model.ts';
+import { offers } from '../../src/core/plan.ts';
 import { projectStatus } from '../../src/core/status.ts';
 import { an, baglam, bul, gun, ornek, projeId, PZT, sirala, yap } from './yardim.ts';
 
 const iso = (day: string, saat = '09:00') => new Date(an(day, saat)).toISOString();
 const isKaydi = (iid: number, title: string, ek: Partial<RawIssue> = {}): RawIssue => ({
   project_id: 7, iid, title, description: null, state: 'opened', labels: [], milestone: null, due_date: null, closed_at: null,
+  created_at: iso(gun(-10)), updated_at: iso(gun(-1)),
   web_url: `https://git.test/ekip/isler/-/issues/${iid}`, references: { full: `ekip/isler#${iid}` },
   time_stats: { time_estimate: 0, total_time_spent: 0 }, ...ek,
 });
@@ -74,6 +76,34 @@ test('açıklamadaki maddeler ve kısa satırlar alt adım olur', () => {
   assert.deepEqual(adimlar(null), []);
   assert.deepEqual(adimlar('Uzun bir paragraf. '.repeat(20) + '\nİkinci satır'), []);
   assert.equal(stepsFrom(Array.from({ length: 60 }, (_, i) => `- madde ${i}`).join('\n'), baglam())[0]!.items.length, 20);
+});
+
+test('en son değişen iş ilk önerilir, uzun süredir dokunulmayanlar ayrı durur', () => {
+  const is = (iid: number, acilis: number, degisme: number, ek: Partial<RawIssue> = {}) => isKaydi(iid, `İş ${iid}`, { created_at: iso(gun(acilis)), updated_at: iso(gun(degisme)), ...ek });
+  const s = oku(ornek(), {
+    issues: [
+      is(1, -400, -380, { due_date: gun(-370) }), is(12, -300, -1), is(206, -90, -90, { milestone: { title: 'Sürüm', due_date: gun(5) } }),
+      is(40, -200, -95, { due_date: gun(-60) }), is(310, -10, 0), is(322, 0, 0), is(318, -3, -3),
+    ],
+  });
+  const { fresh, old } = offers(s, PZT), no = (l: typeof fresh) => l.map((x) => x.link!.iid);
+  assert.deepEqual(no(fresh), [322, 310, 12, 318, 206], 'yeni değişen önce, aynı gün değişenlerde yeni açılan önce, son günü yakın olan da görünür');
+  assert.deepEqual(no(old), [40, 1]);
+});
+
+test('öneri sırası projesi belli olsun olmasın aynıdır, raftaki projeninki görünmez', () => {
+  const s0 = ornek(), telemetri = projeId(s0, 'Telemetri');
+  const s = oku(s0, {
+    issues: [
+      isKaydi(1, 'Batarya — Hücre dengeleme', { updated_at: iso(gun(-5)) }), isKaydi(2, 'Bilinmeyen — Yeni iş', { updated_at: iso(PZT) }),
+      isKaydi(3, 'Telemetri — Paket boyu', { updated_at: iso(PZT) }),
+    ],
+  });
+  const rafta = sirala(s, { type: 'project.archive', id: telemetri, archived: true });
+  assert.deepEqual(offers(rafta, PZT).fresh.map((x) => x.title), ['Bilinmeyen — Yeni iş', 'Hücre dengeleme']);
+  // 1.1.0’ın kaydettiği önerilerde tarih yoktur, ilk okumaya kadar öne çıkmazlar.
+  const eski = applyChanges(s, Object.values(s.suggestions).map((x) => ({ t: 'suggestions' as const, id: x.id, b: { link: x.link }, a: { link: { ...x.link!, at: undefined as never } } })));
+  assert.deepEqual([offers(eski, PZT).fresh.length, offers(eski, PZT).old.length], [0, 3]);
 });
 
 test('geçilen ya da eklenen öneri aynı iş için geri gelmez', () => {

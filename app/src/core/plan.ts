@@ -1,5 +1,5 @@
-import { diffDays, instant, weekOf, type Day } from './dates.ts';
-import { allSteps, byPos, type Id, type State, type Task } from './model.ts';
+import { addDays, dayAt, diffDays, instant, weekOf, type Day } from './dates.ts';
+import { allSteps, byPos, type Id, type State, type Suggestion, type Task } from './model.ts';
 
 /** Haftada görünen iş. `carried` kaç haftadır devrettiğini söyler; kayıt değişmez, yalnız görünüm taşınır. */
 export type PlannedTask = Task & { carried: number };
@@ -42,6 +42,20 @@ export const answeredWaits = (s: State, today: Day) =>
 export function focused(s: State): Task | undefined {
   const t = s.tasks[s.app.app!.focus ?? ''];
   return t && !t.doneAt ? t : undefined;
+}
+
+/** Bu kadar gündür dokunulmayan iş eskidir. Son günü yaklaşan ya da yeni geçen yine de güncel sayılır. */
+const RECENT = 30, SOON = 14, LATE = 7;
+/** Önerinin dayandığı bilginin zamanı: işin GitLab’daki son değişikliği ya da yapay zekânın onu bulduğu an. */
+export const offeredAt = (x: Suggestion) => (x.link ? (x.link.at ?? 0) : x.createdAt);
+/** Onay bekleyen iş önerileri, en son değişen önce. Eskiler ayrılır, kendiliğinden gösterilmez. */
+export function offers(s: State, today: Day): { fresh: Suggestion[]; old: Suggestion[] } {
+  const isFresh = (x: Suggestion) =>
+    dayAt(offeredAt(x)) >= addDays(today, -RECENT) || (!!x.due && x.due >= addDays(today, -LATE) && x.due <= addDays(today, SOON));
+  // Aynı gün değişenlerde yeni açılan önce gelir. Toplu bir düzenleme eski işleri öne çıkarmasın.
+  const all = Object.values(s.suggestions).filter((x) => x.kind === 'task' && x.state === 'open' && !shelved(s, x.projectId))
+    .sort((a, b) => dayAt(offeredAt(b)).localeCompare(dayAt(offeredAt(a))) || b.createdAt - a.createdAt);
+  return { fresh: all.filter(isFresh), old: all.filter((x) => !isFresh(x)) };
 }
 
 /** Teslimi verilen günler arasında olan açık işler. */

@@ -40,7 +40,7 @@ test('bana atanmış açık işler sayfa sayfa, bağlı olanlar numarasıyla oku
   assert.equal(reading.issues.length, 130);
   assert.deepEqual(reading.linked.map((i) => [i.iid, i.state]), [[500, 'closed']], 'açık listede olan ikinci kez istenmez');
   const ilk = new URL(s.istekler[0]!.yol, s.url).searchParams;
-  assert.deepEqual([ilk.get('scope'), ilk.get('state')], ['assigned_to_me', 'opened']);
+  assert.deepEqual([ilk.get('scope'), ilk.get('state'), ilk.get('order_by'), ilk.get('sort')], ['assigned_to_me', 'opened', 'updated_at', 'desc']);
 });
 
 test('gönderimin deposu numarasından bulunur ve bir kez sorulur', async () => {
@@ -84,7 +84,7 @@ test('yönlendirme izlenmez, anahtar başka sunucuya gitmez', async () => {
 test('beklenmeyen biçimdeki yanıt uygulamayı bozmaz', async () => {
   s.isler = [{ project_id: 7, iid: 3, state: 'opened' }, { project_id: 7, iid: 'x' }, null as never];
   const { reading } = await oku(new GitLab({ url: s.url, token: ANAHTAR }));
-  assert.deepEqual(reading.issues.map((i) => [i.iid, i.title, i.labels, i.description]), [[3, '', [], null]]);
+  assert.deepEqual(reading.issues.map((i) => [i.iid, i.title, i.labels, i.description, i.updated_at]), [[3, '', [], null, null]]);
 });
 
 // Kayıtlarla birlikte

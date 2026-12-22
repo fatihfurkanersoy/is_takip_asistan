@@ -59,13 +59,22 @@ await dene('GitLab işi satır arasında önerilir, onaylanınca görev olur', a
   await projeEkle(p, 'Motor ECU');
   git.isler = [
     sahteIs(git, 31, 'Motor ECU — Termokapül okuma', { due_date: '2026-12-24', description: '- [ ] Sürücüyü yaz\n- [ ] Değerleri karşılaştır', milestone: { title: 'Sürüm 2.4', due_date: null } }),
-    sahteIs(git, 32, 'PRJ-B — Hücre dengeleme'), sahteIs(git, 33, 'Motor ECU — Sayaç sıfırlama'), sahteIs(git, 34, 'PRJ-B — Isıl test'),
+    sahteIs(git, 32, 'PRJ-B — Hücre dengeleme'), sahteIs(git, 33, 'Motor ECU — Sayaç sıfırlama', { updated_at: new Date('2026-12-21T08:30:00').toISOString() }),
+    sahteIs(git, 34, 'PRJ-B — Isıl test', { updated_at: '2026-12-02T09:00:00.000Z' }),
+    sahteIs(git, 4, 'Motor ECU — Unutulmuş iş', { due_date: '2025-03-01', created_at: '2025-02-01T09:00:00.000Z', updated_at: '2025-02-20T09:00:00.000Z' }),
   ];
   await baglan(p);
   await cek(p, 'ayarlar-gitlab');
   await dugme(p, 'Planım').click();
-  assert.equal(await oneri(p).count(), 3);
+  const adlar = () => oneri(p).locator('.taskcopy > :first-child').allTextContents();
+  assert.deepEqual(await adlar(), ['Sayaç sıfırlama', 'Termokapül okuma', 'PRJ-B — Hücre dengeleme'], 'en son değişen önce');
+  await oneri(p).first().getByText('Bugün, 08.30').waitFor();
   await dugme(p, '1 öneri daha').click();
+  assert.equal(await oneri(p).count(), 4);
+  await dugme(p, '1 eski öneri').click();
+  assert.equal((await adlar()).at(-1), 'Unutulmuş iş', 'yıllanmış iş ancak istenince görünür');
+  await cek(p, 'oneriler-eski');
+  await dugme(p, '1 eski öneri').click();
   assert.equal(await oneri(p).count(), 4);
   assert.equal(await grup(p, 'pool').locator('.line:not(.offer)').count(), 0, 'onaysız hiçbir iş eklenmez');
   await cek(p, 'oneriler');

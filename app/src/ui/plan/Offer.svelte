@@ -1,6 +1,6 @@
 <script lang="ts">
   // GitLab’dan ya da yerel yapay zekâdan gelen iş önerisi. Kullanıcı eklemeden göreve dönüşmez.
-  import { fmtDay } from '../../core/dates.ts';
+  import { ago, fmtFar } from '../../core/dates.ts';
   import { activeProjects, type Suggestion } from '../../core/model.ts';
   import { a, colorOf, iconOf, nameOf } from '../lib/app.svelte.ts';
   import { openLink, openMenu } from '../lib/menus.ts';
@@ -23,7 +23,8 @@
     {/if}
     <span class="lineinfo">
       <span class="ell">{offer.reason}</span>
-      {#if offer.due}<span class={['duedate', { warn: offer.due <= a.today }]}><Icon name="flag" />Son gün {fmtDay(offer.due)}</span>{/if}
+      {#if offer.link?.at}<span class="time" title="GitLab’daki son değişiklik">{ago(offer.link.at, a.now)}</span>{/if}
+      {#if offer.due}<span class={['duedate', { warn: offer.due <= a.today }]}><Icon name="flag" />Son gün {fmtFar(offer.due, a.today)}</span>{/if}
     </span>
   </div>
   {#if offer.projectId}
