@@ -92,4 +92,4 @@ Uygulamada **Örnek verilerle gez** dört projeli bir haftayı bugünün tarihiy
 | GitLab’a ve Rocket.Chat’e yazılmaması | Sahte sunucularda yalnız GET istekleri görüldü. GitLab’dan alınan iş burada bitirilince, değiştirilince ve silinince hiç istek çıkmadı. |
 | Onaysız iş oluşmaması | GitLab’dan, yapay zekâdan ve nottan gelenler yalnız öneri olur. Gerçek modelle henüz denenmedi. |
 | Rocket.Chat mesajının gelmesi | Sahte sunucuda denendi: okunan, silinmiş ve erişilemeyen mesaj, yanlış anahtar, ulaşılamayan sunucu. Gerçek sunucuyla henüz denenmedi. |
-| 1.2.0’dan yükseltme | 1.2.0’ın kayıtları açıldı, hiçbir satır kaybolmadı, eski geçmiş geri alınabildi. |
+| 1.2.0’dan yükseltme | 1.3.0, 1.2.0 açıkken üstüne kuruldu. Kayıtlar, ayarlar ve GitLab anahtarı aynen durdu, eski geçmiş geri alınabildi. |

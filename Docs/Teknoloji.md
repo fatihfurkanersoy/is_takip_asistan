@@ -29,7 +29,7 @@ Dağıtılan programda üçüncü taraf çalışma zamanı paketi yoktur, arayü
 
 | Alan | Sonuç |
 |---|---|
-| Kurulum | Yönetici izni istemez, yaklaşık 10 saniye sürer. Kaldırınca kayıtlar durur. Dosya 98 MB, taşınabilir sürüm 136 MB. |
+| Kurulum | Yönetici izni istemez, yarım dakikadan kısa sürer. Kaldırınca kayıtlar durur. Dosya 98 MB, taşınabilir sürüm 136 MB. |
 | Açılış | İlk sefer 3–6 saniye, sonrakiler yaklaşık 0,35 saniye |
 | Bellek | Pencere açıkken yaklaşık 240 MB, tepsideyken 130 MB. Boşta işlemci kullanımı sıfıra yakın. |
 | Arama | 5000 görev ve 1000 toplantıyla harf başına 2–7 milisaniye |
