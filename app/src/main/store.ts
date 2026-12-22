@@ -246,18 +246,29 @@ export class Store {
   }
   /** Tutarlı tek dosyalık kopya. Yarım kalan yazım gerçek yedeğin yerine geçmez. */
   backupTo(file: string) {
-    if (path.resolve(file).toLowerCase() === path.resolve(this.file).toLowerCase()) throw new Refusal('Yedek için başka bir dosya seç.');
+    if (this.#isOwn(file)) throw new Refusal('Yedek için başka bir dosya seç.');
     fs.mkdirSync(path.dirname(file), { recursive: true });
     const temp = `${file}.yaziliyor`;
-    fs.rmSync(temp, { force: true });
-    this.#db.prepare('VACUUM INTO ?').run(temp);
+    copyInto(this.#db, temp);
     fs.renameSync(temp, file);
   }
+  #isOwn(file: string) {
+    return path.resolve(file).toLowerCase() === path.resolve(this.file).toLowerCase();
+  }
+  /** Dönülecek yedeği doğrular ve içindekileri sayar. */
+  inspect(file: string) {
+    if (this.#isOwn(file)) throw new Refusal('Bu, şu an kullandığın kayıt dosyası. Başka bir yedek seç.');
+    return inspectBackup(file);
+  }
   restoreFrom(file: string) {
-    inspectBackup(file);
+    this.inspect(file);
     this.backupTo(path.join(this.folder, BACKUPS, `donus-oncesi-${fileStamp(this.#now())}.db`));
-    const temp = `${this.file}.gelen`;
-    fs.copyFileSync(file, temp);
+    const temp = `${this.file}.gelen`, source = new DatabaseSync(file, { readOnly: true });
+    try {
+      copyInto(source, temp);
+    } finally {
+      source.close();
+    }
     this.close();
     try {
       for (const suffix of ['-wal', '-shm']) fs.rmSync(this.file + suffix, { force: true });
@@ -279,6 +290,12 @@ function checkFile(db: DatabaseSync) {
   const tables = Number(Object.values(db.prepare('SELECT count(*) FROM sqlite_schema').get()!)[0]);
   if (tables && Number(pragma(db, 'application_id')) !== APPLICATION_ID) throw new Damaged();
   if (pragma(db, 'quick_check') !== 'ok') throw new Damaged();
+}
+
+/** Tek dosyalık tutarlı kopya. Yeni yazılanlar bir süre -wal dosyasında bekler, düz dosya kopyası onları atlar. */
+function copyInto(db: DatabaseSync, file: string) {
+  fs.rmSync(file, { force: true });
+  db.prepare('VACUUM INTO ?').run(file);
 }
 
 /** Dosyanın sağlam bir Asistan yedeği olduğunu doğrular ve içindekileri sayar. */

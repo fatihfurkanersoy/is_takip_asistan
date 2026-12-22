@@ -221,6 +221,29 @@ test('yedekten dönülür, dönmeden önceki hâl de saklanır', () => {
   assert.ok(yedekler(dir).some((f) => f.startsWith('donus-oncesi-')));
 });
 
+test('kullanımdaki kayıt dosyası yedek diye seçilemez, hiçbir iş kaybolmaz', () => {
+  const { s, dir } = ac();
+  is(s, 'Diske yerleşmiş');
+  s.close();
+  const { s: acikKayit } = ac(dir);
+  is(acikKayit, 'Yeni yazılmış');
+  assert.throws(() => acikKayit.inspect(acikKayit.file), (e) => e instanceof Refusal && /şu an kullandığın/.test(e.message));
+  assert.throws(() => acikKayit.restoreFrom(path.join(dir, '.', 'ASISTAN.db')), Refusal);
+  assert.deepEqual(isler(acikKayit), ['Diske yerleşmiş', 'Yeni yazılmış']);
+  assert.deepEqual(yedekler(dir), [], 'reddedilen dönüş yedek de bırakmaz');
+});
+
+test('başka bir Asistan’ın açık kayıt dosyasına dönülünce önizlemedeki işlerin hepsi gelir', () => {
+  const { s: baska } = ac(), { s } = ac();
+  is(baska, 'Bir');
+  is(baska, 'İki');
+  assert.equal(s.inspect(baska.file).tasks, 2);
+  s.restoreFrom(baska.file);
+  assert.deepEqual(isler(s), ['Bir', 'İki']);
+  is(baska, 'Üç');
+  assert.equal(isler(baska).length, 3, 'seçilen dosya kullanılmaya devam eder');
+});
+
 test('Asistan’a ait olmayan dosya yedek diye yüklenmez', () => {
   const { s, dir } = ac();
   is(s, 'Kalsın');

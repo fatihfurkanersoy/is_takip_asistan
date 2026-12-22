@@ -9,7 +9,6 @@ import type { Links } from './links.ts';
 import { log } from './log.ts';
 import { isOurs } from './pages.ts';
 import type { Records } from './records.ts';
-import { inspectBackup } from './store.ts';
 
 export function broadcast(event: Push) {
   for (const win of BrowserWindow.getAllWindows()) win.webContents.send('asistan', event);
@@ -66,7 +65,7 @@ export function serveApi(records: Records, desktop: Desktop, links: Links) {
       });
       picked = null;
       if (canceled || !filePaths[0]) return null;
-      const info = inspectBackup(filePaths[0]);
+      const info = records.own.inspect(filePaths[0]);
       picked = filePaths[0];
       return { name: path.basename(picked), ...info };
     },
