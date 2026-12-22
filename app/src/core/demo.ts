@@ -35,7 +35,7 @@ export function demoState(ctx: Context): State {
       createdAt: at(-40),
     });
     const [first, second] = sections.map((title, i) =>
-      add('sections', { id: ctx.id(), projectId: id, title, pos: pos * 2 + i })) as [Id, Id];
+      add('sections', { id: ctx.id(), projectId: id, title, pos: pos * 2 + i, link: null })) as [Id, Id];
     add('messages', { id: ctx.id(), projectId: id, text: chat, author: 'Ahmet', day: day(-3), ref: null, createdAt: at(-3) });
     return { id, first, second };
   };
@@ -93,7 +93,7 @@ export function demoState(ctx: Context): State {
 
   const meeting = (n: number, start: number, duration: number, p: P, title: string) =>
     add('meetings', {
-      id: ctx.id(), projectId: p.id, title, day: workday(n), start, duration, repeat: null, until: null, skips: [], createdAt: at(-6),
+      id: ctx.id(), projectId: p.id, title, day: workday(n), start, duration, repeat: null, until: null, skips: [], place: null, attended: [], createdAt: at(-6),
     });
   meeting(0, 600, 30, batarya, 'Batarya toplantısı');
   meeting(0, 840, 45, motor, 'CAN test sonuçları');

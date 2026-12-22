@@ -38,7 +38,10 @@ test('kapanıp açılınca her şey yerindedir', () => {
   const p = proje(s, 'Motor ECU');
   const t = is(s, 'Rapor', p);
   s.run({ type: 'step.add', id: t, group: null, titles: ['İlk', 'İkinci'] });
-  s.run({ type: 'meeting.add', title: 'Haftalık', projectId: p, day: PZT, start: 600, duration: 30, repeat: 'weekly' });
+  const m = s.run({ type: 'meeting.add', title: 'Haftalık', projectId: p, day: PZT, start: 600, duration: 30, repeat: 'weekly', place: 'Toplantı odası' }).created!;
+  s.run({ type: 'meeting.attend', id: m, day: PZT, done: true });
+  s.run({ type: 'note.add', projectId: p, meetingId: m, day: PZT, title: 'Kararlar', text: 'İlk satır\nİkinci satır' });
+  s.run({ type: 'section.add', projectId: p, title: 'Sürücü' });
   s.run({ type: 'wait.add', title: 'Yanıt', projectId: p });
   s.run({ type: 'message.add', projectId: p, text: 'Merhaba “dünya”', author: 'Eda', day: PZT, ref: null });
   s.run({ type: 'focus.set', id: t });
@@ -311,6 +314,32 @@ test('aynı dakikada yeniden bozulan dosya öncekinin üzerine yazılmaz', () =>
   }
   const bozuk = fs.readdirSync(dir).filter((f) => /^asistan-bozuk-.*\.db$/.test(f));
   assert.deepEqual(bozuk.map((f) => fs.readFileSync(path.join(dir, f))[0]).sort(), [1, 2]);
+});
+
+test('1.2.0’ın kayıtları yükselir: hiçbir şey kaybolmaz, eski geçmiş geri alınabilir', () => {
+  const dir = klasor(), dosya = path.join(dir, 'asistan.db'), db = new DatabaseSync(dosya);
+  db.exec(fs.readFileSync(new URL('./sema-1.2.0.sql', import.meta.url), 'utf8'));
+  const silinen = { id: 'm2', projectId: 'p1', title: 'Eski toplantı', day: PZT, start: 600, duration: 30, repeat: null, until: null, skips: [], createdAt: 2 };
+  db.exec(`
+    INSERT INTO projects VALUES ('p1', 'Motor ECU', '#ff7b61', 'chip', 1, NULL, '["ecu"]', '[]', NULL, NULL, 1);
+    INSERT INTO sections VALUES ('b1', 'p1', 'Can hattı', 1);
+    INSERT INTO tasks VALUES ('t1', 'p1', 'b1', 'Rapor', '${PZT}', '${PZT}', NULL, NULL, 1, NULL, '[]', NULL, 1);
+    INSERT INTO meetings VALUES ('m1', 'p1', 'Haftalık', '${PZT}', 600, 30, 'weekly', NULL, '[]', 1);
+    UPDATE app SET focus = 't1';`);
+  db.prepare('INSERT INTO journal (at, kind, ref, text, about, undoable, changes) VALUES (?, ?, NULL, ?, ?, 1, ?)')
+    .run(an(PZT, '09:00'), 'do', 'Toplantı silindi', 'Eski toplantı', JSON.stringify([{ t: 'meetings', id: 'm2', b: silinen, a: null }]));
+  db.close();
+
+  const { s } = ac(dir);
+  assert.deepEqual(s.state.sections.b1, { id: 'b1', projectId: 'p1', title: 'Can hattı', pos: 1, link: null });
+  assert.deepEqual([s.state.meetings.m1!.place, s.state.meetings.m1!.attended], [null, null]);
+  assert.deepEqual([s.state.tasks.t1!.title, s.state.app.app!.focus, s.state.notes], ['Rapor', 't1', {}]);
+  s.undo();
+  assert.deepEqual(s.state.meetings.m2, { ...silinen, place: null, attended: null }, 'eski geçmişte olmayan alanlar boş gelir');
+  s.run({ type: 'note.add', projectId: 'p1', meetingId: 'm2', day: PZT, title: '', text: 'Karar: hat değişecek' });
+  const once = s.state;
+  s.close();
+  assert.deepEqual(ac(dir).s.state, once);
 });
 
 test('daha yeni sürümün kaydı açılmaz ve değiştirilmez', () => {

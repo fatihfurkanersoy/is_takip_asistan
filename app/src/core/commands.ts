@@ -3,9 +3,10 @@ import {
   allSteps, byPos, COLORS, Draft, ICONS,
   type Change, type Id, type IssueLink, type ProjectIcon, type Repeat, type State, type StepGroup, type TableName, type Tables,
 } from './model.ts';
+import { occursOn } from './calendar.ts';
 import { splitTitle } from './gitlab.ts';
 import { planned } from './plan.ts';
-import { capitalize, clean, fold } from './text.ts';
+import { capitalize, clean, cleanLines, fold } from './text.ts';
 import { wikiAddress } from './wiki.ts';
 
 /** Kullanıcıya olduğu gibi gösterilebilecek ret nedeni. */
@@ -46,14 +47,23 @@ export type Command =
   | { type: 'wait.edit'; id: Id; title?: string; projectId?: Id | null; since?: Day }
   | { type: 'wait.done'; id: Id; done: boolean }
   | { type: 'wait.remove'; id: Id }
-  | { type: 'meeting.add'; title: string; projectId: Id | null; day: Day; start: number; duration: number; repeat?: Repeat | null; until?: Day | null }
+  | {
+      type: 'meeting.add'; title: string; projectId: Id | null; day: Day; start: number; duration: number;
+      repeat?: Repeat | null; until?: Day | null; place?: string | null;
+    }
   | {
       type: 'meeting.edit'; id: Id; title?: string; projectId?: Id | null; day?: Day; start?: number; duration?: number;
-      repeat?: Repeat | null; until?: Day | null;
+      repeat?: Repeat | null; until?: Day | null; place?: string | null;
       /** Tekrarlanan toplantıda üzerinde işlem yapılan gün. */
       from?: Day; only?: boolean;
     }
   | { type: 'meeting.remove'; id: Id; from?: Day; only?: boolean }
+  /** Toplantının bir gününe katıldım de ya da vazgeç. */
+  | { type: 'meeting.attend'; id: Id; day: Day; done: boolean }
+  /** Toplantının notu her zaman toplantının projesindedir. */
+  | { type: 'note.add'; projectId?: Id | null; meetingId?: Id | null; day: Day; title?: string; text: string }
+  | { type: 'note.edit'; id: Id; title?: string; text?: string; day?: Day }
+  | { type: 'note.remove'; id: Id }
   | { type: 'message.add'; projectId: Id; text: string; author: string; day: Day; ref: string | null }
   | { type: 'message.remove'; id: Id }
   | { type: 'focus.set'; id: Id | null }
@@ -111,6 +121,16 @@ function place(d: Draft, t: 'tasks' | 'projects' | 'sections', id: Id, before: I
   rows.forEach((r, k) => d.patch(t, r.id, { pos: k * 2 }));
   return i * 2 - 1;
 }
+const NOTE_MAX = 20_000;
+function noteText(text: unknown) {
+  const lines = typeof text === 'string' ? cleanLines(text) : '';
+  if (!lines) throw new Refusal('Bir not yaz.');
+  if (lines.length > NOTE_MAX) throw new Refusal('Not çok uzun. En çok 20.000 harf sığar.');
+  return lines;
+}
+/** Toplantının notları. `day` verilirse yalnız o gününküler. */
+const notesOf = (d: Draft, meetingId: Id, day?: Day) => d.all('notes').filter((n) => n.meetingId === meetingId && (!day || n.day === day));
+const placed = (text: string | null | undefined) => clean(text ?? '', 120) || null;
 const releaseFocus = (d: Draft, gone: (taskId: Id) => boolean) => {
   const focus = d.get('app', 'app')!.focus;
   if (focus && gone(focus)) d.patch('app', 'app', { focus: null });
@@ -188,7 +208,7 @@ const handlers: Handlers = {
   'project.remove'(d, c) {
     const p = need(d, 'projects', c.id);
     releaseFocus(d, (id) => d.get('tasks', id)?.projectId === p.id);
-    for (const t of ['tasks', 'sections', 'waits', 'meetings', 'messages', 'suggestions', 'activities'] as const) {
+    for (const t of ['tasks', 'sections', 'waits', 'meetings', 'messages', 'notes', 'suggestions', 'activities'] as const) {
       for (const row of d.all(t)) if (row.projectId === p.id) d.remove(t, row.id);
     }
     d.remove('projects', p.id);
@@ -197,7 +217,7 @@ const handlers: Handlers = {
 
   'section.add'(d, c, ctx) {
     const p = need(d, 'projects', c.projectId), title = titled(c.title, 80), id = ctx.id();
-    d.put('sections', { id, projectId: p.id, title, pos: bottom(d.all('sections')) });
+    d.put('sections', { id, projectId: p.id, title, pos: bottom(d.all('sections')), link: null });
     return { text: 'Başlık eklendi', about: title, quiet: true, created: id };
   },
   'section.rename'(d, c) {
@@ -368,7 +388,7 @@ const handlers: Handlers = {
     checkRepeat(c.repeat);
     d.put('meetings', {
       id, projectId: projectOrNull(d, c.projectId), title, day, start: c.start, duration: c.duration, repeat: c.repeat ?? null,
-      until: c.repeat ? until : null, skips: [], createdAt: ctx.now,
+      until: c.repeat ? until : null, skips: [], place: placed(c.place), attended: [], createdAt: ctx.now,
     });
     return { text: 'Toplantı eklendi', about: title, created: id };
   },
@@ -378,11 +398,13 @@ const handlers: Handlers = {
     if (c.projectId !== undefined) next.projectId = projectOrNull(d, c.projectId);
     if (c.start !== undefined) next.start = c.start;
     if (c.duration !== undefined) next.duration = c.duration;
+    if (c.place !== undefined) next.place = placed(c.place);
     checkTime(next.start, next.duration);
     if (m.repeat && c.only) {
-      const from = dated(c.from), id = ctx.id();
-      d.patch('meetings', m.id, { skips: [...m.skips, from] });
-      d.put('meetings', { ...next, id, day: dated(c.day ?? from), repeat: null, until: null, skips: [], createdAt: ctx.now });
+      const from = dated(c.from), day = dated(c.day ?? from), id = ctx.id(), went = m.attended?.includes(from);
+      d.patch('meetings', m.id, { skips: [...m.skips, from], attended: (m.attended ?? []).filter((x) => x !== from) });
+      d.put('meetings', { ...next, id, day, repeat: null, until: null, skips: [], attended: went ? [day] : [], createdAt: ctx.now });
+      for (const n of notesOf(d, m.id, from)) d.patch('notes', n.id, { meetingId: id, projectId: next.projectId, day });
       return { text: 'Yalnız bu toplantı güncellendi', about: next.title, created: id };
     }
     if (c.repeat !== undefined) checkRepeat((next.repeat = c.repeat));
@@ -392,19 +414,50 @@ const handlers: Handlers = {
       const shift = diffDays(m.repeat && c.from ? c.from : m.day, dated(c.day));
       next.day = addDays(m.day, shift);
       next.skips = m.skips.map((day) => addDays(day, shift));
+      next.attended = (m.attended ?? []).map((day) => addDays(day, shift));
+      for (const n of notesOf(d, m.id)) d.patch('notes', n.id, { day: addDays(n.day, shift) });
     }
+    for (const n of notesOf(d, m.id)) d.patch('notes', n.id, { projectId: next.projectId });
     if (!next.repeat || (next.until && next.until < next.day)) next.until = null;
     d.put('meetings', next);
     return { text: 'Toplantı güncellendi', about: next.title };
   },
   'meeting.remove'(d, c) {
-    const m = need(d, 'meetings', c.id);
-    if (m.repeat && c.only) {
+    const m = need(d, 'meetings', c.id), only = m.repeat && c.only;
+    // Konuşulanlar toplantıyla birlikte silinmez, toplantının adıyla projede kalır.
+    for (const n of notesOf(d, m.id, only ? dated(c.from) : undefined)) d.patch('notes', n.id, { meetingId: null, title: n.title || m.title });
+    if (only) {
       d.patch('meetings', m.id, { skips: [...m.skips, dated(c.from)] });
       return { text: 'Yalnız bu toplantı silindi', about: m.title };
     }
     d.remove('meetings', m.id);
     return { text: m.repeat ? 'Tekrarlanan toplantı silindi' : 'Toplantı silindi', about: m.title };
+  },
+  'meeting.attend'(d, c) {
+    const m = need(d, 'meetings', c.id), day = dated(c.day), others = (m.attended ?? []).filter((x) => x !== day);
+    if (!occursOn(m, day)) throw new Refusal('Bu toplantı o gün yok.');
+    d.patch('meetings', m.id, { attended: c.done ? [...others, day].sort() : others });
+    return { text: c.done ? 'Toplantıya katıldın' : 'Katılım geri alındı', about: m.title };
+  },
+
+  'note.add'(d, c, ctx) {
+    const m = c.meetingId ? need(d, 'meetings', c.meetingId) : null, id = ctx.id(), title = clean(c.title ?? '', 200);
+    const projectId = m ? m.projectId : projectOrNull(d, c.projectId);
+    d.put('notes', { id, projectId, meetingId: m?.id ?? null, day: dated(c.day), title, text: noteText(c.text), createdAt: ctx.now });
+    return { text: 'Not kaydedildi', about: title || (m?.title ?? d.get('projects', projectId)?.name ?? ''), created: id };
+  },
+  'note.edit'(d, c) {
+    const n = need(d, 'notes', c.id), next = { ...n };
+    if (c.title !== undefined) next.title = clean(c.title, 200);
+    if (c.text !== undefined) next.text = noteText(c.text);
+    if (c.day !== undefined) next.day = dated(c.day);
+    d.put('notes', next);
+    return { text: 'Not güncellendi', about: next.title || (d.get('meetings', n.meetingId)?.title ?? ''), quiet: true };
+  },
+  'note.remove'(d, c) {
+    const n = need(d, 'notes', c.id);
+    d.remove('notes', n.id);
+    return { text: 'Not silindi', about: n.title || (d.get('meetings', n.meetingId)?.title ?? '') };
   },
 
   'message.add'(d, c, ctx) {

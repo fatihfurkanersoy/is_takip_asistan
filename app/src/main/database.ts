@@ -5,21 +5,28 @@ import { emptyState, TABLE_NAMES, TABLES, type Change, type State, type TableNam
 export const APPLICATION_ID = 0x41535441;
 const LINKS: Partial<Record<TableName, Record<string, TableName>>> = {
   sections: { projectId: 'projects' }, tasks: { projectId: 'projects', sectionId: 'sections' }, waits: { projectId: 'projects' },
-  meetings: { projectId: 'projects' }, messages: { projectId: 'projects' }, suggestions: { projectId: 'projects', taskId: 'tasks' },
+  meetings: { projectId: 'projects' }, messages: { projectId: 'projects' }, notes: { projectId: 'projects', meetingId: 'meetings' },
+  suggestions: { projectId: 'projects', taskId: 'tasks' },
   activities: { projectId: 'projects' }, app: { focus: 'tasks' },
 };
 const SQL_TYPES = { text: 'TEXT', int: 'INTEGER', real: 'REAL', json: 'TEXT' } as const;
 
-function createTable(t: TableName) {
-  const columns = Object.entries(TABLES[t]).map(([name, type]) => {
-    const kind = type.replace('?', '') as keyof typeof SQL_TYPES, target = LINKS[t]?.[name];
-    return [
-      `"${name}" ${SQL_TYPES[kind]}`, name === 'id' ? 'PRIMARY KEY' : '', type.endsWith('?') ? '' : 'NOT NULL',
-      kind === 'json' ? `CHECK (json_valid("${name}"))` : '',
-      target ? `REFERENCES "${target}"(id) DEFERRABLE INITIALLY DEFERRED` : '',
-    ].filter(Boolean).join(' ');
-  });
-  return `CREATE TABLE "${t}" (\n  ${columns.join(',\n  ')}\n) STRICT, WITHOUT ROWID;`;
+function column(t: TableName, name: string) {
+  const type = (TABLES[t] as Record<string, string>)[name]!, kind = type.replace('?', '') as keyof typeof SQL_TYPES, target = LINKS[t]?.[name];
+  return [
+    `"${name}" ${SQL_TYPES[kind]}`, name === 'id' ? 'PRIMARY KEY' : '', type.endsWith('?') ? '' : 'NOT NULL',
+    kind === 'json' ? `CHECK (json_valid("${name}"))` : '',
+    target ? `REFERENCES "${target}"(id) DEFERRABLE INITIALLY DEFERRED` : '',
+  ].filter(Boolean).join(' ');
+}
+const createTable = (t: TableName) =>
+  `CREATE TABLE "${t}" (\n  ${Object.keys(TABLES[t]).map((name) => column(t, name)).join(',\n  ')}\n) STRICT, WITHOUT ROWID;`;
+/** Yeni kurulumda ilk adım bugünkü şemayı yazar, bu yüzden sonraki adımlar yalnız eksik olanı ekler. */
+const columnsOf = (db: DatabaseSync, t: TableName) => new Set(db.prepare('SELECT name FROM pragma_table_info(?)').all(t).map((r) => r.name));
+function addMissing(db: DatabaseSync, t: TableName, ...names: string[]) {
+  const there = columnsOf(db, t);
+  if (!there.size) db.exec(createTable(t));
+  else for (const name of names) if (!there.has(name)) db.exec(`ALTER TABLE "${t}" ADD COLUMN ${column(t, name)}`);
 }
 
 /** Şema adımları sırayla uygulanır. Yayımlanan adım değiştirilmez, sona yenisi eklenir. */
@@ -35,6 +42,12 @@ const MIGRATIONS: ((db: DatabaseSync) => void)[] = [
       CREATE INDEX journal_at ON journal (at);
       CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL) STRICT, WITHOUT ROWID;
       PRAGMA application_id = ${APPLICATION_ID};`);
+  },
+  // 1.3.0: toplantının yeri ve katılımı, başlığın GitLab işi, notlar.
+  (db) => {
+    addMissing(db, 'sections', 'link');
+    addMissing(db, 'meetings', 'place', 'attended');
+    addMissing(db, 'notes');
   },
 ];
 export const SCHEMA_VERSION = MIGRATIONS.length;

@@ -26,6 +26,8 @@ export function meetingsBetween(s: State, from: Day, to: Day): Occurrence[] {
   for (let day = from; day <= to; day = addDays(day, 1)) for (const m of all) if (occursOn(m, day)) out.push({ ...m, day });
   return out.sort(inOrder);
 }
+/** Toplantının o gününe “katıldım” dendi mi. */
+export const attended = (m: Occurrence) => !!m.attended?.includes(m.day);
 export const meetingsOn = (s: State, day: Day) => meetingsBetween(s, day, day);
 
 export const monthGrid = (day: Day): Day[] => {

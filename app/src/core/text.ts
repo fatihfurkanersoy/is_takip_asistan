@@ -29,6 +29,8 @@ export const clean = (text: string, max = Infinity) => {
   const tidy = text.replace(/\s+/g, ' ').trim();
   return tidy.length > max ? tidy.slice(0, max).trimEnd() : tidy;
 };
+/** Çok satırlı metin: satırlar durur, satır sonu boşlukları ve art arda boş satırlar gider. */
+export const cleanLines = (text: string) => text.replace(/\r\n?/g, '\n').replace(/[^\S\n]+$/gm, '').replace(/\n{3,}/g, '\n\n').trim();
 export const capitalize = (text: string) => (text ? text[0]!.toLocaleUpperCase('tr-TR') + text.slice(1) : text);
 
 /** Yapıştırılan listenin satırları, madde ve kutu işaretleri olmadan. “3.3V” ve “-40” işaret değildir, ardından boşluk aranır. */

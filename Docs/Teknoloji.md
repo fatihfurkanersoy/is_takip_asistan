@@ -43,7 +43,7 @@ Dağıtılan programda üçüncü taraf çalışma zamanı paketi yoktur, arayü
 - Arayüz korumalı bir süreçte çalışır ve ağa kapalıdır. Dosyaya ve veritabanına yalnız ana süreç dokunur.
 - GitLab istemcisinde yalnız GET vardır, yazan bir yol yoktur. Yönlendirme izlenmez, anahtar başka sunucuya gitmez.
 - GitLab anahtarı Windows’un kasasıyla şifrelenir. Kayıtlara ve yedeklere girmez.
-- Yapay zekâ adresi bu bilgisayar ya da yerel ağ olmalıdır, internet adresi reddedilir.
+- Yapay zekâ adresini kullanıcı yazar: bu bilgisayar, yerel ağ ya da şirket sunucusu. Kayıtlar yalnız o sunucuya gider, anahtar başka sunucuya gönderilmez.
 
 ## Kabul edilen ödünler
 

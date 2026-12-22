@@ -36,7 +36,7 @@ export function taslakHaftasi(): State {
       id: id(), name: ad, color, icon, pos, note: { text: not[0], at: an(not[1], not[2]) }, labels: [], repos: [], wiki: null, archivedAt: null, createdAt: an(-40, 600),
     };
     s.projects[p.id] = p;
-    const bolumler = basliklar.map((title, i) => ({ id: id(), projectId: p.id, title, pos: pos * 2 + i }) satisfies Section);
+    const bolumler = basliklar.map((title, i) => ({ id: id(), projectId: p.id, title, pos: pos * 2 + i, link: null }) satisfies Section);
     for (const b of bolumler) s.sections[b.id] = b;
     const m: Message = { id: id(), projectId: p.id, text: mesaj, author: 'Ahmet', day: gun(-3), ref: null, createdAt: an(-3, 600) };
     s.messages[m.id] = m;
@@ -63,7 +63,7 @@ export function taslakHaftasi(): State {
     ],
   });
   for (const [n, start, projectId, title] of [[2, 600, sarj.id, 'Şarj eğrisi'], [4, 660, stand.id, 'Test sırası']] as const) {
-    const m: Meeting = { id: id(), projectId, title, day: gun(n), start, duration: 30, repeat: null, until: null, skips: [], createdAt: an(-6, 600) };
+    const m: Meeting = { id: id(), projectId, title, day: gun(n), start, duration: 30, repeat: null, until: null, skips: [], place: null, attended: [], createdAt: an(-6, 600) };
     s.meetings[m.id] = m;
   }
   return s as unknown as State;

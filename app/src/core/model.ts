@@ -23,7 +23,11 @@ export interface Project {
   labels: string[]; repos: string[]; wiki: string | null;
   archivedAt: number | null; createdAt: number;
 }
-export interface Section { id: Id; projectId: Id; title: string; pos: number }
+export interface Section {
+  id: Id; projectId: Id; title: string; pos: number;
+  /** Başlığın GitLab işi. Altındaki görevler bu işin parçası sayılır. */
+  link: IssueLink | null;
+}
 
 export interface Step { id: Id; title: string; doneAt: number | null }
 export interface StepGroup { id: Id; title: string; items: Step[] }
@@ -47,7 +51,18 @@ export interface Wait { id: Id; projectId: Id | null; title: string; since: numb
 export type Repeat = 'weekdays' | 'weekly' | 'biweekly' | 'monthly';
 export interface Meeting {
   id: Id; projectId: Id | null; title: string; day: Day; start: number; duration: number;
-  repeat: Repeat | null; until: Day | null; skips: Day[]; createdAt: number;
+  repeat: Repeat | null; until: Day | null; skips: Day[];
+  /** Oda, bina ya da görüntülü görüşmenin adı. */
+  place: string | null;
+  /** “Katıldım” denen günler. 1.2.0’dan kalan kayıtlarda boştur. */
+  attended: Day[] | null;
+  createdAt: number;
+}
+/** Çok satırlı not. Toplantıya ya da doğrudan projeye yazılır. */
+export interface NotePage {
+  id: Id; projectId: Id | null; meetingId: Id | null; day: Day;
+  /** Toplantı notunda boş durur, toplantının adı gösterilir. */
+  title: string; text: string; createdAt: number;
 }
 /** Rocket.Chat’ten elle saklanan mesaj. */
 export interface Message { id: Id; projectId: Id; text: string; author: string; day: Day; ref: string | null; createdAt: number }
@@ -65,7 +80,7 @@ export interface AppRow { id: 'app'; focus: Id | null }
 
 export interface Tables {
   projects: Project; sections: Section; tasks: Task; waits: Wait; meetings: Meeting; messages: Message;
-  suggestions: Suggestion; activities: Activity; app: AppRow;
+  notes: NotePage; suggestions: Suggestion; activities: Activity; app: AppRow;
 }
 export type TableName = keyof Tables;
 export type State = { readonly [K in TableName]: Readonly<Record<Id, Tables[K]>> };
@@ -77,7 +92,7 @@ export const TABLES: { readonly [K in TableName]: Readonly<Record<keyof Tables[K
     id: 'text', name: 'text', color: 'text', icon: 'text', pos: 'real', note: 'json?', labels: 'json', repos: 'json',
     wiki: 'text?', archivedAt: 'int?', createdAt: 'int',
   },
-  sections: { id: 'text', projectId: 'text', title: 'text', pos: 'real' },
+  sections: { id: 'text', projectId: 'text', title: 'text', pos: 'real', link: 'json?' },
   tasks: {
     id: 'text', projectId: 'text?', sectionId: 'text?', title: 'text', week: 'text?', day: 'text?', due: 'text?',
     doneAt: 'int?', pos: 'real', memo: 'json?', steps: 'json', link: 'json?', createdAt: 'int',
@@ -85,9 +100,10 @@ export const TABLES: { readonly [K in TableName]: Readonly<Record<keyof Tables[K
   waits: { id: 'text', projectId: 'text?', title: 'text', since: 'int', doneAt: 'int?' },
   meetings: {
     id: 'text', projectId: 'text?', title: 'text', day: 'text', start: 'int', duration: 'int', repeat: 'text?',
-    until: 'text?', skips: 'json', createdAt: 'int',
+    until: 'text?', skips: 'json', place: 'text?', attended: 'json?', createdAt: 'int',
   },
   messages: { id: 'text', projectId: 'text', text: 'text', author: 'text', day: 'text', ref: 'text?', createdAt: 'int' },
+  notes: { id: 'text', projectId: 'text?', meetingId: 'text?', day: 'text', title: 'text', text: 'text', createdAt: 'int' },
   suggestions: {
     id: 'text', kind: 'text', source: 'text', projectId: 'text?', taskId: 'text?', title: 'text', reason: 'text',
     due: 'text?', link: 'json?', steps: 'json', state: 'text', createdAt: 'int',
@@ -98,7 +114,7 @@ export const TABLES: { readonly [K in TableName]: Readonly<Record<keyof Tables[K
 export const TABLE_NAMES = Object.keys(TABLES) as TableName[];
 
 export const emptyState = (): State => ({
-  projects: {}, sections: {}, tasks: {}, waits: {}, meetings: {}, messages: {}, suggestions: {}, activities: {},
+  projects: {}, sections: {}, tasks: {}, waits: {}, meetings: {}, messages: {}, notes: {}, suggestions: {}, activities: {},
   app: { app: { id: 'app', focus: null } },
 });
 
@@ -180,6 +196,11 @@ export class Draft {
   }
 }
 
+/** Eski sürümün geçmişe yazdığı satırda sonradan eklenen alanlar yoktur. Boş kalabilenler boş gelir. */
+const whole = (t: TableName, row: object) => ({
+  ...Object.fromEntries(Object.entries(TABLES[t]).filter(([, type]) => type.endsWith('?')).map(([name]) => [name, null])), ...row,
+});
+
 /**
  * Verilen değişiklikleri şimdiki durumda geri alan değişiklikleri üretir.
  * Sonradan başka bir yerden yazılmış alanlara dokunmaz.
@@ -190,7 +211,7 @@ export function revert(state: State, changes: readonly Change[]): Change[] {
     const now = d.get(c.t, c.id) as AnyRow | undefined;
     if (c.b === null) d.remove(c.t, c.id);
     else if (c.a === null) {
-      if (!now) d.put(c.t, c.b as never);
+      if (!now) d.put(c.t, whole(c.t, c.b) as never);
     } else if (now) {
       const fields: Record<string, unknown> = {};
       for (const [k, v] of Object.entries(c.b)) if (same(now[k], (c.a as Record<string, unknown>)[k])) fields[k] = v;
@@ -223,9 +244,10 @@ export function heal(s: State): Change[] {
     if (gone(t.projectId)) d.patch('tasks', t.id, { projectId: null, sectionId: null });
     else if (t.sectionId && s.sections[t.sectionId]?.projectId !== t.projectId) d.patch('tasks', t.id, { sectionId: null });
   }
-  for (const t of ['waits', 'meetings'] as const) {
+  for (const t of ['waits', 'meetings', 'notes'] as const) {
     for (const x of Object.values(s[t])) if (gone(x.projectId)) d.patch(t, x.id, { projectId: null });
   }
+  for (const n of Object.values(s.notes)) if (n.meetingId && !s.meetings[n.meetingId]) d.patch('notes', n.id, { meetingId: null });
   for (const t of ['messages', 'activities'] as const) for (const x of Object.values(s[t])) if (gone(x.projectId)) d.remove(t, x.id);
   for (const x of Object.values(s.suggestions)) if (gone(x.projectId) || (x.taskId && !s.tasks[x.taskId])) d.remove('suggestions', x.id);
   const focus = s.app.app!.focus;

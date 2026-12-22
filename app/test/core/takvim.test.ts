@@ -1,8 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { hourRange, lanes, meetingsBetween, meetingsOn, monthGrid, roomy } from '../../src/core/calendar.ts';
+import { attended, hourRange, lanes, meetingsBetween, meetingsOn, monthGrid, roomy } from '../../src/core/calendar.ts';
 import { dueReminders, nextMeeting, nextMeetingLine, reminderKey } from '../../src/core/reminders.ts';
-import type { Command } from '../../src/core/commands.ts';
+import { Refusal, type Command } from '../../src/core/commands.ts';
 import type { Repeat, State } from '../../src/core/model.ts';
 import { addDays } from '../../src/core/dates.ts';
 import { an, baglam, gun, ornek, PZT, sirala, yap } from './yardim.ts';
@@ -49,6 +49,33 @@ test('yalnız bir gün silinir ya da serinin tamamı silinir', () => {
   const { s, id } = tek('weekly');
   assert.deepEqual(gunler(sirala(s, { type: 'meeting.remove', id, from: gun(7), only: true }), PZT, gun(14)), [PZT, gun(14)]);
   assert.deepEqual(gunler(sirala(s, { type: 'meeting.remove', id }), PZT, gun(14)), []);
+});
+
+test('toplantının yeri yazılır, değişir, boş bırakılınca kalkar', () => {
+  const { s, id } = tek(null, PZT, { place: '  2. kat   toplantı odası ' });
+  assert.equal(s.meetings[id]!.place, '2. kat toplantı odası');
+  assert.equal(sirala(s, { type: 'meeting.edit', id, start: 615 }).meetings[id]!.place, '2. kat toplantı odası', 'yer verilmeyince durur');
+  assert.equal(sirala(s, { type: 'meeting.edit', id, place: ' ' }).meetings[id]!.place, null);
+});
+
+test('tekrarlanan toplantıya katılım gün gün işaretlenir', () => {
+  const { s, id } = tek('weekly'), son = sirala(s, { type: 'meeting.attend', id, day: gun(7), done: true });
+  assert.deepEqual(meetingsBetween(son, PZT, gun(14)).map(attended), [false, true, false]);
+  assert.deepEqual(sirala(son, { type: 'meeting.attend', id, day: gun(7), done: false }).meetings[id]!.attended, []);
+  assert.throws(() => yap(s, { type: 'meeting.attend', id, day: gun(1), done: true }), Refusal, 'o gün bu toplantı yok');
+});
+
+test('taşınan toplantının katılımı ve notu yeni gününe gider', () => {
+  const { s: s0, id } = tek('weekly');
+  const s = sirala(s0, { type: 'meeting.attend', id, day: gun(7), done: true }, { type: 'note.add', meetingId: id, day: gun(7), text: 'Karar' });
+  const notu = (x: State) => Object.values(x.notes)[0]!;
+  const tumu = sirala(s, { type: 'meeting.edit', id, from: gun(7), day: gun(9) });
+  assert.deepEqual([tumu.meetings[id]!.attended, notu(tumu).day, notu(tumu).meetingId], [[gun(9)], gun(9), id]);
+  const { state, created } = yap(s, { type: 'meeting.edit', id, from: gun(7), only: true, day: gun(8) });
+  assert.deepEqual([state.meetings[created!]!.attended, state.meetings[id]!.attended], [[gun(8)], []]);
+  assert.deepEqual([notu(state).day, notu(state).meetingId], [gun(8), created]);
+  const silinen = sirala(s, { type: 'meeting.remove', id, from: gun(7), only: true });
+  assert.deepEqual([notu(silinen).meetingId, notu(silinen).title], [null, 'Haftalık']);
 });
 
 test('günün toplantıları saate göre sıralanır', () => {

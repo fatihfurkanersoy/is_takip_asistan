@@ -76,10 +76,10 @@ test('adım düzenlenir ve silinir, boşalan başlık durur', () => {
 
 test('projeyi silmek ona bağlı her şeyi kaldırır, geri almak hepsini getirir', () => {
   const s0 = ornek(), id = projeId(s0, 'Batarya');
-  const s1 = sirala(s0, { type: 'focus.set', id: bul(s0, '40 A koruma testini yap').id });
+  const s1 = sirala(s0, { type: 'focus.set', id: bul(s0, '40 A koruma testini yap').id }, { type: 'note.add', projectId: id, day: PZT, text: 'Hücre notu' });
   const { state, changes } = yap(s1, { type: 'project.remove', id });
   assert.equal(state.app.app!.focus, null);
-  for (const t of ['tasks', 'sections', 'waits', 'meetings', 'messages'] as const) {
+  for (const t of ['tasks', 'sections', 'waits', 'meetings', 'messages', 'notes'] as const) {
     assert.ok(Object.values(state[t]).every((r) => r.projectId !== id), t);
   }
   assert.deepEqual(applyChanges(state, revert(state, changes)), s1);
@@ -148,7 +148,9 @@ test('her komutun tersi, durumu birebir geri getirir', () => {
     { type: 'wait.remove', id: bekleyen.id },
     { type: 'meeting.add', title: 'Haftalık', projectId: motor, day: gun(1), start: 600, duration: 30, repeat: 'weekly' },
     { type: 'meeting.edit', id: toplanti.id, day: gun(1), start: 615 },
+    { type: 'meeting.attend', id: toplanti.id, day: toplanti.day, done: true },
     { type: 'meeting.remove', id: toplanti.id },
+    { type: 'note.add', projectId: motor, day: PZT, text: 'Not' },
     { type: 'message.add', projectId: motor, text: 'Merhaba', author: 'Eda', day: PZT, ref: null },
   ];
   for (const k of komutlar) {
