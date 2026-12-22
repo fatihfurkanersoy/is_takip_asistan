@@ -244,6 +244,38 @@ test('başka bir Asistan’ın açık kayıt dosyasına dönülünce önizlemede
   assert.equal(isler(baska).length, 3, 'seçilen dosya kullanılmaya devam eder');
 });
 
+/** Yedek dosyasındaki işlerin adları. */
+const icinde = (dosya: string) => {
+  const db = new DatabaseSync(dosya, { readOnly: true });
+  try {
+    return db.prepare('SELECT title FROM tasks ORDER BY title').all().map((r) => r.title);
+  } finally {
+    db.close();
+  }
+};
+
+test('aynı dakikada iki kez dönülürse iki güvenlik yedeği de durur', () => {
+  const { s, dir } = ac(), elle = path.join(dir, 'elle.db');
+  is(s, 'A');
+  s.backupTo(elle);
+  is(s, 'B');
+  s.restoreFrom(elle);
+  is(s, 'C');
+  s.restoreFrom(elle);
+  assert.deepEqual(yedekler(dir), ['donus-oncesi-2026-12-21-0950-2.db', 'donus-oncesi-2026-12-21-0950.db']);
+  assert.deepEqual(yedekler(dir).map((f) => icinde(path.join(dir, 'yedekler', f))), [['A', 'C'], ['A', 'B']]);
+});
+
+test('yanlış yedeğe dönülünce güvenlik yedeğiyle hemen vazgeçilir', () => {
+  const { s, dir } = ac(), elle = path.join(dir, 'elle.db');
+  is(s, 'Eski');
+  s.backupTo(elle);
+  is(s, 'Bugünkü emek');
+  s.restoreFrom(elle);
+  s.restoreFrom(path.join(dir, 'yedekler', yedekler(dir)[0]!));
+  assert.deepEqual(isler(s), ['Bugünkü emek', 'Eski']);
+});
+
 test('Asistan’a ait olmayan dosya yedek diye yüklenmez', () => {
   const { s, dir } = ac();
   is(s, 'Kalsın');
@@ -267,6 +299,16 @@ test('bozulan kayıt dosyası son yedekten kurtarılır, bozuk dosya silinmez', 
   assert.deepEqual(isler(yeni), ['Yedekteki']);
   assert.match(yeni.recovered!, /21 Aralık/);
   assert.ok(fs.readdirSync(dir).some((f) => f.startsWith('asistan-bozuk-')));
+});
+
+test('aynı dakikada yeniden bozulan dosya öncekinin üzerine yazılmaz', () => {
+  const dir = klasor(), dosya = path.join(dir, 'asistan.db');
+  for (const bayt of [1, 2]) {
+    fs.writeFileSync(dosya, Buffer.alloc(8192, bayt));
+    ac(dir).s.close();
+  }
+  const bozuk = fs.readdirSync(dir).filter((f) => /^asistan-bozuk-.*\.db$/.test(f));
+  assert.deepEqual(bozuk.map((f) => fs.readFileSync(path.join(dir, f))[0]).sort(), [1, 2]);
 });
 
 test('daha yeni sürümün kaydı açılmaz ve değiştirilmez', () => {

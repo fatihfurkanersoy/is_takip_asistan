@@ -63,9 +63,9 @@ export class Store {
   }
 
   #recover() {
-    const stamp = fileStamp(this.#now());
+    const broken = freeFile(path.join(this.folder, `asistan-bozuk-${fileStamp(this.#now())}`));
     for (const suffix of ['', '-wal', '-shm']) {
-      if (fs.existsSync(this.file + suffix)) fs.renameSync(this.file + suffix, path.join(this.folder, `asistan-bozuk-${stamp}.db${suffix}`));
+      if (fs.existsSync(this.file + suffix)) fs.renameSync(this.file + suffix, broken + suffix);
     }
     for (const backup of this.backups()) {
       try {
@@ -262,7 +262,7 @@ export class Store {
   }
   restoreFrom(file: string) {
     this.inspect(file);
-    this.backupTo(path.join(this.folder, BACKUPS, `donus-oncesi-${fileStamp(this.#now())}.db`));
+    this.backupTo(freeFile(path.join(this.folder, BACKUPS, `donus-oncesi-${fileStamp(this.#now())}`)));
     const temp = `${this.file}.gelen`, source = new DatabaseSync(file, { readOnly: true });
     try {
       copyInto(source, temp);
@@ -284,6 +284,12 @@ class Damaged extends Error {}
 /** SQLITE_CORRUPT ve SQLITE_NOTADB. Kilitli dosya ya da izin sorunu bozulma sayılmaz. */
 const isDamaged = (error: unknown) => error instanceof Damaged || [11, 26].includes(Number((error as { errcode?: number }).errcode) & 0xff);
 const fileStamp = (ms: number) => `${dayAt(ms)}-${clock(minutesAt(ms)).replace(':', '')}`;
+/** Damga dakikaya kadardır. Aynı dakikadaki ikinci dosya öncekini ezmez, sonuna -2 eklenir. */
+function freeFile(stem: string) {
+  let file = `${stem}.db`;
+  for (let n = 2; fs.existsSync(file); n++) file = `${stem}-${n}.db`;
+  return file;
+}
 
 function checkFile(db: DatabaseSync) {
   if (Number(pragma(db, 'user_version')) > SCHEMA_VERSION) throw Error('Bu kayıtlar daha yeni bir Asistan sürümüyle yazılmış. Dosyaya dokunulmadı.');
