@@ -87,6 +87,8 @@ export async function boyut(app: ElectronApplication, en: number, boy: number) {
     }
   }, [en, boy]);
 }
+/** Uzun listenin boyu çizimden bir kare sonra oturur. Pencere ölçüsü o kareden önce değişmiş görünür. */
+export const otur = (p: Page) => p.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(r)))));
 
 export const dugme = (p: Page | Locator, ad: string | RegExp) => p.getByRole('button', { name: ad, exact: typeof ad === 'string' });
 export const grup = (p: Page, id: 'day' | 'pool' | 'waiting' | 'done') => p.locator(`[data-group="${id}"]`);

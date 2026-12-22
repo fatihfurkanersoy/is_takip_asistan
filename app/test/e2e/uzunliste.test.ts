@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { Page } from 'playwright-core';
-import { ac, boyut, dugme, satir, type Uygulama } from './yardim.ts';
+import { ac, boyut, dugme, otur, satir, type Uygulama } from './yardim.ts';
 
 const dene = (ad: string, govde: (u: Uygulama) => Promise<void>) =>
   test(ad, async () => {
@@ -29,8 +29,6 @@ const olc = (p: Page) => p.evaluate(() => {
     akis: document.querySelector('.agenda')!.getBoundingClientRect().bottom, raf: document.querySelector('.shelf')!.getBoundingClientRect().top,
   };
 });
-/** Ölçü, çizimden bir kare sonra oturur. */
-const otur = (p: Page) => p.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(r)))));
 
 dene('uzun listede kartlar ekranda kalır, kalan işler listenin içinde kayar', async ({ app, p }) => {
   for (const odak of [false, true]) {

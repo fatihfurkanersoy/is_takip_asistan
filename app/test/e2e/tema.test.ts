@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { Page } from 'playwright-core';
 import { ALTI, taslakAc } from './taslak.ts';
-import { ac, boyut, dugme, satir, type Acilis, type Uygulama } from './yardim.ts';
+import { ac, boyut, dugme, otur, satir, type Acilis, type Uygulama } from './yardim.ts';
 
 async function dene(ad: string, ac_: () => Promise<Uygulama>, is: (u: Uygulama) => Promise<void>) {
   await test(ad, async () => {
@@ -223,6 +223,7 @@ await dene('kalabalık gün ve uzun liste hiçbir genişlikte panelden taşmaz, 
   for (const en of [1240, 1024, 820, 600]) {
     await boyut(app, en, 900);
     await p.waitForFunction((w) => Math.abs(innerWidth - w) < 3, en);
+    await otur(p);
     const x = await olc();
     // İki sütunda listeler kendi içinde kayar, tek sütunda sayfa uzar.
     assert.ok(x.panel <= x.raf && x.gorevler <= x.raf && x.kayar === en > 710, `${en} px: ${JSON.stringify(x)}`);
