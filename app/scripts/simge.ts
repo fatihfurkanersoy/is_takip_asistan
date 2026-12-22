@@ -1,17 +1,30 @@
-// Uygulama ve tepsi simgelerini marka işaretinden üretir: npm run simge
+// Uygulama ve tepsi simgelerini marka işaretinden, Docs/Tasarim/Varliklar çizimlerini arayüzdekinden üretir: npm run simge
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import electronYolu from 'electron';
 import { _electron } from 'playwright-core';
-import { LOGO } from '../src/ui/design/cizim.ts';
+import { ACCENTS } from '../src/core/settings.ts';
+import { art, LOGO } from '../src/ui/design/cizim.ts';
 import { kok } from './derle.ts';
 
-const isaret = LOGO.replace(/^<svg[^>]*>|<\/svg>$/g, '').replaceAll('currentColor', '#71ebc4');
+const CELIK = ACCENTS[0]!;
+/** CSS’teki color-mix(in srgb, a %n, b) ile aynı sonuç. */
+const karis = (a: string, b: string, n: number) =>
+  '#' + [1, 3, 5].map((i) => Math.round((parseInt(a.slice(i, i + 2), 16) * n + parseInt(b.slice(i, i + 2), 16) * (100 - n)) / 100).toString(16).padStart(2, '0')).join('');
+
+/** Üst çubuktaki işaretin tonu (--strong). */
+const logo = LOGO.replaceAll('currentColor', karis(CELIK, '#f3f7ff', 48)), isaret = logo.replace(/^<svg[^>]*>|<\/svg>$/g, '');
+const cizim = art('islemci').replace(/color-mix\(in srgb,var\(--wash\) (\d+)%,light-dark\(#\w+,(#\w+)\)\)/g, (_, n: string, koyu: string) => karis(CELIK, koyu, Number(n)));
+for (const [ad, svg] of [['asistan-isaret', logo], ['islemci', cizim]] as const) {
+  if (/var\(|color-mix|currentColor/.test(svg)) throw Error(`${ad}.svg içinde çözülmemiş renk kaldı.`);
+  fs.writeFileSync(path.join(kok, '../Docs/Tasarim/Varliklar', `${ad}.svg`), `${svg.replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" ')}\n`);
+}
+
 /** Koyu, yuvarlatılmış kare üstünde işaret. Küçük boyda işaret kareyi daha çok doldurur. */
 const svg = (boy: number) => {
   const en = boy <= 24 ? 0.86 : boy <= 48 ? 0.78 : 0.68, olcek = (100 * en) / 40;
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${boy}" height="${boy}" viewBox="0 0 100 100"><defs><linearGradient id="z" x2="1" y2="1"><stop stop-color="#1b3a36"/><stop offset=".62" stop-color="#111a1f"/></linearGradient></defs><rect x="1" y="1" width="98" height="98" rx="23" fill="url(#z)" stroke="#2f5a53" stroke-width="${boy <= 24 ? 0 : 1.6}"/><g transform="translate(${50 - 20 * olcek} ${50 - 14.5 * olcek}) scale(${olcek})">${isaret}</g></svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${boy}" height="${boy}" viewBox="0 0 100 100"><defs><linearGradient id="z" x2="1" y2="1"><stop stop-color="#2f3d54"/><stop offset=".62" stop-color="#141a24"/></linearGradient></defs><rect x="1" y="1" width="98" height="98" rx="23" fill="url(#z)" stroke="#46597a" stroke-width="${boy <= 24 ? 0 : 1.6}"/><g transform="translate(${50 - 20 * olcek} ${50 - 14.5 * olcek}) scale(${olcek})">${isaret}</g></svg>`;
 };
 
 const gecici = fs.mkdtempSync(path.join(os.tmpdir(), 'asistan-simge-'));
