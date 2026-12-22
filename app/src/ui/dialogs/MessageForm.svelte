@@ -1,16 +1,16 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onMount, untrack } from 'svelte';
   import type { Id } from '../../core/model.ts';
   import { MESSAGE_MAX, messageLink, splitMessage } from '../../core/rocket.ts';
   import { a, nameOf } from '../lib/app.svelte.ts';
   import Icon from '../parts/Icon.svelte';
-  let { projectId }: { projectId: Id } = $props();
-  let text = $state(''), author = $state(''), day = $state(a.today), ref = $state('');
+  let { projectId, link = '' }: { projectId: Id; link?: string } = $props();
+  let text = $state(''), author = $state(''), day = $state(a.today), ref = $state(untrack(() => link));
   let input: HTMLInputElement;
   onMount(() => input.focus({ preventScroll: true }));
   async function keep() {
-    // Metnin yanında yapıştırılan bağlantı kendi alanına ayrılır.
-    const typed = ref.trim() ? { text, ref: ref.trim() } : splitMessage(text);
+    // Metnin yanında yapıştırılan bağlantı kendi alanına ayrılır. Yalnız bağlantıysa mesajın metni sayılmaz.
+    const typed = ref.trim() && !messageLink(text) ? { text, ref: ref.trim() } : splitMessage(text);
     if (await a.run({ type: 'message.add', projectId, author, day, ...typed })) a.close();
   }
   function save(event: SubmitEvent) {

@@ -74,7 +74,7 @@ Kullanıcı seçtiği mesajları ilgili projeyle ilişkilendirmek istiyor. İlet
 | Durum | Davranış |
 |---|---|
 | Bağlı değil | Bağlantı yine saklanır, metni bağlanınca okunur. Metin elle de yazılabilir. |
-| Mesaj silinmiş ya da odaya erişim yok | Nedeni yazar. **Yeniden dene** ile tekrar sorulur, metin elle de yazılabilir. |
+| Mesaj silinmiş ya da odaya erişim yok | Nedeni yazar. **Yeniden dene** ile tekrar sorulur, **Metnini yaz** ile metni elle yazılır. |
 | Sunucuya ulaşılamıyor | 10 dakika sonra kendiliğinden yeniden denenir. |
 | Bağlantı kesildi | Anahtar silinir, saklanan mesajlar kalır. |
 

@@ -20,7 +20,7 @@
       {:else if d.type === 'note'}<NoteForm projectId={d.projectId} />
       {:else if d.type === 'page'}<NotePanel id={d.id} projectId={d.projectId} />
       {:else if d.type === 'project'}<ProjectForm id={d.id} called={d.name} />
-      {:else}<MessageForm projectId={d.projectId} />{/if}
+      {:else}<MessageForm projectId={d.projectId} link={d.ref} />{/if}
     {/key}
   </div>
 {/if}

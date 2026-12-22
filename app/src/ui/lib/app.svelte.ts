@@ -23,7 +23,8 @@ export type Dialog =
   /** Projenin notu. Kimliği boşsa yenisi yazılır. */
   | { type: 'page'; id: Id | null; projectId: Id | null }
   | { type: 'project'; id: Id | null; name?: string }
-  | { type: 'message'; projectId: Id };
+  /** `ref` doluysa metni gelmeyen mesajın metni yazılır. */
+  | { type: 'message'; projectId: Id; ref?: string };
 export interface Notice { id: number; text: string; undo: boolean; warn: boolean }
 
 export type MenuItem =

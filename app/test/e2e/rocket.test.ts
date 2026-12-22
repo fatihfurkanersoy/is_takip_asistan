@@ -109,6 +109,22 @@ await dene('okunamayan mesaj nedenini söyler, yeniden denenebilir', async ({ p 
   await mesajlar(p).getByText('Geri geldi.').waitFor();
 });
 
+await dene('metni gelmeyen mesajın metni yanındaki düğmeyle elle yazılır', async ({ p }) => {
+  await p.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  await yapistir(p, rc.bag('mesaj5'));
+  await mesajlar(p).getByRole('button', { name: 'Metnini yaz' }).click();
+  assert.equal(await p.getByLabel('Bağlantı ya da kimlik').inputValue(), rc.bag('mesaj5'));
+  // Panoda hâlâ bağlantı durabilir, mesajın metni sanılmaz.
+  await p.getByLabel('Mesaj ya da bağlantısı').focus();
+  await yapistir(p, rc.bag('mesaj5'));
+  await p.getByText('Bu mesaj bu projede zaten saklı.').waitFor();
+  await p.getByLabel('Mesaj ya da bağlantısı').fill('Kablolar geldi.');
+  await p.getByLabel('Gönderen').fill('Eda');
+  await dugme(p, 'Sakla').click();
+  await mesajlar(p).getByText('“Kablolar geldi.”').waitFor();
+  assert.equal(await mesajlar(p).count(), 1);
+});
+
 await dene('elle yazılan mesajın yanındaki bağlantı ayrılır, metni değişmez', async ({ p }) => {
   await dugme(p, 'Mesaj ekle').click();
   await p.getByLabel('Mesaj ya da bağlantısı').fill(`Toplantı 14’te ${rc.bag('mesaj4')}`);

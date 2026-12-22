@@ -37,6 +37,7 @@
           Metni okunamadı. {status.problem ?? 'Silinmiş olabilir ya da o odaya erişimin yok.'}
           <button type="button" class="inline" onclick={() => attempt(() => api.readRocket())}>Yeniden dene</button>
         {/if}
+        {#if !status.busy}<button type="button" class="inline" onclick={() => a.show({ type: 'message', projectId: m.projectId, ref: m.ref! })}>Metnini yaz</button>{/if}
       </div>
     {/if}
   {/if}
