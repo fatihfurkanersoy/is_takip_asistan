@@ -145,13 +145,13 @@ export function oneSentence(answer: unknown): string | null {
 
 const numbers = (text: string) => (text.match(/\d+(?:[.,:]\d+)*/g) ?? []).map((n) => n.replace(',', '.'));
 /** Kaynakta geçmeyen bir sayı uydurulmuş demektir. */
-function grounded(text: string, source: string) {
+export function grounded(text: string, source: string) {
   const known = new Set(numbers(source));
   return numbers(text).every((n) => known.has(n));
 }
 const words = (text: string) => fold(text).match(/[\p{L}]{4,}/gu) ?? [];
 /** Ekleri saymadan ortak bir sözcük arar: “teklifini” ile “Teklif” aynıdır. */
-function related(text: string, source: string) {
+export function related(text: string, source: string) {
   const known = words(source);
   return words(text).some((w) => known.some((k) => { const n = Math.min(5, w.length, k.length); return w.slice(0, n) === k.slice(0, n); }));
 }

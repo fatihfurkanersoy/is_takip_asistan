@@ -99,6 +99,39 @@ test('yeni bir işlem yinelemeyi kapatır', () => {
   assert.deepEqual(isler(s), ['B']);
 });
 
+test('yazarken kendiliğinden kaydedilen not geçmişte tek satırdır', () => {
+  const { s, dir, saat } = ac(), p = proje(s, 'Motor ECU');
+  const n = s.run({ type: 'note.add', projectId: p, day: PZT, text: 'Kar' }).created!;
+  const yaz = (text: string) => s.run({ type: 'note.edit', id: n, text });
+  yaz('Karar');
+  yaz('Karar: 250 kbit');
+  assert.equal(s.history().length, 2, 'proje ve not');
+  saat.simdi += 3 * 3_600_000;
+  yaz('Karar: 500 kbit');
+  yaz('Karar: 500 kbit, onaylandı');
+  assert.deepEqual(s.history().map((x) => x.text), ['Not güncellendi', 'Not kaydedildi', 'Proje eklendi'], 'saatler sonraki düzeltme ayrı satırdır');
+  s.close();
+  const { s: s2 } = ac(dir);
+  s2.undo();
+  assert.equal(s2.state.notes[n]!.text, 'Karar: 250 kbit');
+  s2.undo();
+  assert.equal(s2.state.notes[n], undefined);
+  s2.redo();
+  assert.equal(s2.state.notes[n]!.text, 'Karar: 250 kbit');
+});
+
+test('araya başka bir iş girdiyse not yeni satıra yazılır', () => {
+  const { s } = ac(), p = proje(s, 'Motor ECU'), n = s.run({ type: 'note.add', projectId: p, day: PZT, text: 'Bir' }).created!;
+  is(s, 'Rapor');
+  s.run({ type: 'note.edit', id: n, text: 'Bir iki' });
+  assert.deepEqual(s.history().map((x) => x.text), ['Not güncellendi', 'Hafta planına eklendi', 'Not kaydedildi', 'Proje eklendi']);
+  s.undo();
+  s.redo();
+  s.run({ type: 'note.edit', id: n, text: 'Bir iki üç' });
+  s.undo();
+  assert.equal(s.state.notes[n]!.text, 'Bir iki', 'yinelenen satırın üstüne yazılmaz');
+});
+
 test('odak seçmek geri al sırasını bozmaz', () => {
   const { s } = ac();
   const a = is(s, 'A');

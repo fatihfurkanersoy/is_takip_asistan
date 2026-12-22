@@ -5,6 +5,8 @@ import { dayAt } from '../core/dates.ts';
 import { parseAnswer, questions, tidy, type Question } from '../core/brief.ts';
 import { Refusal } from '../core/commands.ts';
 import { newId } from '../core/ids.ts';
+import type { Id } from '../core/model.ts';
+import { noteQuestions, type NoteTask } from '../core/notes.ts';
 import { noLink, type LinkStatus } from '../core/protocol.ts';
 import { BAD_CERTIFICATE, failure, isToken, NOT_KEPT, ServerKey, type Fetch, type Vault } from './outside.ts';
 import type { Records } from './records.ts';
@@ -187,7 +189,21 @@ export class AiLink {
     }
   }
 
-  async #ask(server: Server, model: string, { system, user, schema }: Question): Promise<string> {
+  /** Kullanıcı isteyince bir nottaki işleri çıkarır. Kayıtlara dokunmaz, ne ekleneceğini kullanıcı seçer. */
+  async tasksOf(id: Id): Promise<NoteTask[]> {
+    const { state } = this.#o.records.own, note = state.notes[id], { on, url, model } = this.#settings;
+    if (!on || !model) throw new Refusal('Önce Ayarlar’dan yapay zekâyı bağla.');
+    if (!note) throw new Refusal('Bu not artık yok.');
+    const server = await this.#server(url), found: NoteTask[] = [];
+    for (const q of noteQuestions(state, note)) {
+      const tasks = q.read(parseAnswer(await this.#ask(server, model, q)));
+      if (!tasks) throw new Refusal('Model beklenen biçimde yanıt vermedi. Yeniden dene ya da satırlardan seç.');
+      found.push(...tasks);
+    }
+    return found;
+  }
+
+  async #ask(server: Server, model: string, { system, user, schema }: Pick<Question, 'system' | 'user' | 'schema'>): Promise<string> {
     const plain = { model, messages: [{ role: 'system', content: system }, { role: 'user', content: user }], temperature: 0.2, max_tokens: 2000, stream: false };
     const shaped = { ...plain, reasoning_effort: 'none', response_format: { type: 'json_schema', json_schema: { name: 'yanit', strict: true, schema } } };
     const reply = (await this.#call(server, 'chat/completions', shaped, plain)) as { choices?: { message?: { content?: unknown } }[] };

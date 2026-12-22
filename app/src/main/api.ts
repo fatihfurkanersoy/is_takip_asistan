@@ -96,6 +96,7 @@ export function serveApi(records: Records, desktop: Desktop, links: Links) {
     leaveAi: () => links.ai.leave(),
     aiModels: () => links.ai.models(),
     runAi: () => links.ai.run(true),
+    noteTasks: (id) => links.ai.tasksOf(id),
     async pickMirror() {
       const { canceled, filePaths } = await dialog.showOpenDialog(win!, {
         title: 'Markdown kopyası hangi klasöre yazılsın?', defaultPath: records.settings.mirror.folder || app.getPath('documents'),

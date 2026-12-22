@@ -2,7 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Refusal } from '../../src/core/commands.ts';
 import { applyChanges, heal, revert, type State } from '../../src/core/model.ts';
-import { ornek, projeId, PZT, sirala, yap } from './yardim.ts';
+import { noteLines, noteQuestions } from '../../src/core/notes.ts';
+import { bul, gun, ornek, projeId, PZT, sirala, yap } from './yardim.ts';
 
 const toplanti = (s: State, title = 'CAN test sonuçları') => Object.values(s.meetings).find((m) => m.title === title)!;
 /** Örnekteki CAN toplantısına not yazılmış durum. */
@@ -16,7 +17,7 @@ test('toplantı notu satırlarıyla saklanır ve toplantının projesine bağlan
   assert.deepEqual(s.notes[id], {
     id, projectId: m.projectId, meetingId: m.id, day: PZT, title: '', text: 'Karar: hız 250 kbit\n\n- Rapor cuma günü', createdAt: r.state.notes[id]!.createdAt,
   });
-  assert.deepEqual([r.notice, r.about], ['Not kaydedildi', 'CAN test sonuçları']);
+  assert.deepEqual([r.notice, r.text, r.about], [null, 'Not kaydedildi', 'CAN test sonuçları'], 'yazarken bildirim çıkmaz');
 });
 
 test('projeye toplantısız not da yazılır, sonra değişir ve silinir', () => {
@@ -52,4 +53,73 @@ test('sahipsiz kalan not kaybolmaz, yalnız bağı kopar', () => {
   const { [toplanti(s).id]: _, ...meetings } = s.meetings;
   const eksik: State = { ...s, meetings }, sonra = applyChanges(eksik, heal(eksik));
   assert.deepEqual([sonra.notes[id]!.meetingId, sonra.notes[id]!.text], [null, 'Karar: hız 250 kbit']);
+});
+
+const NOT = [
+  'Kararlar', '- CAN hızı 250 kbit kalacak', '- Rapor cuma gününe kadar gönderilecek', '* [ ] Ahmet kablo siparişini takip edecek',
+  '- Yarın 14:00’te Ayşe ile görüş', '- 40 A koruma testini yap',
+].join('\n');
+/** Batarya projesine yazılmış not. Projede “40 A koruma testini yap” zaten var. */
+function projeNotu(text = NOT) {
+  const s0 = ornek(), batarya = projeId(s0, 'Batarya'), { state: s, created } = yap(s0, { type: 'note.add', projectId: batarya, day: PZT, title: 'Saha', text });
+  return { s, batarya, not: s.notes[created!]! };
+}
+
+test('notun satırları görev adayı olur: işaretler ayıklanır, gün son gün olur, listedeki iş gelmez', () => {
+  const { s, not } = projeNotu(), adaylar = noteLines(s, not);
+  assert.deepEqual(adaylar.map((x) => [x.title, x.due]), [
+    ['Kararlar', null], ['CAN hızı 250 kbit kalacak', null], ['Rapor gönderilecek', gun(4)], ['Ahmet kablo siparişini takip edecek', null],
+    ['Yarın 14:00’te Ayşe ile görüş', gun(1)],
+  ]);
+  assert.equal(adaylar[2]!.quote, 'Rapor cuma gününe kadar gönderilecek');
+});
+
+test('uzun paragraf cümlelerine bölünür', () => {
+  const uzun = 'Ölçümler bitti ve sonuçlar beklenen aralıkta çıktı, ekip memnun kaldı ve devam kararı alındı. Rapor yazılacak. Eğri 3.3V ile yeniden çizilecek.';
+  const { s, not } = projeNotu(uzun);
+  assert.deepEqual(noteLines(s, not).slice(1).map((x) => x.title), ['Rapor yazılacak', 'Eğri 3.3V ile yeniden çizilecek']);
+});
+
+test('modele notun satırları numarasıyla sorulur, cevap satırına dayanıyorsa aday olur', () => {
+  const { s, not } = projeNotu(), [soru, ...kalan] = noteQuestions(s, not);
+  assert.equal(kalan.length, 0);
+  assert.match(soru!.user, /^3\. Rapor cuma gününe kadar gönderilecek$/m);
+  assert.match(soru!.user, /Listede zaten olan işler:[\s\S]*- 40 A koruma testini yap/);
+  const adaylar = soru!.read({
+    isler: [
+      { is: 'Raporu gönder.', satir: 3, kim: null },
+      { is: 'Kablo siparişini takip et', satir: 4, kim: 'Ahmet' },
+      { is: 'Rapor için 12 sayfa yaz', satir: 3, kim: null },
+      { is: 'Bütçe toplantısı planla', satir: 2, kim: null },
+      { is: 'Raporu Mehmet’e gönder', satir: 3, kim: 'Mehmet' },
+      { is: 'Raporu gönder', satir: 3, kim: null },
+      { is: '40 A koruma testini yap', satir: 6, kim: null },
+      { is: 'Raporu yolla', satir: 99, kim: null },
+      { is: 5 }, null,
+    ],
+  });
+  assert.deepEqual(adaylar!.map((x) => [x.title, x.due, x.who]), [
+    ['Raporu gönder', gun(4), null], ['Kablo siparişini takip et', null, 'Ahmet'], ['Raporu Mehmet’e gönder', gun(4), null],
+  ], 'uydurma sayı, ilgisiz iş, yinelenen ve listede olan iş gelmez');
+  assert.deepEqual([soru!.read({ isler: [] }), soru!.read('Notta iş yok.'), soru!.read(null)], [[], null, null]);
+});
+
+test('çok uzun not parça parça sorulur, hiçbir satırı atlanmaz', () => {
+  const satirlar = Array.from({ length: 300 }, (_, i) => `Madde ${i + 1} için ölçüm alınacak ve sonuç tabloya yazılacak`);
+  const { s, not } = projeNotu(satirlar.join('\n')), sorular = noteQuestions(s, not);
+  assert.ok(sorular.length > 1);
+  for (const x of satirlar) assert.equal(sorular.filter((q) => q.user.includes(x + '\n') || q.user.endsWith(x)).length, 1, x);
+});
+
+test('nottan seçilen işler tek adımda eklenir ve tek adımda geri alınır', () => {
+  const { s, not, batarya } = projeNotu(), baslik = yap(s, { type: 'section.add', projectId: batarya, title: 'Saha işleri' });
+  const tasks = [{ title: 'Raporu gönder', due: gun(4) }, { title: 'Kabloyu değiştir', due: null }];
+  const r = yap(baslik.state, { type: 'note.tasks', id: not.id, tasks, sectionId: baslik.created });
+  assert.deepEqual([r.notice, r.about], ['2 görev eklendi', 'Saha']);
+  const [ilk, ikinci] = [bul(r.state, 'Raporu gönder'), bul(r.state, 'Kabloyu değiştir')];
+  assert.deepEqual([ilk.projectId, ilk.sectionId, ilk.week, ilk.due], [batarya, baslik.created, PZT, gun(4)]);
+  assert.ok(ilk.pos < ikinci.pos, 'seçildikleri sırayla durur');
+  assert.deepEqual(applyChanges(r.state, revert(r.state, r.changes)), baslik.state);
+  assert.equal(bul(yap(s, { type: 'note.tasks', id: not.id, tasks, week: null }).state, 'Kabloyu değiştir').week, null, 'yalnız projeye');
+  assert.throws(() => yap(s, { type: 'note.tasks', id: not.id, tasks: [] }), Refusal);
 });

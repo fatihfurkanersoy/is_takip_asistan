@@ -12,6 +12,8 @@ const FILE = 'asistan.db', BACKUPS = 'yedekler';
 /** Klasör yerine verilirse kayıtlar yalnız bellekte durur, kapanınca gider. */
 export const MEMORY = ':memory:';
 const KEEP_BACKUPS = 30, KEEP_HISTORY = 365 * 86_400_000;
+/** Aynı nota bu kadar ara vermeden yazılanlar geçmişte tek satırdır. */
+const SITTING = 3_600_000;
 type Kind = 'do' | 'undo' | 'redo' | 'restore';
 interface Entry { id: number; at: number; kind: Kind; ref: number | null; text: string; about: string; undoable: number; changes: string }
 
@@ -98,6 +100,8 @@ export class Store {
     const now = this.#now();
     const r = execute(this.state, command, { now, today: dayAt(now), id: () => newId(now) });
     if (!r.changes.length) return this.#result([], r.notice, r.created);
+    const ongoing = command.type === 'note.edit' ? this.#ongoing(r.changes) : null;
+    if (ongoing) return this.#publish(this.#extend(ongoing, r.changes), r.notice, r.created);
     const { id, changes } = this.#commit(r.changes, { kind: 'do', ref: null, text: r.text, about: r.about, undoable: r.undoable });
     if (r.undoable) {
       this.#undo.push(id);
@@ -167,6 +171,23 @@ export class Store {
     });
     this.state = applyChanges(this.state, all);
     return { id, changes: all };
+  }
+  /** Yazılmakta olan notun geçmiş satırı. Araya başka iş girdiyse yoktur. */
+  #ongoing(changes: Change[]): Entry | null {
+    const last = this.#db.prepare('SELECT * FROM journal ORDER BY id DESC LIMIT 1').get() as Entry | undefined;
+    if (!last || last.kind !== 'do' || last.id !== this.#undo.at(-1) || this.#now() - last.at > SITTING) return null;
+    const [first, ...more] = JSON.parse(last.changes) as Change[];
+    return !more.length && changes.length === 1 && first?.t === 'notes' && first.id === changes[0]!.id && first.a ? last : null;
+  }
+  #extend(entry: Entry, changes: Change[]) {
+    const [first] = JSON.parse(entry.changes) as Change<'notes'>[], next = changes[0] as Change<'notes'>;
+    const whole = { ...next, b: first!.b && { ...next.b, ...first!.b }, a: { ...first!.a, ...next.a } };
+    transaction(this.#db, () => {
+      for (const c of changes) writeChange(this.#db, c);
+      this.#db.prepare('UPDATE journal SET at = ?, changes = ? WHERE id = ?').run(this.#now(), JSON.stringify([whole]), entry.id);
+    });
+    this.state = applyChanges(this.state, changes);
+    return changes;
   }
   #publish(changes: Change[], notice: string | null = null, created: Id | null = null): RunResult {
     this.rev++;

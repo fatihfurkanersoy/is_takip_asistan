@@ -79,6 +79,8 @@ export type Command =
   | { type: 'note.add'; projectId?: Id | null; meetingId?: Id | null; day: Day; title?: string; text: string }
   | { type: 'note.edit'; id: Id; title?: string; text?: string; day?: Day }
   | { type: 'note.remove'; id: Id }
+  /** Nottan seçilen işler. Hafta verilmezse bu haftaya, boşsa yalnız projeye eklenir. */
+  | { type: 'note.tasks'; id: Id; tasks: { title: string; due: Day | null }[]; sectionId?: Id | null; week?: Day | null }
   | { type: 'message.add'; projectId: Id; text: string; author: string; day: Day; ref: string | null }
   | { type: 'message.remove'; id: Id }
   | { type: 'focus.set'; id: Id | null }
@@ -516,7 +518,7 @@ const handlers: Handlers = {
     const m = c.meetingId ? need(d, 'meetings', c.meetingId) : null, id = ctx.id(), title = clean(c.title ?? '', 200);
     const projectId = m ? m.projectId : projectOrNull(d, c.projectId);
     d.put('notes', { id, projectId, meetingId: m?.id ?? null, day: dated(c.day), title, text: noteText(c.text), createdAt: ctx.now });
-    return { text: 'Not kaydedildi', about: title || (m?.title ?? d.get('projects', projectId)?.name ?? ''), created: id };
+    return { text: 'Not kaydedildi', about: title || (m?.title ?? d.get('projects', projectId)?.name ?? ''), quiet: true, created: id };
   },
   'note.edit'(d, c) {
     const n = need(d, 'notes', c.id), next = { ...n };
@@ -530,6 +532,13 @@ const handlers: Handlers = {
     const n = need(d, 'notes', c.id);
     d.remove('notes', n.id);
     return { text: 'Not silindi', about: n.title || (d.get('meetings', n.meetingId)?.title ?? '') };
+  },
+  'note.tasks'(d, c, ctx) {
+    const n = need(d, 'notes', c.id), { sectionId, week } = c;
+    if (!c.tasks.length) throw new Refusal('Önce bir iş seç.');
+    // Yeni görev listenin başına girer. Sondan başlanınca seçildikleri sırayla dururlar.
+    for (const { title, due } of c.tasks.toReversed()) handlers['task.add'](d, { type: 'task.add', title, due, projectId: n.projectId, sectionId, week }, ctx);
+    return { text: `${c.tasks.length} görev eklendi`, about: n.title || (d.get('meetings', n.meetingId)?.title ?? '') };
   },
 
   'message.add'(d, c, ctx) {

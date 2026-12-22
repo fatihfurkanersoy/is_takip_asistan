@@ -2,6 +2,7 @@
 import type { Command } from './commands.ts';
 import type { Day } from './dates.ts';
 import type { Change, Id, State } from './model.ts';
+import type { NoteTask } from './notes.ts';
 import type { Settings, SettingsPatch } from './settings.ts';
 import type { WikiPage } from './wiki.ts';
 
@@ -87,6 +88,8 @@ export interface Api {
   leaveAi(): Promise<void>;
   aiModels(): Promise<string[]>;
   runAi(): Promise<void>;
+  /** Nottaki işleri modele çıkartır. Hiçbir kaydı değiştirmez. */
+  noteTasks(id: Id): Promise<NoteTask[]>;
   /** Markdown kopyasının yazılacağı klasörü seçtirir. Vazgeçilirse hiçbir şey değişmez. */
   pickMirror(): Promise<void>;
 

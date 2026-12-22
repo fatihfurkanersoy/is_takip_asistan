@@ -252,3 +252,36 @@ test('kapatınca yazdıkları silinir', async () => {
   yz.apply();
   assert.deepEqual(Object.values(records.own.state.activities), []);
 });
+
+// Nottan görev
+
+function notluKur() {
+  const kurulu = kur(), { own } = kurulu.records, p = Object.values(own.state.projects).find((x) => x.name === 'Motor ECU')!;
+  const text = 'Karar: 250 kbit\nRapor cuma gününe kadar gönderilecek\nAhmet kabloyu değiştirecek';
+  return { ...kurulu, own, not: own.run({ type: 'note.add', projectId: p.id, day: PZT, text }).created! };
+}
+
+test('nottaki işler istenince modele sorulur, hiçbir kayıt değişmez', async () => {
+  const { yz, own, not } = notluKur();
+  await yz.connect(m.url);
+  m.cevap = () => JSON.stringify({ isler: [{ is: 'Raporu gönder', satir: 2, kim: null }, { is: 'Kabloyu değiştir', satir: 3, kim: 'Ahmet' }] });
+  const once = own.state, adaylar = await yz.tasksOf(not);
+  assert.deepEqual(adaylar.map((x) => [x.title, x.due, x.who]), [['Raporu gönder', '2026-12-25', null], ['Kabloyu değiştir', null, 'Ahmet']]);
+  assert.equal(own.state, once);
+  assert.equal(sorular().length, 1);
+  assert.match(sorular()[0]!.govde!.messages[1]!.content, /2\. Rapor cuma gününe kadar gönderilecek/);
+});
+
+test('nottan görev çıkarılamazsa nedeni söylenir', async () => {
+  const { yz, not } = notluKur();
+  await assert.rejects(yz.tasksOf(not), itiraz(/yapay zekâyı bağla/));
+  assert.deepEqual(m.istekler, [], 'bağlı değilken istek gitmez');
+  await yz.connect(m.url);
+  m.cevap = () => 'Bu notta yapılacak iş göremedim.';
+  await assert.rejects(yz.tasksOf(not), itiraz(/beklenen biçimde/));
+  m.cevap = () => '{"isler":[]}';
+  assert.deepEqual(await yz.tasksOf(not), []);
+  await assert.rejects(yz.tasksOf('yok'), itiraz(/artık yok/));
+  m.anahtar = 'gizli';
+  await assert.rejects(yz.tasksOf(not), itiraz(/anahtarı istiyor/));
+});
