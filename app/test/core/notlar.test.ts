@@ -2,7 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Refusal } from '../../src/core/commands.ts';
 import { applyChanges, heal, revert, type State } from '../../src/core/model.ts';
-import { noteLines, noteQuestions } from '../../src/core/notes.ts';
+import { noteLines, noteName, noteQuestions } from '../../src/core/notes.ts';
+import { search } from '../../src/core/search.ts';
 import { bul, gun, ornek, projeId, PZT, sirala, yap } from './yardim.ts';
 
 const toplanti = (s: State, title = 'CAN test sonuçları') => Object.values(s.meetings).find((m) => m.title === title)!;
@@ -122,4 +123,16 @@ test('nottan seçilen işler tek adımda eklenir ve tek adımda geri alınır', 
   assert.deepEqual(applyChanges(r.state, revert(r.state, r.changes)), baslik.state);
   assert.equal(bul(yap(s, { type: 'note.tasks', id: not.id, tasks, week: null }).state, 'Kabloyu değiştir').week, null, 'yalnız projeye');
   assert.throws(() => yap(s, { type: 'note.tasks', id: not.id, tasks: [] }), Refusal);
+});
+
+test('notun adı: kendi adı, yoksa toplantısı, yoksa ilk satırı', () => {
+  const { s, id } = notlu(), n = s.notes[id]!;
+  assert.equal(noteName(s, n), 'CAN test sonuçları');
+  assert.equal(noteName(s, { ...n, title: 'Kararlar' }), 'Kararlar');
+  assert.equal(noteName(s, { ...n, meetingId: null, text: '- İlk satır\nİkinci' }), 'İlk satır');
+});
+
+test('arama notun içindeki sözcüğü de bulur', () => {
+  const { s, id, m } = notlu('Kararlar\nTermokapül yeniden bağlanacak');
+  assert.deepEqual(search(s, 'termokap', PZT), [{ kind: 'note', id, title: 'CAN test sonuçları', projectId: m.projectId, day: PZT, done: false }]);
 });

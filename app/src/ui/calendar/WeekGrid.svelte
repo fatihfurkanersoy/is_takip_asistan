@@ -3,7 +3,7 @@
   // Toplantı sürüklenir: gün ve saat değişir. Alt kenarından çekilir: süre değişir.
   import { hourRange, lanes, meetingsBetween, roomy, type Occurrence } from '../../core/calendar.ts';
   import { clock, dateOf, dayShort, fmtDay, weekDays } from '../../core/dates.ts';
-  import { a, colorOf, nameOf } from '../lib/app.svelte.ts';
+  import { a, colorOf, hasNote, nameOf } from '../lib/app.svelte.ts';
   import { meetingMenu, openMenu } from '../lib/menus.ts';
   import { spoken } from '../lib/options.ts';
   import Icon from '../parts/Icon.svelte';
@@ -107,7 +107,7 @@
           style:width="calc({100 / m.of}% - {m.of > 1 ? 2 : 0}px)" aria-label={spoken(m)} title="{clock(m.start)} – {m.till} {m.title}{m.place ? ` · ${m.place}` : ''}"
           onpointerdown={(e) => grab(e, 'move', j, m, m.start, m.duration)} oncontextmenu={(e) => openMenu(e, m.title, meetingMenu(m, m.day))}
           onclick={() => justDragged || a.show({ type: 'meeting', id: m.id, day: m.day })}>
-          <b>{m.title}</b><span class="event-sub">{m.when}</span>
+          <b>{m.title}</b><span class="event-sub">{m.when}{#if hasNote(m)} <span class="notemark" title="Notu var"><Icon name="list" /></span>{/if}</span>
           <!-- svelte-ignore a11y_no_static_element_interactions -->
           <span class="stretch" onpointerdown={(e) => grab(e, 'resize', j, m, m.start, m.duration)}></span>
         </button>

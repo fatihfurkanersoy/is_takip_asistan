@@ -26,6 +26,29 @@ body{overflow:hidden;user-select:none;-webkit-user-select:none}
 .iz ::-webkit-scrollbar-thumb{background:#ffffff26;border:3px solid transparent;background-clip:padding-box;border-radius:6px}
 .iz ::-webkit-scrollbar-thumb:hover{background-color:#ffffff47}
 
+/* Notlar: yazı alanı içeriği kadar uzar, adaylar altında listelenir. */
+.iz .notepad{display:grid;gap:12px}
+.iz textarea.field{display:block;width:100%;field-sizing:content;min-height:calc(4lh + 22px);max-height:46vh;resize:none;line-height:1.5;user-select:text;-webkit-user-select:text}
+.iz .picks{display:grid;max-height:40vh;overflow:hidden auto}
+.iz .pickrow{display:flex;align-items:center;gap:11px;min-height:38px;padding:5px 2px;font-size:13.5px;color:var(--ink);cursor:pointer;--sz:13px}
+.iz .pickrow+.pickrow{border-top:1px solid var(--hair)}
+.iz .pickrow input{appearance:none;flex:none;display:grid;place-items:center;width:17px;height:17px;margin:0;border:1.5px solid var(--soft);border-radius:5px;cursor:pointer}
+.iz .pickrow:hover input{border-color:var(--hi)}
+.iz .pickrow input:checked{background:var(--strong);border-color:var(--strong)}
+.iz .pickrow input:checked:after{content:"";width:9px;height:5px;border:solid var(--on-strong);border-width:0 0 2px 2px;transform:translateY(-1px) rotate(-45deg)}
+.iz .solid:disabled{opacity:.45}
+.iz .pickrow .muted{color:var(--soft);flex:none}
+.iz .pickname{flex:1;min-width:0;overflow-wrap:anywhere}
+.iz .pickname .small{display:block;margin-top:1px}
+.iz .notemark{flex:none;margin-right:auto;--sz:12px}
+.iz .notemark .ic{display:inline-block;vertical-align:-2px}
+.iz .noterow{display:grid;justify-content:stretch;gap:3px;width:100%;text-align:left;padding:9px 0;border-radius:4px}
+.iz .noterow+.noterow{border-top:1px solid var(--hair);border-radius:0}
+.iz .noterow b{font-size:13.5px;font-weight:560}
+.iz .noterow:hover b{color:var(--hi)}
+.iz .noterow .preview{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;white-space:pre-line;font-size:12.5px;line-height:1.45;color:var(--sub);overflow-wrap:anywhere}
+.iz .lastmeet{max-width:100%;min-width:0}
+
 /* Satırlar */
 .iz .rowbox+.rowbox .line{border-top:1px solid var(--hair)}
 .iz .line{position:relative}

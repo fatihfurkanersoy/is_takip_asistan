@@ -33,11 +33,12 @@
     return [...found, { icon: 'plus', title: `“${query.trim()}” ekle`, run: () => a.add('task', { title: query.trim() }) }];
   });
   const total = $derived(hits.length + actions.length);
-  const KIND = { project: 'Proje', task: '', wait: 'Bekleyen', meeting: '', message: 'Mesaj' };
-  const side = (h: Hit) => (h.kind === 'meeting' && h.day ? fmtDay(h.day) : h.kind === 'project' || !h.projectId ? KIND[h.kind] : nameOf(h.projectId));
+  const KIND = { project: 'Proje', task: '', wait: 'Bekleyen', meeting: '', note: 'Not', message: 'Mesaj' };
+  const side = (h: Hit) => ((h.kind === 'meeting' || h.kind === 'note') && h.day ? fmtDay(h.day) : h.kind === 'project' || !h.projectId ? KIND[h.kind] : nameOf(h.projectId));
 
   function open(h: Hit) {
     if (h.kind === 'meeting') return a.show({ type: 'meeting', id: h.id, day: h.day! });
+    if (h.kind === 'note') return a.openNote(a.state.notes[h.id]!);
     a.close();
     if (h.kind === 'project') a.go('projects', h.id);
     else a.reveal(h.kind, h.id);
@@ -70,7 +71,7 @@
       <button
         type="button" class={['entry', { active: i === active }]} id="sonuc-{i}" role="option" aria-selected={i === active} tabindex="-1"
         style:--pc={colorOf(h.projectId)} onpointermove={() => (active = i)} onclick={() => open(h)}>
-        {#if h.kind === 'meeting'}<Icon name="calendar" />{:else if h.kind === 'wait'}<Icon name="wait" />{:else if h.kind === 'message'}<Icon name="chat" />{:else}<i class="dot"></i>{/if}
+        {#if h.kind === 'meeting'}<Icon name="calendar" />{:else if h.kind === 'wait'}<Icon name="wait" />{:else if h.kind === 'note'}<Icon name="list" />{:else if h.kind === 'message'}<Icon name="chat" />{:else}<i class="dot"></i>{/if}
         <span class={['flex ell', { cross: h.done }]}>{h.title}</span><span class="small muted">{side(h)}</span>
       </button>
     {:else}

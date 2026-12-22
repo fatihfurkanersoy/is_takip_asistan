@@ -2,7 +2,7 @@
   // Günün toplantısı görev listesinde de bekler: “katıldım” deyince biter, takvimdeki yeri değişmez.
   import { attended, type Occurrence } from '../../core/calendar.ts';
   import { clock, dayName } from '../../core/dates.ts';
-  import { a, colorOf, iconOf, nameOf } from '../lib/app.svelte.ts';
+  import { a, colorOf, hasNote, iconOf, nameOf } from '../lib/app.svelte.ts';
   import { meetingMenu, openMenu } from '../lib/menus.ts';
   import Icon from '../parts/Icon.svelte';
   import Tick from '../parts/Tick.svelte';
@@ -10,6 +10,7 @@
   const done = $derived(attended(meeting));
   const when = $derived(`${done ? `${dayName(meeting.day)} ` : ''}${clock(meeting.start)} – ${clock(meeting.start + meeting.duration)}`);
   const open = () => a.show({ type: 'meeting', id: meeting.id, day: meeting.day });
+  const note = $derived(hasNote(meeting) ? 'Notu aç' : 'Not al');
   const menu = (event: MouseEvent) => openMenu(event, meeting.title, meetingMenu(meeting, meeting.day));
 </script>
 
@@ -25,6 +26,6 @@
   <button type="button" class="icon more" aria-label="Seçenekler, {meeting.title}" title="Seçenekler" onclick={menu}><Icon name="dots" /></button>
   <button type="button" class="tag" disabled={!meeting.projectId} onclick={() => a.go('projects', meeting.projectId)}><Icon name={iconOf(meeting.projectId)} /><span>{nameOf(meeting.projectId)}</span></button>
   <span class="commands">
-    <button type="button" class="movejob" aria-label="Not al, {meeting.title}" title="Toplantının notlarını aç" onclick={open}><Icon name="edit" /><span>Not al</span></button>
+    <button type="button" class="movejob" aria-label="{note}, {meeting.title}" title="Toplantıda konuşulanlar" onclick={() => a.show({ type: 'meeting', id: meeting.id, day: meeting.day, ask: 'note' })}><Icon name="edit" /><span>{note}</span></button>
   </span>
 </div>

@@ -2,6 +2,7 @@
 import { attended, meetingsBetween, type Occurrence } from './calendar.ts';
 import { addDays, clock, dayAt, dayName, fmtDay, fmtRange, weekDays, weekOf, yearOf, type Day } from './dates.ts';
 import { activeProjects, allSteps, byPos, type Id, type Project, type State, type Task } from './model.ts';
+import { byNewest, noteName } from './notes.ts';
 import { openWaits, planned, progress, shelved } from './plan.ts';
 import { projectStatus } from './status.ts';
 import { clean } from './text.ts';
@@ -13,7 +14,8 @@ export function fileName(name: string) {
   const safe = clean(name.replace(/[<>:"/\\|?*\u0000-\u001f]/g, '-'), 80).replace(/[. ]+$/, '');
   return !safe ? 'Adsız' : /^(con|prn|aux|nul|com\d|lpt\d)$/i.test(safe) ? `${safe}_` : safe;
 }
-const plain = (text: string) => clean(text).replace(/</g, '\\<');
+const escaped = (text: string) => text.replace(/</g, '\\<');
+const plain = (text: string) => escaped(clean(text));
 /** “18 Aralık’tan beri”, “4 Ekim’den beri”. */
 const since = (day: Day) => {
   const text = fmtDay(day), last = text.match(/[aeıioöuü](?=[^aeıioöuü]*$)/i)![0], hard = /[çfhkpsşt]$/.test(text);
@@ -72,11 +74,13 @@ function projectFile(s: State, p: Project, now: number) {
   const tasks = Object.values(s.tasks).filter((t) => t.projectId === p.id).sort((a, b) => Number(!!a.doneAt) - Number(!!b.doneAt) || byPos(a, b));
   const block = (title: string, list: Task[]) => (list.length ? [`## ${plain(title)}`, '', ...list.flatMap(taskLines)] : null);
   const sections = Object.values(s.sections).filter((x) => x.projectId === p.id).sort(byPos), status = projectStatus(s, p.id, now);
+  const notes = Object.values(s.notes).filter((n) => n.projectId === p.id).sort(byNewest);
   const messages = Object.values(s.messages).filter((m) => m.projectId === p.id).sort((a, b) => b.day.localeCompare(a.day));
   return page('proje', plain(p.name), [
     status.text ? [`**Kaldığın yer:** ${plain(status.text)}`] : null,
     ...sections.map((x) => block(x.title, tasks.filter((t) => t.sectionId === x.id))),
     block(sections.length ? 'Diğer işler' : 'Görevler', tasks.filter((t) => !t.sectionId)),
+    notes.length ? ['## Notlar', '', notes.map((n) => `### ${fmtDay(n.day)} · ${plain(noteName(s, n))}\n\n${escaped(n.text)}`).join('\n\n')] : null,
     messages.length ? ['## Rocket.Chat', '', messages.map((m) => [`> ${plain(m.text)}`, `> — ${[plain(m.author), fmtDay(m.day)].filter(Boolean).join(', ')}`].join('\n')).join('\n\n')] : null,
   ]);
 }

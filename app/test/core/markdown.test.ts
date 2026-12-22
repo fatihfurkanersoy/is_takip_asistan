@@ -27,6 +27,16 @@ test('proje dosyasında kaldığın yer, başlıklar, adımlar ve saklanan mesaj
   ]);
 });
 
+test('proje dosyasında notlar satırlarıyla, en yenisi önce durur', () => {
+  const s0 = ornek(), m = Object.values(s0.meetings).find((x) => x.title === 'CAN test sonuçları')!;
+  const s = sirala(s0,
+    { type: 'note.add', projectId: m.projectId, day: gun(-7), title: 'Saha', text: 'Eski not' },
+    { type: 'note.add', meetingId: m.id, day: PZT, text: 'Hız <250 kbit>\n- Rapor yazılacak' });
+  icerir(yaz(s).get('Projeler/Motor ECU.md')!, [
+    '## Notlar', '### 21 Aralık · CAN test sonuçları', 'Hız \\<250 kbit>', '- Rapor yazılacak', '### 14 Aralık · Saha', 'Eski not', '## Rocket.Chat',
+  ]);
+});
+
 test('hafta dosyasında toplantının konumu ve katılım yazar', () => {
   const s0 = ornek(), m = Object.values(s0.meetings).find((x) => x.title === 'Batarya toplantısı')!;
   const s = sirala(s0, { type: 'meeting.edit', id: m.id, place: '2. kat' }, { type: 'meeting.attend', id: m.id, day: PZT, done: true });

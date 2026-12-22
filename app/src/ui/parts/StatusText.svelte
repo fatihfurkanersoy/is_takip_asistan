@@ -9,6 +9,6 @@
 {#if outside}
   <span class="origin"><Icon name={status.source === 'ai' ? 'spark' : 'git'} /></span>{status.text}
 {:else}
-  {status.text || 'Henüz not yok.'}{#if status.progress}<span class="origin">&nbsp;· {status.progress}</span>{/if}
+  {status.text || 'Nerede kaldığın henüz yazılmadı.'}{#if status.progress}<span class="origin">&nbsp;· {status.progress}</span>{/if}
 {/if}
 {#if status.aside}<span class="aside"><Icon name={status.aside.kind === 'ai' ? 'spark' : 'git'} />{status.aside.text}</span>{/if}

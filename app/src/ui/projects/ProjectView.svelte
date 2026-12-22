@@ -2,9 +2,10 @@
   import { meetingsBetween } from '../../core/calendar.ts';
   import { addDays, dayName, fmtDay, fmtSpent, instant, weekOf } from '../../core/dates.ts';
   import { byPos, type Id, type Project, type Section, type Task } from '../../core/model.ts';
+  import { byNewest, noteName } from '../../core/notes.ts';
   import { projectStatus } from '../../core/status.ts';
   import { art } from '../design/cizim.ts';
-  import { a } from '../lib/app.svelte.ts';
+  import { a, hasNote } from '../lib/app.svelte.ts';
   import { drag, type Cargo } from '../lib/drag.svelte.ts';
   import { flash } from '../lib/flash.ts';
   import { openLink, openMenu, projectMenu, sectionMenu } from '../lib/menus.ts';
@@ -32,6 +33,11 @@
   const upcoming = $derived(
     meetingsBetween(a.state, a.today, addDays(a.today, 60)).find((m) => m.projectId === id && (m.day > a.today || m.start + m.duration > a.minutes)),
   );
+  /** Biten son toplantı. Konuşulanlar çoğu zaman toplantıdan hemen sonra yazılır. */
+  const last = $derived(
+    meetingsBetween(a.state, addDays(a.today, -14), a.today).findLast((m) => m.projectId === id && (m.day < a.today || m.start + m.duration <= a.minutes)),
+  );
+  const notes = $derived(Object.values(a.state.notes).filter((n) => n.projectId === id).sort(byNewest));
   /** GitLab’a bağlı başlıklar ve görevler, bitenler sonda. */
   const issues = $derived([
     ...sections.map((s) => ({ id: s.id, title: s.title, link: s.link, done: s.link?.state === 'closed' })),
@@ -43,6 +49,7 @@
   let allOffers = $state(false);
   let showDone = $state(false);
   let allMessages = $state(false);
+  let allNotes = $state(false);
   // Aramadan gelinen kayıt kapalı bir listedeyse o liste açılır.
   $effect(() => {
     if (a.state.tasks[a.flash ?? '']?.doneAt) showDone = true;
@@ -156,6 +163,27 @@
         <button type="button" class="icon" aria-label="Toplantı ekle" title="Toplantı ekle" onclick={() => a.add('meeting')}><Icon name="plus" /></button>
       </div>
       {#if upcoming}<div class="time">{fmtDay(upcoming.day)} {dayName(upcoming.day)}</div><Event meeting={upcoming} strip />{:else}<div class="stub">Yaklaşan toplantı yok.</div>{/if}
+      {#if last}
+        <button
+          type="button" class="link lastmeet" aria-label="{hasNote(last) ? 'Notu aç' : 'Not al'}, {last.title}" onclick={() => a.show({ type: 'meeting', id: last.id, day: last.day, ask: 'note' })}>
+          <Icon name="edit" /><span class="ell">{hasNote(last) ? 'Notu aç' : 'Not al'}: {last.title}, {last.day === a.today ? 'bugün' : fmtDay(last.day)}</span>
+        </button>
+      {/if}
+    </div>
+    <div class="panel spaced">
+      <div class="pair">
+        <h2>Notlar</h2>
+        <button type="button" class="icon" aria-label="Not ekle" title="Not ekle" onclick={() => a.show({ type: 'page', id: null, projectId: id })}><Icon name="plus" /></button>
+      </div>
+      {#each allNotes ? notes : notes.slice(0, SHOWN) as n (n.id)}
+        <button type="button" class="noterow" onclick={() => a.openNote(n)}>
+          <span class="pair"><b class="ell">{noteName(a.state, n)}</b> <span class="time">{fmtDay(n.day)}</span></span>
+          <span class="preview">{n.text}</span>
+        </button>
+      {:else}
+        <div class="stub">Henüz not yok. Toplantılarına yazdığın notlar da burada durur.</div>
+      {/each}
+      {#if notes.length > SHOWN}<button type="button" class="link quietlink" aria-expanded={allNotes} onclick={() => (allNotes = !allNotes)}>{allNotes ? 'Daha az' : `${notes.length - SHOWN} not daha`}</button>{/if}
     </div>
     <div class="panel spaced">
       <h2>Bağlantılar</h2>

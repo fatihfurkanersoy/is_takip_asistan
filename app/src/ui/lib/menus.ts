@@ -2,7 +2,7 @@
 import { addDays, weekDays, weekOf, type Day } from '../../core/dates.ts';
 import { byPos, type Id, type Meeting, type Project, type Section, type Step, type StepGroup, type Suggestion, type Task, type Wait } from '../../core/model.ts';
 import { planned } from '../../core/plan.ts';
-import { a, attempt, type MenuItem, type OpenMenu } from './app.svelte.ts';
+import { a, attempt, hasNote, type MenuItem, type OpenMenu } from './app.svelte.ts';
 import { api } from './bridge.ts';
 
 /** Adresi varsayılan tarayıcıda açar. */
@@ -66,6 +66,7 @@ export const waitMenu = (w: Wait): MenuItem[] => [
 export function meetingMenu(m: Pick<Meeting, 'id' | 'repeat'>, day: Day): MenuItem[] {
   const remove = (only: boolean) => void a.run({ type: 'meeting.remove', id: m.id, from: day, only });
   return [
+    { icon: 'list', label: hasNote({ id: m.id, day }) ? 'Notu aç' : 'Not al', run: () => a.show({ type: 'meeting', id: m.id, day, ask: 'note' }) },
     { icon: 'edit', label: 'Düzenle', run: () => a.show({ type: 'edit', kind: 'meeting', id: m.id, day }) }, null,
     ...(m.repeat
       ? [

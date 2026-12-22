@@ -2,7 +2,7 @@ import { tick } from 'svelte';
 import { prefersReducedMotion } from 'svelte/motion';
 import { Refusal, type Command } from '../../core/commands.ts';
 import { addDays, clock, dateOf, dayAt, daysInMonth, fmtShort, makeDay, minutesAt, monthOf, weekOf, yearOf, type Day } from '../../core/dates.ts';
-import { applyChanges, emptyState, type Change, type Id, type ProjectIcon, type State, type Suggestion, type Task } from '../../core/model.ts';
+import { applyChanges, emptyState, type Change, type Id, type NotePage, type ProjectIcon, type State, type Suggestion, type Task } from '../../core/model.ts';
 import { attendedIn, focused, offers, planned, planView, toAttend } from '../../core/plan.ts';
 import { noLink, type Place, type Push, type RunResult, type Status, type UndoInfo } from '../../core/protocol.ts';
 import { defaultSettings, type Settings, type SettingsPatch } from '../../core/settings.ts';
@@ -17,8 +17,11 @@ export type Dialog =
   | { type: 'add'; kind: Kind; preset: Preset }
   /** `ask` görev formunda ilk yazılacak alanı söyler: yeni başlık ya da GitLab işi. */
   | { type: 'edit'; kind: Kind; id: Id; day: Day | null; ask?: 'heading' | 'issue' }
-  | { type: 'meeting'; id: Id; day: Day }
+  /** `ask` verilirse not alanı yazmaya hazır açılır. */
+  | { type: 'meeting'; id: Id; day: Day; ask?: 'note' }
   | { type: 'note'; projectId: Id }
+  /** Projenin notu. Kimliği boşsa yenisi yazılır. */
+  | { type: 'page'; id: Id | null; projectId: Id | null }
   | { type: 'project'; id: Id | null }
   | { type: 'message'; projectId: Id };
 export interface Notice { id: number; text: string; undo: boolean; warn: boolean }
@@ -70,6 +73,8 @@ class Asistan {
   /** Seçili günün katılınacak toplantıları ve haftada katılınanlar. */
   meets = $derived(this.settings.meetings ? toAttend(this.state, this.day, this.today) : []);
   met = $derived(this.settings.meetings ? attendedIn(this.state, this.day) : []);
+  /** Notu olan toplantı günleri. */
+  noted = $derived(new Set(Object.values(this.state.notes).map((n) => `${n.meetingId} ${n.day}`)));
   focus = $derived(focused(this.state));
   offers = $derived(offers(this.state, this.today));
   /** Görev → GitLab’da kapandığı için sorulan “Bitti mi?”. */
@@ -267,6 +272,12 @@ class Asistan {
     this.show({ type: 'add', kind, preset: { projectId: this.projectId, ...preset } });
   }
 
+  /** Toplantının notu toplantısıyla açılır. */
+  openNote(n: NotePage) {
+    const own = n.meetingId && Object.values(this.state.notes).find((x) => x.meetingId === n.meetingId && x.day === n.day);
+    if (own && own.id === n.id) this.show({ type: 'meeting', id: n.meetingId!, day: n.day });
+    else this.show({ type: 'page', id: n.id, projectId: n.projectId });
+  }
   /** Günün kaçıncı dakikasında olduğumuz. */
   get minutes() {
     return minutesAt(this.now);
@@ -288,6 +299,8 @@ export async function attempt(work: () => Promise<unknown>) {
 /** “12:40”, bugün değilse “20 Ara 12:40”. */
 export const clockOf = (at: number) => `${dayAt(at) === a.today ? '' : `${fmtShort(dayAt(at))} `}${clock(minutesAt(at))}`;
 
+/** Toplantının o güne yazılmış notu var mı? */
+export const hasNote = (m: { id: Id; day: Day }) => a.noted.has(`${m.id} ${m.day}`);
 /** Projesi olmayan kayıtların rengi. */
 export const PLAIN = '#8a97a6';
 export const colorOf = (id: Id | null) => a.project(id)?.color ?? PLAIN;
