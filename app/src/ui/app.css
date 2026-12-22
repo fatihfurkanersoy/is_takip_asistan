@@ -199,6 +199,9 @@ body{overflow:hidden;user-select:none;-webkit-user-select:none}
 @container iz (max-width:550px){.iz .line .more{right:calc(104px + 7px)}}
 @container iz (max-width:410px){.iz .line .more{right:calc(67px + 7px)}}
 
+/* Taslak bu paneli 650 pikselde keser. Uzun görev listesinde kutular yine şişmez, kalabalık günde panel toplantılarla uzar. */
+.iz .weekview:has(.weekwork) .agenda{align-self:start;min-height:min(100%,650px);max-height:none}
+
 /* Taslakta altı kart üçerli dizilir. Dört, yedi ya da sekiz kartta sonuncusu tek kalmasın diye sıra dörtlü olur. */
 @container iz (min-width:866px){
   .iz .cards:has(.recent:nth-child(4):last-child),.iz .cards:has(.recent:nth-child(7)){grid-template-columns:repeat(4,minmax(0,1fr))}

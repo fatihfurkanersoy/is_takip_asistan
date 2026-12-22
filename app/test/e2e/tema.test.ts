@@ -189,6 +189,26 @@ await dene('uzun iş ve proje adı hiçbir genişlikte taşmaz, düğmeler gör�
   }
 });
 
+await dene('kalabalık günde toplantılar panelden taşmaz, uzun görev listesinde kutular şişmez', taslakAc, async ({ app, p }) => {
+  const komut = (c: object) => p.evaluate((x) => (window as any).asistan.call('run', x), c);
+  const olc = () => p.evaluate(() => {
+    const kutu = (s: string) => [...document.querySelectorAll(s)].at(-1)!.getBoundingClientRect();
+    return { panel: kutu('.agenda').bottom, boy: kutu('.agenda').height, son: kutu('.slot').bottom, gorevler: kutu('.weekwork').bottom, raf: kutu('.shelf').top };
+  });
+  for (let i = 0; i < 12; i++) await komut({ type: 'task.add', title: `Ek iş ${i + 1}`, projectId: null, week: '2026-12-21', day: null });
+  await satir(p, 'Ek iş 12').waitFor();
+  const uzunListe = await olc();
+  assert.ok(uzunListe.boy <= 650 && uzunListe.gorevler > uzunListe.panel, JSON.stringify(uzunListe));
+  for (let i = 0; i < 6; i++) await komut({ type: 'meeting.add', title: `Görüşme ${i + 1}`, projectId: null, day: '2026-12-21', start: 1020 + i * 30, duration: 30 });
+  await p.locator('.slot').nth(8).waitFor();
+  for (const en of [1240, 1024, 820, 600]) {
+    await boyut(app, en, 900);
+    await p.waitForFunction((w) => Math.abs(innerWidth - w) < 3, en);
+    const x = await olc();
+    assert.ok(x.son <= x.panel && x.panel <= x.raf, `${en} px: ${JSON.stringify(x)}`);
+  }
+});
+
 const ORNEK: Acilis = {};
 await dene('yeni projede kullanılmayan renk ve simge seçili gelir', () => ac(ORNEK), async ({ p }) => {
   await dugme(p, 'Projeler').click();
