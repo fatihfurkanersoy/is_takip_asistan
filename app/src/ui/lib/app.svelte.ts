@@ -15,8 +15,8 @@ export interface Preset { projectId?: Id | null; day?: Day | null; week?: Day | 
 export type Dialog =
   | { type: 'search' }
   | { type: 'add'; kind: Kind; preset: Preset }
-  /** `heading` doluysa görev formu yeni başlık yazmaya hazır açılır. */
-  | { type: 'edit'; kind: Kind; id: Id; day: Day | null; heading?: boolean }
+  /** `ask` görev formunda ilk yazılacak alanı söyler: yeni başlık ya da GitLab işi. */
+  | { type: 'edit'; kind: Kind; id: Id; day: Day | null; ask?: 'heading' | 'issue' }
   | { type: 'meeting'; id: Id; day: Day }
   | { type: 'note'; projectId: Id }
   | { type: 'project'; id: Id | null }

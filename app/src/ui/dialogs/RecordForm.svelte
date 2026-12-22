@@ -1,15 +1,16 @@
 <script lang="ts">
   // Görev, toplantı ve bekleyen için tek form: Hızlı ekle ve Düzenle.
   // Yazılan cümle anlaşıldıkça alanlar kendiliğinden dolar. Elle değiştirilen alana bir daha dokunulmaz.
-  import { onMount, untrack } from 'svelte';
+  import { flushSync, onMount, untrack } from 'svelte';
   import { placesOf } from '../../core/calendar.ts';
   import { addDays, clock, dayAt, dayName, fmtDay, fmtRange, parseClock, weekOf, type Day } from '../../core/dates.ts';
-  import { activeProjects, byPos, type Id, type Repeat } from '../../core/model.ts';
+  import { activeProjects, type Id, type IssueLink, type Repeat } from '../../core/model.ts';
   import { planned } from '../../core/plan.ts';
   import { parseQuick, type Mark } from '../../core/quick.ts';
   import type { RunResult } from '../../core/protocol.ts';
   import { a, colorOf, nameOf, type Dialog, type Kind } from '../lib/app.svelte.ts';
-  import { REPEATS, spans } from '../lib/options.ts';
+  import { headingsOf } from '../lib/menus.ts';
+  import { ISSUE_HELP, issueName, issueOptions, offerOf, readIssue, REPEATS, spans } from '../lib/options.ts';
   import Icon from '../parts/Icon.svelte';
 
   let { dialog, onclose, onadded }: {
@@ -28,15 +29,21 @@
 
   interface Fields {
     projectId: Id | null; sectionId: Id | null; plan: string; due: Day | ''; day: Day; time: string; duration: number;
-    place: string; repeat: Repeat | ''; until: Day | ''; since: Day;
+    place: string; repeat: Repeat | ''; until: Day | ''; since: Day; newSection: string;
   }
+  /** Başlık listesindeki “Yeni başlık…” maddesi. */
+  const NEW = 'yeni';
+  const ask = dialogAsk();
   let input: HTMLInputElement;
+  let headingInput = $state<HTMLInputElement>(), issueInput = $state<HTMLInputElement>();
   let shade = $state<HTMLElement>();
   let text = $state(first.title);
   let chosenKind = $state<Kind | null>(null);
   /** Kullanıcının elle değiştirdiği alanlar. */
-  let own = $state<Partial<Fields>>({});
-  let more = $state({ due: !!first.fields.due, repeat: !!first.fields.repeat });
+  let own = $state<Partial<Fields>>(ask === 'heading' ? { sectionId: NEW } : {});
+  let more = $state({ due: !!first.fields.due, repeat: !!first.fields.repeat, issue: ask === 'issue' });
+  /** Elle yazılan GitLab işi. Dokunulmadıysa cümledeki ya da görevin kendi işi geçerlidir. */
+  let issueText = $state<string | null>(null);
   let pickDay = $state(false);
   let busy = false;
 
@@ -46,7 +53,7 @@
     if (editing) return null;
     // Tür elle seçildiyse ya da form toplantı diye açıldıysa saat yazılmadan da konum aranır.
     const meeting = chosenKind ? chosenKind === 'meeting' : startKind === 'meeting' || undefined;
-    return parseQuick(text, { today: a.today, projects, places, meeting });
+    return parseQuick(text, { today: a.today, projects, places, meeting, issue: readIssue });
   });
   const kind = $derived(chosenKind ?? (KINDS.some(([id]) => id === quick?.kind) ? quick!.kind! : startKind));
   const read = $derived.by((): Partial<Fields> => {
@@ -57,9 +64,13 @@
       ...(day ? { day, plan: 'd' + day } : week ? { plan: 'w' + week } : {}),
     };
   });
-  const f = $derived<Fields>({ ...first.fields, ...read, ...own });
-  const sections = $derived(Object.values(a.state.sections).filter((s) => s.projectId === f.projectId).sort(byPos));
+  const issue = $derived(issueText === null ? (quick?.link ?? first.link) : readIssue(issueText));
+  /** Bağlanan iş önerilerdeyse projesi, son günü ve adımları oradan gelir. */
+  const offer = $derived(editing ? undefined : offerOf(issue));
+  const f = $derived<Fields>({ ...first.fields, ...(offer?.projectId && { projectId: offer.projectId }), ...(offer?.due && { due: offer.due }), ...read, ...own });
+  const sections = $derived(headingsOf(f.projectId));
   const showDue = $derived(more.due || !!f.due);
+  const showIssue = $derived(more.issue || !!issue || a.settings.gitlab.on);
   const series = $derived(editing && dialog.type === 'edit' && !!a.state.meetings[dialog.id]?.repeat);
   const parts = $derived.by(() => {
     const out: { text: string; kind?: Mark['kind'] }[] = [];
@@ -81,16 +92,19 @@
     return [...new Set(values)].map((v) => [v, name(v)] as const);
   });
 
-  function start(): { title: string; fields: Fields } {
+  function dialogAsk() {
+    return dialog.type === 'edit' ? dialog.ask : undefined;
+  }
+  function start(): { title: string; fields: Fields; link: IssueLink | null } {
     const half = Math.ceil((a.minutes + 10) / 30) * 30;
     const fields: Fields = {
       projectId: null, sectionId: null, plan: 'w' + weekOf(a.day), due: '', day: a.day, time: clock(a.day === a.today && half < 1440 ? half : 600),
-      duration: 30, place: '', repeat: '', until: '', since: a.today,
+      duration: 30, place: '', repeat: '', until: '', since: a.today, newSection: '',
     };
     if (dialog.type === 'add') {
       const { projectId = null, day, week, start: at, duration, title = '' } = dialog.preset;
       return {
-        title,
+        title, link: null,
         fields: {
           ...fields, projectId: projectId && a.state.projects[projectId] ? projectId : null, ...(day && { day, plan: 'd' + day }),
           ...(week && { plan: 'w' + weekOf(week) }), ...(at !== undefined && { time: clock(at) }), ...(duration && { duration }),
@@ -101,20 +115,20 @@
     if (dialog.kind === 'task' && t) {
       const p = planned(t, a.today);
       return {
-        title: t.title,
+        title: t.title, link: t.link,
         fields: { ...fields, projectId: t.projectId, sectionId: t.sectionId, plan: p.day ? 'd' + p.day : p.week ? 'w' + p.week : 'none', due: t.due ?? '' },
       };
     }
     if (dialog.kind === 'meeting' && m) {
       return {
-        title: m.title,
+        title: m.title, link: null,
         fields: {
           ...fields, projectId: m.projectId, day: dialog.day ?? m.day, time: clock(m.start), duration: m.duration, place: m.place ?? '',
           repeat: m.repeat ?? '', until: m.until ?? '',
         },
       };
     }
-    return { title: w?.title ?? '', fields: { ...fields, projectId: w?.projectId ?? null, since: w ? dayAt(w.since) : a.today } };
+    return { title: w?.title ?? '', link: null, fields: { ...fields, projectId: w?.projectId ?? null, since: w ? dayAt(w.since) : a.today } };
   }
 
   const set = <K extends keyof Fields>(key: K, value: Fields[K]) => (own = { ...own, [key]: value });
@@ -124,11 +138,24 @@
     if (!pickDay) set('plan', value);
   }
 
+  /** Boş duran ad, seçilen işin adıyla dolar. */
+  function chooseIssue() {
+    if (!text.trim() && offer) text = offer.title;
+    flushSync();
+  }
+
   async function save(event: SubmitEvent | null, { only = false, stay = false } = {}) {
     event?.preventDefault();
     if (busy) return;
-    const title = quick ? quick.title : text.trim();
+    // Yalnız işin adresi yapıştırıldıysa görevin adı işin adıdır.
+    const title = (quick ? quick.title : text.trim()) || (kind === 'task' && offer?.title);
     if (!title) return input.focus();
+    if (kind === 'task' && issueText?.trim() && !issue) {
+      a.say(ISSUE_HELP, { warn: true });
+      return issueInput?.focus();
+    }
+    const newSection = f.projectId && f.sectionId === NEW ? f.newSection.trim() : '';
+    if (kind === 'task' && f.projectId && f.sectionId === NEW && !newSection) return headingInput?.focus();
     busy = true;
     const { projectId, due, day, duration, place, plan } = f, at = parseClock(f.time) ?? -1;
     const week = plan[0] === 'w' ? plan.slice(1) : null, onDay = plan[0] === 'd' ? plan.slice(1) : null;
@@ -136,7 +163,9 @@
     const repeat = f.repeat || null, until = f.until || null;
     let r: RunResult | null;
     if (dialog.type === 'add') {
-      if (kind === 'task') r = await a.run({ type: 'task.add', title, projectId, sectionId, week, day: onDay, due: due || null });
+      if (kind === 'task') {
+        r = await a.run({ type: 'task.add', title, projectId, sectionId, newSection, week, day: onDay, due: due || null, link: issue, ...(offer && { steps: offer.steps }) });
+      }
       else if (kind === 'wait') r = await a.run({ type: 'wait.add', title, projectId });
       else r = await a.run({ type: 'meeting.add', title, projectId, day, start: at, duration, place, repeat, until });
     } else {
@@ -147,7 +176,7 @@
           type: 'meeting.edit', id, title, projectId, day, start: at, duration, place, from: dialog.day ?? day, only, ...(only ? {} : { repeat, until }),
         });
       } else {
-        r = await a.run({ type: 'task.edit', id, title, projectId, sectionId, due: due || null });
+        r = await a.run({ type: 'task.edit', id, title, projectId, sectionId, newSection, due: due || null, ...(issueText !== null && { link: issue }) });
         if (r && own.plan) r = await a.run({ type: 'task.plan', id, ...(onDay ? { day: onDay } : { week }) });
       }
     }
@@ -155,6 +184,7 @@
     if (!r) return;
     if (stay) {
       text = '';
+      issueText = null;
       return input.focus();
     }
     if (onadded) return onadded(kind, r);
@@ -183,8 +213,9 @@
   }
   export const isBlank = () => !text.trim();
   onMount(() => {
-    input.focus({ preventScroll: true });
-    if (editing) input.select();
+    const asked = ask === 'heading' ? headingInput : ask === 'issue' ? issueInput : null;
+    (asked ?? input).focus({ preventScroll: true });
+    if (editing) (asked ?? input).select();
   });
 </script>
 
@@ -205,8 +236,9 @@
       </div>
     {/if}
     <div class="row extras">
-      {#if kind === 'task' && !showDue}
-        <button type="button" class="link" onclick={() => (more.due = true)}><Icon name="flag" />Son gün</button>
+      {#if kind === 'task'}
+        {#if !showIssue}<button type="button" class="link" onclick={() => (more.issue = true)}><Icon name="git" />GitLab işi</button>{/if}
+        {#if !showDue}<button type="button" class="link" onclick={() => (more.due = true)}><Icon name="flag" />Son gün</button>{/if}
       {:else if kind === 'meeting' && !more.repeat}
         <button type="button" class="link" onclick={() => (more.repeat = true)}><Icon name="repeat" />Tekrar</button>
       {/if}
@@ -233,14 +265,18 @@
       </select>
     </label>
     {#if kind === 'task'}
-      {#if sections.length && (editing || a.projectId)}
+      {#if f.projectId}
         <label>
           Proje başlığı
-          <select class="field" value={f.sectionId ?? ''} onchange={(e) => set('sectionId', valueOf(e) || null)}>
+          <select class="field" value={f.sectionId === NEW || sections.some((s) => s.id === f.sectionId) ? f.sectionId : ''} onchange={(e) => { set('sectionId', valueOf(e) || null); flushSync(); headingInput?.focus(); }}>
             <option value="">Başlıksız</option>
             {#each sections as s (s.id)}<option value={s.id}>{s.title}</option>{/each}
+            <option value={NEW}>Yeni başlık…</option>
           </select>
         </label>
+        {#if f.sectionId === NEW}
+          <label>Yeni başlığın adı<input bind:this={headingInput} class="field" required maxlength="80" autocomplete="off" value={f.newSection} oninput={(e) => set('newSection', valueOf(e))}></label>
+        {/if}
       {/if}
       <label>
         <span>Plan{@render from('plan', 'day')}</span>
@@ -255,6 +291,15 @@
       </label>
       {#if showDue}
         <label><span>Son gün{@render from('due', 'day')}</span><input class="field" type="date" value={f.due} onchange={(e) => set('due', valueOf(e))}></label>
+      {/if}
+      {#if showIssue}
+        <label>
+          <span>GitLab işi{#if quick?.link && issueText === null}<i class="from" data-kind="issue"></i>{/if}</span>
+          <input
+            bind:this={issueInput} class="field" autocomplete="off" list="isler" placeholder="#31 ya da adresi" value={issueText ?? (issue ? issueName(issue) : '')}
+            oninput={(e) => (issueText = valueOf(e))} onchange={chooseIssue}>
+          <datalist id="isler">{#each issueOptions() as value (value)}<option {value}></option>{/each}</datalist>
+        </label>
       {/if}
     {:else if kind === 'meeting'}
       <label><span>Gün{@render from('day', 'day')}</span><input class="field" type="date" required value={f.day} onchange={(e) => valueOf(e) && set('day', valueOf(e))}></label>

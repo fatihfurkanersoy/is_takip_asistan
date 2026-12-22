@@ -28,7 +28,7 @@ export function taskMenu(t: Task): MenuItem[] {
     const list = headings(t.projectId!, t.sectionId, (sectionId) => void a.run({ type: 'task.move', id, sectionId }));
     submenu(`Başlığa taşı, ${t.title}`, [
       ...list, ...(list.length ? [null] : []),
-      { icon: 'plus', label: 'Yeni başlık…', run: () => a.show({ type: 'edit', kind: 'task', id, day: null, heading: true }) },
+      { icon: 'plus', label: 'Yeni başlık…', run: () => a.show({ type: 'edit', kind: 'task', id, day: null, ask: 'heading' }) },
       ...(t.sectionId ? [{ icon: 'x', label: 'Başlıktan çıkar', run: () => void a.run({ type: 'task.move', id, sectionId: null }) } as const] : []),
     ]);
   };
@@ -39,7 +39,8 @@ export function taskMenu(t: Task): MenuItem[] {
     ...(p.week !== now ? [{ icon: 'calendar', label: 'Bu haftaya al', run: () => week(now) } as const] : []),
     ...(p.week !== addDays(now, 7) ? [{ icon: 'arrow', label: 'Gelecek haftaya bırak', run: () => week(addDays(now, 7)) } as const] : []),
     ...(p.week ? [{ icon: 'undo', label: 'Plandan çıkar', run: () => week(null) } as const] : []),
-    ...(t.projectId ? [null, { icon: 'layers', label: 'Başlığa taşı…', run: toHeading } as const] : []),
+    null, ...(t.projectId ? [{ icon: 'layers', label: 'Başlığa taşı…', run: toHeading } as const] : []),
+    { icon: 'git', label: t.link ? 'GitLab işini değiştir…' : 'GitLab işi bağla…', run: () => a.show({ type: 'edit', kind: 'task', id, day: null, ask: 'issue' }) },
     null, remove,
   ];
 }
@@ -83,8 +84,11 @@ export const projectMenu = (p: Project): MenuItem[] => [
   { icon: 'box', label: p.archivedAt ? 'Raftan indir' : 'Rafa kaldır', run: () => void a.run({ type: 'project.archive', id: p.id, archived: !p.archivedAt }) },
   { icon: 'trash', label: 'Projeyi sil', danger: true, run: () => void a.run({ type: 'project.remove', id: p.id }) },
 ];
-export const sectionMenu = (s: Section, rename: () => void): MenuItem[] => [
+export const sectionMenu = (s: Section, rename: () => void, bind: () => void): MenuItem[] => [
+  ...link(s.link?.url, 'GitLab’da aç'),
   { icon: 'edit', label: 'Adını değiştir', run: rename },
+  { icon: 'git', label: s.link ? 'GitLab işini değiştir…' : 'GitLab işi bağla…', run: bind },
+  ...(s.link ? [{ icon: 'x', label: 'GitLab bağını kaldır', run: () => void a.run({ type: 'section.link', id: s.id, link: null }) } as const] : []),
   null, { icon: 'trash', label: 'Başlığı sil', danger: true, run: () => void a.run({ type: 'section.remove', id: s.id }) },
 ];
 export const stepMenu = (task: Task, s: Step): MenuItem[] => [

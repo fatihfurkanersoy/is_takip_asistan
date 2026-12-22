@@ -45,6 +45,7 @@ async function baglan(p: Page) {
   await p.getByLabel('Erişim anahtarı', { exact: true }).press('Enter');
   await p.getByText('Son okuma').waitFor();
 }
+const isAlani = (p: Page) => p.getByRole('combobox', { name: 'GitLab işi', exact: true });
 const oneri = (p: Page) => p.locator('.offer');
 /** Anahtar kasadadır, hiçbir dosyada açık durmaz. */
 function gizli(klasor: string, dosya: string, anahtar: string) {
@@ -116,6 +117,72 @@ await dene('öneri sürüklenip güne ya da bir başlığın içine bırakılır
   await dugme(p, 'Projeye ekle, İş 34').click();
   await p.locator('.sectionbox', { hasText: 'Diğer işler' }).locator('.task', { hasText: 'İş 34' }).waitFor();
   assert.equal(await p.locator('.offerrow').count(), 0);
+});
+
+await dene('görev eklerken GitLab işi yazılır, boş alanlar o işten dolar', async ({ p }) => {
+  await projeEkle(p, 'Motor ECU');
+  git.isler = [
+    sahteIs(git, 31, 'Motor ECU — Termokapül okuma', { due_date: '2026-12-24', description: '- [ ] Sürücüyü yaz\n- [ ] Değerleri karşılaştır' }), sahteIs(git, 32, 'Motor ECU — Sürücü'),
+  ];
+  await baglan(p);
+  await dugme(p, 'Planım').click();
+  await oneri(p).nth(1).waitFor();
+  await dugme(p, 'Hızlı ekle').click();
+  assert.deepEqual((await p.locator('#isler option').evaluateAll((l) => l.map((x) => (x as HTMLOptionElement).value))).sort(), ['#31 Termokapül okuma', '#32 Sürücü']);
+  await isAlani(p).fill('#31');
+  await isAlani(p).press('Tab');
+  assert.equal(await p.getByLabel('Başlık', { exact: true }).inputValue(), 'Termokapül okuma');
+  assert.equal(await p.getByLabel('Son gün').inputValue(), '2026-12-24');
+  assert.equal(await p.getByRole('combobox', { name: 'Proje', exact: true }).evaluate((x) => (x as HTMLSelectElement).selectedOptions[0]!.text), 'Motor ECU');
+  await p.getByLabel('Başlık', { exact: true }).press('Enter');
+  const is = grup(p, 'pool').locator('.line', { hasText: 'Termokapül okuma' });
+  await is.locator('.issue', { hasText: '#31' }).waitFor();
+  await is.getByText('0/2').waitFor();
+  assert.equal(await oneri(p).count(), 1, 'bağlanan işin önerisi kalkar');
+
+  // Adres cümlenin içine de yapıştırılabilir. Anlaşılmayan yazıyla kaydedilmez.
+  await dugme(p, 'Hızlı ekle').click();
+  await p.getByLabel('Başlık', { exact: true }).fill(`Sürücüyü gözden geçir ${git.url}/ekip/isler/-/issues/32`);
+  assert.match(await isAlani(p).inputValue(), /^#32/);
+  await p.keyboard.press('Enter');
+  await satir(p, 'Sürücüyü gözden geçir').locator('.issue', { hasText: '#32' }).waitFor();
+  assert.equal(await satir(p, 'issues/32').count(), 0, 'adres görevin adında kalmaz');
+  await satir(p, 'Sürücüyü gözden geçir').click({ button: 'right' });
+  await p.getByRole('menuitem', { name: 'GitLab işini değiştir…' }).click();
+  await isAlani(p).fill('bilmem ne');
+  await isAlani(p).press('Enter');
+  await p.getByText('İşin adresini ya da numarasını yaz, örneğin #31.').waitFor();
+  await isAlani(p).fill('');
+  await isAlani(p).press('Enter');
+  await satir(p, 'Sürücüyü gözden geçir').locator('.issue').waitFor({ state: 'detached' });
+  await oneri(p).waitFor();
+});
+
+await dene('başlık da bir GitLab işine bağlanır, bağ kalkınca öneri geri gelir', async ({ p }) => {
+  await projeEkle(p, 'Motor ECU');
+  git.isler = [sahteIs(git, 33, 'Motor ECU — Soğutma')];
+  await baglan(p);
+  await dugme(p, 'Projeler').click();
+  await p.locator('.tile .phead').click();
+  await p.locator('.offerrow').waitFor();
+  await dugme(p, 'Başlık ekle').click();
+  await p.getByLabel('Başlık adı').fill('Soğutma sistemi');
+  await p.keyboard.press('Enter');
+  await p.getByLabel('Yeni görev').fill('Fan eğrisi');
+  await p.keyboard.press('Enter');
+  await p.keyboard.press('Escape');
+  const kutu = p.locator('.sectionbox', { hasText: 'Soğutma sistemi' });
+  await dugme(p, 'Başlık seçenekleri, Soğutma sistemi').click();
+  await p.getByRole('menuitem', { name: 'GitLab işi bağla…' }).click();
+  await p.getByLabel('#31 ya da işin adresi').fill('#33');
+  await p.keyboard.press('Enter');
+  await kutu.locator('.subhead .issue', { hasText: '#33' }).waitFor();
+  assert.equal(await p.locator('.offerrow').count(), 0);
+  await p.locator('.linkline', { hasText: '#33 · Soğutma sistemi' }).waitFor();
+  await dugme(p, 'Başlık seçenekleri, Soğutma sistemi').click();
+  await p.getByRole('menuitem', { name: 'GitLab bağını kaldır' }).click();
+  await p.locator('.offerrow').waitFor();
+  assert.equal(await kutu.locator('.issue').count(), 0);
 });
 
 await dene('öneriler tek düğmeyle gizlenir, geçilen öneri sonradan geri alınır', async ({ p }) => {

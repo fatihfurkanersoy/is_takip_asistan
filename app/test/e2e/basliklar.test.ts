@@ -93,3 +93,22 @@ dene('odakta, odağa dönüş satırında ve geçiş listesinde başlık projeyl
   await dugme(p, 'Planım').click();
   assert.equal(await p.locator('.resume .under').textContent(), 'CAN haberleşmesi');
 });
+
+dene('görev formunda başlık her zaman seçilir, yeni başlık oracıkta yazılır', async ({ p }) => {
+  await dugme(p, 'Hızlı ekle').click();
+  assert.equal(await p.getByLabel('Proje başlığı').count(), 0, 'projesi seçilmeyen görevin başlığı olmaz');
+  await p.getByLabel('Başlık', { exact: true }).fill('#motor Fan eğrisini ölç');
+  assert.ok((await p.getByLabel('Proje başlığı').locator('option').allTextContents()).includes('CAN haberleşmesi'));
+  await p.getByLabel('Proje başlığı').selectOption({ label: 'Yeni başlık…' });
+  await p.getByLabel('Yeni başlığın adı').fill('Soğutma');
+  await p.keyboard.press('Enter');
+  await satir(p, 'Fan eğrisini ölç').locator('.under', { hasText: 'Soğutma' }).waitFor();
+
+  await satir(p, 'Fan eğrisini ölç').click({ button: 'right' });
+  await p.getByRole('menuitem', { name: 'Başlığa taşı…' }).click();
+  await p.getByRole('menuitem', { name: 'Yeni başlık…' }).click();
+  await p.getByLabel('Yeni başlığın adı').waitFor();
+  await p.keyboard.type('Kablaj');
+  await p.keyboard.press('Enter');
+  await satir(p, 'Fan eğrisini ölç').locator('.under', { hasText: 'Kablaj' }).waitFor();
+});

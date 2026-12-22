@@ -1,7 +1,7 @@
 <script lang="ts">
   import { dayName, dayShort, fmtFar, fmtShort } from '../../core/dates.ts';
   import type { PlannedTask } from '../../core/plan.ts';
-  import { a, colorOf, headingOf, iconOf, nameOf } from '../lib/app.svelte.ts';
+  import { a, colorOf, iconOf, nameOf } from '../lib/app.svelte.ts';
   import { flash } from '../lib/flash.ts';
   import { drag, type Cargo } from '../lib/drag.svelte.ts';
   import { openMenu, taskMenu } from '../lib/menus.ts';
@@ -25,7 +25,9 @@
   const info = $derived(
     done || assigned ? '' : task.carried ? (task.carried === 1 ? 'Geçen haftadan' : `${task.carried} haftadır`) : task.day ? dayShort(task.day) : '',
   );
-  const heading = $derived(inside ? null : headingOf(task));
+  const section = $derived(inside ? undefined : a.state.sections[task.sectionId ?? '']);
+  /** Görevin kendi işi, yoksa başlığının işi. */
+  const issue = $derived(task.link ?? section?.link);
   const due = $derived(done ? null : task.due);
   const menu = (event: MouseEvent) => openMenu(event, task.title, taskMenu(task));
   const pin = $derived(chosen ? 'Odağa dön' : 'Odaklan');
@@ -43,10 +45,10 @@
     {:else}
       <button type="button" class="namebtn" aria-label="Odaklan, {task.title}" onclick={() => a.open(task.id)}><span>{task.title}</span><Stamp {task} /></button>
     {/if}
-    {#if heading || info || due || task.link}
+    {#if section || info || due || issue}
       <span class="lineinfo">
-        {#if heading}<span class="under ell" title="Başlık: {heading}">{heading}</span>{/if}
-        {#if task.link}<IssueChip link={task.link} />{/if}
+        {#if section}<span class="under ell" title="Başlık: {section.title}">{section.title}</span>{/if}
+        {#if issue}<IssueChip link={issue} />{/if}
         {#if info}<span class={{ warn: task.carried > 1 }}>{info}</span>{/if}
         {#if due}
           <span class={['duedate', { warn: due <= a.today }]}><Icon name="flag" />{due === a.today ? 'Bugün son gün' : `Son gün ${fmtFar(due, a.today)}`}</span>

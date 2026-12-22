@@ -8,6 +8,7 @@
   import { drag, type Cargo } from '../lib/drag.svelte.ts';
   import { flash } from '../lib/flash.ts';
   import { openLink, openMenu, projectMenu, sectionMenu } from '../lib/menus.ts';
+  import { ISSUE_HELP, issueOptions, readIssue } from '../lib/options.ts';
   import Entry from '../parts/Entry.svelte';
   import Event from '../parts/Event.svelte';
   import Icon from '../parts/Icon.svelte';
@@ -31,7 +32,11 @@
   const upcoming = $derived(
     meetingsBetween(a.state, a.today, addDays(a.today, 60)).find((m) => m.projectId === id && (m.day > a.today || m.start + m.duration > a.minutes)),
   );
-  const issues = $derived(tasks.filter((t) => t.link).sort((x, y) => Number(!!x.doneAt) - Number(!!y.doneAt) || x.pos - y.pos).slice(0, 5));
+  /** GitLab’a bağlı başlıklar ve görevler, bitenler sonda. */
+  const issues = $derived([
+    ...sections.map((s) => ({ id: s.id, title: s.title, link: s.link, done: s.link?.state === 'closed' })),
+    ...tasks.map((t) => ({ id: t.id, title: t.title, link: t.link, done: !!t.doneAt })),
+  ].filter((x) => x.link).sort((x, y) => Number(x.done) - Number(y.done)).slice(0, 6));
   const messages = $derived(Object.values(a.state.messages).filter((m) => m.projectId === id).sort((x, y) => y.day.localeCompare(x.day) || y.createdAt - x.createdAt));
   const offered = $derived(a.settings.offers ? [...a.offers.fresh, ...a.offers.old].filter((x) => x.projectId === id) : []);
   const SHOWN = 4;
@@ -52,6 +57,14 @@
     if (kind === 'offer') void a.run({ type: 'suggestion.take', id: moved!, projectId: id, sectionId, week: null, before });
     else void a.run({ type: 'task.move', id: moved!, sectionId, before });
   }
+  const menuOf = (s: Section) => sectionMenu(s, () => (entry = s.id), () => (entry = 'iş:' + s.id));
+  async function bind(s: Section, text: string) {
+    const link = readIssue(text);
+    if (!link) return a.say(ISSUE_HELP, { warn: true }), null;
+    const r = await a.run({ type: 'section.link', id: s.id, link });
+    if (r) entry = null;
+    return r;
+  }
   const idOf = (s: Section | null) => s?.id ?? null, boxOf = (s: Section | null) => `başlık ${idOf(s)}`;
   const webUrl = (ref: string | null) => (ref && /^https?:\/\//i.test(ref) ? ref : null);
 </script>
@@ -59,16 +72,19 @@
 {#snippet block(name: string, list: Task[], section: Section | null)}
   <div class={['sectionbox', { over: drag.over === boxOf(section) }]} role="group" aria-label={name} {...drag.zone(boxOf(section), (cargo) => put(cargo, idOf(section)), ['task', 'offer'])}>
     <!-- svelte-ignore a11y_no_static_element_interactions -->
-    <div class="pair subhead" oncontextmenu={(e) => { if (section) openMenu(e, name, sectionMenu(section, () => (entry = section.id))); }}>
+    <div class="pair subhead" oncontextmenu={(e) => { if (section) openMenu(e, name, menuOf(section)); }}>
       <span class="blockname"><span class="ell">{name}</span>{#if section?.link}<IssueChip link={section.link} />{/if}</span>
       <span class="row">
         {#if section}
-          <button type="button" class="icon addin" aria-label="Başlık seçenekleri, {name}" title="Başlık seçenekleri" onclick={(e) => openMenu(e, name, sectionMenu(section, () => (entry = section.id)))}><Icon name="dots" /></button>
+          <button type="button" class="icon addin" aria-label="Başlık seçenekleri, {name}" title="Başlık seçenekleri" onclick={(e) => openMenu(e, name, menuOf(section))}><Icon name="dots" /></button>
         {/if}
         <button type="button" class="icon addin" aria-label="Görev ekle, {name}" title="Bu başlığa görev ekle" onclick={() => (entry = 'görev:' + idOf(section))}><Icon name="plus" /></button>
         <span class="count">{list.filter((t) => t.doneAt).length}/{list.length}</span>
       </span>
     </div>
+    {#if section && entry === 'iş:' + section.id}
+      <Entry hint="#31 ya da işin adresi" action="Bağla" limit={400} options={issueOptions()} oncancel={cancel} onsave={(text) => bind(section, text)} />
+    {/if}
     {#if entry === 'görev:' + idOf(section)}
       <Entry
         hint="Yeni görev" action="Ekle" keep oncancel={cancel} onsave={(title) => a.run({ type: 'task.add', title, projectId: id, sectionId: idOf(section), week: null })}
