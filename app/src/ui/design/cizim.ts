@@ -19,6 +19,8 @@ export const PATHS = {
   battery: '<rect x="2" y="6" width="17.5" height="12" rx="2.5"/><path d="M22 10v4M11.3 8.5 8.5 12h4l-2.8 3.5"/>',
   radio: '<circle cx="12" cy="11" r="1.8"/><path d="M7.8 6.7a6 6 0 0 0 0 8.6M16.2 6.7a6 6 0 0 1 0 8.6M5 4a10 10 0 0 0 0 14m14-14a10 10 0 0 1 0 14M12 13v9"/>',
   wave: '<path d="M2 12h4l3-9 5 18 3.5-12 2 3H22"/>',
+  gauge: '<path d="M3.3 18a10 10 0 1 1 17.4 0H3.3Z"/><path d="m12 14 4-5m-4-3v1M6.5 9l.8.8M5 13h1m12 0h1"/><circle cx="12" cy="14" r="1"/>',
+  plug: '<path d="M8 3v5m8-5v5M5 8h14v3a7 7 0 0 1-14 0V8Zm7 10v4M3 8h18M9 12h6"/>',
   bell: '<path d="M4 18h16c-5-4 1-14-8-14S9 14 4 18Zm6 3h4M12 4V2"/>',
   wait: '<path d="M5 3h14M5 21h14M7 3v4c0 4 10 6 10 10v4M7 21v-4c0-4 10-6 10-10V3"/>',
   back: '<path d="m10 5-7 7 7 7M3 12h18"/>', edit: '<path d="m4 16-1 5 5-1L21 7l-4-4zm10-10 4 4"/>',
@@ -49,6 +51,14 @@ export const LOGO = '<svg viewBox="0 0 40 32" aria-hidden="true"><path d="M1 24h
 
 const rep = (n: number, fn: (i: number) => string) => Array.from({ length: n }, (_, i) => fn(i)).join('');
 
+/** Çizimin kendi tonu yalnız parlaklığını verir, renk bulunduğu başlığın `--wash` değerinden gelir. */
+function chipTone(hex: string) {
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)) as [number, number, number];
+  const n = (r * 0.2126 + g * 0.7152 + b * 0.0722) / 255;
+  const edge = n < 0.62 ? 'light-dark(#26364d,#090f1b)' : 'light-dark(#ffffff,#f4f9ff)';
+  const percent = Math.min(98, Math.round(100 * (n < 0.62 ? n / 0.62 : (1 - n) / 0.38)));
+  return `color-mix(in srgb,var(--wash) ${percent}%,${edge})`;
+}
 /** İzometrik işlemci. `id` aynı sayfadaki renk geçişlerinin karışmasını önler. */
 export function art(id: string) {
   const url = (n: string) => `url(#${id}${n})`;
@@ -85,5 +95,5 @@ ${rep(4, (i) => `<g transform="rotate(${90 * i})">${rep(9, (j) => `<path d="M${-
 ${plate(89, 66, 5, url('die'), '#93efc3', '#265f51')}
 ${plane(89, `<rect x="-29" y="-29" width="58" height="58" rx="3" stroke="#9bffcd" stroke-opacity=".52"/><path d="m-23 17 12-34h8L-15 17zm13 0L2-17h8L-2 17zm13 0 12-34h8L11 17z" fill="#a1ffd7"/><path d="m-23 17 12-34h8L-15 17zm13 0L2-17h8L-2 17zm13 0 12-34h8L11 17z" fill="#7dffd0" filter="${url('glow')}"/>`)}
 <g stroke="#8deac2" stroke-width=".85" opacity=".6"><path d="M26 84h10m-5-5v10m239 78h10m-5-5v10M231 32h8m-4-4v8M66 184h8m-4-4v8"/></g>
-</svg>`;
+</svg>`.replace(/#[0-9a-f]{6}\b/gi, chipTone);
 }

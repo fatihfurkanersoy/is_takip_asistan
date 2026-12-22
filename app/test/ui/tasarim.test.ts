@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 import { art, LOGO, PATHS } from '../../src/ui/design/cizim.ts';
-import { HEDEF, KAYNAK, tasarimCss } from '../../scripts/tasarim.ts';
+import { HEDEF, KAYNAK, KOPYA, tasarimCss, taslakHtml } from '../../scripts/tasarim.ts';
 
 const html = fs.readFileSync(KAYNAK, 'utf8').replaceAll('\r', '');
 const parca = html.slice(html.indexOf('const paths={'), html.indexOf('const projects=['));
@@ -12,6 +12,14 @@ const kaynak = vm.runInNewContext(`${parca};({paths,logo,art})`) as { paths: Rec
 
 test('stil dosyası tasarım kaynağıyla aynı', () => {
   assert.equal(fs.readFileSync(HEDEF, 'utf8').replaceAll('\r', ''), tasarimCss(html));
+});
+
+test('çift tıkla açılan taslak kaynakla aynı, ağa çıkmaz', () => {
+  const kopya = fs.readFileSync(KOPYA, 'utf8').replaceAll('\r', '');
+  assert.equal(kopya, taslakHtml(html));
+  assert.ok(kopya.includes(html.trim()));
+  assert.match(kopya, /Content-Security-Policy" content="default-src 'none'/);
+  assert.doesNotMatch(kopya, /https?:\/\//);
 });
 
 test('simgeler tasarımdakilerle aynı', () => {
