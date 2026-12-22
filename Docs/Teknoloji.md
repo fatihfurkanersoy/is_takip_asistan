@@ -2,7 +2,7 @@
 
 [Başlangıç](README.md) · [Karar K11](Kararlar.md) · [Veri ve entegrasyonlar](Veri-ve-entegrasyonlar.md) · [Kodla çalışmak](../app/README.md)
 
-**Seçim yapıldı.** Kullanıcı 22 Aralık 2026’da teknolojiyi ve geliştirmeyi Claude’a bıraktı. Uygulama aynı gün yazıldı, güncel sürümü 1.1.0. Bu sayfa seçimin nedenini, ölçülen sonuçları ve kabul edilen ödünleri tutar.
+**Seçim yapıldı.** Kullanıcı 22 Aralık 2026’da teknolojiyi ve geliştirmeyi Claude’a bıraktı. Uygulama aynı gün yazıldı, güncel sürümü 1.2.0. Bu sayfa seçimin nedenini, ölçülen sonuçları ve kabul edilen ödünleri tutar.
 
 ## Seçim
 
@@ -35,7 +35,7 @@ Dağıtılan programda üçüncü taraf çalışma zamanı paketi yoktur, arayü
 | Arama | 5000 görev ve 1000 toplantıyla harf başına 2–7 milisaniye |
 | Hatırlatma | Pencere kapalıyken, gerçek saatle, dakikası gelince 0,1 saniye içinde tek uyarı |
 | Ani kapanma | Süreç zorla sonlandırıldı, son yazılan iş ve toplantı yerindeydi. |
-| Tasarıma benzerlik | Taslakla aynı altı projeli haftada piksel karşılaştırmasında fark %0,8–1,7. Neredeyse tamamı üst çubuktaki Ayarlar düğmesi ve pencere düğmelerinin yeri. Takvimde %6,3, çünkü saat satırları gerçek ölçekte. |
+| Tasarıma benzerlik | Taslakla aynı altı projeli haftada piksel karşılaştırmasında fark %0,8–1,7. Neredeyse tamamı üst çubuktaki Ayarlar düğmesi ve pencere düğmelerinin yeri. Takvim bu ölçünün dışında, 1.2.0’dan beri taslaktan bilerek farklı. |
 | Ağ | Bağlantılar kapalıyken dışarıya hiçbir istek çıkmadı. |
 
 ## Güvenlik sınırları

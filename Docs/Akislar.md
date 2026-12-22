@@ -41,11 +41,11 @@
 
 ### Projeler ve takvim
 
-[Projeler](Tasarim/Ekranlar/projeler.png) · [Motor ECU](Tasarim/Ekranlar/motor-ecu.png) · [Haftalık takvim](Tasarim/Ekranlar/takvim.png)
+[Projeler](Tasarim/Ekranlar/projeler.png) · [Motor ECU](Tasarim/Ekranlar/motor-ecu.png) · [Haftalık takvim](Uygulama/takvim.png)
 
-Proje kartı son durumu ve sıradaki işi gösterir. Ayrıntıda son durum düzenlenebilir, iş başlıkları açılabilir ve henüz planlanmamış bir görev bu haftaya alınabilir. Yaklaşan toplantı ile GitLab ve Rocket.Chat bilgileri aynı projeye bağlanır.
+Proje kartı son durumu ve sıradaki işi gösterir. Ayrıntıda son durum düzenlenebilir, iş başlıkları açılabilir ve henüz planlanmamış bir görev bu haftaya alınabilir. Yaklaşan toplantı, ekibin wiki’si, GitLab ve Rocket.Chat bilgileri aynı projeye bağlanır.
 
-Takvimde boş bir zaman hücresinden veya **Toplantı ekle** düğmesinden giriş yapılır. Hafta gerçek saat ölçeğindedir. Toplantı sürüklenince günü ve saati, alt kenarından çekilince süresi değişir. Ay görünümü ayrı bir düğmededir. Teslimler altta ayrı görünür.
+Takvimde boş bir zaman hücresinden veya **Toplantı ekle** düğmesinden giriş yapılır. Hafta 08:00–21:00 arasını iki saatlik çizgilerle, gerçek saat ölçeğinde gösterir. Kısa toplantı boş yere doğru büyür, gerçek süresi solundaki çizgidedir. Toplantı sürüklenince günü ve saati, alt kenarından çekilince süresi değişir. Ay görünümü ayrı bir düğmededir. Teslimler altta ayrı görünür.
 
 ### Hatırlatma, Geçmiş ve Ayarlar
 
@@ -53,7 +53,7 @@ Takvimde boş bir zaman hücresinden veya **Toplantı ekle** düğmesinden giri�
 
 - **Hatırlatma.** Toplantıya 10 dakika kala ekranın sağ altında bir kart çıkar. **Tamam** kapatır, **5 dk sonra** erteler, başlığa tıklamak takvimi açar. Pencere kapalıyken uygulama saatin yanında bekler ve hatırlatmayı sürdürür. Süre, ses ve Windows bildirimi seçeneği Ayarlar’dadır.
 - **Geçmiş.** Her işlem saatiyle listelenir. **Buraya dön** kayıtları o ana götürür, **Bir hafta önceye dön** aynı işi tek adımda yapar. İkisi de geri alınabilir.
-- **Ayarlar.** Bekleyenler, Rocket.Chat, işlemci çizimi ve Kaldığın yer kartları kapatılabilir. Yedek, örnek veriler, GitLab ve yerel yapay zekâ da buradadır.
+- **Ayarlar.** Yazı boyutu seçilir. Bekleyenler, Rocket.Chat, işlemci çizimi ve Kaldığın yer kartları kapatılabilir. Yedek, örnek veriler, GitLab ve yapay zekâ da buradadır.
 
 ## Örnek verilerle kabul kontrolü
 
@@ -81,5 +81,5 @@ Uygulamada **Örnek verilerle gez** dört projeli bir haftayı bugünün tarihiy
 | 10 dakika önce tek bildirim | Pencere kapalıyken, gerçek saatle denendi. Uyarı dakikasında bir kez geldi. |
 | Kapanıp açılınca kalıcılık | Süreç zorla sonlandırıldıktan sonra da son kayıt yerindeydi. |
 | Çok günlük odak | Gün ve hafta değişince odak ve adımlar korunur. |
-| GitLab’a yazılmaması | Sahte sunucuda yalnız GET istekleri görüldü. Gerçek sunucuyla henüz denenmedi. |
+| GitLab’a yazılmaması | Sahte sunucuda yalnız GET istekleri görüldü. GitLab’dan alınan iş burada bitirilince, değiştirilince ve silinince hiç istek çıkmadı. |
 | Onaysız iş oluşmaması | GitLab ve yapay zekâdan gelenler yalnız öneri olur. Gerçek modelle henüz denenmedi. |

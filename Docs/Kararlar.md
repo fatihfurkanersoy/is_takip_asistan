@@ -17,10 +17,13 @@
 | K07 | Güncel görsel yön haftalık taslaktaki koyu tema, **çelik mavisi** genel vurgu ve proje renkleridir. **Odak, işin projesinin renginde görünür.** | Üst çubuk da odak da yeşilken odak öne çıkmıyordu. Artık menü, Hızlı ekle, seçili gün ve saat çizgisi hep aynı kalır, büyük alanda projenin rengini yalnız odak alır. Motor ECU’nun eski yeşili beğenilmedi, örnekte mercan oldu. Bilgi az metinle, tek bakışta anlaşılmalı. İleride isteğe bağlı özellikler kapatılabilmeli. Takvim temel işlevdir. |
 | K08 | GitLab bağlantısı yalnız okur. | Ekip işleri, depolar ve wiki ortak alanlardır. Kişisel planlama ve yerel tamamlama GitLab’ı değiştirmez. |
 | K09 | Kişisel kayıtlar yereldir. Elle giriş doğrudan kullanılabilmeli. | Ortak wiki ile kişisel proje hafızası ayrı tutulur. Kullanıcı aynı bilgiyi farklı ekranlara tekrar girmek istemiyor. |
-| K10 | Yerel yapay zekâ yardımcı olabilir. Öneriler kısa olmalı. Yapay zekânın iş eklemesi kullanıcı onayına bağlı. | Uygulama yapay zekâ olmadan çalışmalı. Uzun açıklamalar ve habersiz değişiklikler kullanıcıya ek takip yükü getirir. |
+| K10 | Yapay zekâ yardımcı olabilir. Kullanıcınınki şirketin sunucusunda çalışıyor. Öneriler kısa olmalı. Yapay zekânın iş eklemesi kullanıcı onayına bağlı. | Uygulama yapay zekâ olmadan çalışmalı. Uzun açıklamalar ve habersiz değişiklikler kullanıcıya ek takip yükü getirir. |
 | K11 | Teknoloji seçimi ve geliştirme Claude’da. Seçim: Electron, Svelte 5, TypeScript, SQLite. | Önce ortak değerlendirme düşünülmüştü. Kullanıcı 22 Aralık 2026’da seçimi ve uygulamanın tamamını Claude’a bıraktı. Gerekçe ve ölçümler [teknoloji kaydında](Teknoloji.md). |
 | K12 | Kod GitHub’da herkese açık, lisansı **GPL-3.0**. | Kullanıcı 22 Aralık 2026’da seçti. Herkes kullanıp değiştirebilir. Değiştirdiği sürümü dağıtan, kodunu da aynı lisansla açar. Metin [LICENSE](../LICENSE) dosyasında. |
 | K13 | Program GitHub’ın [Releases](https://github.com/fatihfurkanersoy/is_takip_asistan/releases/latest) bölümünden indirilir. | Kullanıcı 22 Aralık 2026’da exe ve zip’in GitHub’dan inmesini istedi. GitHub, Git içinde 100 MB’tan büyük dosya kabul etmiyor, zip 136 MB. Sürüm etiketi gönderilince GitHub aynı kodu dener ve paketler. |
+| K14 | Yazı büyütülebilmeli, içerik pencereyle birlikte sağa sola da genişlemeli. | Kullanıcı 1.1.0’ı 1920×1080 ve 2560×1440 ekranlarda küçük buldu, geniş pencerede içerik ortada kalıyordu. Yazı artık ekrana göre kendiliğinden büyür, Ayarlar’dan ya da `Ctrl` ve fare tekerleğiyle elle de seçilir. |
+| K15 | Takvim 08:00–21:00 arasını iki saatlik çizgilerle gösterir. | Saat saat bölününce kısa toplantılar okunmuyordu. Altı ya da üstü boş olan kısa toplantı daha geniş görünür. |
+| K16 | Proje simgelerinin başında motorlar ve işlemciler gelir. | Kullanıcı bu türden simgeler istedi. Benzer projeler yan yana dururken birbirinden ayrılabilmeli. |
 
 ## Taslağın gösterdiği ayrıntılar
 
@@ -40,20 +43,20 @@
 | A01 | Haftası biten açık iş | Bu haftanın listesinde kendiliğinden görünür, altında “Geçen haftadan” ya da “3 haftadır” yazar. Kaydı değişmez. | Kullanıcı elle taşımak istemiyor. İlk planlandığı hafta kayıtta kaldığı için ne zamandır beklediği de görünür. |
 | A02 | Görev notu ile proje özeti | Proje kartı kullanıcının o projedeki en yeni izini gösterir: proje notu, görev notu, işaretlenen adım ya da biten iş. GitLab ve yapay zekâ bilgisi ayrı satırda, simgesiyle durur. | Aynı bilgi iki yere yazılmaz. Kullanıcının cümlesinin yerine başka metin geçmez. |
 | A03 | Odak ve tamamlama | Alt adımlar açıkken de iş bitirilir, adımlar olduğu gibi kalır. Odak, gün ve hafta değişse de durur. | Bir iş iki üç gün sürebilir (K04). |
-| A04 | Takvim | Hafta içi her gün, haftalık, iki haftalık ve aylık tekrar. Değişiklik yalnız o güne ya da hepsine uygulanır. Hafta ve ay görünümü var. Pencere kapanınca uygulama tepside bekler ve hatırlatır. Uykudan dönünce kalan süreyi ya da başladığını söyler, biten toplantı için uyarmaz. | Toplantı kaçırmamak için pencerenin açık kalması gerekmemeli (K06). |
+| A04 | Takvim | Hafta içi her gün, haftalık, iki haftalık ve aylık tekrar. Değişiklik yalnız o güne ya da hepsine uygulanır. Hafta ve ay görünümü var. Haftada mesai dışı bir toplantı varsa saatler ona kadar uzar. Büyüyen kısa toplantının gerçek süresini solundaki çizgi gösterir. Pencere kapanınca uygulama tepside bekler ve hatırlatır. Uykudan dönünce kalan süreyi ya da başladığını söyler, biten toplantı için uyarmaz. | Toplantı kaçırmamak için pencerenin açık kalması gerekmemeli (K06). |
 | A05 | Hızlı kayıt | Proje boş kalabilir, iş “Projesiz” görünür. “yarın 14:00 Batarya toplantısı 45 dk” ya da “raporu cumaya kadar yaz” gibi bir satır alanları kendisi doldurur. Son gün elle de girilir. | Kayıt birkaç saniye sürmeli, seçim zorlamamalı. |
 | A06 | GitLab ile yerel durum ayrışırsa | Yerelde biten iş bitmiş kalır. GitLab’da kapatılan ya da birleştirilen işin satırında “bitti mi?” diye sorulur. | GitLab’a yazılmaz (K08), yerelde de habersiz değişiklik olmaz (K10). |
 | A07 | Yerel veri ve geçmiş | Tek bir SQLite dosyası. Her işlem geçmişe yazılır, son bir yıldaki herhangi bir ana dönülür. Her gün yedek alınır, son 30’u saklanır. İstenirse haftalar ve projeler Markdown olarak bir klasöre kopyalanır. | Bir hafta önceki hâle dönmek istendi. Markdown tek yönlüdür, iki yönlü eşitleme çakışma çıkarır. |
-| A08 | İsteğe bağlı bağlantılar | Üçü de ilk sürümde. GitLab ve yapay zekâ kapalı gelir. Rocket.Chat mesajı elle saklanır: metin, gönderen, tarih, bağlantı. Yapay zekâ yalnız Asistan’daki kayıtları okur ve yalnız yerel bir modele bağlanır. | Uygulama bunlar olmadan tam çalışmalı. |
-| A09 | Önerilerin yeri | GitLab ve yapay zekâ önerileri ayrı ekranda değil, haftanın işlerinin altında çıkar. En çok üçü görünür, kalanı tek düğmeyle açılır. Eklenmeden göreve dönüşmez, geçilen bir daha gelmez. | Ek takip yeri açılmamalı. |
+| A08 | İsteğe bağlı bağlantılar | Üçü de ilk sürümde. GitLab ve yapay zekâ kapalı gelir. Rocket.Chat mesajı elle saklanır: metin, gönderen, tarih, bağlantı. Yapay zekâ yalnız Asistan’daki kayıtları okur ve yalnız kullanıcının yazdığı sunucuya bağlanır: bu bilgisayar, yerel ağ ya da şirketin sunucusu. Ekibin wiki’si projeye adresiyle bağlanır, sayfaları tarayıcıda açılır. | Uygulama bunlar olmadan tam çalışmalı. |
+| A09 | Önerilerin yeri | GitLab ve yapay zekâ önerileri ayrı ekranda değil, haftanın işlerinin altında çıkar. En son değişen iş önce gelir ve en çok üçü görünür, kalanı tek düğmeyle açılır. 30 gündür dokunulmayanlar “eski öneri” olarak ayrı durur. Eklenmeden göreve dönüşmez, geçilen bir daha gelmez. | Ek takip yeri açılmamalı. 1.1.0 eski işleri öne çıkarıyordu. |
 | A10 | Rafa kaldırma | Biten ya da duran proje rafa kalkar. İşleri plandan çekilir, kayıtları durur. Toplantıları takvimde kalır. | Silmeden sadeleşmek gerekir. Takvimden sessizce toplantı düşmemeli. |
 
 ## Açık konular
 
 | Sıra | Konu | Kararı somutlaştıran soru |
 |---|---|---|
-| B01 | Gerçek GitLab | Uygulama yalnız sahte sunucuyla denendi. Şirketteki etiketler ve depo adları projelerle doğru eşleşiyor mu? |
-| B02 | Gerçek yerel model | Yalnız sahte sunucuyla denendi. Kullanılacak modelin Türkçe tek cümlesi işe yarıyor mu, iş önerisi açılmaya değer mi? |
+| B01 | Gerçek GitLab | 1.1.0 gerçek sunucuya bağlandı ve işleri okudu. 1.2.0’ın önerileri gerçekten güncel mi, etiketler ve depo adları projelerle doğru eşleşiyor mu? |
+| B02 | Gerçek yapay zekâ sunucusu | 1.1.0 yerel ağ dışındaki adresi reddediyordu. 1.2.0 kabul ediyor ama yalnız sahte sunucuyla denendi. Bağlanıyor mu, modelin Türkçe tek cümlesi işe yarıyor mu, iş önerisi açılmaya değer mi? |
 | B03 | Diğer cihazlar | Android ve bilgisayarlar arası eşitleme isteniyor mu? İlk sürümde yok. |
 
 ## Yön değişiklikleri

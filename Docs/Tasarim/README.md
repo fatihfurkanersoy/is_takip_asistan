@@ -93,7 +93,9 @@ Kaynaktaki `light-dark()` çiftlerinin ilk değeri açık zemin içindir. Uygula
 | Kaldığın yer | Dört, yedi ya da sekiz proje varsa kartlar dörtlü sıra olur. | Üçlü sırada son kart tek başına kalıyordu. |
 | Uzun proje adı | Etikette en çok iki satır | Komşu sütuna taşmamalı. |
 | Klavye | Seçili düğmenin çevresinde çelik mavisi çizgi | Taslak bunu tarayıcıya bırakıyordu. |
-| Takvim | Satırlar saat, kutunun boyu süre. Şimdiki saat çizgisi ve Hafta / Ay seçimi var. | Taslaktaki ızgara yalnız örnek saatleri gösteriyordu. |
+| Takvim | 08:00–21:00 arası iki saatlik çizgilerle tek ekranda. Kutunun soldaki çizgisi gerçek süre, kısa toplantı boş yere doğru büyür. Şimdiki saat çizgisi ve Hafta / Ay seçimi var. | Taslaktaki ızgara yalnız örnek saatleri gösteriyordu, kısa toplantılar okunmuyordu. |
+| Yazı ve genişlik | Yazı ekrana göre büyür: 1920×1080’de %125, 2560×1440’ta %165. İçerik pencerenin %96’sına yayılır, en çok 2100 px. | Taslağın sabit ölçüleri büyük ekranda küçük kalıyor, içerik ortada toplanıyordu. |
+| Proje simgeleri | Seçicinin başında motorlar ve işlemciler var, her simgenin adı üstüne gelince görünür. | Taslakta yalnız altı örnek projenin simgesi vardı. |
 | Hızlı ekle | **Son gün** alanı, anlaşılan sözcüklerde vurgu | Teslim tarihi girilemiyordu. |
 | Projeler | **Proje ekle**, proje ayrıntısında **Başlık ekle** | Taslağın proje listesi sabitti. |
 | Yeni ekranlar | Geçmiş, Ayarlar, karşılama, hatırlatma kartı | Aynı renk ve ölçülerle eklendi. |

@@ -2,7 +2,7 @@
 
 [Başlangıç](README.md) · [Kararlar](Kararlar.md) · [Teknoloji kaydı](Teknoloji.md)
 
-Bu sayfa 1.1.0 sürümünün davranışını anlatır.
+Bu sayfa 1.2.0 sürümünün davranışını anlatır.
 
 ## Bilgiler arasındaki ilişkiler
 
@@ -33,15 +33,17 @@ Kullanıcının ekip yapısında iş planlama ve geliştirme farklı depolarda y
 |---|---|---|
 | Ortak K projesindeki işler | Başlık, açıklama, etiketler, kilometre taşı, teslim tarihi, durum ve kaydedilmiş süre | İş başlığı kaynaktaki hâliyle gösterilebilir. Süre haftalık girilebildiği için günlük ilerlemeye tek başına kanıt sayılmaz. |
 | X, Y ve Z kod depoları | Dal, gönderim, commit ve birleştirme hareketleri | Bir gönderim tek başına belirli bir işin bittiği anlamına gelmez. |
-| Proje wiki’si | Ekip dokümanına bağlantı | İçeriği okunmaz, tarayıcıda açılır. Kişisel notlar oraya yazılmaz. |
+| Proje wiki’si | Sayfaların adı ve adresi | İçeriği okunmaz, tarayıcıda açılır. Kişisel notlar oraya yazılmaz. |
 
-**Ne okunur?** Ayarlar’da K projesinin adresi ve bir erişim anahtarı girilir (`read_api`, `read_user`). Uygulama 15 dakikada bir şunları okur: kullanıcıya atanmış açık işler, yerelde bir göreve bağlı işler, kullanıcının gönderimleri ve birleştirilen istekleri.
+**Ne okunur?** Ayarlar’da K projesinin adresi ve bir erişim anahtarı girilir (`read_api`, `read_user`). Uygulama 15 dakikada bir şunları okur: kullanıcıya atanmış açık işler, yerelde bir göreve bağlı işler, kullanıcının gönderimleri ve birleştirilen istekleri. En son değişen işler önce istenir.
+
+**Wiki nasıl bağlanır?** Proje ekranındaki Bağlantılar bölümünde **Wiki bağla** denir ve wiki’nin adresi yapıştırılır. GitLab bağlıysa ve wiki aynı sunucudaysa sayfaların adı listelenir, tıklanan sayfa tarayıcıda açılır. Ortak bir wiki’de bir klasörün adresi verilirse yalnız o klasör listelenir. Başka bir site ya da `obsidian://` adresi tek bağlantı olarak durur.
 
 **Eşleştirme.** İş, başlığındaki ön eke ve etiketlerine göre projeye bağlanır: “X — Termokapül okuma” X projesinin işidir. Projenin adı farklıysa Projeyi düzenle ekranındaki GitLab etiketleri ve kod depoları önceliklidir. Birden çok proje uyarsa seçim yapılmaz, öneride **Proje seç** görünür.
 
 | GitLab’da ne oldu? | Asistan ne yapar? |
 |---|---|
-| Yeni iş atandı | Haftanın işlerinin altında önerir. Eklenince açıklamadaki maddeler alt adım, teslim tarihi son gün olur. |
+| Yeni iş atandı | Haftanın işlerinin altında önerir, en son değişen önce gelir. 30 gündür dokunulmayan iş “eski öneri” sayılır, son günü yaklaşan sayılmaz. Eklenince açıklamadaki maddeler alt adım, teslim tarihi son gün olur. |
 | Aynı ad ve projede açık bir yerel iş var | İkinci kez önermez, var olan işe bağlar. |
 | Bağlı iş kapandı ya da işi anan istek birleşti | İşin satırında “bitti mi?” diye sorar. |
 | Teslim tarihi değişti | Kullanıcı son günü elle değiştirmediyse izler. |
@@ -55,9 +57,9 @@ Kullanıcı seçtiği mesajları ilgili projeyle ilişkilendirmek istiyor. İlet
 
 Proje ekranındaki **+** ile mesajın metni, göndereni, tarihi ve istenirse bağlantısı ya da kimliği elle saklanır. Kayıt yalnız bu bilgisayarda durur. Rocket.Chat’e otomatik erişim yoktur. Saklanan metnin kurum kurallarına uygunluğu kullanıcının sorumluluğundadır.
 
-## Yerel yapay zekâ
+## Yapay zekâ
 
-Kapalı gelir. Ayarlar’da Ollama ya da LM Studio adresi girilince açılır. Bu bilgisayar ve yerel ağ dışındaki adresler reddedilir. Yeni bir kayıt oluştuktan birkaç dakika sonra, en sık yarım saatte bir çalışır.
+Kapalı gelir. Ayarlar’da sunucunun adresi ve varsa erişim anahtarı girilince açılır. Bu bilgisayardaki Ollama ya da LM Studio, yerel ağdaki bir bilgisayar ya da şirketin `https://yz.sirket.com/llm` gibi bir sunucusu olabilir. OpenAI uyumlu her sunucu yeter, adresin sonundaki `/v1` gibi ekleri uygulama kendisi dener. İşlerin ve notların özet için gereken kısmı yalnız bu sunucuya gider, başka adrese yönlendirilirse izlenmez. Modelin yazdığı yalnız özet ve öneri olarak görünür. Yeni bir kayıt oluştuktan birkaç dakika sonra, en sık yarım saatte bir çalışır.
 
 | Bölüm | Ne yapar? | Açılınca |
 |---|---|---|
@@ -80,7 +82,7 @@ Kapalı gelir. Ayarlar’da Ollama ya da LM Studio adresi girilince açılır. B
 | Günlük yedekler | aynı klasörde `yedekler/` | İlk kayıttan sonra aynı gün başlar, son 30’u saklanır. Ayarlar’dan başka yere de yedek alınır ve yedeğe dönülür. Dönmeden önce o anki kayıtlar da yedeklenir. |
 | Geçmiş | kayıt dosyasının içinde | Son bir yıldaki her işlem. Herhangi bir ana dönülür, dönüş de geri alınabilir. |
 | Örnek veriler | yalnız bellekte | Klasöre yazılmaz, kendi kayıtlarına dönünce ya da uygulama kapanınca silinir. |
-| GitLab anahtarı | `sistem/` altında, şifreli | Yedeğe girmez, başka bilgisayarda açılmaz. |
+| GitLab ve yapay zekâ anahtarları | `sistem/` altında, şifreli | Yedeğe girmez, başka bilgisayarda açılmaz. |
 | Markdown kopyası | kullanıcının seçtiği klasörde `Asistan/` | Haftalar ve projeler, Obsidian bağlantılarıyla. Tek yönlüdür, kullanıcının kendi dosyalarına dokunmaz. |
 
 Kayıt dosyası bozulursa uygulama son sağlam yedeğe döner, bozuk dosyayı silmez ve durumu söyler. GitLab’dan ve yapay zekâdan gelen bilgi geçmişe yazılmaz, geri alma yalnız kullanıcının işlemlerini kapsar.
