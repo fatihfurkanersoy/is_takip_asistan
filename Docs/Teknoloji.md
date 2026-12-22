@@ -11,7 +11,7 @@
 | Pencere, tepsi, bildirim | Electron 45 | Kendi tarayıcı motoruyla gelir. Ağsız Windows 10/11’de ek kurulum istemez, tasarım her bilgisayarda aynı çizilir. |
 | Arayüz | Svelte 5, TypeScript 7 | Onaylanan taslağın CSS’i ve SVG’leri olduğu gibi kullanılır. Derlenen arayüz küçüktür. |
 | Veri | Electron’un içindeki SQLite | Ayrı veritabanı kurulumu ve derlenen eklenti yok. Yazma yarıda kesilirse dosya bozulmaz. |
-| Derleme ve paket | Vite 8, electron-builder | Uygulama bir saniyenin altında derlenir. Kurulum dosyası ve taşınabilir sürüm tek komutla çıkar. |
+| Derleme ve paket | Vite 8, electron-builder | Uygulama bir saniyenin altında derlenir. Kurulum dosyası ve taşınabilir sürüm tek komutla çıkar, yayımlananları GitHub aynı komutla üretir. |
 
 Dağıtılan programda üçüncü taraf çalışma zamanı paketi yoktur, arayüze derlenen Svelte dışında. Araçların tamamı ücretsiz ve açık kaynaklıdır.
 

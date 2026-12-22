@@ -20,6 +20,7 @@
 | K10 | Yerel yapay zekâ yardımcı olabilir. Öneriler kısa olmalı. Yapay zekânın iş eklemesi kullanıcı onayına bağlı. | Uygulama yapay zekâ olmadan çalışmalı. Uzun açıklamalar ve habersiz değişiklikler kullanıcıya ek takip yükü getirir. |
 | K11 | Teknoloji seçimi ve geliştirme Claude’da. Seçim: Electron, Svelte 5, TypeScript, SQLite. | Önce ortak değerlendirme düşünülmüştü. Kullanıcı 22 Aralık 2026’da seçimi ve uygulamanın tamamını Claude’a bıraktı. Gerekçe ve ölçümler [teknoloji kaydında](Teknoloji.md). |
 | K12 | Kod GitHub’da herkese açık, lisansı **GPL-3.0**. | Kullanıcı 22 Aralık 2026’da seçti. Herkes kullanıp değiştirebilir. Değiştirdiği sürümü dağıtan, kodunu da aynı lisansla açar. Metin [LICENSE](../LICENSE) dosyasında. |
+| K13 | Program GitHub’ın [Releases](https://github.com/fatihfurkanersoy/is_takip_asistan/releases/latest) bölümünden indirilir. | Kullanıcı 22 Aralık 2026’da exe ve zip’in GitHub’dan inmesini istedi. GitHub, Git içinde 100 MB’tan büyük dosya kabul etmiyor, zip 136 MB. Sürüm etiketi gönderilince GitHub aynı kodu dener ve paketler. |
 
 ## Taslağın gösterdiği ayrıntılar
 

@@ -10,7 +10,7 @@ Asistan, birden fazla projeyi aynı hafta yürüten kişinin hangi işe dönece�
 
 ## Kur ve başla
 
-1. `app/dist/Asistan-Kurulum-1.1.0.exe` dosyasını çalıştır. İnternet ve yönetici izni gerekmez. Kurmadan kullanmak için `Asistan-Tasinabilir-1.1.0.zip` dosyasını bir klasöre aç. Dosyalar Git’te durmaz, `app` klasöründe `npm run paket` ile yeniden çıkar.
+1. [Releases sayfasından](https://github.com/fatihfurkanersoy/is_takip_asistan/releases/latest) `Asistan-Kurulum-1.1.0.exe` dosyasını indir ve çalıştır. Kurulum internet ve yönetici izni istemez. Kurmadan kullanmak için `Asistan-Tasinabilir-1.1.0.zip` dosyasını indirip bir klasöre aç. Program imzasız olduğu için Windows uyarırsa **Ek bilgi**, sonra **Yine de çalıştır** de.
 2. **Örnek verilerle gez** ile dene. Örnekler kendi kayıtlarınla karışmaz. Sonra ilk projeni ekle.
 3. `Ctrl N` ile aklındakini yaz. Aşağıdaki satırlar alanları kendisi doldurur.
 4. Pencereyi kapatınca Asistan saatin yanında bekler ve toplantıdan 10 dakika önce haber verir. Tamamen kapatmak için simgeye sağ tıkla, **Çıkış** de.

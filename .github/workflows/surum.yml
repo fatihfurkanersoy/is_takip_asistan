@@ -1,0 +1,49 @@
+# v1.2.0 gibi bir etiket gönderilince programı dener, paketler ve Releases bölümüne koyar.
+# Notların “Yenilikler” kısmı etiketin açıklamasından gelir.
+name: Sürüm
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  yayimla:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+        working-directory: app
+    env:
+      SURUM: ${{ github.ref_name }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+      - name: Etiket package.json ile aynı mı?
+        run: test "$SURUM" = "v$(node -p "require('./package.json').version")"
+      - run: npm ci
+      - run: npm run check
+      - run: npm test
+      - run: npm run paket
+      - name: Yayımla
+        run: |
+          git fetch --force origin "refs/tags/$SURUM:refs/tags/$SURUM"
+          cat > dist/notlar.md <<'NOT'
+          ## İndir
+
+          - **Asistan-Kurulum** (exe): çalıştır, kurulur. İnternet ve yönetici izni gerekmez.
+          - **Asistan-Tasinabilir** (zip): kurmadan kullanmak için bir klasöre aç, `Asistan.exe` dosyasını çalıştır. Kayıtlar yanındaki `veri` klasöründe kalır.
+
+          Program imzasız olduğu için Windows ilk açılışta uyarabilir. **Ek bilgi**, sonra **Yine de çalıştır** de.
+
+          ## Yenilikler
+
+          NOT
+          git tag -l --format='%(contents:body)' "$SURUM" >> dist/notlar.md
+          gh release create "$SURUM" dist/*.exe dist/*.zip --verify-tag --title "Asistan ${SURUM#v}" --notes-file dist/notlar.md
