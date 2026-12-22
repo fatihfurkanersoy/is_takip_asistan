@@ -1,16 +1,16 @@
 # Asistan
 
-Kişisel, çevrimdışı proje ve görev takibi · Sürüm 1.0.0 · 22 Aralık 2026
+Kişisel, çevrimdışı proje ve görev takibi · Sürüm 1.1.0 · 22 Aralık 2026
 
 **[Kararlar](Kararlar.md)** · [Akışlar](Akislar.md) · [Tasarım](Tasarim/README.md) · [Kod](../app/README.md)
 
 Asistan, birden fazla projeyi aynı hafta yürüten kişinin hangi işe döneceğini hatırlamasına yardım eder. Haftanın işleri tek yerde durur. Bir güne hiç iş koymamak da beş ayrı projeye bakmak da normaldir.
 
-![Asistan Planım ekranında haftalık görevler, seçili günün toplantıları ve dört projenin son durumu](Uygulama/plan.png)
+![Asistan Planım ekranında Sensör Kartı’nın rengindeki odak, haftalık görevler, seçili günün toplantıları ve altı projenin son durumu](Uygulama/plan.png)
 
 ## Kur ve başla
 
-1. `app/dist/Asistan-Kurulum-1.0.0.exe` dosyasını çalıştır. İnternet ve yönetici izni gerekmez. Kurmadan kullanmak için `Asistan-Tasinabilir-1.0.0.zip` dosyasını bir klasöre aç. Dosyalar Git’te durmaz, `app` klasöründe `npm run paket` ile yeniden çıkar.
+1. `app/dist/Asistan-Kurulum-1.1.0.exe` dosyasını çalıştır. İnternet ve yönetici izni gerekmez. Kurmadan kullanmak için `Asistan-Tasinabilir-1.1.0.zip` dosyasını bir klasöre aç. Dosyalar Git’te durmaz, `app` klasöründe `npm run paket` ile yeniden çıkar.
 2. **Örnek verilerle gez** ile dene. Örnekler kendi kayıtlarınla karışmaz. Sonra ilk projeni ekle.
 3. `Ctrl N` ile aklındakini yaz. Aşağıdaki satırlar alanları kendisi doldurur.
 4. Pencereyi kapatınca Asistan saatin yanında bekler ve toplantıdan 10 dakika önce haber verir. Tamamen kapatmak için simgeye sağ tıkla, **Çıkış** de.
@@ -41,7 +41,7 @@ Asistan, birden fazla projeyi aynı hafta yürüten kişinin hangi işe dönece�
 | Neden Electron ve Svelte? | [Teknoloji kaydı](Teknoloji.md) |
 | Kodu nasıl çalıştırır, dener ve paketlerim? | [Kodla çalışmak](../app/README.md) |
 
-**Son durum.** 1.0.0 çalışıyor ve Windows 11’de denendi. GitLab ve yerel yapay zekâ yalnız sahte sunucularla denendi. Sırada bunları gerçek sunucuyla denemek var ([B01, B02](Kararlar.md)).
+**Son durum.** 1.1.0 çalışıyor ve Windows 11’de denendi. GitLab ve yerel yapay zekâ yalnız sahte sunucularla denendi. Sırada bunları gerçek sunucuyla denemek var ([B01, B02](Kararlar.md)).
 
 **Kaynakların önceliği.** Son kullanıcı kararları ve [karar kaydı](Kararlar.md) ürün davranışını, [onaylanan taslak](Tasarim/Asistan.html) görünümü tarif eder. `arsiv/referans/` ilk görsel fikri, `arsiv/reports/` ve `arsiv/research_notes/` önceki araştırmaları saklar. Eski adlar, tek odaklı açılış ve araştırmadaki teknoloji önerisi tarihsel bağlamdır.
 

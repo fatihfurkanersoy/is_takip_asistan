@@ -2,7 +2,7 @@
 
 [Başlangıç](README.md) · [Kararlar](Kararlar.md) · [Teknoloji kaydı](Teknoloji.md)
 
-Bu sayfa 1.0.0 sürümünün davranışını anlatır.
+Bu sayfa 1.1.0 sürümünün davranışını anlatır.
 
 ## Bilgiler arasındaki ilişkiler
 
@@ -77,8 +77,9 @@ Kapalı gelir. Ayarlar’da Ollama ya da LM Studio adresi girilince açılır. B
 | Ne | Nerede | Not |
 |---|---|---|
 | Kayıtlar | `%APPDATA%\Asistan\asistan.db` | Taşınabilir sürümde programın yanındaki `veri` klasörü |
-| Günlük yedekler | aynı klasörde `yedekler/` | Son 30 yedek. Ayarlar’dan başka yere de yedek alınır ve yedeğe dönülür. |
+| Günlük yedekler | aynı klasörde `yedekler/` | İlk kayıttan sonra aynı gün başlar, son 30’u saklanır. Ayarlar’dan başka yere de yedek alınır ve yedeğe dönülür. Dönmeden önce o anki kayıtlar da yedeklenir. |
 | Geçmiş | kayıt dosyasının içinde | Son bir yıldaki her işlem. Herhangi bir ana dönülür, dönüş de geri alınabilir. |
+| Örnek veriler | yalnız bellekte | Klasöre yazılmaz, kendi kayıtlarına dönünce ya da uygulama kapanınca silinir. |
 | GitLab anahtarı | `sistem/` altında, şifreli | Yedeğe girmez, başka bilgisayarda açılmaz. |
 | Markdown kopyası | kullanıcının seçtiği klasörde `Asistan/` | Haftalar ve projeler, Obsidian bağlantılarıyla. Tek yönlüdür, kullanıcının kendi dosyalarına dokunmaz. |
 
