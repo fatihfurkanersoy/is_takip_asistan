@@ -222,8 +222,10 @@ body{overflow:hidden;user-select:none;-webkit-user-select:none}
 @container iz (min-width:601px) and (max-width:865px){
   .iz .cards:has(.recent:nth-child(4):last-child) .recent{grid-column:span 3}
 }
-/* Geniş pencerede projeler yan yana çoğalır, son sırada tek kart kalmamasına bakılır. */
+/* Geniş pencerede proje adı tek satıra sığar. Projeler yan yana çoğalır, son sırada tek kart kalmamasına bakılır. */
 @container iz (min-width:1400px){
+  .iz .line{grid-template-columns:19px minmax(0,1fr) 176px 124px}
+  .iz .line .more{right:calc(124px + 176px + 16px)}
   .iz .board:has(>.tile:nth-child(3):last-child),.iz .board:has(>.tile:nth-child(5)){grid-template-columns:repeat(3,minmax(0,1fr))}
 }
 @container iz (min-width:1850px){
