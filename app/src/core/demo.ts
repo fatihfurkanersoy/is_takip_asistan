@@ -39,13 +39,13 @@ export function demoState(ctx: Context): State {
     add('messages', { id: ctx.id(), projectId: id, text: chat, author: 'Ahmet', day: day(-3), ref: null, createdAt: at(-3) });
     return { id, first, second };
   };
-  const motor = project(1, 'Motor ECU', 'chip', '#6de9c0', at(0, 552), 'Paket kaybı %3’ten %1’e düştü.',
+  const motor = project(1, 'Motor ECU', 'chip', '#ff7b61', at(0, 552), 'Paket kaybı %3’ten %1’e düştü.',
     ['CAN haberleşmesi', 'Sürüm hazırlığı'], 'Test düzeneği hazır.');
-  const batarya = project(2, 'Batarya', 'battery', '#f6c477', at(-1, 1000), 'Akım sınırı 40 A olarak belirlendi.',
+  const batarya = project(2, 'Batarya', 'battery', '#ffd052', at(-1, 1000), 'Akım sınırı 40 A olarak belirlendi.',
     ['Akım koruması', 'Isıl testler'], 'Test için iki hücre ayrıldı.');
-  const telemetri = project(3, 'Telemetri', 'radio', '#b99afe', at(-3), 'Anten için fiyat teklifi istendi.',
+  const telemetri = project(3, 'Telemetri', 'radio', '#aa8aff', at(-3), 'Anten için fiyat teklifi istendi.',
     ['Veri aktarımı', 'Donanım'], 'Teklif pazartesi netleşecek.');
-  const sensor = project(4, 'Sensör Kartı', 'wave', '#84baff', at(-12), 'Şema hazır. PCB dizilimi bekliyor.',
+  const sensor = project(4, 'Sensör Kartı', 'wave', '#41d9ee', at(-12), 'Şema hazır. PCB dizilimi bekliyor.',
     ['Kart tasarımı', 'Montaj'], 'Yeni revizyonu inceleyebilirim.');
 
   type P = typeof motor;

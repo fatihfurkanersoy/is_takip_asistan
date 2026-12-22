@@ -4,10 +4,11 @@ export type Id = string;
 export interface Note { text: string; at: number }
 
 export const ICONS = [
-  'chip', 'battery', 'radio', 'wave', 'layers', 'code', 'screen', 'home', 'car', 'book', 'cube', 'bolt',
+  'chip', 'battery', 'radio', 'wave', 'gauge', 'plug', 'layers', 'code', 'screen', 'home', 'car', 'book', 'cube', 'bolt',
 ] as const;
 export type ProjectIcon = (typeof ICONS)[number];
-export const COLORS = ['#6de9c0', '#f6c477', '#b99afe', '#84baff', '#ff9984', '#ed9ac4', '#8fd97f', '#74d3e6'] as const;
+/** İlk altısı onaylanan tasarımdan. Yan yana durduklarında da birbirinden ayrılırlar. */
+export const COLORS = ['#ff7b61', '#ffd052', '#aa8aff', '#41d9ee', '#fc75d5', '#94dc58', '#4f8dff', '#d9b896'] as const;
 
 export interface Project {
   id: Id; name: string; color: string; icon: ProjectIcon; pos: number;

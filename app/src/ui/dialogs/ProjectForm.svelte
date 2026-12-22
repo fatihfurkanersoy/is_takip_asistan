@@ -1,16 +1,19 @@
 <script lang="ts">
   import { onMount, untrack } from 'svelte';
+  import { freshColor } from '../../core/color.ts';
   import { COLORS, ICONS, type Id } from '../../core/model.ts';
   import { a } from '../lib/app.svelte.ts';
   import Icon from '../parts/Icon.svelte';
   let { id }: { id: Id | null } = $props();
   const old = untrack(() => a.project(id));
-  // Yeni projede henüz kullanılmayan ilk renk ve simge seçili gelir.
+  // Yeni projede henüz kullanılmayan bir renk ve simge seçili gelir.
   const used = untrack(() => Object.values(a.state.projects));
-  const free = <T,>(all: readonly T[], taken: T[]) => all.find((x) => !taken.includes(x)) ?? all[used.length % all.length]!;
+  const freshIcon = () => ICONS.find((x) => !used.some((p) => p.icon === x)) ?? ICONS[used.length % ICONS.length]!;
   let name = $state(old?.name ?? '');
-  let color = $state<string>(old?.color ?? free(COLORS, used.map((p) => p.color as (typeof COLORS)[number])));
-  let icon = $state(old?.icon ?? free(ICONS, used.map((p) => p.icon)));
+  let color = $state<string>(old?.color ?? freshColor(used.map((p) => p.color)));
+  let icon = $state(old?.icon ?? freshIcon());
+  // Projenin rengi listede yoksa (önceki sürümden) o da seçenek olarak durur, kullanıcı istemeden değişmez.
+  const swatches: readonly string[] = old && !COLORS.some((c) => c === old.color) ? [old.color, ...COLORS] : COLORS;
   let labels = $state(old?.labels.join(', ') ?? '');
   let repos = $state(old?.repos.join(', ') ?? '');
   let wiki = $state(old?.wiki ?? '');
@@ -44,7 +47,7 @@
     <div class="choice" role="radiogroup" aria-label="Renk">
       <span>Renk</span>
       <div class="row">
-        {#each COLORS as c, i (c)}
+        {#each swatches as c, i (c)}
           <button type="button" class="swatch" role="radio" aria-checked={color === c} aria-label="Renk {i + 1}" style:--pc={c} onclick={() => (color = c)}></button>
         {/each}
       </div>
