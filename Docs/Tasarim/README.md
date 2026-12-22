@@ -47,8 +47,8 @@ Bu rehber, 22 Aralık 2026 tarihli haftalık taslağın görünümünü yeniden 
 | Batarya | Altın sarısı `#FFD052` | Pil |
 | Telemetri | Mor `#AA8AFF` | Radyo anteni |
 | Sensör Kartı | Camgöbeği `#41D9EE` | Dalga |
-| Test Standı | Pembe `#FC75D5` | Gösterge |
-| Şarj Ünitesi | Açık yeşil `#94DC58` | Fiş |
+| Test Standı | Fuşya `#FC75D5` | Gösterge |
+| Şarj Ünitesi | Fıstık yeşili `#94DC58` | Fiş |
 
 Uygulamada proje rengi kullanıcının seçimidir. Seçicide bu altı tonun yanında `#4F8DFF` ve `#D9B896` da vardır. Yeni projeye henüz kullanılmayan renk ve simge önerilir. Hiçbir renk proje adına bağlı değildir. Projesiz işin rengi `#8A97A6` olur.
 
