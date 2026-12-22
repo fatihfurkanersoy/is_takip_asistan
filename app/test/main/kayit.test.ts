@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
+import { Records } from '../../src/main/records.ts';
 import { inspectBackup, Store } from '../../src/main/store.ts';
 import { Refusal } from '../../src/core/commands.ts';
 import { emptyState, type Activity } from '../../src/core/model.ts';
@@ -322,4 +323,23 @@ test('daha yeni sürümün kaydı açılmaz ve değiştirilmez', () => {
   const once = fs.readFileSync(dosya);
   assert.throws(() => Store.open(dir), /daha yeni/);
   assert.deepEqual(fs.readFileSync(dosya), once);
+});
+
+test('veri klasöründeki “ornek” klasörü kullanıcınındır, örnek veriler ona dokunmaz', () => {
+  const dir = klasor(), dosya = path.join(dir, 'ornek', 'notlarım.txt'), ac = () => new Records(dir, () => an(PZT));
+  fs.mkdirSync(path.dirname(dosya));
+  fs.writeFileSync(dosya, 'benim');
+  ac().close();
+  assert.equal(fs.readFileSync(dosya, 'utf8'), 'benim', 'örnek hiç açılmadan kapandı');
+  const r = ac(), once = fs.readdirSync(dir).sort();
+  r.setDemo(true);
+  assert.ok(Object.keys(r.store.state.tasks).length > 5);
+  r.store.run({ type: 'task.add', title: 'Örnekte denenen', projectId: null });
+  assert.deepEqual(fs.readdirSync(dir).sort(), once, 'örnek veriler diske yazılmaz');
+  r.setDemo(false);
+  assert.deepEqual(r.store.state, emptyState());
+  r.setDemo(true);
+  assert.ok(!isler(r.store).includes('Örnekte denenen'), 'örnek her açılışta baştan başlar');
+  r.close();
+  assert.deepEqual(fs.readdirSync(path.dirname(dosya)), ['notlarım.txt']);
 });

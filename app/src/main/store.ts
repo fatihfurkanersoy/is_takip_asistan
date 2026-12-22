@@ -9,6 +9,8 @@ import type { HistoryEntry, RunResult, UndoInfo } from '../core/protocol.ts';
 import { APPLICATION_ID, migrate, pragma, readState, SCHEMA_VERSION, transaction, writeChange } from './database.ts';
 
 const FILE = 'asistan.db', BACKUPS = 'yedekler';
+/** Klasör yerine verilirse kayıtlar yalnız bellekte durur, kapanınca gider. */
+export const MEMORY = ':memory:';
 const KEEP_BACKUPS = 30, KEEP_HISTORY = 365 * 86_400_000;
 type Kind = 'do' | 'undo' | 'redo' | 'restore';
 interface Entry { id: number; at: number; kind: Kind; ref: number | null; text: string; about: string; undoable: number; changes: string }
@@ -33,9 +35,9 @@ export class Store {
   }
   private constructor(folder: string, now: () => number) {
     this.folder = folder;
-    this.file = path.join(folder, FILE);
+    this.file = folder === MEMORY ? MEMORY : path.join(folder, FILE);
     this.#now = now;
-    fs.mkdirSync(folder, { recursive: true });
+    if (folder !== MEMORY) fs.mkdirSync(folder, { recursive: true });
     try {
       this.#connect();
     } catch (error) {
