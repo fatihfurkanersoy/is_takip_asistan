@@ -62,6 +62,14 @@ test('yalnız bağlantısı verilen mesaj saklanır, metni sonra dolar', () => {
   assert.ok(yap(state, { ...ekle, projectId: projeId(s0, 'Batarya') }).created, 'başka projeye de saklanabilir');
 });
 
+test('okunamayan mesajın metni aynı bağlantıyla elle yazılabilir', () => {
+  const s0 = ornek(), projectId = projeId(s0, 'Motor ECU'), ekle = { type: 'message.add', projectId, day: PZT, ref: BAG } as const;
+  const bos = yap(s0, { ...ekle, text: '', author: '' }), r = yap(bos.state, { ...ekle, text: 'Düzenek hazır.', author: 'Ahmet' });
+  assert.deepEqual([r.created, r.notice], [bos.created, 'Mesajın metni yazıldı']);
+  assert.deepEqual(r.state.messages[bos.created!], { ...bos.state.messages[bos.created!]!, text: 'Düzenek hazır.', author: 'Ahmet' });
+  assert.throws(() => yap(r.state, { ...ekle, text: 'Başka metin', author: '' }), /zaten saklı/);
+});
+
 test('bağlanırken adres, saklanan son mesajdan bilinir', () => {
   const s = ornek(), ekle = { type: 'message.add', projectId: projeId(s, 'Motor ECU'), text: 'x', author: '', day: PZT } as const;
   assert.equal(knownServer(s), '');

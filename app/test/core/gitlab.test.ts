@@ -249,6 +249,14 @@ test('ad bir kez projeye bağlanınca o adı taşıyan bütün işler yerini bul
   assert.throws(() => yap(s0, { type: 'project.label', id: motor, label: ' ' }));
 });
 
+test('silinen görevin GitLab işi kendiliğinden önerilmez ama kaybolmaz, geçilenlerde durur', () => {
+  const s0 = oku(ornek(), { issues: [isKaydi(300, 'Motor ECU — Termokapül okuma')] }), al = yap(s0, { type: 'suggestion.take', id: oneri(300) }), id = al.created!;
+  assert.equal(al.state.suggestions[oneri(300)]!.state, 'taken');
+  const s = yap(al.state, { type: 'task.remove', id }).state;
+  assert.deepEqual([oneriler(s), offers(s, PZT).skipped.map((x) => x.id)], [[], [oneri(300)]]);
+  assert.equal(sirala(al.state, { type: 'task.done', id, done: true }, { type: 'task.remove', id }).suggestions[oneri(300)]!.state, 'taken', 'biten iş bitmiştir');
+});
+
 test('işlerin önündeki adla açılan proje bekleyen işlerini hemen alır', () => {
   const s0 = oku(ornek(), { issues: [isKaydi(300, 'PRJ-X — Termokapül okuma'), isKaydi(301, 'Adsız iş')] });
   const r = yap(s0, { type: 'project.add', name: 'prj-x', color: '#84baff', icon: 'chip' });

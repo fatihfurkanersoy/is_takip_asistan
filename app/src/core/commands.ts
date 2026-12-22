@@ -175,10 +175,10 @@ const offersOf = (d: Draft, link: IssueLink | null) => (link ? d.all('suggestion
 function claim(d: Draft, link: IssueLink | null) {
   for (const x of offersOf(d, link)) d.patch('suggestions', x.id, { state: 'taken' });
 }
-/** Bağı kaldırılan iş başka kayda bağlı değilse yeniden önerilir. */
-function release(d: Draft, link: IssueLink | null) {
+/** Bağı kaldırılan iş başka kayda bağlı değilse yeniden önerilir. Görevi silinen iş ise geçilmiş sayılır. */
+function release(d: Draft, link: IssueLink | null, state: 'open' | 'skipped' = 'open') {
   if ([...d.all('tasks'), ...d.all('sections')].some((x) => sameIssue(x.link, link))) return;
-  for (const x of offersOf(d, link)) if (x.state === 'taken') d.patch('suggestions', x.id, { state: 'open' });
+  for (const x of offersOf(d, link)) if (x.state === 'taken') d.patch('suggestions', x.id, { state });
 }
 const releaseFocus = (d: Draft, gone: (taskId: Id) => boolean) => {
   const focus = d.get('app', 'app')!.focus;
@@ -391,6 +391,7 @@ const handlers: Handlers = {
     const t = need(d, 'tasks', c.id);
     releaseFocus(d, (id) => id === t.id);
     d.remove('tasks', t.id);
+    if (!t.doneAt) release(d, t.link, 'skipped');
     return { text: 'Görev silindi', about: t.title };
   },
   'day.clear'(d, c, ctx) {
@@ -559,7 +560,12 @@ const handlers: Handlers = {
     // Yalnız bağlantısı yapıştırılan mesajın metnini Rocket.Chat bağlantısı doldurur.
     const text = clean(c.text, MESSAGE_MAX);
     if (!text && !link) throw new Refusal('Mesajı ya da bağlantısını yapıştır.');
-    if (link && d.all('messages').some((m) => m.projectId === p.id && messageLink(m.ref ?? '')?.id === link.id)) throw new Refusal('Bu mesaj bu projede zaten saklı.');
+    const there = link && d.all('messages').find((m) => m.projectId === p.id && messageLink(m.ref ?? '')?.id === link.id);
+    if (there) {
+      if (there.text || !text) throw new Refusal('Bu mesaj bu projede zaten saklı.');
+      d.patch('messages', there.id, { text, author: clean(c.author, 60), day: dated(c.day) });
+      return { text: 'Mesajın metni yazıldı', about: clean(text, 40), created: there.id };
+    }
     d.put('messages', {
       id, projectId: p.id, text, author: clean(c.author, 60), day: dated(c.day), ref: c.ref ? clean(c.ref, 500) : null, createdAt: ctx.now,
     });
