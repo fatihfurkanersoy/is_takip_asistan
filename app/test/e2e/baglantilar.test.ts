@@ -19,6 +19,8 @@ async function dene(ad: string, is: (u: Uygulama) => Promise<void>) {
     try {
       await is(u);
       assert.deepEqual(u.hatalar, []);
+      // Burada ne yapılırsa yapılsın GitLab’a yazan bir istek çıkmaz.
+      assert.deepEqual(git.istekler.filter((x) => x.yontem !== 'GET'), []);
     } catch (hata) {
       // Neyin takıldığı görüntüden anlaşılsın.
       await cek(u.p, 'takilan').catch(() => {});
@@ -88,7 +90,7 @@ await dene('GitLab işi satır arasında önerilir, onaylanınca görev olur', a
   await p.getByText('bundan sonra Motor ECU projesi sayılacak').waitFor();
   await satir(p, 'Hücre dengeleme').waitFor();
   await cek(p, 'oneriler-sonra');
-  assert.ok(git.istekler.length && git.istekler.every((x) => x.yontem === 'GET'));
+  assert.ok(git.istekler.length);
   gizli(klasor, 'gitlab.anahtar', ANAHTAR);
 });
 

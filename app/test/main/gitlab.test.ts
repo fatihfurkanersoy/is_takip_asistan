@@ -203,6 +203,28 @@ test('bağlantı kesilince anahtar ve öneriler silinir', async () => {
   assert.deepEqual(s.istekler, []);
 });
 
+test('GitLab’dan alınan iş burada biter, değişir ve silinir, GitLab’a hiçbir şey gitmez', async () => {
+  s.isler = [1, 2, 3].map((iid) => sahteIs(s, iid, `İş ${iid}`, { due_date: gun(3), description: '- [ ] Ölç\n- [ ] Yaz' }));
+  const { records, git, saat } = kur(), { own } = records;
+  await git.connect(`${s.url}/ekip/isler`, ANAHTAR);
+  const [biten, degisen, silinen] = [1, 2, 3].map((iid) => own.run({ type: 'suggestion.take', id: `gl:is:ekip/isler#${iid}` }).created!);
+  own.run({ type: 'task.done', id: biten!, done: true });
+  own.run({ type: 'task.edit', id: degisen!, title: 'Benim adım', due: gun(1) });
+  own.run({ type: 'step.done', id: degisen!, step: own.state.tasks[degisen!]!.steps[0]!.items[0]!.id, done: true });
+  own.run({ type: 'task.remove', id: silinen! });
+  const yerel = () => {
+    const { tasks } = own.state, d = tasks[degisen!]!;
+    return [!!tasks[biten!]!.doneAt, d.title, d.due, d.steps[0]!.items.map((x) => !!x.doneAt), tasks[silinen!], oneriler(records)];
+  };
+  const beklenen = [true, 'Benim adım', gun(1), [true, false], undefined, []];
+  assert.deepEqual(yerel(), beklenen);
+  // GitLab’da iş hâlâ açık, adı ve son günü eski. Yeniden okumak buradakini geri almaz.
+  saat.simdi += 20 * 60_000;
+  await git.tick();
+  assert.deepEqual(yerel(), beklenen);
+  assert.deepEqual([...new Set(s.istekler.map((x) => x.yontem))], ['GET']);
+});
+
 test('okuma sürerken yapılan değişiklik ezilmez', async () => {
   const { records, git } = kur();
   await git.connect(`${s.url}/ekip/isler`, ANAHTAR);

@@ -45,6 +45,7 @@
         <button type="button" class="ghost" onclick={leave}>Bağlantıyı kes</button>
       </div>
     </Row>
+    <p class="small muted">Aldığın iş burada biter, burada değişir. GitLab’daki hâline dokunulmaz.</p>
   {:else}
     <form class="fields" onsubmit={connect}>
       <label class="stacked">
@@ -63,7 +64,7 @@
           type="button" class="link" disabled={!place} title="GitLab’da izinleri seçili gelir: read_api, read_user"
           onclick={() => openLink(`${place!.url}/-/user_settings/personal_access_tokens?name=Asistan&scopes=read_api,read_user`)}>Anahtar oluştur</button>
       </div>
-      <p class="small muted">Sana atanan işleri öneri olarak getirir. GitLab’a hiçbir şey yazılmaz.</p>
+      <p class="small muted">Sana atanan işleri öneri olarak getirir. Burada yaptığın hiçbir şey GitLab’a yazılmaz.</p>
     </form>
   {/if}
 </div>
