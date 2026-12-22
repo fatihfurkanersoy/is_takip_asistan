@@ -96,6 +96,10 @@ body{overflow:hidden;user-select:none;-webkit-user-select:none}
 .iz .inline{color:var(--sub);text-decoration:underline;text-underline-offset:2px;font-size:inherit}
 .iz .quote{user-select:text;-webkit-user-select:text}
 .iz .remarks .muted{color:var(--soft)}
+.iz .remarks .warn{color:var(--warn)}
+.iz .pages{display:grid;justify-items:start;gap:7px}
+.iz .pages>*{max-width:100%}
+.iz .pages .quietlink{color:var(--soft);font-size:12px;--sz:12px;margin-top:2px}
 .iz [data-flash]{animation:flash 2.1s ease-out}
 @keyframes flash{0%,55%{background:color-mix(in srgb,var(--hi),transparent 82%);box-shadow:0 0 0 6px color-mix(in srgb,var(--hi),transparent 82%);border-radius:4px}}
 

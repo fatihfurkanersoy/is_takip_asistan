@@ -9,6 +9,8 @@ export interface Sahte {
   /** Gelen her istek: yöntem ve adres. */
   istekler: { yontem: string; yol: string; anahtar: string | undefined }[];
   isler: Kayit[]; birlesenler: Kayit[]; olaylar: Kayit[]; projeler: Record<number, string>;
+  /** “projects/ekip/isler” ya da “groups/ekip” → wiki sayfaları. */
+  wikiler: Record<string, Kayit[]>;
   /** Doluysa istek önce buraya sorulur. True dönerse yanıtı o vermiştir. */
   araya: ((yol: string, yanit: http.ServerResponse) => boolean) | null;
   kapat(): Promise<void>;
@@ -16,7 +18,7 @@ export interface Sahte {
 
 export async function sahteGitLab(): Promise<Sahte> {
   const s: Sahte = {
-    url: '', istekler: [], isler: [], birlesenler: [], olaylar: [], projeler: { 7: 'ekip/isler', 8: 'gomulu/ecu' }, araya: null,
+    url: '', istekler: [], isler: [], birlesenler: [], olaylar: [], projeler: { 7: 'ekip/isler', 8: 'gomulu/ecu' }, wikiler: {}, araya: null,
     kapat: () => new Promise((r) => { sunucu.closeAllConnections(); sunucu.close(() => r()); }),
   };
   const sunucu = http.createServer((istek, yanit) => {
@@ -33,6 +35,12 @@ export async function sahteGitLab(): Promise<Sahte> {
       const boy = Number(u.searchParams.get('per_page') ?? 20), no = Number(u.searchParams.get('page') ?? 1);
       gonder(liste.slice((no - 1) * boy, no * boy), 200, { 'x-next-page': liste.length > no * boy ? String(no + 1) : '' });
     };
+    const wiki = /^\/api\/v4\/((?:projects|groups)\/[^/]+)\/wikis$/.exec(u.pathname);
+    if (wiki) {
+      // Gerçek sunucu gibi: wiki listesi sayfalanmaz, içerik ancak istenirse gelir.
+      const sayfalar = s.wikiler[decodeURIComponent(wiki[1]!)];
+      return sayfalar ? gonder(sayfalar) : gonder({ message: '404 Not Found' }, 404);
+    }
     const proje = /^\/api\/v4\/projects\/([^/]+)(\/issues)?$/.exec(u.pathname);
     if (proje) {
       const ad = decodeURIComponent(proje[1]!), giris = Object.entries(s.projeler).find(([id, yol]) => id === ad || yol === ad);

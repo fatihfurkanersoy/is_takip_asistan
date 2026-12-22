@@ -158,3 +158,13 @@ test('her komutun tersi, durumu birebir geri getirir', () => {
     assert.deepEqual(applyChanges(state, revert(state, changes)), s0, k.type);
   }
 });
+
+test('projeye wiki adresi yazılır, değişir ve kaldırılır', () => {
+  const s0 = ornek(), id = projeId(s0, 'Motor ECU');
+  const yaz = (wiki: string | null) => sirala(s0, { type: 'project.edit', id, wiki }).projects[id]!.wiki;
+  assert.equal(yaz('git.test/ekip/ecu/-/wikis/home'), 'https://git.test/ekip/ecu/-/wikis/home');
+  assert.equal(yaz('obsidian://open?vault=Wiki'), 'obsidian://open?vault=Wiki');
+  assert.equal(yaz(null), null);
+  assert.equal(yaz('   '), null);
+  assert.throws(() => yaz('javascript:alert(1)'), /Wiki’nin adresini/);
+});

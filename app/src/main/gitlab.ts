@@ -2,6 +2,7 @@
 import { Refusal } from '../core/commands.ts';
 import { addDays, type Day } from '../core/dates.ts';
 import type { RawIssue, RawMerge, RawPush, Reading } from '../core/gitlab.ts';
+import { wikiPages, type RawPage, type WikiPage, type WikiPlace } from '../core/wiki.ts';
 import { BAD_CERTIFICATE, failure, isToken, type Fetch } from './outside.ts';
 
 export interface Access { url: string; token: string }
@@ -75,6 +76,16 @@ export class GitLab {
     const found = isRow(data) ? text(data.path_with_namespace) : '';
     if (!found) throw new GitLabError('Bu adreste GitLab bulunamadı.');
     return found;
+  }
+
+  /** Wiki sayfalarının adları. İçerikleri istenmez. */
+  async wiki(place: WikiPlace): Promise<WikiPage[]> {
+    try {
+      return wikiPages(await this.#list(`${place.scope}/${encodeURIComponent(place.path)}/wikis`, {}, toPage, 5), place, this.#access.url);
+    } catch (error) {
+      if (isForbidden(error)) throw new GitLabError('Bu wiki okunamadı. Adresi ya da anahtarın iznini kontrol et.');
+      throw error;
+    }
   }
 
   /** `limited`, anahtarın gönderimleri okumaya yetmediğini söyler. */
@@ -152,6 +163,7 @@ const toIssue = (x: Row): RawIssue => ({
   web_url: webUrl(x.web_url), references: { full: text(row(x.references).full) },
   time_stats: { time_estimate: number(row(x.time_stats).time_estimate), total_time_spent: number(row(x.time_stats).total_time_spent) },
 });
+const toPage = (x: Row): RawPage => ({ slug: text(x.slug), title: text(x.title) });
 const toMerge = (x: Row): RawMerge => ({
   id: number(x.id), title: text(x.title), description: textOrNull(x.description), merged_at: textOrNull(x.merged_at),
   source_branch: text(x.source_branch), web_url: webUrl(x.web_url), references: { full: text(row(x.references).full) },

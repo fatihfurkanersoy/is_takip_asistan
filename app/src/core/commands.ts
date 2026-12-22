@@ -6,6 +6,7 @@ import {
 import { splitTitle } from './gitlab.ts';
 import { planned } from './plan.ts';
 import { capitalize, clean, fold } from './text.ts';
+import { wikiAddress } from './wiki.ts';
 
 /** Kullanıcıya olduğu gibi gösterilebilecek ret nedeni. */
 export class Refusal extends Error {
@@ -141,11 +142,6 @@ function uniqueName(d: Draft, name: string, self: Id | null) {
 const color = (c: unknown) => (typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c) ? c.toLowerCase() : COLORS[0]);
 const icon = (i: ProjectIcon) => (ICONS.includes(i) ? i : ICONS[0]);
 const words = (list: string[]) => [...new Set(list.map((x) => clean(x, 200)).filter(Boolean))];
-function webAddress(text: string) {
-  const url = URL.parse(clean(text, 500));
-  if (!url || !['http:', 'https:'].includes(url.protocol)) throw new Refusal('Bağlantı http:// ya da https:// ile başlamalı.');
-  return url.href;
-}
 const sinceOf = (day: Day | undefined, ctx: Context) =>
   day === undefined ? undefined : Math.min(ctx.now, instant(dated(day), 12 * 60));
 const lower = (s: string) => s.toLocaleLowerCase('tr-TR');
@@ -168,7 +164,8 @@ const handlers: Handlers = {
     if (c.icon !== undefined) next.icon = icon(c.icon);
     if (c.labels !== undefined) next.labels = words(c.labels);
     if (c.repos !== undefined) next.repos = words(c.repos);
-    if (c.wiki !== undefined) next.wiki = c.wiki ? webAddress(c.wiki) : null;
+    if (c.wiki !== undefined) next.wiki = c.wiki?.trim() ? wikiAddress(c.wiki) : null;
+    if (c.wiki?.trim() && !next.wiki) throw new Refusal('Wiki’nin adresini tarayıcıdan ya da Obsidian’dan kopyala.');
     d.put('projects', next);
     return { text: 'Proje güncellendi', about: next.name };
   },

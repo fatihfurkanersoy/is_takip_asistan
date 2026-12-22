@@ -47,7 +47,7 @@ export function serveApi(records: Records, desktop: Desktop, links: Links) {
     },
     openLink(url) {
       const target = URL.parse(url);
-      if (!target || !['https:', 'http:'].includes(target.protocol)) throw new Refusal('Bu bağlantı açılamıyor.');
+      if (!target || !['https:', 'http:', 'obsidian:'].includes(target.protocol)) throw new Refusal('Bu bağlantı açılamıyor.');
       void shell.openExternal(target.href);
     },
 
@@ -86,6 +86,7 @@ export function serveApi(records: Records, desktop: Desktop, links: Links) {
     connectGitLab: (address, token) => links.gitlab.connect(address, token),
     leaveGitLab: () => links.gitlab.leave(),
     readGitLab: () => links.gitlab.read(),
+    wikiPages: (address) => links.gitlab.wiki(address),
     async connectAi(address, token, model) {
       const models = await links.ai.connect(address, token, model);
       // Çalıştığı hemen görülsün. Büyük model dakikalar sürebilir, form onu beklemez.

@@ -25,7 +25,7 @@
     event.preventDefault();
     if (!name.trim()) return input.focus();
     if (old) {
-      const links = a.settings.gitlab.on ? { labels: list(labels), repos: list(repos), wiki: wiki.trim() || null } : {};
+      const links = { wiki, ...(a.settings.gitlab.on && { labels: list(labels), repos: list(repos) }) };
       if (await a.run({ type: 'project.edit', id: old.id, name, color, icon, ...links })) a.close();
       return;
     }
@@ -62,11 +62,13 @@
       {/each}
     </div>
   </div>
-  {#if old && a.settings.gitlab.on}
+  {#if old}
     <div class="formrow">
-      <label>GitLab etiketleri<input bind:value={labels} class="field" placeholder="virgülle ayır" autocomplete="off"></label>
-      <label>Kod depoları<input bind:value={repos} class="field" placeholder="grup/depo" autocomplete="off"></label>
-      <label>Wiki bağlantısı<input bind:value={wiki} class="field" type="url" placeholder="https://" autocomplete="off"></label>
+      <label class="wider">Wiki adresi<input bind:value={wiki} class="field" placeholder="https://gitlab.sirket.com/ekip/proje/-/wikis/home" maxlength="500" autocomplete="off" spellcheck="false"></label>
+      {#if a.settings.gitlab.on}
+        <label>GitLab etiketleri<input bind:value={labels} class="field" placeholder="virgülle ayır" autocomplete="off"></label>
+        <label>Kod depoları<input bind:value={repos} class="field" placeholder="grup/depo" autocomplete="off"></label>
+      {/if}
     </div>
   {/if}
 </form>

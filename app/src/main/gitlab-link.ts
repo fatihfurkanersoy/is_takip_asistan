@@ -4,6 +4,7 @@ import { addDays, dayAt, diffDays } from '../core/dates.ts';
 import { absorb, forget, linkedIssues, parseAddress } from '../core/gitlab.ts';
 import { newId } from '../core/ids.ts';
 import { noLink, type LinkStatus } from '../core/protocol.ts';
+import { wikiPlace, type WikiPage } from '../core/wiki.ts';
 import { GitLab, GitLabError } from './gitlab.ts';
 import { NOT_KEPT, ServerKey, type Fetch, type Vault } from './outside.ts';
 import type { Records } from './records.ts';
@@ -65,6 +66,13 @@ export class GitLabLink {
     own.setMeta('gitlab', undefined);
     own.external(forget(own.state, 'gitlab'));
     this.#report(noLink);
+  }
+
+  /** Projeye bağlanan wiki’nin sayfaları. Wiki bağlı sunucuda değilse null. */
+  async wiki(address: string): Promise<WikiPage[] | null> {
+    const { on, url } = this.#settings, place = on ? wikiPlace(address, url) : null;
+    const git = place && (await this.#open(url));
+    return git ? git.wiki(place) : null;
   }
 
   /** Her dakika çağrılır, zamanı gelince okur. */

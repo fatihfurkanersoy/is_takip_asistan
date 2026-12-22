@@ -3,6 +3,7 @@ import type { Command } from './commands.ts';
 import type { Day } from './dates.ts';
 import type { Change, Id, State } from './model.ts';
 import type { Settings, SettingsPatch } from './settings.ts';
+import type { WikiPage } from './wiki.ts';
 
 export interface UndoLabel { text: string; about: string }
 export interface UndoInfo { undo: UndoLabel | null; redo: UndoLabel | null }
@@ -74,6 +75,8 @@ export interface Api {
   connectGitLab(address: string, token: string): Promise<void>;
   leaveGitLab(): Promise<void>;
   readGitLab(): Promise<void>;
+  /** Wiki’nin sayfaları. Wiki bağlı GitLab’da değilse null döner. */
+  wikiPages(address: string): Promise<WikiPage[] | null>;
   /**
    * Model sunucusunu sınar, bağlanır ve modellerini döndürür. Anahtar boşsa o sunucu için kayıtlı olan kullanılır.
    * Sunucu model listesi vermiyorsa null döner, `model` yazılınca doğrudan o denenir.

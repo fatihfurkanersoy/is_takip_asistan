@@ -46,6 +46,7 @@ export const projectMenu = (p: Project): MenuItem[] => [
   { icon: 'out', label: 'Aç', run: () => a.go('projects', p.id) },
   { icon: 'edit', label: 'Kaldığın yeri yaz', run: () => a.show({ type: 'note', projectId: p.id }) },
   { icon: 'gear', label: 'Projeyi düzenle', run: () => a.show({ type: 'project', id: p.id }) },
+  ...(p.wiki ? [{ icon: 'book', label: 'Wiki’yi aç', run: () => openLink(p.wiki!) } as const] : []),
   null,
   { icon: 'box', label: p.archivedAt ? 'Raftan indir' : 'Rafa kaldır', run: () => void a.run({ type: 'project.archive', id: p.id, archived: !p.archivedAt }) },
   { icon: 'trash', label: 'Projeyi sil', danger: true, run: () => void a.run({ type: 'project.remove', id: p.id }) },

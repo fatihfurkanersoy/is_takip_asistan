@@ -12,7 +12,7 @@ import { an, gun, PZT } from '../core/yardim.ts';
 import { bellek } from './kasa.ts';
 
 const s = await sahteGitLab(), temizlik: (() => void)[] = [];
-beforeEach(() => Object.assign(s, { istekler: [], isler: [], birlesenler: [], olaylar: [], araya: null }));
+beforeEach(() => Object.assign(s, { istekler: [], isler: [], birlesenler: [], olaylar: [], wikiler: {}, araya: null }));
 after(async () => {
   temizlik.forEach((is) => is());
   await s.kapat();
@@ -223,6 +223,20 @@ test('GitLab’dan alınan iş burada biter, değişir ve silinir, GitLab’a hi
   await git.tick();
   assert.deepEqual(yerel(), beklenen);
   assert.deepEqual([...new Set(s.istekler.map((x) => x.yontem))], ['GET']);
+});
+
+test('proje wiki’sinin sayfaları yalnız bağlı sunucudan okunur', async () => {
+  s.wikiler = { 'projects/gomulu/ecu': [{ slug: 'home', title: 'home', format: 'markdown' }, { slug: 'Test-adımları', title: 'Test adımları', format: 'markdown' }, { slug: 3 }] };
+  const { git } = kur(), ecu = `${s.url}/gomulu/ecu/-/wikis/home`;
+  assert.equal(await git.wiki(ecu), null, 'GitLab bağlı değilken liste yok, bağlantı yine açılır');
+  await git.connect(`${s.url}/ekip/isler`, ANAHTAR);
+  s.istekler = [];
+  assert.deepEqual(await git.wiki(ecu), [{ title: 'Test adımları', url: `${s.url}/gomulu/ecu/-/wikis/Test-ad%C4%B1mlar%C4%B1` }]);
+  assert.deepEqual(s.istekler.map((x) => [x.yontem, x.yol.split('?')[0]]), [['GET', '/api/v4/projects/gomulu%2Fecu/wikis']]);
+  s.istekler = [];
+  for (const baska of ['https://baska.test/a/b/-/wikis/home', 'obsidian://open?vault=Wiki']) assert.equal(await git.wiki(baska), null);
+  assert.deepEqual(s.istekler, []);
+  await assert.rejects(git.wiki(`${s.url}/gomulu/yok/-/wikis/home`), itiraz(/wiki okunamadı/));
 });
 
 test('okuma sürerken yapılan değişiklik ezilmez', async () => {

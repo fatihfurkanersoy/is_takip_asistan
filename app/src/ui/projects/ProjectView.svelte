@@ -12,6 +12,7 @@
   import Icon from '../parts/Icon.svelte';
   import StatusText from '../parts/StatusText.svelte';
   import TaskRow from '../parts/TaskRow.svelte';
+  import Wiki from './Wiki.svelte';
   let { project }: { project: Project } = $props();
 
   const ART = art('proje');
@@ -117,44 +118,43 @@
       </div>
       {#if upcoming}<div class="time">{fmtDay(upcoming.day)} {dayName(upcoming.day)}</div><Event meeting={upcoming} strip />{:else}<div class="stub">Yaklaşan toplantı yok.</div>{/if}
     </div>
-    {#if issues.length || project.wiki || a.settings.gitlab.on || a.settings.chat}
-      <div class="panel spaced">
-        <h2>Bağlantılar</h2>
-        {#if issues.length || project.wiki || a.settings.gitlab.on}
-          <div class="stack remarks">
-            <div class="pair"><span class="row"><Icon name="git" /> GitLab</span><span class="count">Salt okunur</span></div>
-            {#each issues as t (t.id)}
-              <button type="button" class="summary linkline" title="GitLab’da aç" onclick={() => openLink(t.link!.url)}>
-                <span class="flex ell">#{t.link!.iid} · {t.title}</span>{#if t.link!.spent}<span class="time" title="GitLab’a girilen süre">{fmtSpent(t.link!.spent, t.link!.estimate)}</span>{/if}
-              </button>
-            {/each}
-            {#if project.wiki}<button type="button" class="summary linkline" onclick={() => openLink(project.wiki!)}>Proje wiki’si</button>{/if}
-            {#if !issues.length && !project.wiki}<div class="summary muted">Bağlı iş yok.</div>{/if}
+    <div class="panel spaced">
+      <h2>Bağlantılar</h2>
+      {#if issues.length || a.settings.gitlab.on}
+        <div class="stack remarks">
+          <div class="pair"><span class="row"><Icon name="git" /> GitLab</span><span class="count">Salt okunur</span></div>
+          {#each issues as t (t.id)}
+            <button type="button" class="summary linkline" title="GitLab’da aç" onclick={() => openLink(t.link!.url)}>
+              <span class="flex ell">#{t.link!.iid} · {t.title}</span>{#if t.link!.spent}<span class="time" title="GitLab’a girilen süre">{fmtSpent(t.link!.spent, t.link!.estimate)}</span>{/if}
+            </button>
+          {:else}
+            <div class="summary muted">Bağlı iş yok.</div>
+          {/each}
+        </div>
+      {/if}
+      <Wiki {project} />
+      {#if a.settings.chat}
+        <div class="stack remarks">
+          <div class="pair">
+            <span class="row"><Icon name="chat" /> Rocket.Chat</span>
+            <button type="button" class="icon addin" aria-label="Mesaj ekle" title="Mesaj sakla" onclick={() => a.show({ type: 'message', projectId: id })}><Icon name="plus" /></button>
           </div>
-        {/if}
-        {#if a.settings.chat}
-          <div class="stack remarks">
-            <div class="pair">
-              <span class="row"><Icon name="chat" /> Rocket.Chat</span>
-              <button type="button" class="icon addin" aria-label="Mesaj ekle" title="Mesaj sakla" onclick={() => a.show({ type: 'message', projectId: id })}><Icon name="plus" /></button>
-            </div>
-            {#each allMessages ? messages : messages.slice(0, 2) as m (m.id)}
-              <!-- svelte-ignore a11y_no_static_element_interactions -->
-              <div
-                class="summary quote" data-flash={a.flash === m.id || undefined} {@attach flash(m.id)}
-                oncontextmenu={(e) => openMenu(e, 'Mesaj', [{ icon: 'trash', label: 'Mesajı sil', danger: true, run: () => void a.run({ type: 'message.remove', id: m.id }) }])}>
-                “{m.text}”
-                <div class="time">
-                  {[m.author, fmtDay(m.day)].filter(Boolean).join(' · ')}{#if webUrl(m.ref)} · <button type="button" class="inline" onclick={() => openLink(m.ref!)}>Mesaja git</button>{:else if m.ref} · {m.ref}{/if}
-                </div>
+          {#each allMessages ? messages : messages.slice(0, 2) as m (m.id)}
+            <!-- svelte-ignore a11y_no_static_element_interactions -->
+            <div
+              class="summary quote" data-flash={a.flash === m.id || undefined} {@attach flash(m.id)}
+              oncontextmenu={(e) => openMenu(e, 'Mesaj', [{ icon: 'trash', label: 'Mesajı sil', danger: true, run: () => void a.run({ type: 'message.remove', id: m.id }) }])}>
+              “{m.text}”
+              <div class="time">
+                {[m.author, fmtDay(m.day)].filter(Boolean).join(' · ')}{#if webUrl(m.ref)} · <button type="button" class="inline" onclick={() => openLink(m.ref!)}>Mesaja git</button>{:else if m.ref} · {m.ref}{/if}
               </div>
-            {:else}
-              <div class="summary muted">Sakladığın mesaj yok.</div>
-            {/each}
-            {#if messages.length > 2}<button type="button" class="link" onclick={() => (allMessages = !allMessages)}>{allMessages ? 'Daha az' : `${messages.length - 2} mesaj daha`}</button>{/if}
-          </div>
-        {/if}
-      </div>
-    {/if}
+            </div>
+          {:else}
+            <div class="summary muted">Sakladığın mesaj yok.</div>
+          {/each}
+          {#if messages.length > 2}<button type="button" class="link" onclick={() => (allMessages = !allMessages)}>{allMessages ? 'Daha az' : `${messages.length - 2} mesaj daha`}</button>{/if}
+        </div>
+      {/if}
+    </div>
   </div>
 </div>

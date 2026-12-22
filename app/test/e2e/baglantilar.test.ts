@@ -13,7 +13,7 @@ const git = await sahteGitLab(), model = await sahteModel(), kasa = fs.mkdtempSy
 
 async function dene(ad: string, is: (u: Uygulama) => Promise<void>) {
   await test(ad, async () => {
-    Object.assign(git, { istekler: [], isler: [], birlesenler: [], olaylar: [], araya: null });
+    Object.assign(git, { istekler: [], isler: [], birlesenler: [], olaylar: [], wikiler: {}, araya: null });
     model.sifirla();
     const u = await ac({ ornek: false });
     try {
@@ -92,6 +92,35 @@ await dene('GitLab işi satır arasında önerilir, onaylanınca görev olur', a
   await cek(p, 'oneriler-sonra');
   assert.ok(git.istekler.length);
   gizli(klasor, 'gitlab.anahtar', ANAHTAR);
+});
+
+await dene('proje ekranından wiki bağlanır, sayfaları listelenir ve tarayıcıda açılır', async ({ app, p }) => {
+  await app.evaluate(({ shell }) => {
+    shell.openExternal = async (url) => void ((globalThis as { acilan?: string }).acilan = url);
+  });
+  const acilan = () => app.evaluate(() => (globalThis as { acilan?: string }).acilan);
+  git.wikiler = {
+    'projects/gomulu/ecu': ['home', 'Kalibrasyon', 'Donanım/Güç-katı', 'Donanım/Konnektörler', 'Test-adımları', 'Sürüm-notları', 'Yazılım/CAN-mesajları', 'Yazılım/Derleme']
+      .map((slug) => ({ slug, title: slug.split('/').at(-1)!.replaceAll('-', ' '), format: 'markdown' })),
+  };
+  await projeEkle(p, 'Motor ECU');
+  // GitLab bağlı değilken de adres saklanır ve açılır.
+  await dugme(p, 'Wiki bağla').click();
+  await p.getByLabel('Wiki’nin adresini yapıştır').fill('düz yazı');
+  await p.keyboard.press('Enter');
+  await p.getByText('Wiki’nin adresini tarayıcıdan ya da Obsidian’dan kopyala.').waitFor();
+  await p.getByLabel('Wiki’nin adresini yapıştır').fill(`${git.url}/gomulu/ecu/-/wikis/home`);
+  await p.keyboard.press('Enter');
+  await dugme(p, 'Wiki’yi aç').click();
+  assert.equal(await acilan(), `${git.url}/gomulu/ecu/-/wikis/home`);
+  await baglan(p);
+  await dugme(p, 'Projeler').click();
+  await p.getByRole('button', { name: 'Projeyi aç' }).click();
+  await dugme(p, 'Donanım / Güç katı').click();
+  assert.equal(await acilan(), encodeURI(`${git.url}/gomulu/ecu/-/wikis/Donanım/Güç-katı`));
+  await dugme(p, '2 sayfa daha').click();
+  await dugme(p, 'Yazılım / Derleme').waitFor();
+  await cek(p, 'proje-wiki');
 });
 
 await dene('GitLab’da kapanan iş kendi satırında sorulur', async ({ p }) => {
