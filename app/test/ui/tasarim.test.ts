@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
+import { ICONS } from '../../src/core/model.ts';
 import { art, LOGO, PATHS } from '../../src/ui/design/cizim.ts';
 import { HEDEF, KAYNAK, KOPYA, tasarimCss, taslakHtml } from '../../scripts/tasarim.ts';
 
@@ -24,6 +25,12 @@ test('çift tıkla açılan taslak kaynakla aynı, ağa çıkmaz', () => {
 
 test('simgeler tasarımdakilerle aynı', () => {
   for (const [ad, cizim] of Object.entries(kaynak.paths)) assert.equal((PATHS as Record<string, string>)[ad], cizim, ad);
+});
+
+test('proje simgelerinin hepsi çizilidir', () => {
+  const cizimler = ICONS.map((x) => (PATHS as Record<string, string>)[x]);
+  assert.deepEqual(ICONS.filter((_, i) => !cizimler[i]), []);
+  assert.equal(new Set(cizimler).size, ICONS.length);
 });
 
 test('marka işareti ve işlemci çizimi tasarımdakiyle aynı', () => {

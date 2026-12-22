@@ -215,5 +215,9 @@ await dene('yeni projede kullanılmayan renk ve simge seçili gelir', () => ac(O
   await dugme(p, 'Proje ekle').click();
   assert.equal(await p.locator('.swatch').count(), 8);
   assert.equal(await stil(p, '.swatch[aria-checked=true]', '--pc'), '#fc75d5');
-  assert.equal(await p.locator('.pick[aria-checked=true]').getAttribute('aria-label'), 'Simge 5');
+  assert.equal(await p.locator('.pick[aria-checked=true]').getAttribute('aria-label'), 'Türbin');
+  await p.getByRole('radio', { name: 'İşlemci ailesi' }).click();
+  await p.getByLabel('Proje adı').fill('Yeni işlemci');
+  await p.keyboard.press('Enter');
+  await p.locator('.hero h1', { hasText: 'Yeni işlemci' }).waitFor();
 });

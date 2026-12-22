@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { distance, freshColor } from '../../src/core/color.ts';
-import { COLORS, ICONS } from '../../src/core/model.ts';
+import { COLORS, ICON_NAMES, ICONS } from '../../src/core/model.ts';
 import { defaultSettings } from '../../src/core/settings.ts';
 import { ornek } from './yardim.ts';
 
@@ -51,5 +51,13 @@ test('örnek projeler tasarımdaki renk ve simgelerle gelir', () => {
   assert.deepEqual(Object.values(ornek().projects).map((p) => [p.name, p.color, p.icon]), [
     ['Motor ECU', '#ff7b61', 'chip'], ['Batarya', '#ffd052', 'battery'], ['Telemetri', '#aa8aff', 'radio'], ['Sensör Kartı', '#41d9ee', 'wave'],
   ]);
-  assert.deepEqual(ICONS.slice(0, 6), ['chip', 'battery', 'radio', 'wave', 'gauge', 'plug']);
+});
+
+test('simge seçicide motorlar başta, işlemciler ardından gelir, eski simgeler durur', () => {
+  assert.deepEqual(ICONS.slice(0, 4).map((x) => ICON_NAMES[x]), ['Türbin', 'Türbinli motor', 'Piston', 'Motor']);
+  const sira = (ad: string) => ICONS.findIndex((x) => ICON_NAMES[x] === ad);
+  assert.ok(sira('Pervane') < sira('İşlemci') && sira('İşlemci ailesi') < sira('Batarya'));
+  // 1.1.0 ile kaydedilmiş projeler bu adları kullanıyor.
+  for (const eski of ['chip', 'battery', 'radio', 'wave', 'gauge', 'plug', 'layers', 'code', 'screen', 'home', 'car', 'book', 'cube', 'bolt'] as const) assert.ok(ICONS.includes(eski), eski);
+  assert.equal(new Set(Object.values(ICON_NAMES)).size, ICONS.length, 'her simgenin adı ayrı');
 });

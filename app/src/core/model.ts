@@ -3,10 +3,15 @@ import type { Day } from './dates.ts';
 export type Id = string;
 export interface Note { text: string; at: number }
 
-export const ICONS = [
-  'chip', 'battery', 'radio', 'wave', 'gauge', 'plug', 'layers', 'code', 'screen', 'home', 'car', 'book', 'cube', 'bolt',
-] as const;
-export type ProjectIcon = (typeof ICONS)[number];
+/** Proje simgeleri ve adları, seçicideki sırayla: motorlar, işlemciler ve kartlar, diğerleri. */
+export const ICON_NAMES = {
+  turbine: 'Türbin', jet: 'Türbinli motor', piston: 'Piston', engine: 'Motor', radial: 'Yıldız motor', propeller: 'Pervane', turbo: 'Turbo',
+  injector: 'Enjektör', sparkplug: 'Buji', flame: 'Yanma', fuel: 'Yakıt', heat: 'Sıcaklık', gauge: 'Gösterge', plane: 'Uçak',
+  chip: 'İşlemci', cores: 'Çok çekirdekli işlemci', family: 'İşlemci ailesi', mcu: 'Mikrodenetleyici', fpga: 'FPGA', board: 'Elektronik kart', code: 'Yazılım',
+  battery: 'Batarya', bolt: 'Elektrik', plug: 'Fiş', radio: 'Anten', wave: 'Sinyal', screen: 'Ekran', car: 'Araç', layers: 'Katmanlar', cube: 'Kutu', book: 'Kitap', home: 'Ev',
+} as const;
+export type ProjectIcon = keyof typeof ICON_NAMES;
+export const ICONS = Object.keys(ICON_NAMES) as ProjectIcon[];
 /** İlk altısı onaylanan tasarımdan. Yan yana durduklarında da birbirinden ayrılırlar. */
 export const COLORS = ['#ff7b61', '#ffd052', '#aa8aff', '#41d9ee', '#fc75d5', '#94dc58', '#4f8dff', '#d9b896'] as const;
 

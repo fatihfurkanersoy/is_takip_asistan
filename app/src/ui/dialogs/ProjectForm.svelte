@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount, untrack } from 'svelte';
   import { freshColor } from '../../core/color.ts';
-  import { COLORS, ICONS, type Id } from '../../core/model.ts';
+  import { COLORS, ICON_NAMES, ICONS, type Id } from '../../core/model.ts';
   import { a } from '../lib/app.svelte.ts';
   import Icon from '../parts/Icon.svelte';
   let { id }: { id: Id | null } = $props();
@@ -57,8 +57,8 @@
   <div class="choice" role="radiogroup" aria-label="Simge">
     <span>Simge</span>
     <div class="row wrap">
-      {#each ICONS as n, i (n)}
-        <button type="button" class="picon pick" role="radio" aria-checked={icon === n} aria-label="Simge {i + 1}" onclick={() => (icon = n)}><Icon name={n} /></button>
+      {#each ICONS as n (n)}
+        <button type="button" class="picon pick" role="radio" aria-checked={icon === n} aria-label={ICON_NAMES[n]} title={ICON_NAMES[n]} onclick={() => (icon = n)}><Icon name={n} /></button>
       {/each}
     </div>
   </div>

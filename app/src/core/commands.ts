@@ -140,7 +140,7 @@ function uniqueName(d: Draft, name: string, self: Id | null) {
   if (d.all('projects').some((p) => p.id !== self && fold(p.name) === fold(name))) throw new Refusal('Bu adda bir proje zaten var.');
 }
 const color = (c: unknown) => (typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c) ? c.toLowerCase() : COLORS[0]);
-const icon = (i: ProjectIcon) => (ICONS.includes(i) ? i : ICONS[0]);
+const icon = (i: ProjectIcon): ProjectIcon => (ICONS.includes(i) ? i : 'layers');
 const words = (list: string[]) => [...new Set(list.map((x) => clean(x, 200)).filter(Boolean))];
 const sinceOf = (day: Day | undefined, ctx: Context) =>
   day === undefined ? undefined : Math.min(ctx.now, instant(dated(day), 12 * 60));

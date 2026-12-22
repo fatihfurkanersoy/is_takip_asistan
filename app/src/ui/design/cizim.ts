@@ -1,4 +1,8 @@
 // Simgeler, marka işareti ve işlemci çizimi. İlk blok onaylanan tasarımdan geldiği gibidir.
+const rep = (n: number, fn: (i: number) => string) => Array.from({ length: n }, (_, i) => fn(i)).join('');
+/** Aynı parçayı ortadaki göbeğin çevresine `n` kez dizer: türbin kanadı, pervane, yıldız motorun silindiri. */
+const around = (n: number, d: string) => rep(n, (i) => `<path transform="rotate(${(360 / n) * i} 12 12)" d="${d}"/>`);
+
 export const PATHS = {
   down: '<path d="M12 3v17m-6-6 6 6 6-6"/>', up: '<path d="M12 21V4m-6 6 6-6 6 6"/>',
   list: '<path d="M9 6h12M9 12h12M9 18h12M3 6h1M3 12h1M3 18h1"/>',
@@ -44,12 +48,32 @@ export const PATHS = {
   book: '<path d="M12 6c-2-2-5-2-9-2v15c4 0 7 0 9 2 2-2 5-2 9-2V4c-4 0-7 0-9 2Zm0 0v15"/>',
   cube: '<path d="m12 2 9 5v10l-9 5-9-5V7zM3 7l9 5 9-5M12 12v10"/>',
   bolt: '<path d="M13 2 4 14h7l-1 8 10-13h-7z"/>',
+
+  // Motorlar
+  turbine: `<circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="2.3"/>${around(8, 'M12 9.1q.6-4 6.2-4.5')}`,
+  jet: '<rect x="2" y="6" width="3.5" height="14" rx="1.7"/><path d="M5.5 7h6.8c1.3 0 2.2.7 2.5 2l.9 4-.9 4c-.3 1.3-1.2 2-2.5 2H5.5M15.3 10.3l3.9.7v4l-3.9.7M19.2 11.7 22 13l-2.8 1.3M8 7l2-4h9.5M9.8 7v12"/>',
+  piston: '<rect x="5" y="2.5" width="14" height="9" rx="1.8"/><path d="M5 5.5h14M5 8.3h14M10.4 11.5l-.8 4.8m4-4.8.8 4.8"/><circle cx="12" cy="18.7" r="3.2"/>',
+  engine: '<path d="M6 10h2.5L11 7.5h4.5L18 11h1.5V9H22v9h-2.5v-2H18v2.5h-7.5L8 16H6ZM2.5 10v6M2.5 13H6M10 4h6.5M13.2 4v3.5"/>',
+  radial: `<circle cx="12" cy="12" r="3.2"/>${around(5, 'M9.9 7.9V3.2Q9.9 2 11.1 2h1.8q1.2 0 1.2 1.2v4.7M9.9 5h4.2')}`,
+  propeller: `${around(3, 'M11.6 9.7C10 7.7 9.7 4.6 10.9 1.7c2 .3 3.3 1.9 3.3 4.1 0 1.5-.6 2.9-1.7 3.9')}<circle cx="12" cy="12" r="2.3"/>`,
+  turbo: '<path d="M21 3.5H10.8A8.7 8.7 0 1 0 18.9 9H21Z"/><circle cx="10.8" cy="12.2" r="3.7"/><path d="M10.8 12.2h.01" stroke-width="2.6"/>',
+  injector: '<path d="M9 2.5h6v4H9zM8 6.5h8V12l-2 2.2v3h-4v-3L8 12zM16 9h3.5V6M12 20v2M8.3 19.5 7 22m8.7-2.5L17 22"/>',
+  sparkplug: '<path d="M11 2h2v3h-2zM9.8 5h4.4l.8 6H9zM7.5 11h9v3.5h-9zM9 14.5v4h6v-4M9 16.5h6M12 18.5v1M15 18.5V22h-3.5"/>',
+  flame: '<path d="M12.5 2c.4 4.2 5.9 6.2 5.9 12.2a6.4 6.4 0 0 1-12.8 0c0-2.7 1.3-4.5 2.8-5.7.2 1.8 1 2.9 2 3.5-.6-3.7 0-7.2 2.1-10Z"/><path d="M12 20.5c-1.7 0-2.7-1.2-2.7-2.7 0-1.7 1.3-2.5 2.7-4.1 1.4 1.6 2.7 2.4 2.7 4.1 0 1.5-1 2.7-2.7 2.7Z"/>',
+  fuel: '<path d="M12 2.3c4.2 4.9 6.7 8.2 6.7 12a6.7 6.7 0 0 1-13.4 0c0-3.8 2.5-7.1 6.7-12Z"/><path d="M8.9 14.7a3.2 3.2 0 0 0 3.1 3.2"/>',
+  heat: '<path d="M14.5 13.7V5a2.6 2.6 0 0 0-5.2 0v8.7a4.7 4.7 0 1 0 5.2 0Z"/><path d="M11.9 9v8.5M17.5 5H20M17.5 8.5H20M17.5 12H20"/>',
+  plane: '<path d="M12 2c1.1 0 1.8 1.3 1.8 3v4.3l7.7 4.7v2.3L13.8 14v4.2l2.4 1.8v2L12 20.9 7.8 22v-2l2.4-1.8V14l-7.7 2.3V14l7.7-4.7V5c0-1.7.7-3 1.8-3Z"/>',
+
+  // İşlemciler ve kartlar
+  cores: '<rect x="4.5" y="4.5" width="15" height="15" rx="2.3"/><path d="M8.5 2v2.5M12 2v2.5M15.5 2v2.5M8.5 19.5V22M12 19.5V22M15.5 19.5V22M2 8.5h2.5M2 12h2.5M2 15.5h2.5M19.5 8.5H22M19.5 12H22M19.5 15.5H22"/><path fill="currentColor" stroke="none" d="M8 8h3.2v3.2H8zM12.8 8H16v3.2h-3.2zM8 12.8h3.2V16H8zM12.8 12.8H16V16h-3.2z"/>',
+  family: '<rect x="9" y="9" width="10.5" height="10.5" rx="2"/><path d="M12.7 12.7h3.1v3.1h-3.1zM12.5 19.5V22M16 19.5V22M19.5 12.5H22M19.5 16H22M9 14.5H6.5a2 2 0 0 1-2-2v-6a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2V9M8 4.5V2M11.5 4.5V2M4.5 8H2M4.5 11.5H2"/>',
+  mcu: '<rect x="7" y="2" width="10" height="20" rx="1.8"/><path d="M10.2 2a1.8 1.8 0 0 0 3.6 0M3 6.5h4M3 10.2h4M3 13.8h4M3 17.5h4M17 6.5h4M17 10.2h4M17 13.8h4M17 17.5h4"/>',
+  fpga: '<rect x="3" y="3" width="18" height="18" rx="2.6"/><path stroke-width="2.5" d="M8 8h.01M12 8h.01M16 8h.01M8 12h.01M12 12h.01M16 12h.01M8 16h.01M12 16h.01M16 16h.01"/>',
+  board: '<rect x="2.5" y="3.5" width="19" height="17" rx="2.4"/><rect x="6" y="7.5" width="6.5" height="6.5" rx="1"/><path d="M12.5 9.2H18M12.5 12.3h3v4.2H18M9.2 14v2.7"/>',
 } as const;
 export type IconName = keyof typeof PATHS;
 
 export const LOGO = '<svg viewBox="0 0 40 32" aria-hidden="true"><path d="M1 24h8L20 5h-4c-2.6 0-4.8 1.2-6.2 3.6Z" fill="currentColor"/><path fill="currentColor" opacity=".62" d="M14.8 14 20 5l11 19h-6c-2.4 0-4.4-1.1-5.6-3.2Z"/><path d="m25 24 9-15h6l-7.3 12.3A5.7 5.7 0 0 1 28 24Z" fill="currentColor"/></svg>';
-
-const rep = (n: number, fn: (i: number) => string) => Array.from({ length: n }, (_, i) => fn(i)).join('');
 
 /** Çizimin kendi tonu yalnız parlaklığını verir, renk bulunduğu başlığın `--wash` değerinden gelir. */
 function chipTone(hex: string) {
