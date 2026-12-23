@@ -96,9 +96,10 @@ export async function boyut(app: ElectronApplication, en: number, boy: number) {
 export const otur = (p: Page) => p.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(r)))));
 
 export const dugme = (p: Page | Locator, ad: string | RegExp) => p.getByRole('button', { name: ad, exact: typeof ad === 'string' });
-export const grup = (p: Page, id: 'day' | 'pool' | 'waiting' | 'done') => p.locator(`[data-group="${id}"]`);
+type Grup = 'late' | 'day' | 'pool' | 'waiting' | 'done';
+export const grup = (p: Page, id: Grup) => p.locator(`[data-group="${id}"]`);
 /** Gruptaki görev satırları. Öneriler ve toplantıya katılım satırları görev değildir. */
-export const satirlar = (p: Page, id: 'day' | 'pool' | 'waiting' | 'done') => grup(p, id).locator('.line:not(.offer,.meet)');
+export const satirlar = (p: Page, id: Grup) => grup(p, id).locator('.line:not(.offer,.meet)');
 export const satir = (p: Page, ad: string) => p.locator('.weekwork .line', { hasText: ad });
 export const sayi = async (p: Page) => [await satirlar(p, 'day').count(), await satirlar(p, 'pool').count()];
 /** Arayüzün komutlarını doğrudan gönderir. Oluşan kaydın kimliğini döndürür. */

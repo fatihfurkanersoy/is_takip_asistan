@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { State } from '../../src/core/model.ts';
-import { answeredWaits, attendedIn, blocks, dueBetween, landing, openWaits, planView, progress, stepped, toAttend } from '../../src/core/plan.ts';
+import { answeredWaits, attendedIn, blocks, dueBetween, foremost, landing, openWaits, planView, progress, stepped, toAttend } from '../../src/core/plan.ts';
 import { meetingsOn, otherDays } from '../../src/core/calendar.ts';
 import { weekday } from '../../src/core/dates.ts';
 import { demoState } from '../../src/core/demo.ts';
@@ -66,14 +66,75 @@ test('planlanmamış iş haftada görünmez, haftaya alınınca görünür', () 
 });
 
 test('A01 haftası biten açık iş kendiliğinden bu haftaya düşer, kaydı değişmez', () => {
-  const s = ornek(), sonraki = gun(8);
+  const s = sirala(ornek(), { type: 'task.add', title: 'Günü yok', projectId: null, week: PZT }), sonraki = gun(8);
   const p = planView(s, sonraki, sonraki);
-  assert.equal(p.open.length, 6);
-  assert.equal(p.day.length, 0);
-  assert.ok(p.pool.every((t) => t.carried === 1));
+  assert.deepEqual([p.open.length, p.late.length, p.day.length, adlar(p.pool)], [7, 6, 0, ['Günü yok']]);
+  assert.ok(p.open.every((t) => t.carried === 1 && t.week === gun(7)));
   assert.equal(planView(s, gun(16), gun(16)).pool[0]!.carried, 2);
   assert.equal(planView(s, PZT, sonraki).open.length, 0);
-  assert.equal(bul(s, 'Dünkü testin raporunu yaz').week, PZT);
+  assert.deepEqual([bul(s, 'Dünkü testin raporunu yaz').week, bul(s, 'Dünkü testin raporunu yaz').day], [PZT, PZT]);
+});
+
+/** Gecikenler: işin adı, kaç gün geciktiği, son günden mi sayıldığı. */
+const gecikenler = (s: State, day: string, today = day) => planView(s, day, today).late.map((t) => [t.title, t.late!.days, t.late!.due]);
+
+test('K28 planlanan günü geçen iş gecikenlere geçer, gecikme takvim gününden sayılır', () => {
+  const s = ornek(), [rapor, dal, sema] = adlar(planView(s, PZT, PZT).day) as [string, string, string];
+  assert.deepEqual(gecikenler(s, PZT), [], 'günü bugün olan gecikmez');
+  assert.deepEqual(gecikenler(s, gun(1)), [[rapor, 1, false], [dal, 1, false], [sema, 1, false]], 'gece yarısı geçince');
+  assert.deepEqual(gecikenler(s, gun(2)), [[rapor, 2, false], [dal, 2, false], [sema, 2, false]]);
+  assert.deepEqual(gecikenler(s, gun(8)).slice(0, 3), [[rapor, 8, false], [dal, 8, false], [sema, 8, false]], 'hafta değişince de ilk gününden');
+  assert.deepEqual([gecikenler(s, gun(7), gun(2)), gecikenler(s, gun(-1), gun(2)), gecikenler(s, PZT, gun(9))], [[], [], []], 'yalnız içinde bulunulan haftada');
+  const biten = sirala(s, { type: 'task.done', id: bul(s, rapor).id, done: true });
+  assert.deepEqual(gecikenler(biten, gun(1)).map((x) => x[0]), [dal, sema]);
+});
+
+test('K28 hangi gün seçilirse seçilsin her açık iş tek yerdedir, geçmiş gün kendi işlerini gösterir', () => {
+  const s = ornek(), rapor = bul(s, 'Dünkü testin raporunu yaz').id;
+  for (let i = 0; i < 7; i++) {
+    const p = planView(s, gun(i), gun(4)), yerler = [...p.late, ...p.day, ...p.pool].map((t) => t.id);
+    assert.deepEqual([yerler.length, new Set(yerler).size, p.open.length], [6, 6, 6], gun(i));
+  }
+  const gecmis = planView(s, PZT, gun(1));
+  assert.deepEqual([gecmis.day.length, gecmis.late.length], [3, 0]);
+  assert.equal(gecmis.day.find((t) => t.id === rapor)!.late!.days, 1, 'kendi gününde de gecikmesi yazar');
+});
+
+test('K28 günü olmayan iş son günü geçince gecikir, yeniden güne konan iş gecikmiş sayılmaz', () => {
+  const s0 = ornek(), is = bul(s0, '40 A koruma testini yap'), gor = (s: State, today: string) => gecikenler(s, today).find((x) => x[0] === is.title);
+  assert.equal(is.due, gun(3));
+  assert.deepEqual([gor(s0, gun(3)), gor(s0, gun(4))], [undefined, [is.title, 1, true]], 'son gününde gecikmiş değildir');
+  const bugun = sirala(s0, { type: 'task.plan', id: is.id, day: gun(4) });
+  assert.equal(gor(bugun, gun(4)), undefined);
+  assert.ok(adlar(planView(bugun, gun(4), gun(4)).day).includes(is.title));
+  assert.deepEqual(gor(bugun, gun(6)), [is.title, 2, false], 'ikisi de geçtiyse planlanan günden sayılır');
+  assert.equal(gor(sirala(s0, { type: 'task.plan', id: is.id, week: gun(7) }), gun(4)), undefined, 'gelecek haftaya bırakılan bu hafta görünmez');
+  assert.equal(gor(sirala(s0, { type: 'task.plan', id: is.id, week: null }), gun(4)), undefined, 'yalnız projede duran da');
+});
+
+test('K28 günü kaldırılan iş gecikenlerden çıkar, sırası değişen iş gününü korur', () => {
+  const s0 = ornek(), rapor = bul(s0, 'Dünkü testin raporunu yaz').id, sali = baglam(gun(8));
+  const sirasi = yap(s0, { type: 'task.plan', id: rapor, before: null }, sali).state;
+  assert.deepEqual([sirasi.tasks[rapor]!.week, sirasi.tasks[rapor]!.day], [PZT, PZT]);
+  assert.deepEqual(gecikenler(sirasi, gun(8)).at(-1), ['Dünkü testin raporunu yaz', 8, false]);
+  const { state, notice } = yap(s0, { type: 'task.plan', id: rapor, day: null }, sali);
+  assert.equal(notice, 'İş bu haftada kaldı, günü kaldırıldı.');
+  assert.deepEqual([state.tasks[rapor]!.week, state.tasks[rapor]!.day], [gun(7), null]);
+  assert.ok(planView(state, gun(8), gun(8)).pool.some((t) => t.id === rapor && !t.carried));
+});
+
+test('K28 gecikenler çoksa ilk üç dört iş görünür, başlık bölünmez, bir tek iş için düğme çıkmaz', () => {
+  /** Bloklar yalnız iş sayılarıyla kurulur. */
+  const kur = (...bloklar: number[]) => bloklar.map((n) => ({ section: null, tasks: Array.from({ length: n }) })) as unknown as Parameters<typeof foremost>[0];
+  const gor = (...bloklar: number[]) => { const { top, more } = foremost(kur(...bloklar)); return [top.map((b) => b.tasks.length), more]; };
+  assert.deepEqual(gor(), [[], 0]);
+  assert.deepEqual(gor(1, 1, 1), [[1, 1, 1], 0]);
+  assert.deepEqual(gor(1, 1, 1, 1), [[1, 1, 1, 1], 0], 'dört iş yine açık durur');
+  assert.deepEqual(gor(1, 1, 1, 1, 1), [[1, 1, 1], 2]);
+  assert.deepEqual(gor(1, 1, 2, 1, 1), [[1, 1, 2], 2], 'iki işlik başlık dördüncü satıra kadar girer');
+  assert.deepEqual(gor(1, 1, 3), [[1, 1], 3], 'sığmayan başlık bölünmeden sonraya kalır');
+  assert.deepEqual(gor(5, 1, 1), [[5], 2], 'ilk başlık uzunsa tamamı görünür');
+  assert.deepEqual([gor(5), gor(5, 1), gor(2, 1, 1), gor(1, 3, 1)], [[[5], 0], [[5, 1], 0], [[2, 1, 1], 0], [[1, 3, 1], 0]]);
 });
 
 test('biten iş, bittiği haftanın tamamlananlarında durur', () => {

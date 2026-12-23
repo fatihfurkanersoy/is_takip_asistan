@@ -18,6 +18,11 @@ test('hafta dosyasında günler, toplantılar, işler ve bekleyenler okunur', ()
   assert.deepEqual([...d.keys()].filter((x) => x.startsWith('Haftalar')), ['Haftalar/2026-12-14.md', BU_HAFTA, 'Haftalar/2026-12-28.md']);
 });
 
+test('geçen haftanın bir gününde kalan iş bu haftanın dosyasında da bulunur', () => {
+  const d = markdownFiles(ornek(), an(gun(8), '09:50')).get('Haftalar/2026-12-28.md')!;
+  icerir(d, ['## Haftanın diğer işleri', '- [ ] Dünkü testin raporunu yaz (1/3) · [[Motor ECU]]']);
+});
+
 test('proje dosyasında kaldığın yer, başlıklar, adımlar ve saklanan mesajlar bulunur', () => {
   const proje = yaz(ornek()).get('Projeler/Motor ECU.md')!;
   icerir(proje, [

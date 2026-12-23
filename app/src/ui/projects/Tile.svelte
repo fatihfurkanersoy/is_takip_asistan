@@ -22,7 +22,7 @@
 <!-- svelte-ignore a11y_no_static_element_interactions -->
 <div
   class={['tile panel', { over: drag.over === id && !drag.has(id), dragged: drag.has(id) }]} style:--pc={project.color} draggable="true"
-  ondragstart={(e) => drag.start(e, { kind: 'project', ids: [id], projectId: id })} ondragend={drag.end} {...drag.zone(id, drop, ['project'])} oncontextmenu={(e) => openMenu(e, project.name, projectMenu(project))}>
+  ondragstart={(e) => drag.start(e, { kind: 'project', ids: [id], projectId: id })} ondragend={drag.end} {...drag.zone(id, drop, (cargo) => cargo.kind === 'project')} oncontextmenu={(e) => openMenu(e, project.name, projectMenu(project))}>
   <button type="button" class="phead" onclick={open}><ProjectHead {project} {status} /></button>
   <div class="summary"><span class="cap">Son durum</span><StatusText {status} /></div>
   <div class="tile-end">

@@ -5,7 +5,7 @@ export interface Cargo {
   kind: 'task' | 'offer' | 'section' | 'project';
   ids: Id[]; projectId: Id | null;
 }
-const WORK: readonly Cargo['kind'][] = ['task', 'offer', 'section'];
+const isWork = (cargo: Cargo) => cargo.kind !== 'project';
 
 /** Sürüklenen iş ve altında durduğu yer. */
 class Drag {
@@ -23,8 +23,8 @@ class Drag {
     this.cargo = this.over = null;
   };
   /** Bırakma alanının olayları. İçteki alan, içinde durduğu alandan önce gelir. Kabul etmediğini dıştakine bırakır. */
-  zone(key: string, drop: (cargo: Cargo) => unknown, accept = WORK) {
-    const fits = () => (this.cargo && accept.includes(this.cargo.kind) ? this.cargo : null);
+  zone(key: string, drop: (cargo: Cargo) => unknown, takes: (cargo: Cargo) => boolean = isWork) {
+    const fits = () => (this.cargo && takes(this.cargo) ? this.cargo : null);
     return {
       ondragover: (event: DragEvent) => {
         if (!fits()) return;
@@ -47,3 +47,4 @@ class Drag {
   }
 }
 export const drag = new Drag();
+export type Zone = ReturnType<Drag['zone']>;

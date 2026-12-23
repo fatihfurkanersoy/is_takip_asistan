@@ -15,8 +15,8 @@ export function demoState(ctx: Context): State {
     for (let left = n; left > 0;) if (weekday((d = addDays(d, 1))) < 5) left--;
     return d;
   };
-  // İki gün sonrası haftayı aşıyorsa iş yine bu haftanın başka bir gününde durur.
-  const otherDay = day(2) <= sunday ? day(2) : today < sunday ? sunday : day(-1);
+  // İki gün sonrası haftayı aşıyorsa iş pazara konur. Pazar günü ise günü boş kalır, geçmiş bir günde gecikmiş görünürdü.
+  const otherDay = day(2) <= sunday ? day(2) : today < sunday ? sunday : null;
   const at = (n: number, time = 720) => Math.min(instant(day(n), time), ctx.now - 1000);
   const rows: Change[] = [];
   const add = <K extends TableName>(t: K, row: Tables[K]) => {

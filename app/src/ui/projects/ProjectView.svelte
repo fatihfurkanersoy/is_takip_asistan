@@ -86,7 +86,7 @@
 <svelte:document onpaste={paste} />
 
 {#snippet block(name: string, list: Task[], section: Section | null)}
-  <div class={['sectionbox', { over: drag.over === boxOf(section) }]} role="group" aria-label={name} {...drag.zone(boxOf(section), (cargo) => put(cargo, idOf(section)), ['task', 'offer'])}>
+  <div class={['sectionbox', { over: drag.over === boxOf(section) }]} role="group" aria-label={name} {...drag.zone(boxOf(section), (cargo) => put(cargo, idOf(section)))}>
     <!-- svelte-ignore a11y_no_static_element_interactions -->
     <div class="pair subhead" oncontextmenu={(e) => { if (section) openMenu(e, name, menuOf(section)); }}>
       <span class="blockname"><span class="ell">{name}</span>{#if section?.link}<IssueChip link={section.link} />{/if}</span>

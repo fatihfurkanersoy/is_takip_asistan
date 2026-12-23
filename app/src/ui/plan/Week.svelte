@@ -3,7 +3,7 @@
   import { flip } from 'svelte/animate';
   import { dayName, fmtRange, weekName, weekOf } from '../../core/dates.ts';
   import type { Id } from '../../core/model.ts';
-  import { answeredWaits, blocks, landing, openWaits, stepped, type Block, type PlannedTask } from '../../core/plan.ts';
+  import { answeredWaits, blocks, foremost, landing, openWaits, stepped, type Block, type PlannedTask } from '../../core/plan.ts';
   import { art } from '../design/cizim.ts';
   import { a, colorOf, headingOf, nameOf } from '../lib/app.svelte.ts';
   import { drag, type Cargo } from '../lib/drag.svelte.ts';
@@ -28,19 +28,20 @@
   // Öneriler yalnız içinde bulunulan haftada görünür.
   const offered = $derived(weekOf(a.day) === weekOf(a.today) && a.offers.fresh.length + a.offers.old.length + a.offers.skipped.length > 0);
   const heading = $derived(focus && headingOf(focus));
-  const dayBlocks = $derived(blocks(a.state, plan.day));
-  const poolBlocks = $derived(blocks(a.state, plan.pool));
+  type Place = 'late' | 'day' | 'pool';
+  const lists = $derived<Record<Place, Block[]>>({ late: blocks(a.state, plan.late), day: blocks(a.state, plan.day), pool: blocks(a.state, plan.pool) });
+  const few = $derived(foremost(lists.late));
   const move = { duration: () => ms(200) };
 
   /** Ekrandaki satırlar: iki ve daha çok görevi olan başlığın kendi satırı da vardır. */
   type Row = { key: string; block: Block; task: PlannedTask | null; inside: boolean };
-  const rowsOf = (list: Block[]): Row[] => list.flatMap((block) => {
+  const rowsOf = (list: readonly Block[]): Row[] => list.flatMap((block) => {
     const inside = !!block.section && block.tasks.length > 1;
     return [...(inside ? [{ key: `başlık ${block.section!.id}`, block, task: null, inside }] : []), ...block.tasks.map((task) => ({ key: task.id, block, task, inside }))];
   });
 
   /** Alt ve ok tuşlarıyla sıralama: sürüklemenin klavye karşılığı. */
-  function reorder(event: KeyboardEvent, list: Block[], id: Id) {
+  function reorder(event: KeyboardEvent, list: readonly Block[], id: Id) {
     const step = ({ ArrowUp: -1, ArrowDown: 1 } as const)[event.key as 'ArrowUp'], from = event.target as HTMLElement;
     if (!event.altKey || !step) return;
     event.preventDefault();
@@ -51,20 +52,28 @@
       from.scrollIntoView({ block: 'nearest' });
     });
   }
-  function drop(cargo: Cargo, toDay: boolean, target: Id | null) {
-    const to = landing(toDay ? dayBlocks : poolBlocks, cargo, target), inDay = plan.day.some((t) => t.id === cargo.ids[0]);
-    if (to) void land(cargo, { ...to, ...(toDay ? { day: a.day } : inDay ? { day: null } : {}) });
+  const placeOf = (cargo: Cargo) => (['late', 'day', 'pool'] as const).find((x) => plan[x].some((t) => t.id === cargo.ids[0]));
+  function drop(cargo: Cargo, place: Place, target: Id | null) {
+    const to = landing(lists[place], cargo, target), from = placeOf(cargo);
+    // Haftanın başka gününe konmuş iş, diğer işlerin içinde yer değiştirince gününü korur.
+    if (to) void land(cargo, { ...to, ...(place === 'day' ? { day: a.day } : place === 'pool' && from && from !== 'pool' ? { day: null } : {}) });
   }
+  const overdue = (id: Id) => (a.state.tasks[id]?.due ?? a.today) < a.today;
+  /** Geçmişe iş konmaz, gecikenlerin yalnız sırası değişir. Son günü geçen iş gününü bırakınca da gecikmiştir, diğer işlere girmez. */
+  const zone = (key: string, place: Place, target: Id | null = null) => drag.zone(key, (cargo) => drop(cargo, place, target), (cargo) => {
+    const late = placeOf(cargo) === 'late';
+    return place === 'late' ? late : place === 'day' || !late || !cargo.ids.every(overdue);
+  });
 </script>
 
 {#snippet head(name: string, count: number)}<h3>{name}<span>{count}</span></h3>{/snippet}
-{#snippet work(list: Block[], toDay: boolean)}
+{#snippet work(list: readonly Block[], place: Place)}
   {#each rowsOf(list) as { key, block, task, inside } (key)}
     <div class={['rowbox', { inblock: inside }]} style:--pc={inside ? colorOf(block.section!.projectId) : undefined} animate:flip={move} in:receive|local={{ key }} out:send|local={{ key }}>
       {#if task}
-        <TaskLine {task} {inside} ondropbefore={(cargo) => drop(cargo, toDay, task.id)} onkeydown={(e) => reorder(e, list, task.id)} />
+        <TaskLine {task} {inside} drops={zone(task.id, place, task.id)} onkeydown={(e) => reorder(e, list, task.id)} />
       {:else}
-        <BlockHead section={block.section!} tasks={block.tasks} assigned={toDay} ondropbefore={(cargo) => drop(cargo, toDay, block.tasks[0]!.id)} />
+        <BlockHead section={block.section!} tasks={block.tasks} assigned={place === 'day'} over={drag.over === place + block.section!.id} drops={zone(place + block.section!.id, place, block.tasks[0]!.id)} />
       {/if}
     </div>
   {/each}
@@ -99,7 +108,20 @@
         {#each [...waits, ...answered] as wait (wait.id)}<WaitLine {wait} />{:else}<div class="quiet">Yanıt beklediğin bir konu yok.</div>{/each}
       </div>
     {:else}
-      <div class={['group', { over: drag.over === 'day' }]} data-group="day" {...drag.zone('day', (cargo) => drop(cargo, true, null))} role="group" aria-label={title}>
+      {#if plan.late.length}
+        <div class="group" data-group="late" role="group" aria-label="Gecikenler">
+          <div class="pair grouphead">{@render head('Gecikenler', plan.late.length)}</div>
+          {@render work(a.allLate ? lists.late : few.top, 'late')}
+          {#if few.more}
+            <div class="morelines">
+              <button type="button" class="link" aria-expanded={a.allLate} onclick={() => (a.allLate = !a.allLate)}>
+                {a.allLate ? 'Daha az geciken' : `${few.more} geciken daha`} <Icon name={a.allLate ? 'down' : 'right'} />
+              </button>
+            </div>
+          {/if}
+        </div>
+      {/if}
+      <div class={['group', { over: drag.over === 'day' }]} data-group="day" {...zone('day', 'day')} role="group" aria-label={title}>
         <div class="pair grouphead">
           {@render head(title, plan.day.length + a.meets.length)}
           {#if plan.day.length}
@@ -110,16 +132,16 @@
         {#each a.meets as meeting (meeting.id)}
           <div class="rowbox" animate:flip={move} in:receive|local={{ key: meeting.id }} out:send|local={{ key: meeting.id }}><MeetLine {meeting} /></div>
         {/each}
-        {@render work(dayBlocks, true)}
+        {@render work(lists.day, 'day')}
         {#if !plan.day.length && !a.meets.length}<div class="quiet">{isToday ? 'Bugün için planlı görev yok.' : 'Seçili gün için planlı görev yok.'}</div>{/if}
       </div>
-      <div class={['group', { over: drag.over === 'pool' }]} data-group="pool" {...drag.zone('pool', (cargo) => drop(cargo, false, null))} role="group" aria-label="Haftanın diğer işleri">
+      <div class={['group', { over: drag.over === 'pool' }]} data-group="pool" {...zone('pool', 'pool')} role="group" aria-label="Haftanın diğer işleri">
         <div class="pair grouphead">
           {@render head('Haftanın diğer işleri', plan.pool.length)}
           <button type="button" class="icon" aria-label="Haftaya görev ekle" title="Gün seçmeden ekle" onclick={() => a.add('task', { week: a.day })}><Icon name="plus" /></button>
         </div>
-        {@render work(poolBlocks, false)}
-        {#if !plan.pool.length}<div class="quiet">{plan.open.length ? 'Bu haftaki tüm işler seçili günde.' : 'Açık iş yok.'}</div>{/if}
+        {@render work(lists.pool, 'pool')}
+        {#if !plan.pool.length}<div class="quiet">{plan.late.length ? 'Başka iş yok.' : plan.open.length ? 'Bu haftaki tüm işler seçili günde.' : 'Açık iş yok.'}</div>{/if}
       </div>
       {#if offered}<Offers offers={a.offers} />{/if}
       {#if plan.done.length || a.met.length}

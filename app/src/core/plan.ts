@@ -2,15 +2,18 @@ import { attended, meetingsBetween, meetingsOn, type Occurrence } from './calend
 import { addDays, dayAt, diffDays, instant, weekOf, type Day } from './dates.ts';
 import { allSteps, byPos, type Id, type Section, type State, type Suggestion, type Task } from './model.ts';
 
+/** Kaç gün geciktiği. Planlanan günden sayılır, `due` doğruysa işin günü yoktur ve son günden sayılmıştır. */
+export interface Late { days: number; due: boolean }
 /** Haftada görünen iş. `carried` kaç haftadır devrettiğini söyler; kayıt değişmez, yalnız görünüm taşınır. */
-export type PlannedTask = Task & { carried: number };
-export interface PlanView { open: PlannedTask[]; day: PlannedTask[]; pool: PlannedTask[]; done: PlannedTask[] }
+export type PlannedTask = Task & { carried: number; late: Late | null };
+export interface PlanView { open: PlannedTask[]; late: PlannedTask[]; day: PlannedTask[]; pool: PlannedTask[]; done: PlannedTask[] }
 
 export function planned(t: Task, today: Day): PlannedTask {
   const now = weekOf(today);
-  return !t.doneAt && t.week && t.week < now
-    ? { ...t, week: now, day: null, carried: diffDays(t.week, now) / 7 }
-    : { ...t, carried: 0 };
+  if (t.doneAt || !t.week || t.week > now) return { ...t, carried: 0, late: null };
+  // Günü bugün ya da ileri olan iş, son günü geçmiş olsa da gecikmiş sayılmaz: kullanıcı onu yeniden planlamıştır.
+  const day = t.day ?? t.due;
+  return { ...t, week: now, carried: diffDays(t.week, now) / 7, late: day && day < today ? { days: diffDays(day, today), due: !t.day } : null };
 }
 
 /** Rafa kaldırılan projenin kayıtları durur, planda görünmez. */
@@ -20,11 +23,12 @@ export function planView(s: State, day: Day, today: Day): PlanView {
   const week = weekOf(day);
   const rows = Object.values(s.tasks).filter((t) => !shelved(s, t.projectId)).map((t) => planned(t, today))
     .filter((t) => t.week === week).sort(byPos);
-  const open = rows.filter((t) => !t.doneAt);
+  const open = rows.filter((t) => !t.doneAt), rest = open.filter((t) => t.day !== day);
   return {
     open,
+    late: rest.filter((t) => t.late),
     day: open.filter((t) => t.day === day),
-    pool: open.filter((t) => t.day !== day),
+    pool: rest.filter((t) => !t.late),
     done: rows.filter((t) => t.doneAt).sort((a, b) => b.doneAt! - a.doneAt!),
   };
 }
@@ -44,6 +48,14 @@ export function blocks(s: State, tasks: readonly PlannedTask[]): Block[] {
     }
   }
   return out;
+}
+const FEW = 3;
+/** Gecikenler çoksa ilk üç dört iş görünür, kalanı istenince açılır: bugünün işleri aşağıda kaybolmaz. Blok bölünmez, bir tek iş için de düğme konmaz. */
+export function foremost(list: readonly Block[]): { top: readonly Block[]; more: number } {
+  const size = (b: Block) => b.tasks.length, total = list.reduce((sum, b) => sum + size(b), 0);
+  let shown = 0, end = 0;
+  while (end < list.length && (!end || (shown < FEW && shown + size(list[end]!) <= FEW + 1))) shown += size(list[end++]!);
+  return total - shown > 1 ? { top: list.slice(0, end), more: total - shown } : { top: list, more: 0 };
 }
 /**
  * Bir satır yukarı ya da aşağı: bloğun içinde görev, kenarında bloğun tamamı yer değiştirir.

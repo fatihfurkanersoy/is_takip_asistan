@@ -64,7 +64,7 @@ function weekFile(s: State, week: Day, today: Day, tag: (id: Id | null) => strin
     ];
     return lines.length ? [`## ${dayName(day)}, ${fmtDay(day)}`, '', ...lines] : null;
   });
-  const loose = tasks.filter((t) => !t.day).map(line), waits = week === weekOf(today) ? openWaits(s) : [];
+  const loose = tasks.filter((t) => !t.day || t.carried).map(line), waits = week === weekOf(today) ? openWaits(s) : [];
   return page('hafta', `${fmtRange(week)} ${yearOf(addDays(week, 6))}`, [
     ...days, loose.length ? ['## Haftanın diğer işleri', '', ...loose] : null,
     waits.length ? ['## Bekleyenler', '', ...waits.map((w) => `- ${plain(w.title)}${tag(w.projectId)} · ${since(dayAt(w.since))}`)] : null,

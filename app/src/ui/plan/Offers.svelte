@@ -21,7 +21,7 @@
   {#if on}
     {#each a.allOffers ? fresh : fresh.slice(0, SHOWN) as offer (offer.id)}<Offer {offer} />{/each}
     {#if fresh.length > SHOWN || old.length || skipped.length}
-      <div class="moreoffers">
+      <div class="morelines">
         {#if fresh.length > SHOWN}
           <button type="button" class="link" aria-expanded={a.allOffers} onclick={() => (a.allOffers = !a.allOffers)}>
             {a.allOffers ? 'Daha az öneri' : `${fresh.length - SHOWN} öneri daha`} <Icon name={a.allOffers ? 'down' : 'right'} />

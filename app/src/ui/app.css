@@ -12,7 +12,9 @@ body{overflow:hidden;user-select:none;-webkit-user-select:none}
   --hi:light-dark(color-mix(in srgb,var(--steel) 59%,#061333),color-mix(in srgb,var(--steel) 68%,#e3edff));
   --strong:light-dark(color-mix(in srgb,var(--steel) 57%,#011632),color-mix(in srgb,var(--steel) 48%,#f3f7ff));
   /* Günlükte eksik süre ve tamamlanan gün. Yazısı da vardır, renk tek ipucu değildir. */
-  --late:light-dark(#8f5a10,#f3b56b);--fine:light-dark(#2c7a45,#8bd49c)
+  --late:light-dark(#8f5a10,#f3b56b);--fine:light-dark(#2c7a45,#8bd49c);
+  /* Günü geçen iş. */
+  --overdue:light-dark(#b3261e,#ff7f77)
 }
 .iz button:focus-visible{outline:2px solid var(--hi);outline-offset:-2px}
 /* İçerik pencereyle birlikte yanlara açılır. */
@@ -70,6 +72,8 @@ body{overflow:hidden;user-select:none;-webkit-user-select:none}
 /* Uzun proje adı en çok iki satır olur, komşu sütuna taşmaz. */
 .iz :is(.tag,.project-chip)>span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;white-space:normal;overflow-wrap:anywhere}
 .iz .duedate.warn,.iz .lineinfo .warn{color:var(--warn)}
+.iz .overdue,.iz [data-group=late] .grouphead h3 span{color:var(--overdue)}
+.iz .overdue{font-weight:580}
 .iz .day.over,.iz .icon.over{box-shadow:inset 0 0 0 2px var(--hi)}
 .iz .day.now:not([aria-pressed=true]) b{color:var(--hi)}
 .iz .slot.past{opacity:.5}
@@ -465,8 +469,8 @@ body{overflow:hidden;user-select:none;-webkit-user-select:none}
 .iz .offer.skipped{opacity:.62}
 .iz .offer.skipped:is(:hover,:focus-within){opacity:1}
 .iz .grouphead+.offer{border-top-color:transparent}
-.iz .moreoffers{display:flex;flex-wrap:wrap;gap:4px 18px;padding:7px 0 7px 28px}
-.iz .moreoffers .link{color:var(--soft);font-size:12px;--sz:12px}
+.iz .morelines{display:flex;flex-wrap:wrap;gap:4px 18px;padding:7px 0 7px 28px}
+.iz .morelines .link{color:var(--soft);font-size:12px;--sz:12px}
 .iz .ask{display:flex;align-items:center;gap:6px;min-width:0;font-size:11.5px;color:var(--hi);--sz:12px;margin:1px 0 3px}
 .iz .ask .yes{font-size:11.5px;font-weight:600;padding:2px 8px;background:color-mix(in srgb,currentColor,transparent 86%);border-radius:6px}
 .iz .ask .yes:hover{background:color-mix(in srgb,currentColor,transparent 76%)}

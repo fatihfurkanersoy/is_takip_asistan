@@ -69,7 +69,7 @@ export type MenuItem =
 export interface OpenMenu { x: number; y: number; items: MenuItem[]; label: string; from: HTMLElement | null }
 
 /** Pencere tepside beklerken bırakılıp yeniden kurulunca aynı kalan alanlar. */
-const KEPT = ['nav', 'projectId', 'picked', 'tab', 'zoom', 'showDone', 'allOffers', 'oldOffers', 'skippedOffers', 'month', 'log'] as const;
+const KEPT = ['nav', 'projectId', 'picked', 'tab', 'zoom', 'showDone', 'allLate', 'allOffers', 'oldOffers', 'skippedOffers', 'month', 'log'] as const;
 type View = Pick<Asistan, (typeof KEPT)[number]> & { scroll: number[] };
 /** Sayfa ve Planım’ın kendi içinde kayan listesi. */
 const scrollers = () => [...document.querySelectorAll('.scroll, .fitlist')];
@@ -97,6 +97,8 @@ class Asistan {
   zoom = $state(false);
   entry = $state<string | null>(null);
   showDone = $state(false);
+  /** Gecikenler çoksa hepsi açık mı? */
+  allLate = $state(false);
   /** Üçten çok öneri varsa hepsi, uzun süredir değişmeyenler de açık mı? */
   allOffers = $state(false);
   oldOffers = $state(false);
@@ -302,7 +304,8 @@ class Asistan {
       const t = planned(row as Task, this.today);
       this.go('today');
       this.tab = 'tasks';
-      this.pick(t.day ?? (t.week === weekOf(this.today) ? this.today : (t.week ?? this.today)));
+      this.pick(t.late ? this.today : (t.day ?? (t.week === weekOf(this.today) ? this.today : (t.week ?? this.today))));
+      if (t.late) this.allLate = true;
       if (t.doneAt) this.showDone = true;
     }
     this.light(id);

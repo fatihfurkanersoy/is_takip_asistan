@@ -1,9 +1,9 @@
 <script lang="ts">
-  import { dayName, dayShort, fmtFar, fmtShort } from '../../core/dates.ts';
+  import { dayName, dayShort, fmtDay, fmtFar, fmtShort, type Day } from '../../core/dates.ts';
   import type { PlannedTask } from '../../core/plan.ts';
   import { a, colorOf, iconOf, nameOf } from '../lib/app.svelte.ts';
   import { flash } from '../lib/flash.ts';
-  import { drag, type Cargo } from '../lib/drag.svelte.ts';
+  import { drag, type Zone } from '../lib/drag.svelte.ts';
   import { logTask } from '../lib/logging.ts';
   import { openMenu, taskMenu } from '../lib/menus.ts';
   import Ask from '../parts/Ask.svelte';
@@ -12,11 +12,12 @@
   import LogForm from '../parts/LogForm.svelte';
   import Stamp from '../parts/Stamp.svelte';
   import Tick from '../parts/Tick.svelte';
-  let { task, inside = false, ondropbefore, onkeydown }: {
+  let { task, inside = false, drops, onkeydown }: {
     task: PlannedTask;
     /** Başlığının altında duruyor: başlık ve proje üstteki satırda yazar. */
     inside?: boolean;
-    ondropbefore?: (cargo: Cargo) => void; onkeydown?: (event: KeyboardEvent) => void;
+    /** Üstüne bırakılanı önüne alan satır. */
+    drops?: Zone; onkeydown?: (event: KeyboardEvent) => void;
   } = $props();
 
   const done = $derived(!!task.doneAt);
@@ -25,8 +26,11 @@
   const logging = $derived(!done && a.logging?.id === task.id);
   const isToday = $derived(a.day === a.today);
   const move = $derived(assigned ? 'Hafta listesine bırak' : isToday ? 'Bugüne al' : `${dayName(a.day)} gününe al`);
+  const late = $derived(task.late);
+  /** Planlanan günü geçen işin haftası ya da gün adı yerine tarihi yazar. */
   const info = $derived(
-    done || assigned ? '' : task.carried ? (task.carried === 1 ? 'Geçen haftadan' : `${task.carried} haftadır`) : task.day ? dayShort(task.day) : '',
+    late && !late.due ? fmtFar(task.day!, a.today)
+      : done || assigned ? '' : task.carried ? (task.carried === 1 ? 'Geçen haftadan' : `${task.carried} haftadır`) : task.day ? dayShort(task.day) : '',
   );
   const section = $derived(inside ? undefined : a.state.sections[task.sectionId ?? '']);
   /** Görevin kendi işi, yoksa başlığının işi. */
@@ -36,11 +40,15 @@
   const pin = $derived(chosen ? 'Odağa dön' : 'Odaklan');
 </script>
 
+{#snippet overdue(day: Day)}
+  <span class="overdue" title="{late!.due ? 'Son günü' : 'Planlanan günü'} {fmtDay(day)} {dayName(day)}">{late!.days} gün gecikti</span>
+{/snippet}
+
 <!-- svelte-ignore a11y_no_static_element_interactions -->
 <div
   class={['line', { inactive: done, closed: done, chosen, logging, dragged: drag.has(task.id), over: drag.over === task.id && !drag.has(task.id) }]}
   style:--pc={colorOf(task.projectId)} data-task={task.id} data-flash={a.flash === task.id || undefined} {@attach flash(task.id)} draggable={!done && !logging} oncontextmenu={menu} {onkeydown}
-  ondragstart={(e) => drag.start(e, { kind: 'task', ids: [task.id], projectId: task.projectId })} ondragend={drag.end} {...ondropbefore ? drag.zone(task.id, ondropbefore) : {}}>
+  ondragstart={(e) => drag.start(e, { kind: 'task', ids: [task.id], projectId: task.projectId })} ondragend={drag.end} {...drops}>
   <!-- Çift tıklama açılan formu geri kapatmasın. -->
   <Tick
     {done} name={task.title} open={done ? undefined : logging && a.logging!.finish}
@@ -55,9 +63,11 @@
       <span class="lineinfo">
         {#if section}<span class="under ell" title="Başlık: {section.title}">{section.title}</span>{/if}
         {#if issue}<IssueChip link={issue} />{/if}
-        {#if info}<span class={{ warn: task.carried > 1 }}>{info}</span>{/if}
+        {#if info}<span class={{ warn: task.carried > 1 && !late }}>{info}</span>{/if}
+        {#if late && !late.due}{@render overdue(task.day!)}{/if}
         {#if due}
-          <span class={['duedate', { warn: due <= a.today }]}><Icon name="flag" />{due === a.today ? 'Bugün son gün' : `Son gün ${fmtFar(due, a.today)}`}</span>
+          <span class={['duedate', { warn: due <= a.today && !late?.due }]}><Icon name="flag" />{due === a.today ? 'Bugün son gün' : `Son gün ${fmtFar(due, a.today)}`}</span>
+          {#if late?.due}{@render overdue(due)}{/if}
         {/if}
       </span>
     {/if}
