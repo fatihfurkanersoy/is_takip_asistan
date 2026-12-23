@@ -7,7 +7,7 @@ const LINKS: Partial<Record<TableName, Record<string, TableName>>> = {
   sections: { projectId: 'projects' }, tasks: { projectId: 'projects', sectionId: 'sections' }, waits: { projectId: 'projects' },
   meetings: { projectId: 'projects' }, messages: { projectId: 'projects' }, notes: { projectId: 'projects', meetingId: 'meetings' },
   suggestions: { projectId: 'projects', taskId: 'tasks' },
-  activities: { projectId: 'projects' }, app: { focus: 'tasks' },
+  activities: { projectId: 'projects' }, workEntries: { projectId: 'projects', taskId: 'tasks', meetingId: 'meetings' }, app: { focus: 'tasks' },
 };
 const SQL_TYPES = { text: 'TEXT', int: 'INTEGER', real: 'REAL', json: 'TEXT' } as const;
 
@@ -48,6 +48,11 @@ const MIGRATIONS: ((db: DatabaseSync) => void)[] = [
     addMissing(db, 'sections', 'link');
     addMissing(db, 'meetings', 'place', 'attended');
     addMissing(db, 'notes');
+  },
+  // 1.4.0: çalışma günlüğü. Eski görevlerden kayıt üretilmez, iki tablo da boş başlar.
+  (db) => {
+    addMissing(db, 'workDays');
+    addMissing(db, 'workEntries');
   },
 ];
 export const SCHEMA_VERSION = MIGRATIONS.length;

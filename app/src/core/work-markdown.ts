@@ -1,0 +1,54 @@
+// Çalışma günlüğünün Obsidian’a yapıştırılacak düz Markdown hâli. Önizleme, pano ve dosya hep buradan çıkar.
+// Haftaların ve projelerin kendiliğinden yazılan kopyasından (markdown.ts) bağımsızdır, yalnız kullanıcı isteyince üretilir.
+import { addDays, clock, dayName, fmtDay, fmtSpan, monthName, weekOf, yearOf, type Day } from './dates.ts';
+import type { State, WorkEntry } from './model.ts';
+import { clean } from './text.ts';
+import { dayWork, entriesByDay, markOf, netOf, recordedDays, type DayWork } from './work.ts';
+
+export interface WorkExport {
+  text: string;
+  /** Aralıktaki kayıtlı günlerin ve işlerin sayısı. Metin kısaltılmış olsa da tamamını sayar. */
+  days: number; works: number;
+}
+/** Başlıkta yazılı işaretler biçime, bağlantıya ya da ikinci bir göreve dönüşmez. Düz yazıdaki “PRJ_12” ve “#31” olduğu gibi kalır. */
+const MARKS = /[\\`*<]|\[(?=[ x]\]|\[)|\](?=\()|(?<![\p{L}\p{N}])_|_(?![\p{L}\p{N}])|~(?=~)|=(?==)|%(?=%)/giu;
+const plain = (text: string) => clean(text).replace(MARKS, '\\$&');
+const dotted = (day: Day) => day.split('-').reverse().join('.');
+
+function headline({ hours, entries }: DayWork): string {
+  if (hours?.kind === 'leave') return 'İZİNLİ';
+  if (hours?.kind === 'holiday') return 'TATİL';
+  if (!hours || (hours.start === null && hours.end === null)) return entries.length ? 'Mesai girilmedi' : 'BOŞ';
+  const { start, end, rest } = hours, net = netOf(hours), time = (n: number | null) => (n === null ? '…' : clock(n)), span = `${time(start)} – ${time(end)}`;
+  if (net === null || start === null || end === null) return `${span} | ${start === null ? 'Giriş' : 'Çıkış'} girilmedi`;
+  return [span, fmtSpan(end - start), rest ? `${fmtSpan(rest)} yemek` : 'Yemek yok', `Net ${fmtSpan(net)}`].join(' | ');
+}
+/** İşaretli kutu, güncel süreyle GitLab’a girildi demektir. Süresi sonradan değişen satır açık kutuyla ve nedeniyle yazılır. */
+function line(e: WorkEntry): string {
+  const mark = markOf(e), was = e.markedMinutes === null ? 'süresizdi' : fmtSpan(e.markedMinutes);
+  return [
+    `- [${mark === 'done' ? 'x' : ' '}] (${e.minutes === null ? 'Süre girilmedi' : fmtSpan(e.minutes)}) ${plain(e.title)}${mark === 'changed' ? ` · GitLab kontrolü gerekli, önceki işaret ${was}` : ''}`,
+    ...(e.note ? [`  - ${plain(e.note)}`] : []),
+  ].join('\n');
+}
+
+/** Aylar, haftalar, günler ve işleri. Yeniden eskiye, iki uç da dahil. `most` verilirse yalnız ilk günler yazılır. */
+export function workMarkdown(s: State, from: Day, to: Day, most = Infinity): WorkExport {
+  const byDay = entriesByDay(s), days = recordedDays(s).filter((day) => day >= from && day <= to).map((day) => dayWork(s, day, byDay));
+  const blocks: string[] = [];
+  let month = '', week = '';
+  for (const w of days.slice(0, most)) {
+    const { day } = w, monday = weekOf(day);
+    // Hafta iki aya yayılıyorsa başlığı iki ayda da yazılır, günleri kendi ayındadır.
+    if (day.slice(0, 7) !== month) {
+      blocks.push(`# ${monthName(day).toLocaleUpperCase('tr-TR')} ${yearOf(day)}`);
+      month = day.slice(0, 7);
+      week = '';
+    }
+    if (monday !== week) blocks.push(`## ${dotted((week = monday))} – ${dotted(addDays(monday, 6))}`);
+    blocks.push(`### ${dayName(day)} ${fmtDay(day)}\n${headline(w)}`);
+    if (w.entries.length) blocks.push(w.entries.map(line).join('\n'));
+  }
+  return { text: blocks.length ? `${blocks.join('\n\n')}\n` : '', days: days.length, works: days.reduce((sum, w) => sum + w.entries.length, 0) };
+}
+export const workFileName = (from: Day, to: Day) => `calisma-${from === to ? from : `${from}_${to}`}.md`;

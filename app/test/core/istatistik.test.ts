@@ -1,0 +1,80 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import type { Command } from '../../src/core/commands.ts';
+import { emptyState, type State } from '../../src/core/model.ts';
+import { defaultSettings, patchSettings, readSettings } from '../../src/core/settings.ts';
+import { worksBetween } from '../../src/core/work.ts';
+import { buckets, overtime, workStats, yearGrid } from '../../src/core/work-stats.ts';
+import { yap as uygula } from './yardim.ts';
+import { cagi, CARSAMBA, onGun, projesi, satir } from './calisma-ornek.ts';
+
+const sirala = (s: State, ...k: Command[]) => k.reduce((x, c) => uygula(x, c, cagi()).state, s);
+const gunler = (s: State) => worksBetween(s, '2026-12-14', CARSAMBA);
+const ozet = (s: State) => workStats(s, gunler(s));
+
+test('örnek on günün toplamları tutar', () => {
+  const o = ozet(onGun());
+  assert.deepEqual([o.known, o.works, o.unknown], [66 * 60 + 40, 17, 1]);
+  assert.deepEqual([o.net, o.netDays, o.missing, o.over], [65 * 60 + 30, 7, 6 * 60, 0]);
+  assert.deepEqual([o.noHours, o.leave, o.holiday], [1, 1, 1]);
+  assert.deepEqual(o.waiting, { count: 5, known: 11 * 60 + 15, unknown: 1, changed: 0 });
+  assert.equal(o.marked, o.known - o.waiting.known);
+  assert.deepEqual(o.projects.map((p) => [p.name, p.minutes]), [
+    ['Sensör Kartı', 1035], ['Motor ECU', 990], ['Telemetri', 645], ['Batarya', 600], ['Test Standı', 450], ['Planlayıcı', 280],
+  ]);
+  assert.deepEqual(o.jobs.slice(0, 5).map((j) => [j.title, j.minutes, j.days]), [
+    ['Sensör kartı yerleşimi', 540, 1], ['Dayanım testi raporu', 450, 1], ['Kayıt sunucusunu kurma', 345, 1], ['Saha testine hazırlık', 300, 2], ['Saha testine katılım', 300, 1],
+  ]);
+});
+
+test('fazla yazılan gün, eksik kalan günü gizlemez', () => {
+  const s = sirala(onGun(), { type: 'work.add', day: '2026-12-19', title: 'Fazla', minutes: 360 }), o = ozet(s);
+  assert.deepEqual([o.missing, o.over], [360, 360]);
+});
+
+test('mesaisi bilinmeyen günün işleri toplamda durur, karşılaştırmaya girmez', () => {
+  const s = sirala(onGun(), { type: 'work.day', day: '2026-12-16', kind: 'work', start: 510, end: null, rest: null }), o = ozet(s);
+  assert.deepEqual([o.known, o.net, o.netDays, o.missing, o.noHours], [4000, 3390, 6, 360, 2]);
+});
+
+test('projesiz ve projesi silinmiş işler kaybolmaz', () => {
+  const s0 = onGun(), s = sirala(s0, { type: 'work.add', day: CARSAMBA, title: 'Projesiz iş', minutes: 600 }, { type: 'project.remove', id: projesi(s0, 'Telemetri') }), o = ozet(s);
+  assert.deepEqual([o.projects.at(-1)!.name, o.projects.at(-1)!.minutes], [null, 600]);
+  assert.deepEqual(o.projects.find((p) => p.name === 'Telemetri'), { id: null, name: 'Telemetri', minutes: 645, works: 2, unknown: 0 });
+});
+
+test('aynı görevin günleri adı düzeltilse de tek iştir', () => {
+  const s0 = sirala(emptyState(), { type: 'task.add', title: 'Rapor', projectId: null }), id = Object.keys(s0.tasks)[0]!;
+  const s1 = sirala(s0, { type: 'work.log', id, day: '2026-12-22', minutes: 60 }, { type: 'work.log', id, day: CARSAMBA, minutes: 30 });
+  const s = sirala(s1, { type: 'work.edit', id: satir(s1, CARSAMBA, 'Rapor').id, title: 'Rapor, son hâli' }, { type: 'work.add', day: CARSAMBA, title: 'Başka', minutes: 15 });
+  assert.deepEqual(ozet(s).jobs.map((j) => [j.title, j.minutes, j.days]), [['Rapor, son hâli', 90, 2], ['Başka', 15, 1]]);
+});
+
+test('fazla mesai yalnız düzen belirlenince, günün kendi düzenine göre hesaplanır', () => {
+  const g = gunler(onGun());
+  assert.equal(overtime(g, defaultSettings.norm), null);
+  // Cuma 11 sa 30 dk, cumartesi 9 sa. Hafta içi 9 saatlik düzende cumartesinin tamamı fazladır.
+  assert.equal(overtime(g, { minutes: 540, days: '01234' }), 150 + 540);
+  assert.equal(overtime(g, { minutes: 540, days: '012345' }), 150);
+  assert.equal(overtime(g, { minutes: 480, days: '012345' }), 210 + 6 * 60, 'kısa düzende her günün fazlası ayrı toplanır');
+});
+
+test('günler haftaya ve aya toplanır, sınırlar takvime uyar', () => {
+  const g = gunler(onGun());
+  assert.deepEqual(buckets(g, 'week').map((b) => [b.key, b.from, b.to, b.known, b.net]), [
+    ['2026-12-14', '2026-12-14', '2026-12-20', 540 + 420 + 540 + 690 + 540, 540 * 4 + 690], ['2026-12-21', '2026-12-21', CARSAMBA, 430 + 480 + 360, 1080],
+  ]);
+  assert.equal(buckets(g, 'day').length, 10);
+  assert.deepEqual(buckets(worksBetween(emptyState(), '2026-12-30', '2027-01-02'), 'month').map((b) => [b.key, b.net]), [['2026-12-01', null], ['2027-01-01', null]]);
+  const yil = yearGrid(2026);
+  assert.deepEqual([yil.length, yil[0], yil.at(-1), yil.flat().filter(Boolean).length], [
+    53, [null, null, null, '2026-01-01', '2026-01-02', '2026-01-03', '2026-01-04'], ['2026-12-28', '2026-12-29', '2026-12-30', '2026-12-31', null, null, null], 365,
+  ]);
+});
+
+test('normal çalışma düzeni ayarlarda saklanır, bozuk değer eskisini değiştirmez', () => {
+  const s = patchSettings(defaultSettings, { norm: { minutes: 540 } });
+  assert.deepEqual(s.norm, { minutes: 540, days: '01234' });
+  assert.deepEqual(patchSettings(s, { norm: { minutes: 5000, days: '789' } }).norm, s.norm);
+  assert.deepEqual(readSettings({ format: 2, norm: { days: '012345' } }).norm, { minutes: 0, days: '012345' });
+});

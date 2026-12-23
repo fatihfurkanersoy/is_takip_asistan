@@ -76,11 +76,42 @@ export interface Suggestion {
 export interface Activity {
   id: Id; projectId: Id | null; kind: 'push' | 'merge' | 'issue' | 'ai' | 'day'; text: string; url: string | null; at: number;
 }
+export type DayKind = 'work' | 'leave' | 'holiday';
+/** Günün mesaisi. Kimliği günün kendisidir, bir günün en çok bir mesaisi olur. */
+export interface WorkDay {
+  id: Day; kind: DayKind;
+  /** Giriş ve çıkış, gece yarısından beri dakika. Yazılmadıysa boştur, tahmin edilmez. İzinde ve tatilde de silinmez. */
+  start: number | null; end: number | null;
+  /** Toplam mola, dakika. */
+  rest: number | null;
+  updatedAt: number;
+}
+/** Çalışmanın GitLab’daki işi. İşin durumu ve süresi GitLab’ın bilgisidir, burada tutulmaz. */
+export type WorkLink = Pick<IssueLink, 'project' | 'iid' | 'url'>;
+/** Çalışma günlüğünün bir satırı: bir günde yapılan iş. Görevi silinse de satır ve süresi durur. */
+export interface WorkEntry {
+  id: Id; day: Day;
+  /** Görevden gelse de kendi metnidir, birini değiştirmek öbürünü değiştirmez. */
+  title: string;
+  /** Harcanan süre, dakika. Boşsa bilinmiyor demektir, sıfır sayılmaz. */
+  minutes: number | null;
+  projectId: Id | null;
+  /** Projenin yazıldığı günkü adı. Proje silinince günlükte bu görünür. */
+  projectName: string | null;
+  /** Bir görevin bir günde en çok bir satırı olur. */
+  taskId: Id | null;
+  /** Toplantıdan gelen satırın toplantısı ve o toplantının günü. Aynı gün ikinci kez yazılmaz. */
+  meetingId: Id | null; meetingDay: Day | null;
+  link: WorkLink | null; note: string;
+  /** “Bu çalışmayı GitLab’a girdim” dendiği an ve o andaki süre. Kullanıcının beyanıdır, GitLab’dan okunmaz. */
+  markedAt: number | null; markedMinutes: number | null;
+  pos: number; createdAt: number; updatedAt: number;
+}
 export interface AppRow { id: 'app'; focus: Id | null }
 
 export interface Tables {
   projects: Project; sections: Section; tasks: Task; waits: Wait; meetings: Meeting; messages: Message;
-  notes: NotePage; suggestions: Suggestion; activities: Activity; app: AppRow;
+  notes: NotePage; suggestions: Suggestion; activities: Activity; workDays: WorkDay; workEntries: WorkEntry; app: AppRow;
 }
 export type TableName = keyof Tables;
 export type State = { readonly [K in TableName]: Readonly<Record<Id, Tables[K]>> };
@@ -109,12 +140,17 @@ export const TABLES: { readonly [K in TableName]: Readonly<Record<keyof Tables[K
     due: 'text?', link: 'json?', steps: 'json', state: 'text', createdAt: 'int',
   },
   activities: { id: 'text', projectId: 'text?', kind: 'text', text: 'text', url: 'text?', at: 'int' },
+  workDays: { id: 'text', kind: 'text', start: 'int?', end: 'int?', rest: 'int?', updatedAt: 'int' },
+  workEntries: {
+    id: 'text', day: 'text', title: 'text', minutes: 'int?', projectId: 'text?', projectName: 'text?', taskId: 'text?', meetingId: 'text?', meetingDay: 'text?',
+    link: 'json?', note: 'text', markedAt: 'int?', markedMinutes: 'int?', pos: 'real', createdAt: 'int', updatedAt: 'int',
+  },
   app: { id: 'text', focus: 'text?' },
 };
 export const TABLE_NAMES = Object.keys(TABLES) as TableName[];
 
 export const emptyState = (): State => ({
-  projects: {}, sections: {}, tasks: {}, waits: {}, meetings: {}, messages: {}, notes: {}, suggestions: {}, activities: {},
+  projects: {}, sections: {}, tasks: {}, waits: {}, meetings: {}, messages: {}, notes: {}, suggestions: {}, activities: {}, workDays: {}, workEntries: {},
   app: { app: { id: 'app', focus: null } },
 });
 
@@ -250,6 +286,12 @@ export function heal(s: State): Change[] {
   for (const n of Object.values(s.notes)) if (n.meetingId && !s.meetings[n.meetingId]) d.patch('notes', n.id, { meetingId: null });
   for (const t of ['messages', 'activities'] as const) for (const x of Object.values(s[t])) if (gone(x.projectId)) d.remove(t, x.id);
   for (const x of Object.values(s.suggestions)) if (gone(x.projectId) || (x.taskId && !s.tasks[x.taskId])) d.remove('suggestions', x.id);
+  // Çalışma satırı hiçbir bağla birlikte gitmez, yalnız bağı kopar.
+  for (const x of Object.values(s.workEntries)) {
+    if (gone(x.projectId)) d.patch('workEntries', x.id, { projectId: null });
+    if (x.taskId && !s.tasks[x.taskId]) d.patch('workEntries', x.id, { taskId: null });
+    if (x.meetingId && !s.meetings[x.meetingId]) d.patch('workEntries', x.id, { meetingId: null, meetingDay: null });
+  }
   const focus = s.app.app!.focus;
   if (focus && (!s.tasks[focus] || s.tasks[focus].doneAt)) d.patch('app', 'app', { focus: null });
   return d.changes();

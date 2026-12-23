@@ -1,3 +1,5 @@
+import type { Norm } from './work-stats.ts';
+
 export interface Settings {
   // Görünüm
   /** Yazı boyutu, yüzde. Sıfır “Otomatik”tir, ekranla birlikte büyür. */
@@ -14,6 +16,8 @@ export interface Settings {
   meetings: boolean;
   /** GitLab ve yapay zekâ önerileri. Kapalıyken silinmez, yalnız gizlenir. */
   offers: boolean;
+  /** Günlükteki fazla mesai hesabı için normal çalışma düzeni. Kullanıcı süre yazana kadar hesaplanmaz. */
+  norm: Norm;
   // Hatırlatma ve pencere
   lead: number;
   remind: 'card' | 'system';
@@ -46,7 +50,7 @@ export const nextTextSize = (now: number, step: 1 | -1): number =>
 
 export const defaultSettings: Settings = {
   textSize: 0, accent: ACCENTS[0], drawing: true, recent: true, rows: 0,
-  waits: true, chat: true, meetings: true, offers: true,
+  waits: true, chat: true, meetings: true, offers: true, norm: { minutes: 0, days: '01234' },
   lead: 10, remind: 'card', sound: true, tray: true, autostart: false, hotkey: HOTKEYS[0],
   gitlab: { on: false, url: '', project: '' },
   rocket: { on: false, url: '', name: '' },
@@ -62,13 +66,17 @@ const RULES: Partial<Record<keyof Settings, (v: never) => boolean>> = {
   lead: (v: number) => Number.isInteger(v) && v >= 0 && v <= 120,
   remind: (v: string) => v === 'card' || v === 'system',
 };
+/** İç içe bölümlerin kuralları. */
+const INNER: Partial<Record<keyof Settings, Record<string, (v: never) => boolean>>> = {
+  norm: { minutes: (v: number) => Number.isInteger(v) && v >= 0 && v <= 1440, days: (v: string) => /^[0-6]{0,7}$/.test(v) },
+};
 
 function merge<T extends object>(base: T, saved: unknown, rules: Record<string, ((v: never) => boolean) | undefined> = {}): T {
   if (!isObject(saved)) return structuredClone(base);
   const out: Record<string, unknown> = {};
   for (const [key, fallback] of Object.entries(base)) {
     const value = saved[key];
-    if (isObject(fallback)) out[key] = merge(fallback, value);
+    if (isObject(fallback)) out[key] = merge(fallback, value, INNER[key as keyof Settings]);
     else out[key] = typeof value === typeof fallback && (rules[key]?.(value as never) ?? true) ? value : fallback;
   }
   return out as T;

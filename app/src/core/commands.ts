@@ -1,7 +1,7 @@
-import { addDays, dayName, diffDays, fmtRange, instant, isDay, weekOf, type Day } from './dates.ts';
+import { addDays, dayName, diffDays, fmtFar, fmtRange, instant, isDay, weekOf, type Day } from './dates.ts';
 import {
-  allSteps, byPos, COLORS, Draft, ICONS,
-  type Change, type Id, type IssueLink, type ProjectIcon, type Repeat, type State, type StepGroup, type TableName, type Tables,
+  allSteps, byPos, COLORS, Draft, ICONS, same,
+  type Change, type DayKind, type Id, type IssueLink, type ProjectIcon, type Repeat, type State, type StepGroup, type TableName, type Tables, type Task, type WorkEntry, type WorkLink,
 } from './model.ts';
 import { occursOn } from './calendar.ts';
 import { placeOffers, sameIssue, sameName, splitTitle } from './gitlab.ts';
@@ -9,6 +9,7 @@ import { planned } from './plan.ts';
 import { MESSAGE_MAX, messageLink, messageName } from './rocket.ts';
 import { capitalize, clean, cleanLines, fold } from './text.ts';
 import { wikiAddress } from './wiki.ts';
+import { hoursProblem, markOf, shortSpan, spanProblem } from './work.ts';
 
 /** Kullanıcıya olduğu gibi gösterilebilecek ret nedeni. */
 export class Refusal extends Error {
@@ -93,7 +94,30 @@ export type Command =
       sectionId?: Id | null; week?: Day | null; day?: Day | null; before?: Id | null;
     }
   | { type: 'suggestion.skip'; id: Id }
-  | { type: 'suggestion.back'; id: Id };
+  | { type: 'suggestion.back'; id: Id }
+  /** Görevi bitirir ve çalışılan günün günlüğüne yazar. İkisi tek işlemdir. Süre bilinmiyorsa boş verilir. */
+  | { type: 'work.finish'; id: Id; day: Day; minutes: number | null }
+  /** Görevin o günkü toplam süresi. Görev açık kalır, odak ve plan değişmez. */
+  | { type: 'work.log'; id: Id; day: Day; minutes: number | null }
+  /** Toplantının `from` günündeki tekrarı için kayıt. Toplantı başka gün yapıldıysa `day` o gündür. */
+  | { type: 'work.meet'; id: Id; from: Day; day?: Day; minutes: number | null }
+  | {
+      type: 'work.add'; day: Day; title: string; minutes?: number | null; projectId?: Id | null; taskId?: Id | null; link?: WorkLink | null; note?: string;
+      merge?: Merge;
+    }
+  /** Yalnız verilen alanlar değişir. */
+  | {
+      type: 'work.edit'; id: Id; day?: Day; title?: string; minutes?: number | null; projectId?: Id | null; taskId?: Id | null; link?: WorkLink | null; note?: string;
+      merge?: Merge;
+    }
+  /** “Bu çalışmayı GitLab’a girdim” kutusu. O andaki süre de saklanır. */
+  | { type: 'work.mark'; id: Id; done: boolean }
+  | { type: 'work.remove'; id: Id }
+  /** Günün mesaisi. Verilmeyen saatler olduğu gibi kalır. */
+  | { type: 'work.day'; day: Day; kind: DayKind; start?: number | null; end?: number | null; rest?: number | null };
+
+/** Görevin o gün zaten kaydı varsa kullanıcının seçimi: süreler toplansın ya da yenisi yazılsın. */
+export type Merge = 'add' | 'replace';
 
 export interface Result {
   changes: Change[];
@@ -109,6 +133,7 @@ type Outcome = { text: string; about?: string; quiet?: boolean; undoable?: boole
 type Of<T extends Command['type']> = Extract<Command, { type: T }>;
 type Handlers = { [T in Command['type']]: (d: Draft, c: Of<T>, ctx: Context) => Outcome };
 
+const KINDS: readonly unknown[] = ['work', 'leave', 'holiday'] satisfies DayKind[];
 const REPEATS: readonly unknown[] = ['weekdays', 'weekly', 'biweekly', 'monthly'] satisfies Repeat[];
 
 function need<K extends TableName>(d: Draft, t: K, id: Id): Tables[K] {
@@ -215,6 +240,70 @@ const sinceOf = (day: Day | undefined, ctx: Context) =>
   day === undefined ? undefined : Math.min(ctx.now, instant(dated(day), 12 * 60));
 const lower = (s: string) => s.toLocaleLowerCase('tr-TR');
 
+/** Yanlış yazılan yıl (0026 gibi) da çalışılan gün sayılmaz. */
+export const FIRST_DAY: Day = '2000-01-01';
+function worked(day: unknown, ctx: Context): Day {
+  if (dated(day) < FIRST_DAY) throw new Refusal('Geçerli bir tarih seç.');
+  if (dated(day) > ctx.today) throw new Refusal('Gelecek bir güne çalışma yazılamaz.');
+  return dated(day);
+}
+function spent(minutes: number | null): number | null {
+  const problem = spanProblem(minutes);
+  if (problem) throw new Refusal(problem);
+  return minutes;
+}
+const projectOf = (d: Draft, id: Id | null | undefined) => ({ projectId: projectOrNull(d, id), projectName: d.get('projects', id ?? null)?.name ?? null });
+const bare = (link: WorkLink | null | undefined): WorkLink | null => (link ? { project: link.project, iid: link.iid, url: link.url } : null);
+const workNote = (text: string | undefined) => clean(text ?? '', 500);
+const worksOn = (d: Draft, day: Day) => d.all('workEntries').filter((e) => e.day === day);
+const worksOfMeeting = (d: Draft, meetingId: Id, day?: Day) => d.all('workEntries').filter((e) => e.meetingId === meetingId && (!day || e.meetingDay === day));
+/** Görevin o gündeki başka satırı. Bir görevin bir günde en çok bir satırı olur. */
+const twinOf = (d: Draft, e: Pick<WorkEntry, 'id' | 'taskId' | 'day'>) => d.all('workEntries').find((x) => x.taskId && x.taskId === e.taskId && x.day === e.day && x.id !== e.id);
+const spanOr = (minutes: number | null) => (minutes === null ? 'süresiz' : shortSpan(minutes));
+
+function newWork(d: Draft, ctx: Context, fields: Pick<WorkEntry, 'day' | 'title' | 'minutes'> & Partial<WorkEntry>): WorkEntry {
+  return {
+    id: ctx.id(), projectId: null, projectName: null, taskId: null, meetingId: null, meetingDay: null, link: null, note: '', markedAt: null, markedMinutes: null,
+    pos: bottom(worksOn(d, fields.day)), createdAt: ctx.now, updatedAt: ctx.now, ...fields,
+  };
+}
+/** Görevden ya da toplantıdan gelen kayıt: o günün satırı varsa yalnız süresi değişir, yoksa günün başına yeni satır eklenir. */
+function writeWork(d: Draft, ctx: Context, there: WorkEntry | undefined, fields: Pick<WorkEntry, 'day' | 'title' | 'minutes'> & Partial<WorkEntry>) {
+  const { day, minutes } = fields, when = fmtFar(day, ctx.today);
+  if (!there) {
+    const e = newWork(d, ctx, { ...fields, pos: top(worksOn(d, day)) });
+    d.put('workEntries', e);
+    return { id: e.id, text: `${when} günlüğüne ${minutes === null ? 'süresiz' : shortSpan(minutes)} eklendi.` };
+  }
+  if (there.minutes === minutes && there.day === day) return { id: there.id, text: `${when} kaydı aynı kaldı, ${spanOr(minutes)}.` };
+  d.patch('workEntries', there.id, { minutes, updatedAt: ctx.now, ...(there.day !== day && { day, pos: top(worksOn(d, day)) }) });
+  return { id: there.id, text: `${when} kaydı güncellendi, ${spanOr(there.minutes)} → ${spanOr(minutes)}.` };
+}
+function logTask(d: Draft, ctx: Context, t: Task, c: { day: Day; minutes: number | null }) {
+  const day = worked(c.day, ctx), there = worksOn(d, day).find((e) => e.taskId === t.id);
+  return writeWork(d, ctx, there, {
+    day, title: t.title, minutes: spent(c.minutes), taskId: t.id, ...projectOf(d, t.projectId), link: bare(t.link ?? d.get('sections', t.sectionId)?.link),
+  });
+}
+/** Aynı görevin aynı gündeki iki satırı birleşir. GitLab’a girildiği söylenen süreler de toplanır, girilen saat ikinci kez istenmez. */
+function mergeWork(d: Draft, ctx: Context, into: WorkEntry, e: WorkEntry, edited: Partial<WorkEntry>, merge: Merge) {
+  const adding = merge === 'add', marked = [into, e].filter((x) => x.markedAt !== null);
+  if (adding && (into.minutes === null || e.minutes === null)) throw new Refusal('Süresi bilinmeyen kayıt toplanamaz.');
+  const minutes = adding ? spent(into.minutes! + e.minutes!) : e.minutes, one = into.markedAt === null ? e : into;
+  d.patch('workEntries', into.id, {
+    ...edited, minutes, note: workNote([...new Set([into.note, e.note])].filter(Boolean).join(' · ')), updatedAt: ctx.now,
+    ...(adding
+      ? {
+          markedAt: marked.length ? Math.max(...marked.map((x) => x.markedAt!)) : null,
+          markedMinutes: marked.length && marked.every((x) => x.markedMinutes !== null) ? marked.reduce((sum, x) => sum + x.markedMinutes!, 0) : null,
+        }
+      : { markedAt: one.markedAt, markedMinutes: one.markedMinutes }),
+  });
+  d.remove('workEntries', e.id);
+  return { text: `${fmtFar(into.day, ctx.today)} kaydı güncellendi, ${spanOr(into.minutes)} → ${spanOr(minutes)}.`, about: edited.title ?? into.title, created: into.id };
+}
+const already = (e: WorkEntry, ctx: Context) => new Refusal(`Bu görevin ${fmtFar(e.day, ctx.today)} günü için ${e.minutes === null ? 'süresiz' : `${shortSpan(e.minutes)} süreli`} kaydı var.`);
+
 const handlers: Handlers = {
   'project.add'(d, c, ctx) {
     const name = titled(c.name, 60);
@@ -270,6 +359,8 @@ const handlers: Handlers = {
     for (const t of ['tasks', 'sections', 'waits', 'meetings', 'messages', 'notes', 'suggestions', 'activities'] as const) {
       for (const row of d.all(t)) if (row.projectId === p.id) d.remove(t, row.id);
     }
+    // Harcanan süre projeyle birlikte gitmez, günlükte projenin adıyla kalır.
+    for (const e of d.all('workEntries')) if (e.projectId === p.id) d.patch('workEntries', e.id, { projectId: null, projectName: p.name });
     d.remove('projects', p.id);
     return { text: 'Proje silindi', about: p.name };
   },
@@ -493,6 +584,7 @@ const handlers: Handlers = {
       d.patch('meetings', m.id, { skips: [...m.skips, from], attended: (m.attended ?? []).filter((x) => x !== from) });
       d.put('meetings', { ...next, id, day, repeat: null, until: null, skips: [], attended: went ? [day] : [], createdAt: ctx.now });
       for (const n of notesOf(d, m.id, from)) d.patch('notes', n.id, { meetingId: id, projectId: next.projectId, day });
+      for (const e of worksOfMeeting(d, m.id, from)) d.patch('workEntries', e.id, { meetingId: id, meetingDay: day });
       return { text: 'Yalnız bu toplantı güncellendi', about: next.title, created: id };
     }
     if (c.repeat !== undefined) checkRepeat((next.repeat = c.repeat));
@@ -504,6 +596,7 @@ const handlers: Handlers = {
       next.skips = m.skips.map((day) => addDays(day, shift));
       next.attended = (m.attended ?? []).map((day) => addDays(day, shift));
       for (const n of notesOf(d, m.id)) d.patch('notes', n.id, { day: addDays(n.day, shift) });
+      for (const e of worksOfMeeting(d, m.id)) d.patch('workEntries', e.id, { meetingDay: addDays(e.meetingDay!, shift) });
     }
     for (const n of notesOf(d, m.id)) d.patch('notes', n.id, { projectId: next.projectId });
     if (!next.repeat || (next.until && next.until < next.day)) next.until = null;
@@ -514,6 +607,7 @@ const handlers: Handlers = {
     const m = need(d, 'meetings', c.id), only = m.repeat && c.only;
     // Konuşulanlar toplantıyla birlikte silinmez, toplantının adıyla projede kalır.
     for (const n of notesOf(d, m.id, only ? dated(c.from) : undefined)) d.patch('notes', n.id, { meetingId: null, title: n.title || m.title });
+    for (const e of worksOfMeeting(d, m.id, only ? dated(c.from) : undefined)) d.patch('workEntries', e.id, { meetingId: null, meetingDay: null });
     if (only) {
       d.patch('meetings', m.id, { skips: [...m.skips, dated(c.from)] });
       return { text: 'Yalnız bu toplantı silindi', about: m.title };
@@ -609,6 +703,80 @@ const handlers: Handlers = {
     const s = need(d, 'suggestions', c.id);
     d.patch('suggestions', s.id, { state: 'open' });
     return { text: 'Öneri geri geldi', about: s.title };
+  },
+
+  'work.finish'(d, c, ctx) {
+    const t = need(d, 'tasks', c.id);
+    if (t.doneAt) throw new Refusal('Bu görev zaten bitmiş.');
+    const { id, text } = logTask(d, ctx, t, c), done = handlers['task.done'](d, { type: 'task.done', id: t.id, done: true }, ctx);
+    // “GitLab’da kapandı, bitti mi?” sorusu da yanıtlanmış olur.
+    for (const x of d.all('suggestions')) if (x.kind === 'done' && x.taskId === t.id && x.state === 'open') d.patch('suggestions', x.id, { state: 'taken' });
+    return { text: `${done.text.replace(/\.$/, '')}. ${text}`, about: t.title, created: id };
+  },
+  'work.log'(d, c, ctx) {
+    const t = need(d, 'tasks', c.id), { id, text } = logTask(d, ctx, t, c);
+    return { text, about: t.title, created: id };
+  },
+  'work.meet'(d, c, ctx) {
+    const m = need(d, 'meetings', c.id), from = dated(c.from), there = worksOfMeeting(d, m.id, from)[0];
+    if (!there && !occursOn(m, from)) throw new Refusal('Bu toplantı o gün yok.');
+    const { id, text } = writeWork(d, ctx, there, {
+      day: worked(c.day ?? from, ctx), title: m.title, minutes: spent(c.minutes), meetingId: m.id, meetingDay: from, ...projectOf(d, m.projectId),
+    });
+    return { text, about: m.title, created: id };
+  },
+  'work.add'(d, c, ctx) {
+    const day = worked(c.day, ctx), title = titled(c.title), e = newWork(d, ctx, {
+      day, title, minutes: spent(c.minutes ?? null), ...projectOf(d, c.projectId), taskId: c.taskId == null ? null : need(d, 'tasks', c.taskId).id, link: bare(c.link), note: workNote(c.note),
+    });
+    const twin = twinOf(d, e);
+    if (twin && !c.merge) throw already(twin, ctx);
+    if (twin) return mergeWork(d, ctx, twin, e, {}, c.merge!);
+    d.put('workEntries', e);
+    return { text: `${fmtFar(day, ctx.today)} günlüğüne ${spanOr(e.minutes)} eklendi.`, about: title, quiet: true, created: e.id };
+  },
+  'work.edit'(d, c, ctx) {
+    const e = need(d, 'workEntries', c.id), next = {
+      ...e, ...(c.title !== undefined && { title: titled(c.title) }), ...(c.day !== undefined && { day: worked(c.day, ctx) }),
+      ...(c.minutes !== undefined && { minutes: spent(c.minutes) }), ...(c.projectId !== undefined && projectOf(d, c.projectId)),
+      ...(c.taskId !== undefined && { taskId: c.taskId === null ? null : need(d, 'tasks', c.taskId).id }), ...(c.link !== undefined && { link: bare(c.link) }),
+      ...(c.note !== undefined && { note: workNote(c.note) }),
+    };
+    if (same(next, e)) return { text: 'Kayıt aynı kaldı', about: e.title, quiet: true, created: e.id };
+    const twin = twinOf(d, next), moved = next.day !== e.day;
+    if (twin && !c.merge) throw already(twin, ctx);
+    if (twin) {
+      const edited = Object.fromEntries((['title', 'projectId', 'projectName', 'link'] as const).filter((k) => !same(next[k], e[k])).map((k) => [k, next[k]]));
+      return mergeWork(d, ctx, twin, next, edited, c.merge!);
+    }
+    d.put('workEntries', { ...next, updatedAt: ctx.now, ...(moved && { pos: bottom(worksOn(d, next.day)) }) });
+    if (moved) return { text: `${fmtFar(next.day, ctx.today)} gününe taşındı.`, about: next.title, created: e.id };
+    const text = next.minutes === e.minutes ? 'Çalışma kaydı düzeltildi' : `Çalışma süresi ${spanOr(e.minutes)} → ${spanOr(next.minutes)}`;
+    return { text, about: next.title, quiet: true, created: e.id };
+  },
+  'work.mark'(d, c, ctx) {
+    const e = need(d, 'workEntries', c.id);
+    if (c.done && markOf(e) !== 'done') d.patch('workEntries', e.id, { markedAt: ctx.now, markedMinutes: e.minutes });
+    if (!c.done) d.patch('workEntries', e.id, { markedAt: null, markedMinutes: null });
+    return { text: c.done ? 'GitLab’a girildi diye işaretlendi' : 'GitLab işareti kaldırıldı', about: e.title, quiet: true, created: e.id };
+  },
+  'work.remove'(d, c) {
+    const e = need(d, 'workEntries', c.id);
+    d.remove('workEntries', e.id);
+    return { text: 'Çalışma kaydı silindi', about: e.title };
+  },
+  'work.day'(d, c, ctx) {
+    const day = worked(c.day, ctx), there = d.get('workDays', day), when = fmtFar(day, ctx.today);
+    if (!KINDS.includes(c.kind)) throw new Refusal('Günün türü bilinmiyor.');
+    const { start = there?.start ?? null, end = there?.end ?? null, rest = there?.rest ?? null } = c;
+    const hours = { start, end, rest: start === null && end === null ? null : rest }, problem = hoursProblem(hours);
+    if (problem) throw new Refusal(problem);
+    const next = { id: day, kind: c.kind, ...hours, updatedAt: ctx.now };
+    if (!there || !same(next, { ...there, updatedAt: ctx.now })) d.put('workDays', next);
+    if (c.kind === 'work') return { text: 'Mesai kaydedildi', about: when, quiet: true };
+    // İzne çevrilen günün saatleri ve işleri silinmez. Bir şey gizleniyorsa söylenir.
+    const kept = start !== null || end !== null || worksOn(d, day).length > 0;
+    return { text: `${when} ${c.kind === 'leave' ? 'izinli' : 'tatil'} oldu${kept ? ', yazılanlar duruyor' : ''}.`, about: '', quiet: !kept };
   },
 };
 
