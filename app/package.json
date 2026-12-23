@@ -17,6 +17,7 @@
     "test": "node --test \"test/{core,main,ui}/**/*.test.ts\"",
     "test:e2e": "node scripts/derle.ts && node --test --test-concurrency=1 \"test/e2e/**/*.test.ts\"",
     "test:paket": "node scripts/paketle.ts --deneme && node test/e2e/paket.ts",
+    "test:kurulum": "node test/kurulum.ts",
     "tasarim": "node scripts/tasarim.ts",
     "simge": "node scripts/simge.ts",
     "paket": "node scripts/paketle.ts"

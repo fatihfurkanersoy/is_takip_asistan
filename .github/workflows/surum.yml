@@ -31,6 +31,11 @@ jobs:
       - run: npm run check
       - run: npm test
       - run: npm run paket
+      # Yayındaki sürüm kurulur, açıkken üstüne yenisi kurulur. Kayıtlar kaybolursa yeni sürüm yayımlanmaz.
+      - name: Önceki sürümün üstüne kurulunca kayıtlar duruyor mu?
+        run: |
+          gh release download --pattern 'Asistan-Kurulum-*.exe' --dir onceki
+          npm run test:kurulum -- onceki/*.exe
       - name: Yayımla
         run: |
           git fetch --force origin "refs/tags/$SURUM:refs/tags/$SURUM"
@@ -39,6 +44,8 @@ jobs:
 
           - **Asistan-Kurulum** (exe): çalıştır, kurulur. İnternet ve yönetici izni gerekmez.
           - **Asistan-Tasinabilir** (zip): kurmadan kullanmak için bir klasöre aç, `Asistan.exe` dosyasını çalıştır. Kayıtlar yanındaki `veri` klasöründe kalır.
+
+          **Güncellerken** eskisini kaldırma, yenisini üstüne kur (zip’i aynı klasörün üstüne aç). Kayıtların, ayarların ve bağlantıların durur, programın geri kalanı sıfırdan başlar.
 
           Program imzasız olduğu için Windows ilk açılışta uyarabilir. **Ek bilgi**, sonra **Yine de çalıştır** de.
 

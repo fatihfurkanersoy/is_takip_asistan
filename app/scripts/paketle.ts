@@ -39,7 +39,7 @@ const ayar = (windows: 'dir' | 'nsis' | 'zip'): Configuration => ({
   // Yönetici izni istemeden, yalnız bu kullanıcı için kurulur. Kaldırınca kayıtlar silinmez.
   nsis: {
     oneClick: true, perMachine: false, deleteAppDataOnUninstall: false, runAfterFinish: true, differentialPackage: false,
-    packElevateHelper: false,
+    packElevateHelper: false, include: 'scripts/kurulum.nsh',
     installerIcon: 'assets/simge.ico', uninstallerIcon: 'assets/simge.ico', uninstallDisplayName: 'Asistan',
     installerLanguages: ['tr_TR'], language: '1055',
     artifactName: 'Asistan-Kurulum-${version}.${ext}',
