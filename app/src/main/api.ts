@@ -16,18 +16,19 @@ export function broadcast(event: Push) {
 const FILTERS = [{ name: 'Asistan yedeği', extensions: ['db'] }];
 
 export function serveApi(records: Records, desktop: Desktop, links: Links) {
-  let message = records.own.recovered;
+  let message = records.own.recovered, { updated } = records.own;
   let picked: string | null = null;
   records.onSettings = (settings) => broadcast({ type: 'settings', settings });
   records.onChange = (changes) => broadcast({ type: 'changes', rev: records.store.rev, changes, undo: records.store.undoInfo });
 
   const apiFor = (win: BrowserWindow | null): Api => ({
     boot() {
-      const { store, settings, demo } = records, once = message;
+      const { store, settings, demo } = records, once = { message, updated };
       message = null;
+      updated = false;
       return {
         rev: store.rev, state: store.state, undo: store.undoInfo, settings, status: desktop.status, place: desktop.takePlace(win),
-        shift, demo, version: app.getVersion(), folder, message: once,
+        shift, demo, version: app.getVersion(), folder, ...once,
       };
     },
     run: (command) => records.store.run(command),

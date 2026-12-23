@@ -349,10 +349,11 @@ test('aynı dakikada yeniden bozulan dosya öncekinin üzerine yazılmaz', () =>
   assert.deepEqual(bozuk.map((f) => fs.readFileSync(path.join(dir, f))[0]).sort(), [1, 2]);
 });
 
-test('1.2.0’ın kayıtları yükselir: hiçbir şey kaybolmaz, eski geçmiş geri alınabilir', () => {
-  const dir = klasor(), dosya = path.join(dir, 'asistan.db'), db = new DatabaseSync(dosya);
+const silinen = { id: 'm2', projectId: 'p1', title: 'Eski toplantı', day: PZT, start: 600, duration: 30, repeat: null, until: null, skips: [], createdAt: 2 };
+/** 1.2.0 ile doldurulmuş klasör. */
+function surum120() {
+  const dir = klasor(), db = new DatabaseSync(path.join(dir, 'asistan.db'));
   db.exec(fs.readFileSync(new URL('./sema-1.2.0.sql', import.meta.url), 'utf8'));
-  const silinen = { id: 'm2', projectId: 'p1', title: 'Eski toplantı', day: PZT, start: 600, duration: 30, repeat: null, until: null, skips: [], createdAt: 2 };
   db.exec(`
     INSERT INTO projects VALUES ('p1', 'Motor ECU', '#ff7b61', 'chip', 1, NULL, '["ecu"]', '[]', NULL, NULL, 1);
     INSERT INTO sections VALUES ('b1', 'p1', 'Can hattı', 1);
@@ -362,8 +363,11 @@ test('1.2.0’ın kayıtları yükselir: hiçbir şey kaybolmaz, eski geçmiş g
   db.prepare('INSERT INTO journal (at, kind, ref, text, about, undoable, changes) VALUES (?, ?, NULL, ?, ?, 1, ?)')
     .run(an(PZT, '09:00'), 'do', 'Toplantı silindi', 'Eski toplantı', JSON.stringify([{ t: 'meetings', id: 'm2', b: silinen, a: null }]));
   db.close();
+  return dir;
+}
 
-  const { s } = ac(dir);
+test('1.2.0’ın kayıtları yükselir: hiçbir şey kaybolmaz, eski geçmiş geri alınabilir', () => {
+  const dir = surum120(), { s } = ac(dir);
   assert.deepEqual(s.state.sections.b1, { id: 'b1', projectId: 'p1', title: 'Can hattı', pos: 1, link: null });
   assert.deepEqual([s.state.meetings.m1!.place, s.state.meetings.m1!.attended], [null, null]);
   assert.deepEqual([s.state.tasks.t1!.title, s.state.app.app!.focus, s.state.notes], ['Rapor', 't1', {}]);
@@ -373,6 +377,50 @@ test('1.2.0’ın kayıtları yükselir: hiçbir şey kaybolmaz, eski geçmiş g
   const once = s.state;
   s.close();
   assert.deepEqual(ac(dir).s.state, once);
+});
+
+/** Yeni sürümün ilk açılışı. */
+const guncelle = (dir: string, simdi: number) => {
+  const s = Store.open(dir, { now: () => simdi, updating: true });
+  acik.push(s);
+  return s;
+};
+
+test('güncellemede kayıtlar, yeni sürüm onlara dokunmadan yedeklenir', () => {
+  const dir = surum120(), s = guncelle(dir, an(PZT, '09:50')), [ad] = yedekler(dir), dosya = path.join(dir, 'yedekler', ad!);
+  assert.equal(ad, 'guncelleme-oncesi-2026-12-21-0950.db');
+  assert.equal(s.updated, true);
+  const yedek = new DatabaseSync(dosya, { readOnly: true });
+  assert.deepEqual({ ...yedek.prepare('PRAGMA user_version').get() }, { user_version: 1 }, 'yedek eski sürümün kendi biçiminde');
+  yedek.close();
+  is(s, 'Güncellemeden sonra');
+  s.restoreFrom(dosya);
+  assert.deepEqual(isler(s), ['Rapor'], 'o hâle dönülebilir');
+  assert.equal(ac(dir).s.updated, false, 'sonraki açılış güncelleme değildir');
+});
+
+test('güncelleme yedeklerinin son onu durur, günlük yedeklere dokunulmaz', () => {
+  const { s, dir } = ac();
+  is(s, 'A');
+  s.dailyBackup();
+  s.close();
+  for (let i = 1; i <= 12; i++) guncelle(dir, an(gun(i))).close();
+  const [gunluk, ...ad] = yedekler(dir);
+  assert.equal(gunluk, 'asistan-2026-12-21.db');
+  assert.deepEqual([ad.length, ad[0]!.slice(0, 28), ad.at(-1)!.slice(0, 28)], [10, 'guncelleme-oncesi-2026-12-24', 'guncelleme-oncesi-2027-01-02']);
+});
+
+test('yedeklenecek kayıt yoksa ya da yedek alınamazsa güncelleme yine açılır', () => {
+  const bos = klasor();
+  assert.equal(guncelle(bos, an(PZT)).updated, false, 'ilk kurulum');
+  assert.equal(guncelle(bos, an(PZT)).updated, false, 'hiç kullanılmamış');
+  assert.deepEqual(yedekler(bos), []);
+  const { s, dir } = ac();
+  is(s, 'A');
+  s.close();
+  // Yedek klasörünün yerinde bir dosya var, yazılamaz.
+  fs.writeFileSync(path.join(dir, 'yedekler'), '');
+  assert.deepEqual(isler(guncelle(dir, an(PZT))), ['A']);
 });
 
 test('daha yeni sürümün kaydı açılmaz ve değiştirilmez', () => {

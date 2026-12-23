@@ -14,9 +14,9 @@ export class Records {
   #demo: Store | null = null;
   #now: () => number;
 
-  constructor(folder: string, now: () => number) {
+  constructor(folder: string, now: () => number, updating = false) {
     this.#now = now;
-    this.own = Store.open(folder, { now });
+    this.own = Store.open(folder, { now, updating });
     this.own.onChange((changes) => this.store === this.own && this.onChange(changes));
     this.settings = readSettings(this.own.getMeta('settings'));
   }

@@ -2,11 +2,11 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { safeStorage } from 'electron';
-import { folder } from './env.ts';
+import { system } from './env.ts';
 import type { Vault } from './outside.ts';
 
 const vault = (name: string): Vault => {
-  const file = path.join(folder, 'sistem', `${name}.anahtar`);
+  const file = path.join(system, `${name}.anahtar`);
   return {
     async save(secret) {
       if (!(await safeStorage.isAsyncEncryptionAvailable())) return false;

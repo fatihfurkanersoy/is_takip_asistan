@@ -51,6 +51,8 @@ export interface Boot {
   demo: boolean; version: string; folder: string;
   /** Açılışta bir kez gösterilecek açıklama, örneğin yedekten kurtarma. */
   message: string | null;
+  /** Güncellemeden sonraki ilk açılışta bir kez true. */
+  updated: boolean;
 }
 
 /** Ana sürecin arayüze açtığı işlemlerin tamamı. */

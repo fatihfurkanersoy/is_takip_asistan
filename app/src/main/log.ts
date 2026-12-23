@@ -1,8 +1,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { folder } from './env.ts';
+import { system } from './env.ts';
 
-const FILE = path.join(folder, 'sistem', 'hata.log');
+const FILE = path.join(system, 'hata.log');
 
 /** Yerel hata günlüğü. Hiçbir yere gönderilmez. */
 export function log(where: string, error: unknown) {

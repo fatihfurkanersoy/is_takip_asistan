@@ -23,9 +23,12 @@ export const now = () => Date.now() + shift;
 function dataFolder() {
   if (testing && env.ASISTAN_KLASOR) return env.ASISTAN_KLASOR;
   // Taşınabilir kullanım: programın yanında “veri” klasörü varsa kayıtlar orada tutulur.
-  const beside = path.join(path.dirname(app.getPath('exe')), 'veri');
-  if (app.isPackaged && fs.existsSync(beside)) return beside;
+  // Kurulu programın klasörü her güncellemede tamamen silinir, orada kayıt tutulmaz.
+  const home = path.dirname(app.getPath('exe')), beside = path.join(home, 'veri');
+  if (app.isPackaged && fs.existsSync(beside) && !fs.existsSync(path.join(home, 'Uninstall Asistan.exe'))) return beside;
   return path.join(app.getPath('appData'), app.isPackaged ? 'Asistan' : 'Asistan-gelistirme');
 }
 export const folder = dataFolder();
+/** Programın kendi klasörü. Her güncellemede boşaltılır (update.ts), kaybolmaması gereken bilgi buraya değil kayıtlara yazılır. */
+export const system = path.join(folder, 'sistem');
 export const asset = (name: string) => path.join(app.getAppPath(), 'assets', name);

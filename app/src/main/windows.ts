@@ -2,10 +2,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { app, BrowserWindow, screen, type BrowserWindowConstructorOptions, type Display, type Rectangle, type WebPreferences } from 'electron';
 import { autoTextSize } from '../core/settings.ts';
-import { asset, fakeScreen, folder, testing } from './env.ts';
+import { asset, fakeScreen, system, testing } from './env.ts';
 import { pageUrl } from './pages.ts';
 
-const BOUNDS_FILE = path.join(folder, 'pencere.json');
+const BOUNDS_FILE = path.join(system, 'pencere.json');
 /** Tasarımdaki üst çubuk 67 pikseldir. Alt çizgisi görünür kalsın diye düğmeler bir piksel kısa. */
 const MAST = 66;
 const OUTSIDE = { x: -4000, y: -4000 };
@@ -46,18 +46,18 @@ export function textSizeOn({ size }: Display) {
   return autoTextSize(width!, height!);
 }
 
-interface Saved { bounds: Rectangle | null; maximized: boolean; scaled: boolean }
+interface Saved { bounds: Rectangle | null; maximized: boolean }
 function readSaved(): Saved {
   try {
-    const { bounds, maximized, scaled } = JSON.parse(fs.readFileSync(BOUNDS_FILE, 'utf8')) as Saved;
+    const { bounds, maximized } = JSON.parse(fs.readFileSync(BOUNDS_FILE, 'utf8')) as Saved;
     const { x, y, width, height } = bounds!;
     if (![x, y, width, height].every(Number.isInteger)) throw Error('okunamadı');
     // Ekran değiştiyse pencere görünmeyen bir yerde açılmasın.
     const area = screen.getDisplayMatching(bounds!).workArea;
     const visible = x < area.x + area.width - 80 && x + width > area.x + 80 && y >= area.y - 10 && y < area.y + area.height - 40;
-    return { bounds: visible ? bounds : null, maximized: maximized === true, scaled: scaled === true };
+    return { bounds: visible ? bounds : null, maximized: maximized === true };
   } catch {
-    return { bounds: null, maximized: false, scaled: false };
+    return { bounds: null, maximized: false };
   }
 }
 
@@ -70,21 +70,17 @@ interface Zooming {
 const mast = (scale: number) => ({ color: '#12161e', symbolColor: '#b1bdcd', height: Math.round(MAST * scale) });
 
 export function createMainWindow({ scaleOn, onStep }: Zooming) {
-  const { bounds, maximized, scaled } = readSaved(), display = bounds ? screen.getDisplayMatching(bounds) : screen.getPrimaryDisplay();
+  const { bounds, maximized } = readSaved(), display = bounds ? screen.getDisplayMatching(bounds) : screen.getPrimaryDisplay();
   const { workArea: area } = display, scale = scaleOn(display);
-  // Yazı büyüyünce düzen sıkışmasın diye ilk ölçü de büyür. 1.1.0’ın kaydettiği pencereye bir kez aynısı yapılır.
+  // Yazı büyüyünce düzen sıkışmasın diye ilk ölçü de büyür.
   const grow = (n: number, most: number) => Math.min(Math.round(n * scale), most);
-  const place = !bounds ? { width: grow(1240, area.width), height: grow(925, area.height) } : scaled ? bounds : {
-    x: Math.max(area.x, Math.min(bounds.x, area.x + area.width - grow(bounds.width, area.width))),
-    y: Math.max(area.y, Math.min(bounds.y, area.y + area.height - grow(bounds.height, area.height))),
-    width: grow(bounds.width, area.width), height: grow(bounds.height, area.height),
-  };
+  const place = bounds ?? { width: grow(1240, area.width), height: grow(925, area.height) };
   const win = createWindow('index.html', { ...place, minWidth: grow(420, area.width), minHeight: grow(480, area.height), titleBarStyle: 'hidden', titleBarOverlay: mast(scale) }, { zoomFactor: scale });
   if (maximized) win.maximize();
   const remember = () => {
     if (testing || win.isMinimized()) return;
     try {
-      fs.writeFileSync(BOUNDS_FILE, JSON.stringify({ bounds: win.getNormalBounds(), maximized: win.isMaximized(), scaled: true } satisfies Saved));
+      fs.writeFileSync(BOUNDS_FILE, JSON.stringify({ bounds: win.getNormalBounds(), maximized: win.isMaximized() } satisfies Saved));
     } catch {
       // Konum hatırlanamazsa pencere bir sonraki sefer varsayılan yerinde açılır.
     }

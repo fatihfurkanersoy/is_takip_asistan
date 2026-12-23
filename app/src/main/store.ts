@@ -8,10 +8,10 @@ import { applyChanges, diffStates, heal, revert, TABLE_NAMES, type Change, type 
 import type { HistoryEntry, RunResult, UndoInfo } from '../core/protocol.ts';
 import { APPLICATION_ID, migrate, pragma, readState, SCHEMA_VERSION, transaction, writeChange } from './database.ts';
 
-const FILE = 'asistan.db', BACKUPS = 'yedekler';
+const FILE = 'asistan.db', BACKUPS = 'yedekler', BEFORE_UPDATE = 'guncelleme-oncesi-';
 /** Klasör yerine verilirse kayıtlar yalnız bellekte durur, kapanınca gider. */
 export const MEMORY = ':memory:';
-const KEEP_BACKUPS = 30, KEEP_HISTORY = 365 * 86_400_000;
+const KEEP_BACKUPS = 30, KEEP_UPDATES = 10, KEEP_HISTORY = 365 * 86_400_000;
 /** Aynı nota bu kadar ara vermeden yazılanlar geçmişte tek satırdır. */
 const SITTING = 3_600_000;
 type Kind = 'do' | 'undo' | 'redo' | 'restore';
@@ -24,6 +24,8 @@ export class Store {
   rev = 0;
   /** Bozuk dosya yedekten döndürüldüyse kullanıcıya gösterilecek açıklama. */
   recovered: string | null = null;
+  /** Yeni bir sürüm eskisinin kayıtlarını yedekleyip açtıysa true. */
+  updated = false;
   readonly folder: string;
   readonly file: string;
   #db!: DatabaseSync;
@@ -32,29 +34,30 @@ export class Store {
   #redo: number[] = [];
   #listeners = new Set<(changes: Change[]) => void>();
 
-  static open(folder: string, { now = Date.now }: { now?: () => number } = {}) {
-    return new Store(folder, now);
+  static open(folder: string, { now = Date.now, updating = false }: { now?: () => number; updating?: boolean } = {}) {
+    return new Store(folder, now, updating);
   }
-  private constructor(folder: string, now: () => number) {
+  private constructor(folder: string, now: () => number, updating: boolean) {
     this.folder = folder;
     this.file = folder === MEMORY ? MEMORY : path.join(folder, FILE);
     this.#now = now;
     if (folder !== MEMORY) fs.mkdirSync(folder, { recursive: true });
     try {
-      this.#connect();
+      this.#connect(updating);
     } catch (error) {
       if (!isDamaged(error)) throw error;
       this.#recover();
     }
   }
 
-  #connect() {
+  #connect(updating = false) {
     const existed = fs.existsSync(this.file);
     if (existed && fs.statSync(this.file).size === 0 && this.backups().length) throw new Damaged();
     const db = new DatabaseSync(this.file);
     try {
       if (existed) checkFile(db);
       db.exec('PRAGMA journal_mode = WAL; PRAGMA synchronous = FULL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 3000;');
+      if (existed && updating) this.#keepOld(db);
       migrate(db);
       db.prepare('DELETE FROM journal WHERE at < ?').run(this.#now() - KEEP_HISTORY);
       this.state = readState(db);
@@ -269,13 +272,23 @@ export class Store {
     for (const old of this.backups().slice(KEEP_BACKUPS)) fs.rmSync(old.file);
     return true;
   }
-  /** Tutarlı tek dosyalık kopya. Yarım kalan yazım gerçek yedeğin yerine geçmez. */
+  /** Tutarlı tek dosyalık kopya. */
   backupTo(file: string) {
     if (this.#isOwn(file)) throw new Refusal('Yedek için başka bir dosya seç.');
-    fs.mkdirSync(path.dirname(file), { recursive: true });
-    const temp = `${file}.yaziliyor`;
-    copyInto(this.#db, temp);
-    fs.renameSync(temp, file);
+    writeBackup(this.#db, file);
+  }
+  /** Yeni sürüm kayıtlara dokunmadan önceki hâl. Hiç kullanılmamış kayıt dosyası yedeklenmez. */
+  #keepOld(db: DatabaseSync) {
+    if (!pragma(db, 'user_version') || !db.prepare('SELECT 1 FROM journal LIMIT 1').get()) return;
+    this.updated = true;
+    const dir = path.join(this.folder, BACKUPS);
+    try {
+      writeBackup(db, freeFile(path.join(dir, BEFORE_UPDATE + fileStamp(this.#now()))));
+      const old = fs.readdirSync(dir).filter((name) => name.startsWith(BEFORE_UPDATE)).sort().reverse().slice(KEEP_UPDATES);
+      for (const name of old) fs.rmSync(path.join(dir, name));
+    } catch {
+      // Program yine açılır. Yedek yazılamıyorsa günlük yedek de alınamaz, Ayarlar’da o yazar.
+    }
   }
   #isOwn(file: string) {
     return path.resolve(file).toLowerCase() === path.resolve(this.file).toLowerCase();
@@ -323,6 +336,13 @@ function checkFile(db: DatabaseSync) {
   if (pragma(db, 'quick_check') !== 'ok') throw new Damaged();
 }
 
+/** Yarım kalan yazım gerçek yedeğin yerine geçmez. */
+function writeBackup(db: DatabaseSync, file: string) {
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  const temp = `${file}.yaziliyor`;
+  copyInto(db, temp);
+  fs.renameSync(temp, file);
+}
 /** Tek dosyalık tutarlı kopya. Yeni yazılanlar bir süre -wal dosyasında bekler, düz dosya kopyası onları atlar. */
 function copyInto(db: DatabaseSync, file: string) {
   fs.rmSync(file, { force: true });

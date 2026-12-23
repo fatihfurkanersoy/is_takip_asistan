@@ -110,6 +110,7 @@ class Asistan {
     this.ready = true;
     if (boot.place) this.#visit(boot.place);
     if (boot.message) this.say(boot.message, { warn: true });
+    else if (boot.updated) this.say(`Asistan ${boot.version} kuruldu. Kayıtların ve ayarların duruyor.`);
   }
   touch() {
     this.now = Date.now() + this.#shift;
