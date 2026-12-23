@@ -111,5 +111,5 @@
 - 1.0.0’ın yeşil vurgusu 1.1.0’da çelik mavisine döndü, odak projenin rengini aldı (K07). Vurgu rengini hiç değiştirmemiş olan yeni tonu görür, başka renk seçmiş olanın seçimi durur.
 - Görevin halkası 1.3.2’ye kadar görevi tek tıkla bitiriyordu. 1.4.0’da önce süreyi soruyor (A16).
 - Günü geçen iş 1.4.0’a kadar “Haftanın diğer işleri”ndeydi, önceki haftalardan kalanın günü ekranda görünmüyordu. 1.4.1’de Gecikenler’e ayrıldı (K28).
-- 1.5.0’ın ekip planında tek kişi ekranın yarısını kaplıyor, sığmayan ad çubuğun dışına yazılıyordu. Kullanıcının geri bildirimiyle satırlar, kişi sütunu ve yazılar küçüldü, ad çubukta kaldı, renkler çok az matlaştı (K34, A28, A30, A31).
+- 1.5.0’ın ekip planında tek kişi ekranın yarısını kaplıyor, sığmayan ad çubuğun dışına yazılıyordu. 1.5.1’de kullanıcının geri bildirimiyle satırlar, kişi sütunu ve yazılar küçüldü, ad çubukta kaldı, renkler çok az matlaştı (K34, A28, A30, A31).
 - Uygulamaya GPT başlamıştı. Kullanıcı işi Claude’a verdi, kod baştan yazıldı. GPT’nin başlangıcı Git geçmişinde `0981ba0` kaydında duruyor.
