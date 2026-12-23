@@ -2,7 +2,7 @@
 
 [Başlangıç](README.md) · [Kararlar](Kararlar.md) · [Teknoloji kaydı](Teknoloji.md)
 
-Bu sayfa 1.3.1 sürümünün davranışını anlatır.
+Bu sayfa 1.3.2 sürümünün davranışını anlatır.
 
 ## Bilgiler arasındaki ilişkiler
 

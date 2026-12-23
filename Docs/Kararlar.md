@@ -61,6 +61,7 @@
 | A12 | Nottan görev | Adaylar notun satırlarından ya da yapay zekâdan gelir. Yapay zekânın önerdiği işin yanında dayandığı satır durur, notta karşılığı olmayan iş gösterilmez. Satırda bir gün yazıyorsa son gün olur. | Uydurulan iş, unutulan iş kadar zararlıdır (K10). |
 | A13 | Başlığa bağlı GitLab işi | Altındaki görevler o işin parçası sayılır, iş ayrıca önerilmez. | Büyük bir iş ekipte tek kayıt, kullanıcıda birkaç adımdır. |
 | A14 | Güncelleme | Yeni sürüm ilk açılışta önce kayıtları yedekler, sonra önbelleği, pencerenin yerini ve hata günlüğünü siler. Bağlantı anahtarları durur. Aynı sürüm yeniden kurulunca ve taşınabilir sürümde de böyledir. | Bir güncelleme sorun çıkarırsa önceki hâle dönülebilmeli. Pencerenin yeri saklandığı için bir görüntü sorunu yeniden açınca da sürüyordu. |
+| A15 | Tepside beklerken bellek | Pencere beş dakika gizli kalınca arayüz bellekten bırakılır, tepsi ve hatırlatmalar sürer. Açılınca aynı ekran, gün ve kaydırma yeri gelir. Açık form, yazılmakta olan metin, proje sayfasında açılmış bir liste, Ayarlar ya da Geçmiş varsa pencere bırakılmaz, eskisi gibi gizli bekler. | Kullanıcı tepside boşuna yer tutulmasını istemiyor. Yarım kalan yazı kaybolacaksa bellek kazancı buna değmez. Kısa aralarda pencere anında gelmeli. |
 
 ## Açık konular
 

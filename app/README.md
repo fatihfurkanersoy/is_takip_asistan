@@ -46,6 +46,7 @@ GitLab, Rocket.Chat ve yapay zekâdan gelen bilgi `Store.external` ile yazılır
 - Yeni bir alan `model.ts` içindeki `TABLES` tablosuna, veritabanı adımı `database.ts` içindeki `MIGRATIONS` listesinin sonuna eklenir. Yayımlanan adım değiştirilmez.
 - Kaybolmaması gereken her bilgi kayıt dosyasına yazılır (`setMeta`). `sistem/` klasörü her güncellemede boşalır, orada yalnız anahtarlar kalır ([A14](../Docs/Kararlar.md)).
 - `src/main/gitlab.ts` ve `src/main/rocket-link.ts` yalnız GET bilir. Yazan bir istek eklenmez ([K08](../Docs/Kararlar.md)).
+- Ana pencere tepside beklerken yok olabilir ([A15](../Docs/Kararlar.md)). Ekranın hatırlaması gereken yeni bir alan `app.svelte.ts` içindeki `KEPT` listesine eklenir. Yeniden kurulamayan yarım iş varsa `#rest` pencereyi bıraktırmaz.
 - Deneme bayrakları: `--ornek` örnek veri, `--tepsi` pencere açmadan başlangıç, `--hizli` yalnız hızlı ekleme.
 - Elle bakmak için: `node test/e2e/bak.ts takvim 1024 784 "tık:Takvim"`. Görüntü `test/e2e/cikti/` içine düşer.
 - Taslakla karşılaştırmak için: `node scripts/derle.ts && node test/e2e/karsilastir.ts`. Sonuna `--yaz` eklenirse belgelerdeki görseller de yenilenir.

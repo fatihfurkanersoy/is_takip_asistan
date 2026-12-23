@@ -2,7 +2,7 @@
 
 [Başlangıç](README.md) · [Karar K11](Kararlar.md) · [Veri ve entegrasyonlar](Veri-ve-entegrasyonlar.md) · [Kodla çalışmak](../app/README.md)
 
-**Seçim yapıldı.** Kullanıcı 22 Aralık 2026’da teknolojiyi ve geliştirmeyi Claude’a bıraktı. Uygulama aynı gün yazıldı, güncel sürümü 1.3.1. Bu sayfa seçimin nedenini, ölçülen sonuçları ve kabul edilen ödünleri tutar.
+**Seçim yapıldı.** Kullanıcı 22 Aralık 2026’da teknolojiyi ve geliştirmeyi Claude’a bıraktı. Uygulama aynı gün yazıldı, güncel sürümü 1.3.2. Bu sayfa seçimin nedenini, ölçülen sonuçları ve kabul edilen ödünleri tutar.
 
 ## Seçim
 
@@ -31,7 +31,8 @@ Dağıtılan programda üçüncü taraf çalışma zamanı paketi yoktur, arayü
 |---|---|
 | Kurulum | Yönetici izni istemez, yarım dakikadan kısa sürer. Kaldırınca kayıtlar durur. Dosya 98 MB, taşınabilir sürüm 136 MB. |
 | Açılış | İlk sefer 3–6 saniye, sonrakiler yaklaşık 0,35 saniye |
-| Bellek | Pencere açıkken yaklaşık 240 MB, tepsideyken 130 MB. Boşta işlemci kullanımı sıfıra yakın. |
+| Bellek | 1.3.2’de aynı koşulda, ekran dışında duran deneme penceresiyle 1.3.1’e göre ölçüldü (süreçlerin kendine ait belleği). Pencere açıkken ikisi de 107 MB. Tepside 105 MB yerine 70 MB, çünkü beş dakika sonra arayüzün süreci kapanır ([A15](Kararlar.md)). 40 aç-kapa sonrasında 84 MB, artış 20. turdan sonra duruyor. Gerçek ekranda büyütülmüş pencereyle 121 MB’tan 83 MB’a indi. |
+| Tepsiden açılma | Pencere bellekteyken yaklaşık 65 milisaniye, bırakılmışken yaklaşık 115 milisaniye. Pencere içeriğiyle birlikte görünür. |
 | Arama | 5000 görev ve 1000 toplantıyla harf başına 2–7 milisaniye |
 | Hatırlatma | Pencere kapalıyken, gerçek saatle, dakikası gelince 0,1 saniye içinde tek uyarı |
 | Ani kapanma | Süreç zorla sonlandırıldı, son yazılan iş ve toplantı yerindeydi. |
