@@ -7,6 +7,7 @@ test('kayıt yokken tasarımdaki hâl geçerlidir, dış bağlantılar kapalıd�
   assert.deepEqual(a, defaultSettings);
   assert.deepEqual([a.accent, a.drawing, a.recent, a.lead], ['#7e9fd0', true, true, 10]);
   assert.deepEqual([a.gitlab.on, a.ai.on, a.mirror.on, a.autostart], [false, false, false, false]);
+  assert.deepEqual([a.daylog, a.norm.minutes], [true, 0], 'günlük özeti görünür, normal çalışma süresi tahmin edilmez');
 });
 
 test('eksik ve bozuk alanlar varsayılana döner, tanınmayan alan atılır', () => {

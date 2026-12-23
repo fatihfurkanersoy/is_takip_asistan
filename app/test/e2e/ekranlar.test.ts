@@ -92,7 +92,7 @@ dene('pencere genişledikçe içerik de sağa sola açılır', async ({ app, p }
   });
   assert.deepEqual(await bosluk(), [20, 20, 0], 'tasarımdaki ölçü değişmez');
   await boyut(app, 1900, 925);
-  for (const ekran of ['Planım', 'Projeler', 'Takvim', 'Ayarlar']) {
+  for (const ekran of ['Planım', 'Projeler', 'Takvim', 'Çalışma Günlüğü', 'Ayarlar']) {
     await dugme(p, ekran).first().click();
     assert.deepEqual(await bosluk(), [38, 38, 0], ekran);
   }

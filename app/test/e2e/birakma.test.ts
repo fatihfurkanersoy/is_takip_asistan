@@ -70,6 +70,35 @@ await dene('gizli pencere bir süre sonra bırakılır, açılınca kaldığı y
   assert.equal(await u.p.evaluate(() => document.querySelector('.scroll')!.scrollTop), 120, 'sayfa kaydırıldığı yerde');
 });
 
+await dene('günlük bırakılıp açılınca aynı dönem, süzgeç ve istatistikle gelir, yazılan metin kaybolmaz', {}, async (u) => {
+  const { p } = u, yazi = (x: Page) => x.locator('main').innerText();
+  await p.keyboard.press('4');
+  await dugme(p, 'Ay').click();
+  await dugme(p, /^GitLab’a girilecekler/).click();
+  await p.evaluate(() => document.querySelector('.scroll')!.scrollTo(0, 60));
+  await otur(p);
+  const once = await yazi(p);
+  await kapatVeBirak(u);
+  u.p = await ac2(u);
+  await otur(u.p);
+  assert.deepEqual([await yazi(u.p), await u.p.evaluate(() => document.querySelector('.scroll')!.scrollTop)], [once, 60]);
+  await dugme(u.p, 'İstatistikler').click();
+  await dugme(u.p, 'Yıl').click();
+  const istatistik = await yazi(u.p);
+  await kapatVeBirak(u);
+  u.p = await ac2(u);
+  assert.equal(await yazi(u.p), istatistik);
+
+  await dugme(u.p, 'Kayıtlara dön').click();
+  await u.p.locator('.addwork').first().click();
+  await u.p.keyboard.type('Yarım kalan çalışma');
+  await kapat(u);
+  await bekle(SURE + 900);
+  assert.ok((await acik(u)).includes('index.html'), 'yazılan metin varken pencere bırakılmaz');
+  await ac2(u);
+  assert.equal(await u.p.getByLabel('Yapılan iş').inputValue(), 'Yarım kalan çalışma');
+});
+
 await dene('süre dolmadan açılan pencere aynı penceredir', { ortam: { ASISTAN_BIRAK: '1500' } }, async (u) => {
   await u.p.evaluate(() => ((window as any).iz = 1));
   for (let i = 0; i < 3; i++) {

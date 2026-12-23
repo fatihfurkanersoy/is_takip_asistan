@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { ac, bitir, dugme, grup, satir, satirlar, sayi, type Uygulama } from './yardim.ts';
+import { ac, bitir, dugme, grup, kayitlar, komut, satir, satirlar, sayi, type Uygulama } from './yardim.ts';
 
 async function dene(ad: string, secenek: Parameters<typeof ac>[0], is: (u: Uygulama) => Promise<void>) {
   await test(ad, async () => {
@@ -33,14 +33,16 @@ await dene('ilk açılışta karşılama görünür, örnek veriler kendi kayıt
 });
 
 await dene('kapatılan bölüm her yerden kalkar, kayıtlar durur', {}, async ({ p }) => {
+  await p.locator('.daylog').waitFor();
   await dugme(p, 'Ayarlar').click();
+  await p.getByRole('switch', { name: 'Günlük özeti' }).click();
   await p.getByRole('switch', { name: 'Bekleyenler' }).click();
   await p.getByRole('switch', { name: 'Kaldığın yer kartları' }).click();
   await p.getByRole('switch', { name: 'İşlemci çizimi' }).click();
   await p.getByRole('switch', { name: 'Rocket.Chat mesajları' }).click();
   await dugme(p, 'Planım').click();
   assert.equal(await p.getByRole('button', { name: /^Bekleyenler/ }).count(), 0);
-  assert.equal(await p.locator('.shelf, .drawing').count(), 0);
+  assert.equal(await p.locator('.shelf, .drawing, .daylog').count(), 0);
   await dugme(p, 'Hızlı ekle').click();
   assert.equal(await dugme(p, 'Bekleyen').count(), 0);
   await p.keyboard.press('Escape');
@@ -52,6 +54,10 @@ await dene('kapatılan bölüm her yerden kalkar, kayıtlar durur', {}, async ({
   await p.getByRole('switch', { name: 'Bekleyenler' }).click();
   await dugme(p, 'Planım').click();
   assert.match((await p.getByRole('button', { name: /^Bekleyenler/ }).textContent())!, /2/);
+  // Yalnız Planım’daki özet kapanır, günlük ve süre yazma yerinde durur.
+  assert.equal(await p.locator('.weekwork .timebtn').count(), 9);
+  await dugme(p, 'Çalışma Günlüğü').click();
+  assert.ok(await p.locator('.workrow').count() > 0);
 });
 
 await dene('vurgu rengi hemen değişir', {}, async ({ p }) => {
@@ -103,11 +109,14 @@ await dene('yedek alınır, yedeğe dönülür', { ornek: false }, async (u) => 
   try {
     await secim(dosya);
     await ekle('Yedekten önce');
+    const onceki = await komut(p, { type: 'work.add', day: '2026-12-18', title: 'Yedekten önceki çalışma', minutes: 95 });
     await dugme(p, 'Ayarlar').click();
     await dugme(p, 'Yedek al').click();
     await p.getByText('Yedek kaydedildi').waitFor();
     await dugme(p, 'Planım').click();
     await ekle('Yedekten sonra');
+    await komut(p, { type: 'work.edit', id: onceki, minutes: 600 });
+    await komut(p, { type: 'work.add', day: '2026-12-18', title: 'Yedekten sonraki çalışma', minutes: 20 });
     await dugme(p, 'Ayarlar').click();
     await dugme(p, 'Yedekten dön').click();
     await p.getByText('0 proje, 1 görev, 0 toplantı').waitFor();
@@ -116,6 +125,7 @@ await dene('yedek alınır, yedeğe dönülür', { ornek: false }, async (u) => 
     await dugme(p, 'Planım').click();
     await satir(p, 'Yedekten önce').waitFor();
     assert.equal(await satir(p, 'Yedekten sonra').count(), 0);
+    assert.deepEqual(Object.values((await kayitlar(p)).workEntries).map((e) => [e.title, e.minutes]), [['Yedekten önceki çalışma', 95]], 'günlük de yedekteki hâlinde');
     // Asistan yedeği olmayan dosya reddedilir.
     fs.writeFileSync(dosya, 'merhaba');
     await dugme(p, 'Ayarlar').click();

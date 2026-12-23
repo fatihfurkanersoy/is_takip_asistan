@@ -3,7 +3,9 @@ import assert from 'node:assert/strict';
 import type { State } from '../../src/core/model.ts';
 import { answeredWaits, attendedIn, blocks, dueBetween, landing, openWaits, planView, progress, stepped, toAttend } from '../../src/core/plan.ts';
 import { meetingsOn, otherDays } from '../../src/core/calendar.ts';
+import { weekday } from '../../src/core/dates.ts';
 import { demoState } from '../../src/core/demo.ts';
+import { markOf } from '../../src/core/work.ts';
 import { an, baglam, bul, gun, ornek, projeId, PZT, sirala, yap } from './yardim.ts';
 
 const adlar = (l: { title: string }[]) => l.map((t) => t.title);
@@ -103,6 +105,17 @@ test('örnek hafta hangi gün açılırsa açılsın aynı dağılımla başlar'
     assert.deepEqual([plan.open.length, plan.day.length, plan.pool.length], [6, 3, 3], bugun);
     assert.equal(meetingsOn(s, bugun).length, 3, bugun);
     assert.ok(Object.values(s.tasks).every((t) => (!t.due || t.due > bugun) && (!t.week || t.week === PZT)), bugun);
+  }
+});
+
+test('örnek günlük önceki iş günlerini doldurur, bugünü kullanıcıya bırakır', () => {
+  for (let i = 0; i < 7; i++) {
+    const bugun = gun(i), s = demoState({ ...baglam(), today: bugun, now: an(bugun, '09:50') });
+    const gunler = Object.values(s.workDays), isler = Object.values(s.workEntries), hepsi = [...gunler.map((x) => x.id), ...isler.map((e) => e.day)];
+    assert.deepEqual([gunler.length, isler.length, new Set(hepsi).size], [4, 8, 5], bugun);
+    assert.ok(hepsi.every((d) => d < bugun && weekday(d) < 5), bugun);
+    assert.ok(isler.every((e) => s.projects[e.projectId!]!.name === e.projectName), 'proje bağı ve saklanan adı aynıdır');
+    assert.deepEqual(['open', 'done', 'changed'].map((x) => isler.filter((e) => markOf(e) === x).length), [3, 4, 1], 'üç durum da örnekte görünür');
   }
 });
 
