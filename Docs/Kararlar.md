@@ -1,6 +1,6 @@
 # Asistan karar kaydı
 
-[Başlangıç](README.md) · 22 Aralık 2026
+[Başlangıç](README.md) · 23 Aralık 2026
 
 **Karar** kullanıcı tarafından belirtilen ya da seçilen yönü ifade eder. **Taslak** beğenilen örnekteki davranıştır. **Uygulanan cevaplar**, kullanıcının “kendin karar ver” demesi üzerine Claude’un seçtiği ve uygulamada çalışan davranıştır. Kullanıcı beğenmezse değişir. **Açık** maddeler için henüz seçim yapılmadı.
 
@@ -30,6 +30,7 @@
 | K20 | Rocket.Chat mesajını saklamak için bağlantısını yapıştırmak yeter. | Kimin ne zaman ne yazdığını elle kopyalamak ek işti. |
 | K21 | Toplantıda konuşulanlar ve proje notları projede durur, görevler oradan seçilir. | Yapay zekâ yalnız istenince çalışır, hangi işin ekleneceğini kullanıcı seçer (K10). |
 | K22 | Görevler çoğalınca Kaldığın yer kartları aşağı kaymaz. | Listenin boyunu kullanıcı da seçebilir (A11). |
+| K23 | Yeni sürüm eskisinin üstüne kurulur. Kayıtlar ve ayarlar durur, gerisi sıfırdan başlar. | Kullanıcı sık güncellemek istiyor. Verisini kaybetmekten çekinmemeli, eski sürümden kalan bir dosya da yenisini bozmamalı (A14). |
 
 ## Taslağın gösterdiği ayrıntılar
 
@@ -59,6 +60,7 @@
 | A11 | Görev listesinin boyu | Liste, altındaki kartlar ekranda kalacak kadar yer kaplar, fazlası kendi içinde kayar ve “3 iş daha” gibi yazar. Sağdaki toplantılar da öyledir. Ayarlar’da görünen iş sayısı elle yazılabilir ya da sınır kaldırılabilir. | Kullanıcı kaydırma ya da sayfa önermişti. Sayfa sayfa bölününce işi başka sayfaya sürüklemek ve haftayı bir bakışta görmek zorlaşırdı. |
 | A12 | Nottan görev | Adaylar notun satırlarından ya da yapay zekâdan gelir. Yapay zekânın önerdiği işin yanında dayandığı satır durur, notta karşılığı olmayan iş gösterilmez. Satırda bir gün yazıyorsa son gün olur. | Uydurulan iş, unutulan iş kadar zararlıdır (K10). |
 | A13 | Başlığa bağlı GitLab işi | Altındaki görevler o işin parçası sayılır, iş ayrıca önerilmez. | Büyük bir iş ekipte tek kayıt, kullanıcıda birkaç adımdır. |
+| A14 | Güncelleme | Yeni sürüm ilk açılışta önce kayıtları yedekler, sonra önbelleği, pencerenin yerini ve hata günlüğünü siler. Bağlantı anahtarları durur. Aynı sürüm yeniden kurulunca ve taşınabilir sürümde de böyledir. | Bir güncelleme sorun çıkarırsa önceki hâle dönülebilmeli. Pencerenin yeri saklandığı için bir görüntü sorunu yeniden açınca da sürüyordu. |
 
 ## Açık konular
 

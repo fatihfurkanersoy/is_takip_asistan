@@ -2,7 +2,7 @@
 
 [Başlangıç](README.md) · [Kararlar](Kararlar.md) · [Teknoloji kaydı](Teknoloji.md)
 
-Bu sayfa 1.3.0 sürümünün davranışını anlatır.
+Bu sayfa 1.3.1 sürümünün davranışını anlatır.
 
 ## Bilgiler arasındaki ilişkiler
 
@@ -103,11 +103,13 @@ Kapalı gelir. Ayarlar’da sunucunun adresi ve varsa erişim anahtarı girilinc
 
 | Ne | Nerede | Not |
 |---|---|---|
-| Kayıtlar | `%APPDATA%\Asistan\asistan.db` | Taşınabilir sürümde programın yanındaki `veri` klasörü |
+| Kayıtlar ve ayarlar | `%APPDATA%\Asistan\asistan.db` | Taşınabilir sürümde programın yanındaki `veri` klasörü |
 | Günlük yedekler | aynı klasörde `yedekler/` | İlk kayıttan sonra aynı gün başlar, son 30’u saklanır. Ayarlar’dan başka yere de yedek alınır ve yedeğe dönülür. Dönmeden önce o anki kayıtlar da yedeklenir. |
+| Güncelleme öncesi yedek | `yedekler/guncelleme-oncesi-…` | Yeni sürüm kayıtlara dokunmadan önce alınır, son 10’u saklanır. Yedeğe dönerken seçilebilir. |
 | Geçmiş | kayıt dosyasının içinde | Son bir yıldaki her işlem. Herhangi bir ana dönülür, dönüş de geri alınabilir. |
 | Örnek veriler | yalnız bellekte | Klasöre yazılmaz, kendi kayıtlarına dönünce ya da uygulama kapanınca silinir. |
-| GitLab, Rocket.Chat ve yapay zekâ anahtarları | `sistem/` altında, şifreli | Yedeğe girmez, başka bilgisayarda açılmaz. |
+| GitLab, Rocket.Chat ve yapay zekâ anahtarları | `sistem/` altında, şifreli | Güncellemede durur. Yedeğe girmez, başka bilgisayarda açılmaz. |
+| Önbellek, pencerenin yeri, hata günlüğü | `sistem/` | Her güncellemede silinir. |
 | Markdown kopyası | kullanıcının seçtiği klasörde `Asistan/` | Haftalar, projeler ve notları, Obsidian bağlantılarıyla. Tek yönlüdür, kullanıcının kendi dosyalarına dokunmaz. |
 
 Kayıt dosyası bozulursa uygulama son sağlam yedeğe döner, bozuk dosyayı silmez ve durumu söyler. GitLab’dan, Rocket.Chat’ten ve yapay zekâdan gelen bilgi geçmişe yazılmaz, geri alma yalnız kullanıcının işlemlerini kapsar.

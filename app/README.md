@@ -14,12 +14,13 @@ Node.js 24 ya da yenisi gerekir, 26.15 ile denendi. Komutlar bu klasörde çalı
 | `npm run test:e2e` | Gerçek pencerede kabul senaryoları, ekrana hiçbir şey açılmaz |
 | `npm run test:paket` | Aynı senaryolar paketlenmiş programda |
 | `npm run paket` | Kurulum dosyası ve taşınabilir sürüm, `dist/` içine |
+| `npm run test:kurulum -- <önceki kurulum dosyası>` | Yeni kurulumu önceki sürüm açıkken üstüne kurar, kayıtların durduğuna bakar, sonra kaldırır. Asistan’ın kurulu olduğu bilgisayarda çalışmaz. |
 | `npm run tasarim` | Stili ve bağımsız taslağı [onaylanan kaynaktan](../Docs/Tasarim/Kaynak/asistan.html) yeniden üretir |
 | `npm run simge` | Program ve tepsi simgelerini, tasarım klasöründeki çizimleri yeniden üretir |
 
 `npm run paket` “Can’t open output file” diye durursa virüs tarayıcı yeni yazılan dosyayı o an tutuyordur. Komutu yeniden çalıştır.
 
-**Yeni sürüm yayımlamak.** `npm version --no-git-tag-version 1.4.0` ile numarayı değiştir, `npm run test:paket` geçince commit’le. Sonra `git tag -a v1.4.0` ve `git push origin main v1.4.0`. GitHub [aynı kodu dener, paketler](../.github/workflows/surum.yml) ve [Releases](https://github.com/fatihfurkanersoy/is_takip_asistan/releases) bölümüne koyar. Etiketin açıklamasındaki satırlar “Yenilikler” olur. Pencere denemeleri orada çalışmaz.
+**Yeni sürüm yayımlamak.** `npm version --no-git-tag-version 1.4.0` ile numarayı değiştir, `npm run test:paket` geçince commit’le. Önceki sürümün üstüne kurmayı GitHub da dener, kayıt kaybolursa yayımlamaz. Sonra `git tag -a v1.4.0` ve `git push origin main v1.4.0`. GitHub [aynı kodu dener, paketler](../.github/workflows/surum.yml) ve [Releases](https://github.com/fatihfurkanersoy/is_takip_asistan/releases) bölümüne koyar. Etiketin açıklamasındaki satırlar “Yenilikler” olur. Pencere denemeleri orada çalışmaz.
 
 ## Nerede ne var?
 
@@ -43,6 +44,7 @@ GitLab, Rocket.Chat ve yapay zekâdan gelen bilgi `Store.external` ile yazılır
 ## Değiştirirken
 
 - Yeni bir alan `model.ts` içindeki `TABLES` tablosuna, veritabanı adımı `database.ts` içindeki `MIGRATIONS` listesinin sonuna eklenir. Yayımlanan adım değiştirilmez.
+- Kaybolmaması gereken her bilgi kayıt dosyasına yazılır (`setMeta`). `sistem/` klasörü her güncellemede boşalır, orada yalnız anahtarlar kalır ([A14](../Docs/Kararlar.md)).
 - `src/main/gitlab.ts` ve `src/main/rocket-link.ts` yalnız GET bilir. Yazan bir istek eklenmez ([K08](../Docs/Kararlar.md)).
 - Deneme bayrakları: `--ornek` örnek veri, `--tepsi` pencere açmadan başlangıç, `--hizli` yalnız hızlı ekleme.
 - Elle bakmak için: `node test/e2e/bak.ts takvim 1024 784 "tık:Takvim"`. Görüntü `test/e2e/cikti/` içine düşer.
