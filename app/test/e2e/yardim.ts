@@ -5,7 +5,8 @@ import path from 'node:path';
 import electronYolu from 'electron';
 import { _electron, type ElectronApplication, type Locator, type Page } from 'playwright-core';
 import type { Command } from '../../src/core/commands.ts';
-import type { Bridge, Reply, RunResult } from '../../src/core/protocol.ts';
+import type { State } from '../../src/core/model.ts';
+import type { Boot, Bridge, Reply, RunResult } from '../../src/core/protocol.ts';
 import { CARSAMBA, kur } from '../core/calisma-ornek.ts';
 
 export const kok = path.resolve(import.meta.dirname, '../..');
@@ -105,6 +106,14 @@ export const komut = (p: Page, c: Command) => p.evaluate(async (x) => {
   if (!r.ok) throw Error(r.message);
   return r.value.created!;
 }, c);
+/** Ana süreçteki kayıtlar: ekranda görünen değil, gerçekten yazılan. */
+export const kayitlar = (p: Page): Promise<State> => p.evaluate(async () => {
+  const r = await (window as unknown as { asistan: Bridge }).asistan.call('boot') as Reply<Boot>;
+  if (!r.ok) throw Error(r.message);
+  return r.value.state;
+});
+/** Günün satırları, ekrandaki sırasıyla. */
+export const gunun = (s: State, gun: string) => Object.values(s.workEntries).filter((e) => e.day === gun).sort((x, y) => x.pos - y.pos);
 /** Çalışma günlüğünün temsili on günüyle açar: 14 – 23 Aralık. */
 export async function gunlukAc(a: Acilis = {}, secim?: { ilki?: boolean }): Promise<Uygulama> {
   const u = await ac({ ornek: false, saat: `${CARSAMBA}T18:00:05`, ...a }), adimlar = kur(secim);

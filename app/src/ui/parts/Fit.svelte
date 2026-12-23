@@ -30,14 +30,16 @@
     for (let x: HTMLElement | null = node; x && x !== inner; x = x.offsetParent as HTMLElement | null) y += x.offsetTop;
     return y;
   }
+  /** Yuvarlanmamış boy. Tam sayılar toplanırsa satırda form açılınca kartlar bir piksel oynar. */
+  const tall = (x: Element) => x.getBoundingClientRect().height;
   const lines = () => [...inner.querySelectorAll<HTMLElement>(row)].filter((x) => !x.closest('[inert]'));
   function room(): number | null {
     const view = list.closest<HTMLElement>('.weekview')!, page = view.parentElement!, scroll = page.parentElement!, column = list.closest<HTMLElement>('.weekview>*')!;
     if (!page.querySelector('.cards') || getComputedStyle(view).gridTemplateColumns.split(' ').length < 2) return null;
     const panels = column.matches('.panel') ? [column] : ([...column.children] as HTMLElement[]);
     // Kısa kalan listenin altındaki boşluk da onundur: listenin değil, içinde durduğu kutunun boyu düşülür.
-    const around = panels.reduce((sum, x) => sum + x.offsetHeight, 0) + (panels.length - 1) * (parseFloat(getComputedStyle(column).rowGap) || 0) - list.parentElement!.offsetHeight;
-    return Math.max(least, scroll.clientHeight - (page.offsetHeight - view.offsetHeight) - around);
+    const around = panels.reduce((sum, x) => sum + tall(x), 0) + (panels.length - 1) * (parseFloat(getComputedStyle(column).rowGap) || 0) - tall(list.parentElement!);
+    return Math.max(least, scroll.clientHeight - (tall(page) - tall(view)) - around);
   }
   function measure() {
     const top = list.scrollTop;

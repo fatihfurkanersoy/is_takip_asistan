@@ -58,17 +58,17 @@
     typed = value;
     if (!dayProblem) draft = changeDay(log, value, draft);
   }
-  /** Biten görevin satırı formla birlikte gider. Sıradaki işin halkası bu yüzden önceden bulunur. */
+  /** Biten görevin satırı formla birlikte gider. Sıradaki açık işin halkası bu yüzden önceden bulunur, son işteyse bir önceki. */
   function nextTick() {
-    let next = form.closest('.rowbox, .line, .task')?.nextElementSibling;
-    while (next && !next.querySelector('.tick')) next = next.nextElementSibling;
-    return next?.querySelector<HTMLElement>('.tick');
+    const ticks = [...(form.closest('.panel')?.querySelectorAll<HTMLElement>('.tick:not(.yes)') ?? [])];
+    const here = ticks.findIndex((x) => x.closest('.line, .task')?.contains(form));
+    return here < 0 ? undefined : (ticks[here + 1] ?? ticks[here - 1]);
   }
   async function send(work: () => ReturnType<typeof a.run>, finishes: boolean) {
     // Çift tıklama aynı işi iki kez yazmasın.
     if (busy) return;
     busy = true;
-    const next = finishes ? nextTick() : null, r = await work();
+    const next = finishes ? nextTick() : undefined, r = await work();
     busy = false;
     if (!r) return;
     closeLogging();
