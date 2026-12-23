@@ -1,6 +1,6 @@
 # Asistan karar kaydı
 
-[Başlangıç](README.md) · 23 Aralık 2026
+[Başlangıç](README.md) · 24 Aralık 2026
 
 **Karar** kullanıcı tarafından belirtilen ya da seçilen yönü ifade eder. **Taslak** beğenilen örnekteki davranıştır. **Uygulanan cevaplar**, kullanıcının “kendin karar ver” demesi üzerine Claude’un seçtiği ve uygulamada çalışan davranıştır. Kullanıcı beğenmezse değişir. **Açık** maddeler için henüz seçim yapılmadı.
 
@@ -37,12 +37,17 @@
 | K27 | İstatistikler yalnız günlüğün içinden açılır. Toplantıya katılmak tek başına çalışma sayılmaz. | Günlükte önce hızlı giriş ve eksikleri tamamlama durmalı. |
 | K28 | Planlanan günü geçen iş haftanın diğer işlerine karışmaz, Bugün’ün üstünde **Gecikenler**’de durur. Tarihinin yanında kırmızıyla “2 gün gecikti” gibi yazar. | Geciken iş, haftanın sıradan işleri arasında fark edilmiyordu (A23). |
 | K29 | Günlükte süre, işin adının solundadır. | Kullanıcı kendi notunda önce süreyi yazmaya alışkın. |
+| K30 | [GitLab sekmesi](Akislar.md#gitlab-sekmesi) için onaylanan tasarım, Ekip planı ve Tüm işler görünümlerini tek yerde toplar. Bana özel, kişi filtresinin kısayoludur. | Kişisel ekranlar sade kalır. Salt okunur takvimde yalnız açık ve tamamlanmamış işler görünür. Son tarihi olmayanlar istenirse açılır. 1.5.0 ile geldi. |
+| K31 | Kişiye atanmayan ve geçerli bir `@kullanıcıadı` ile o kişiyi etiketlemeyen GitLab işi, o kişinin Planım önerilerine giremez. | Ekipte bir işi incelemek, başka kişileri seçmek ve ekip verisini yenilemek kişisel öneri üretmez. Bana özel hem doğrudan atamaları hem de geçerli etiketlemeleri kapsar. |
+| K32 | GitLab işi, atandığı kişilerin ve `@kullanıcıadı` ile anılanların işidir. Etiket başlıkta, açıklamada ya da kullanıcı yorumunda aranır. | Ekipte görev dağılımı açıklamaya “@ahmet proje çalışanı” gibi satırlarla da yazılıyor. Kişi hem atanmış hem anılmışsa bir kez görünür, atama önce gelir. |
+| K33 | Kapalı iş ve açıklamasındaki `Tamamlanan Kısım` satırının son yüzdesi 100 olan iş GitLab sekmesine girmez. | İş GitLab’da açık kalsa da bitmiş olabiliyor. Tek başına “done”, metindeki başka bir %100 ya da biten yerel görev bir işi gizlemez. |
+| K34 | Ekip planında çubuk, işin açıldığı günden son gününe uzanır. Yazan süre son tarihe kalan takvim günüdür. | Kimin hangi işi yaptığı ve kaç günü kaldığı bir bakışta görünmeli. Son tarih yalnız işin kendi alanından gelir, onun yerine milestone tarihi ya da harcanan süre konmaz. |
 
 ## Taslağın gösterdiği ayrıntılar
 
 | Kimlik | Mevcut tercih | Açıklama |
 |---|---|---|
-| T01 | Üst çubukta Planım, Projeler, Takvim, arama ve Hızlı ekle | Uygulamada Takvim’den sonra Çalışma Günlüğü gelir (K24). Başlangıç ekranı Planım. Proje kartları açılışın altında. |
+| T01 | Üst çubukta Planım, Projeler, Takvim, arama ve Hızlı ekle | Uygulamada Takvim’den sonra Çalışma Günlüğü ve GitLab gelir (K24, K30). Başlangıç ekranı Planım. Proje kartları açılışın altında. |
 | T02 | Haftalık işin günü boş kalabilir. | Bir işi güne almak, gününü kaldırmak ve günü topluca boşaltmak teslimi değiştirmez. |
 | T03 | Bir anda en fazla bir açık odak gösterilir. | Hafta planına dönmek odağı korur, odak kartı proje renginde listenin üstünde durur. İş değiştirmek başka işe geçirir. Adımlar ve kaydedilen notlar her işte kalır. |
 | T04 | Bekleyenler tüm haftalarda erişilebilir. | Yanıt bekleyen konu, ilgili proje ve bekleme süresi birlikte gösterilir. |
@@ -76,6 +81,12 @@
 | A21 | Fazla mesai | Normal süre ve günler yazılmadıkça hesaplanmaz. Eksikler gün gün toplanır, bir günün fazlası öbürünün eksiğini kapatmaz. | Kullanıcının normal çalışma haftası henüz belli değil (B05). |
 | A22 | Toplantının süresi | Satırdaki saat simgesi, panelindeki ya da sağ tıktaki **Günlüğe yaz** ile yazılır. Planlanan süre hazır gelir, düzeltilebilir. Tekrarlanan toplantının her günü bir kez yazılır. | Plan ile gerçekte geçen süre aynı olmayabilir (K27). |
 | A23 | Gecikenler | Gecikme takvim günüyle sayılır, gece yarısında kendiliğinden artar. Günü olmayan işin son günü geçtiyse o da buradadır, sayı son günden başlar. Bugüne ya da ileri bir güne alınan iş çıkar. Günü kaldırılan da çıkar, son günü geçmişse kalır. Sırayı kullanıcı belirler, dışarıdan iş bırakılamaz. Çoksa ilk üç dört iş görünür, kalanı “3 geciken daha” ile açılır. Geçmiş bir gün seçilince o günün işi kendi gününde durur. | Son günü geçen işi aşağıda bırakmak listenin adıyla çelişirdi. Bugünün işleri de gecikenlerin altında kaybolmamalı. |
+| A24 | Öneriler ile ekip bilgisi | Ayrı isteklerle okunur, ayrı yerlerde durur. Öneri yalnız kullanıcıya atanmış işten doğar; atananlar, sunucunun cevabında bir kez daha denetlenir. Yalnız `@` ile anılan iş **Bana özel**’de görünür, öneri olmaz. Ekip okuması görev, öneri ve geçmiş yazmaz, var olan öneriyi de kaldırmaz. | Başkasının tek bir işi bile önerilere karışmamalı (K31). Süzgeci yanlış uygulayan bir sunucu da bunu bozamamalı. |
+| A25 | Ekibin okunma sıklığı | Okuma, sekme ilk açılınca başlar. Sekme açıkken beş dakikada bir, büyük projede en çok on beş dakikada bir yenilenir. **Yenile** beklemez. Kişiler, filtreler, ölçek ve kaydırma sunucuya istek göndermez. Yorumlar yalnız yeni ve değişen işlerde okunur, okunamayanların sayısı yazar. | Yorumlar iş başına ayrı istek ister. Şirketin sunucusu boşuna yorulmamalı, eksik liste de tam gibi görünmemeli. |
+| A26 | Kesinti ve hesap değişimi | Sunucuya ulaşılamazsa son bilgi, okunduğu saatle durur. Erişim izni kalkarsa, bağlantı kesilirse ya da sunucu, proje veya hesap değişirse ekip bilgisi ve fotoğraflar silinir. Başka hesaba geçilince önceki hesabın önerileri de silinir, görevler kalır. | Yeni hesap eskisinin gördüğünü görmemeli. |
+| A27 | Ekipte kimler görünür? | Önce kullanıcı, sonra proje üyeleri ve iş atananlar. İşi olmayan üye kısa bir satırla durur. Engellenmiş hesap ve proje robotu, üstünde iş yoksa görünmez. Fotoğraf yalnız bağlı GitLab’dan, anahtar gönderilmeden alınır, yoksa baş harfler görünür. Kimlik doğrulanamazsa kimse “Ben” olmaz ve **Bana özel** boş kalır. | Ekipten ayrılanlar listeyi uzatmamalı, başka birinin işleri yanlışlıkla “benim” görünmemeli. |
+| A28 | Çubuğun sığmadığı yer | Önce tarih, sonra kalan süre gider, işin adı kalır. Tamamı üstüne gelince ve ayrıntıda yazar. Çubuğu görünen günlerin dışında kalan iş kenarda adıyla durur, basınca çizelge oraya kayar. | Dar pencerede ve büyük yazıda işler adsız kalıyordu. |
+| A29 | GitLab sekmesinin hatırladıkları | Görünüm, kişiler, ölçek ve tarihsizler program kapanınca da durur; sunucu, proje ve hesap başına ayrıdır. Arama, etiket ve geciken filtresi program kapanınca kalkar, çizelge bugünün çevresinde açılır. Sekme değişince ve tepsiden dönünce hepsi yerindedir. | Unutulan bir filtre işleri günlerce gizleyebilirdi. |
 
 ## Açık konular
 
@@ -87,6 +98,7 @@
 | B04 | Gerçek Rocket.Chat sunucusu | 1.3.0 yalnız sahte sunucuyla denendi. Şirket kişisel anahtar oluşturmaya izin veriyor mu, yapıştırılan bağlantının metni geliyor mu? |
 | B05 | Normal çalışma düzeni | Hafta hangi günler, günde kaç saat? Ayarlar’daki **Çalışma düzeni**’ne yazılınca istatistikler fazla mesaiyi de hesaplar. |
 | B06 | Süreyi GitLab’a girmek | Kutuyu elle işaretlemek yetiyor mu, yoksa süreyi ileride Asistan mı girsin? İkincisi K08’i değiştirir. |
+| B07 | Gerçek GitLab’da ekip | GitLab sekmesi yalnız sahte sunucuyla denendi. Şirketin sunucusunda üyeler, yorumlardaki etiketler ve fotoğraflar geliyor mu, ilk okuma ne kadar sürüyor, `Tamamlanan Kısım` satırı ekibin şablonunda doğru okunuyor mu? |
 
 ## Yön değişiklikleri
 

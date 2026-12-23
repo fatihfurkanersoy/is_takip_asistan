@@ -87,7 +87,7 @@ Kaynaktaki `light-dark()` çiftlerinin ilk değeri açık zemin içindir. Uygula
 
 | Yer | Fark | Neden |
 |---|---|---|
-| Üst çubuk | Sağda pencere düğmelerine yer, aramanın solunda Ayarlar | Taslak bir sayfaydı, uygulama bir penceredir. |
+| Üst çubuk | Sağda pencere düğmelerine yer, aramanın solunda Ayarlar. Menüde beş bölüm olduğu için 905 px ve altında ikinci satıra iner. | Taslak üç bölümlü bir sayfaydı, uygulama bir penceredir. |
 | Vurgu rengi | Ayarlar’dan değişir. Odak rengi ondan etkilenmez. | Odağın rengi projeden gelir. |
 | Kalabalık gün | Beşten çok toplantıda takvim paneli uzar. | Taslak paneli 650 px’te kesiyordu, kutular alttaki kartların üstüne biniyordu. |
 | Kaldığın yer | Dört, yedi ya da sekiz proje varsa kartlar dörtlü sıra olur. | Üçlü sırada son kart tek başına kalıyordu. |
@@ -102,6 +102,7 @@ Kaynaktaki `light-dark()` çiftlerinin ilk değeri açık zemin içindir. Uygula
 | Projeler | **Proje ekle**, proje ayrıntısında **Başlık ekle** | Taslağın proje listesi sabitti. |
 | Yeni ekranlar | Geçmiş, Ayarlar, karşılama, hatırlatma kartı | Aynı renk ve ölçülerle eklendi. |
 | Çalışma Günlüğü | Üst çubukta dördüncü bölüm. Görev satırında saat simgesi, halkanın altında süre formu, sağda günün özeti | Kullanıcı istedi (K24). |
+| GitLab | Üst çubukta beşinci bölüm. Lacivert zeminde mavi ve kırmızı çubuklar, içerik pencerenin enini kullanır. | Kullanıcı ayrı bir tasarımla onayladı (K30). |
 
 ### Çalışma Günlüğü
 
@@ -120,6 +121,22 @@ Taslakta yoktur. Düzenini önerilenler arasından kullanıcı seçti (K24), ren
 | Dar pencere | 860 px ve altında özet günlerin altına iner. 640 px ve altında projenin yalnız simgesi kalır, iş numarası adın altına geçer. |
 
 Grafikte kayıtlı süre ile net mesai vurgu renginin iki tonudur. Günler hafta ya da ay olarak toplanınca mesaisi girilmemiş günlerin süresi içi boş çizilir. Durumlar renkle birlikte yazıyla da söylenir.
+
+### GitLab sekmesi
+
+![Ekip planının kişi sütunu, gün başlığı ve iş çubukları](../Uygulama/ekip-plani.png)
+
+Taslakta yoktur. Renkleri [gitlab.css](../../app/src/ui/gitlab/gitlab.css) dosyasının başında adlandırılmıştır ve yalnız bu sekmede geçerlidir. Üst çubuk ve öbür ekranlar kendi renklerinde kalır.
+
+| Yer | Görünüm |
+|---|---|
+| Ölçüler | 1440 px genişlikte yanlarda 30 px boşluk, 300 px kişi sütunu, 60 px gün başlığı, 62 px yuvarlak fotoğraf, 34 px çubuk, çubuklar arasında 7 px |
+| Renkler | Süren iş `#4F8FF7 → #2F6FE0`, geciken `#F0574A → #D63A2F`, bugün `#FBBF24`. Her durum yazıyla da söylenir, gecikme süresi ayrıca taralıdır. |
+| Yerinde kalanlar | Yana kaydırınca kişi sütunu, aşağı kaydırınca gün başlığı ve alttaki kaydırma çubuğu |
+| Çubuk | Koyu kutuda numara, yanında işin tam adı. Son tarih ve kalan gün sağında, yer yoksa içinde yazar. Görünen günlerden taşan ucu noktalı çizgiyle kesilir. |
+| Kişi | Kullanıcının kendi satırında solda mavi çizgi vardır. Fotoğraf yoksa baş harfler, kişiye göre hep aynı renkte görünür. |
+| Uzun ölçek | Gün sütunu 33 px’in altına inince başlıkta günler yerine haftalar yazar. |
+| Dar pencere | Kişi sütunu 1180 px ve altında 252 px, 940 px ve altında 206 px olur. 720 px ve altında kişi kendi satırına çıkar, çizelge bütün eni kullanır. |
 
 ## Çizimler ve düzenlenebilir kaynak
 

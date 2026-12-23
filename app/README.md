@@ -20,17 +20,17 @@ Node.js 24 ya da yenisi gerekir, 26.15 ile denendi. Komutlar bu klasörde çalı
 
 `npm run paket` “Can’t open output file” diye durursa virüs tarayıcı yeni yazılan dosyayı o an tutuyordur. Komutu yeniden çalıştır.
 
-**Yeni sürüm yayımlamak.** `npm version --no-git-tag-version 1.5.0` ile numarayı değiştir, `npm run test:paket` geçince commit’le. Önceki sürümün üstüne kurmayı GitHub da dener, kayıt kaybolursa yayımlamaz. Sonra `git tag -a v1.5.0` ve `git push origin main v1.5.0`. GitHub [aynı kodu dener, paketler](../.github/workflows/surum.yml) ve [Releases](https://github.com/fatihfurkanersoy/is_takip_asistan/releases) bölümüne koyar. Etiketin açıklamasındaki satırlar “Yenilikler” olur. Pencere denemeleri orada çalışmaz.
+**Yeni sürüm yayımlamak.** `npm version --no-git-tag-version 1.6.0` ile numarayı değiştir, `npm run test:paket` geçince commit’le. Önceki sürümün üstüne kurmayı GitHub da dener, kayıt kaybolursa yayımlamaz. Sonra `git tag -a v1.6.0` ve `git push origin main v1.6.0`. GitHub [aynı kodu dener, paketler](../.github/workflows/surum.yml) ve [Releases](https://github.com/fatihfurkanersoy/is_takip_asistan/releases) bölümüne koyar. Etiketin açıklamasındaki satırlar “Yenilikler” olur. Pencere denemeleri orada çalışmaz.
 
 ## Nerede ne var?
 
 | Klasör | Sorumluluk |
 |---|---|
-| `src/core` | Ürünün kuralları. Ekran, dosya ve ağ bilmez. Bütün değişiklikler `commands.ts` üzerinden geçer. |
-| `src/main` | Dosya, tepsi, hatırlatma ve ağ. Kayıtları yalnız `store.ts` yazar. |
+| `src/core` | Ürünün kuralları. Ekran, dosya ve ağ bilmez. Bütün değişiklikler `commands.ts` üzerinden geçer. Ekibin işleri `team.ts` ve `team-plan.ts` içindedir: ilki kimin hangi işi gördüğüne, ikincisi çubukların yerine karar verir. |
+| `src/main` | Dosya, tepsi, hatırlatma ve ağ. Kayıtları yalnız `store.ts` yazar. `gitlab-link.ts` kişisel işleri, `team-link.ts` ekibi okur. |
 | `src/preload` | Arayüzle ana süreç arasındaki tek kapı |
-| `src/ui` | Svelte ekranları. `design/tasarim.css` üretilir, elle düzenlenmez. Uygulamaya özgü ekler `app.css` içindedir. |
-| `test` | `core` ve `main` doğrudan, `e2e` gerçek pencerede. `sahte-gitlab.ts`, `sahte-rocket.ts` ve `sahte-model.ts` sunucuların yerini tutar. |
+| `src/ui` | Svelte ekranları. `design/tasarim.css` üretilir, elle düzenlenmez. Uygulamaya özgü ekler `app.css` içindedir. GitLab sekmesi `gitlab/` klasöründedir, stili de oradadır. |
+| `test` | `core` ve `main` doğrudan, `e2e` gerçek pencerede. `sahte-gitlab.ts`, `sahte-rocket.ts` ve `sahte-model.ts` sunucuların yerini tutar. `ekip-ornek.ts` ekip planının dört kişilik örnek projesidir. |
 
 ## Bir değişiklik nasıl ilerler?
 
@@ -39,7 +39,7 @@ Node.js 24 ya da yenisi gerekir, 26.15 ile denendi. Komutlar bu klasörde çalı
 3. `Store` değişikliği ve geçmiş satırını aynı işlemde diske yazar. Geri alma ve geçmişe dönme bu satırları kullanır.
 4. Yeni hâl bütün pencerelere aynı anda gider.
 
-GitLab, Rocket.Chat ve yapay zekâdan gelen bilgi `Store.external` ile yazılır ve geçmişe girmez. Bu yol görev eklemez, görev bitirmez. İkisi de her zaman kullanıcının komutudur.
+GitLab, Rocket.Chat ve yapay zekâdan gelen bilgi `Store.external` ile yazılır ve geçmişe girmez. Bu yol görev eklemez, görev bitirmez. İkisi de her zaman kullanıcının komutudur. GitLab sekmesinin okuduğu ekip bilgisi `Store`’a hiç uğramaz, ana süreçten doğrudan ekrana gider.
 
 ## Değiştirirken
 
@@ -49,8 +49,9 @@ GitLab, Rocket.Chat ve yapay zekâdan gelen bilgi `Store.external` ile yazılır
 - `task.done` görevi yalnız bitirir. Süreyle birlikte bitiren `work.finish` ayrı komuttur.
 - Kaybolmaması gereken her bilgi kayıt dosyasına yazılır (`setMeta`). `sistem/` klasörü her güncellemede boşalır, orada yalnız anahtarlar kalır ([A14](../Docs/Kararlar.md)).
 - `src/main/gitlab.ts` ve `src/main/rocket-link.ts` yalnız GET bilir. Yazan bir istek eklenmez ([K08](../Docs/Kararlar.md)).
+- Öneriler yalnız `GitLab.read` okumasından doğar, sorgusu `assigned_to_me` olarak kalır. Ekip `GitLab.team` ile okunur, sonucu `absorb`’a verilmez, `team-link.ts` kayıtlara erişmez ([K31, A24](../Docs/Kararlar.md)). Bunu [ekip.test.ts](test/main/ekip.test.ts) ve [ekip-ayrilik.test.ts](test/e2e/ekip-ayrilik.test.ts) dener.
 - Ana pencere tepside beklerken yok olabilir ([A15](../Docs/Kararlar.md)). Ekranın hatırlaması gereken yeni bir alan `app.svelte.ts` içindeki `KEPT` listesine eklenir. Yeniden kurulamayan yarım iş varsa `#rest` pencereyi bıraktırmaz.
 - Deneme bayrakları: `--ornek` örnek veri, `--tepsi` pencere açmadan başlangıç, `--hizli` yalnız hızlı ekleme.
 - Elle bakmak için: `node test/e2e/bak.ts takvim 1024 784 "tık:Takvim"`. Görüntü `test/e2e/cikti/` içine düşer. `GUNLUK=1` ortam değişkeni on günlük örnek günlüğü yükler ([calisma-ornek.ts](test/core/calisma-ornek.ts)).
 - Taslakla karşılaştırmak için: `node scripts/derle.ts && node test/e2e/karsilastir.ts`. Sonuna `--yaz` eklenirse belgelerdeki görseller de yenilenir.
-- Renkler: genel vurgu `--steel` (projenin sayfasında o projenin rengi), projeninki `--pc`, odaktaki `--focus`. Yeni bir ekran sabit renk yazmaz, bunları kullanır ([K07](../Docs/Kararlar.md)).
+- Renkler: genel vurgu `--steel` (projenin sayfasında o projenin rengi), projeninki `--pc`, odaktaki `--focus`. Yeni bir ekran sabit renk yazmaz, bunları kullanır ([K07](../Docs/Kararlar.md)). Onaylanmış ayrı renkleri olan tek yer GitLab sekmesidir, `--gl-` ile başlarlar ve dışarıda geçmezler.

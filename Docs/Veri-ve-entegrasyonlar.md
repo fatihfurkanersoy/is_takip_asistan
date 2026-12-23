@@ -2,7 +2,7 @@
 
 [Başlangıç](README.md) · [Kararlar](Kararlar.md) · [Teknoloji kaydı](Teknoloji.md)
 
-Bu sayfa 1.4.1 sürümünü anlatır.
+Bu sayfa 1.5.0 sürümünü anlatır.
 
 ## Bilgiler arasındaki ilişkiler
 
@@ -42,7 +42,24 @@ Kullanıcının ekip yapısında iş planlama ve geliştirme farklı depolarda y
 | X, Y ve Z kod depoları | Dal, gönderim, commit ve birleştirme hareketleri | Bir gönderim tek başına belirli bir işin bittiği anlamına gelmez. |
 | Proje wiki’si | Sayfaların adı ve adresi | İçeriği okunmaz, tarayıcıda açılır. Kişisel notlar oraya yazılmaz. |
 
-**Ne okunur?** Ayarlar’da K projesinin adresi ve bir erişim anahtarı girilir (`read_api`, `read_user`). Uygulama 15 dakikada bir şunları okur: kullanıcıya atanmış açık işler, yerelde bir göreve ya da başlığa bağlı işler, kullanıcının gönderimleri ve birleştirilen istekleri. En son değişen işler önce istenir.
+**Ne okunur?** Ayarlar’da K projesinin adresi ve bir erişim anahtarı girilir (`read_api`, `read_user`). Uygulama 15 dakikada bir şunları okur: kullanıcıya atanmış açık işler, yerelde bir göreve ya da başlığa bağlı işler, kullanıcının gönderimleri ve birleştirilen istekleri. En son değişen işler önce istenir. Öneriler yalnız bu okumadan doğar, atananlar gelen cevapta bir kez daha denetlenir ([A24](Kararlar.md)).
+
+**GitLab sekmesi ne okur?** Aynı bağlantıyla ama ayrı isteklerle projenin bütün açık işlerini, üyelerini, bu işlere kullanıcıların yazdığı yorumları ve üyelerin fotoğraflarını okur. Okuma, sekme ilk açılınca başlar ([A25](Kararlar.md)). Bu bilgi kayıt dosyasına, geçmişe ve yedeklere girmez; öneri, görev ya da bağlantı oluşturmaz, var olanı kaldırmaz.
+
+| Soru | Cevabın kaynağı |
+|---|---|
+| Kime atanmış? | İşin atama alanı |
+| Kim etiketlenmiş? | Başlık, açıklama ve kullanıcı yorumlarındaki tam `@kullanıcıadı`. Kod, adres, e-posta, sistem notu, grup etiketi ve projede olmayan adlar sayılmaz. |
+| Ne zaman açılmış, son günü ne? | İşin açıldığı yerel gün ve kendi son tarihi. Tarih yoksa ya da bozuksa yerine başkası konmaz. |
+| Tamamlanmış mı? | Kapalıysa ya da açıklamasındaki `Tamamlanan Kısım: done, t1, 0, 100` gibi satırın son geçerli yüzdesi 100 ise. Önce Mermaid çizimine, sonra metne bakılır. |
+
+| Durum | GitLab sekmesi ne yapar? |
+|---|---|
+| Sunucuya ulaşılamıyor | Son bilgiyi okunduğu saatle gösterir, bir dakika sonra yeniden dener. |
+| Sunucu beklemesini istiyor | Söylediği kadar bekler, **Yenile** de istek göndermez. |
+| Üyeler ya da bazı yorumlar okunamıyor | Neyin eksik olduğunu yazar, sonraki okumada yeniden dener. |
+| Erişim izni kalktı | Eldeki bilgiyi siler, nedenini yazar. |
+| Bağlantı kesildi; sunucu, proje ya da hesap değişti | Ekip bilgisini ve fotoğrafları siler, yoldaki cevapları atar ([A26](Kararlar.md)). |
 
 **Wiki nasıl bağlanır?** Proje ekranındaki Bağlantılar bölümünde **Wiki bağla** denir ve wiki’nin adresi yapıştırılır. GitLab bağlıysa ve wiki aynı sunucudaysa sayfaların adı listelenir, tıklanan sayfa tarayıcıda açılır. Ortak bir wiki’de bir klasörün adresi verilirse yalnız o klasör listelenir. Başka bir site ya da `obsidian://` adresi tek bağlantı olarak durur.
 
@@ -116,6 +133,8 @@ Kapalı gelir. Ayarlar’da sunucunun adresi ve varsa erişim anahtarı girilinc
 | Örnek veriler | yalnız bellekte | Klasöre yazılmaz, kendi kayıtlarına dönünce ya da uygulama kapanınca silinir. |
 | GitLab, Rocket.Chat ve yapay zekâ anahtarları | `sistem/` altında, şifreli | Güncellemede durur. Yedeğe girmez, başka bilgisayarda açılmaz. |
 | Önbellek, pencerenin yeri, hata günlüğü | `sistem/` | Her güncellemede silinir. |
+| GitLab sekmesinin son bilgisi ve fotoğraflar | `sistem/ekip.json` ve `sistem/ekip-fotograflari.json` | Çevrimdışı açılınca görünür. Açıklama ve yorum metni yazılmaz, yalnız kimlerin etiketlendiği durur. Fotoğraflar en çok 8 MB tutar, haftada bir yenilenir. Yedeğe girmez, güncellemede silinir. |
+| GitLab sekmesindeki görünüm, kişi, ölçek ve tarihsizler seçimi | kayıt dosyasının içinde | Sunucu, proje ve hesap başına ayrıdır ([A29](Kararlar.md)). |
 | Çalışma Günlüğü’nün çıktısı | pano ya da kullanıcının seçtiği `.md` dosyası | Yalnız istenince yazılır, sonradan kendiliğinden güncellenmez. İş numaraları, adresler ve iç kimlikler içinde yoktur. |
 | Markdown kopyası | kullanıcının seçtiği klasörde `Asistan/` | Haftalar, projeler ve notları, Obsidian bağlantılarıyla. Tek yönlüdür, kullanıcının kendi dosyalarına dokunmaz. |
 

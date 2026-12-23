@@ -75,6 +75,27 @@ Takvimde boş bir zaman hücresinden veya **Toplantı ekle** düğmesinden giri�
 | **Dışa aktar** | Hafta, ay, seçilen aralık ya da bütün kayıtlar düz Markdown olur ([örnek](../app/test/core/calisma-ornek.md)). Pano ve dosya, önizleme kısaltılmış olsa da dönemin tamamını alır. Obsidian’daki nota kendiliğinden dokunulmaz. |
 | **İstatistikler** | Kayıtlı süre ile net mesai, projeler, en çok zaman alan işler, GitLab’a girilecekler ve yılın yoğunluğu. Kayıtlara dönünce aynı gün ve kaydırma yeri gelir. |
 
+### GitLab sekmesi
+
+![Ekip planında kişilerin altında işlerin son gününe uzanan çubukları, kırmızı gecikenler ve sarı bugün çizgisi](Uygulama/ekip-plani.png)
+
+Bağlı projenin açık ve tamamlanmamış işlerini gösterir, yalnız okur. Klavyede `5` ile açılır. İlk girişte **Ekip planı** ve **Bana özel** seçilidir. Buradaki hiçbir eylem Planım’ı, önerileri ve görevleri değiştirmez (K31).
+
+**Ekip planı** kişileri alt alta dizer. Çubuk, işin açıldığı günden son gününe uzanır; yanında son tarih ve kalan gün yazar. Geciken iş kırmızıdır, son gününden bugüne kadarki kısmı taralıdır. Adın yanındaki `@`, kişinin atanmadığını, yalnız etiketlendiğini söyler. **Tüm işler** her işi tek satırda, ilgili herkesle birlikte listeler.
+
+| Eylem | Sonuç |
+|---|---|
+| **Bana özel** | Yalnız kullanıcıya atanan ve onu etiketleyen işler kalır. Yeniden basınca önceki kişiler geri gelir. |
+| **Kişiler** | Birden çok kişi seçilir, menü açık kalır. Seçilenlerden en az biriyle ilgili işler iki görünümde de kalır. |
+| **Tarihsizleri göster** | Son tarihi olmayan işler kişinin altında “Son tarih yok” diye, listede en sonda görünür. Çubukları olmaz. Sayıları düğmede yazar. |
+| **Filtreler** | Başlıkta ya da `#47` gibi numarada arama, GitLab etiketi ve yalnız gecikenler |
+| Oklar, `←` `→`, **Bugün** ya da `B` | Çizelge bir hafta kayar, bugünün çevresine döner. `Shift` ile fare tekerleği, boş yerden sürüklemek ve alttaki çubuk da kaydırır. |
+| Bir işe bas | Tam adı, açıldığı gün, son tarihi, atananlar ve etiketlenenler görünür. **GitLab’da aç** tarayıcıya gider, `Esc` kapatır. |
+| Kişinin yanındaki ok | Kişinin işleri daralır, sayıları görünür kalır. |
+| **Yenile** | GitLab’dan hemen okur. Son okumanın saati yanında yazar. |
+
+Üstteki toplam her işi bir kez sayar. İki kişinin ortak işi ikisinin de satırında görünür, toplamda tek iştir. Kişinin yanındaki sayı kendi işleridir.
+
 ### Hatırlatma, Geçmiş ve Ayarlar
 
 ![Toplantıdan 10 dakika önce çıkan hatırlatma kartı](Uygulama/hatirlatma.png)
@@ -121,6 +142,21 @@ Uygulamada **Örnek verilerle gez** dört projeli bir haftayı bugünün tarihiy
 | S22 | Yılbaşını içeren haftayı, ayı ve tek günü aktar, sonra kaydetmekten vazgeç | Gün eksilmez, satır yinelenmez, Türkçe harfler durur. Vazgeçince dosya oluşmaz. |
 | S23 | Görevi yeniden aç ve sil, geçmişte bir ana dön, yedeği yükle, 1.2.0 ve 1.3.0’ın veritabanını yükselt | Yazılmış süreler durur. Eski görevlerden kayıt üretilmez. |
 
+## GitLab sekmesinin kabul kontrolü
+
+[Dört kişilik örnek projeyle](../app/test/ekip-ornek.ts), 23 Aralık 2026 sabahında, sahte sunucuya bağlı gerçek pencerede denenir: [ekip](../app/test/e2e/ekip.test.ts), [ekip-ayrilik](../app/test/e2e/ekip-ayrilik.test.ts) ve [ekip-durumlar](../app/test/e2e/ekip-durumlar.test.ts). Kurallar: [ekip](../app/test/core/ekip.test.ts) ve [ekip-cizim](../app/test/core/ekip-cizim.test.ts). Okuma: [main](../app/test/main/ekip.test.ts).
+
+| No | Deneme | Beklenen sonuç |
+|---|---|---|
+| S25 | Sekmeyi ilk kez aç, sonra **Bana özel**’i kapat | Önce 6 iş ve 1 geciken. Sonra dört kişi ile Atanmamış, 10 farklı iş, 16 çubuk ve 2 geciken. |
+| S26 | İki kişi seç, **Bana özel**’i açıp kapat, **Tüm işler**’e geç | 7 farklı iş, 9 çubuk. Aynı iki kişi geri gelir ve listede de seçili kalır. |
+| S27 | Kapalı, tamamlanmış ve tarihsiz işlere bak | İlk ikisi hiçbir filtreyle görünmez. Tarihsizler istenince, listede en sonda görünür. |
+| S28 | Başkalarının işlerinde gezin, birini aç, yenile, programı yeniden aç ve Planım’a dön | Öneriler, geçilenler, sayılar, görevler ve iş seçiciler öncekiyle aynıdır. Aynı adlı yerel görev başkasının işine bağlanmaz. |
+| S29 | Bir işi GitLab’da başkasına devret | Ekip yenilenince Bana özel’den, kişisel okumadan sonra önerilerden düşer. İş yeni sahibinde, önceden eklenen görev Planım’da kalır. |
+| S30 | Hiç işi olmayan bir hesapla, başkalarının 120 işi olan projeye bağlan | Ekipte 120, Bana özel’de ve önerilerde 0 iş. Yeniden açınca da böyledir. |
+| S31 | Sunucuyu kapat, izni kaldır, bağlantıyı kes, başka hesapla bağlan | Kesintide son bilgi saatiyle durur. Öbürlerinde ekip bilgisi ve fotoğraflar silinir, yeni hesaba geçmez. |
+| S32 | Gece yarısını geçir, tepsiden dön, yazıyı büyüt, pencereyi daralt | Kalan günler kendiliğinden değişir. Seçimler ve kaydırma yeri durur, kişi ve iş adları okunur. |
+
 ## Uygulamada ayrıca doğrulananlar
 
 | Kontrol | Sonuç |
@@ -129,7 +165,8 @@ Uygulamada **Örnek verilerle gez** dört projeli bir haftayı bugünün tarihiy
 | 10 dakika önce tek bildirim | Pencere kapalıyken, gerçek saatle denendi. Uyarı dakikasında bir kez geldi. |
 | Kapanıp açılınca kalıcılık | Süreç zorla sonlandırıldıktan sonra da son kayıt yerindeydi. |
 | Çok günlük odak | Gün ve hafta değişince odak ve adımlar korunur. |
-| GitLab’a ve Rocket.Chat’e yazılmaması | Sahte sunucularda yalnız GET istekleri görüldü. GitLab’dan alınan iş burada bitirilince, değiştirilince ve silinince hiç istek çıkmadı. Günlükte süre yazılınca, kutu işaretlenince ve satır bir işe bağlanınca da çıkmadı. |
+| GitLab’a ve Rocket.Chat’e yazılmaması | Sahte sunucularda yalnız GET istekleri görüldü. GitLab’dan alınan iş burada bitirilince, değiştirilince ve silinince hiç istek çıkmadı. Günlükte süre yazılınca, kutu işaretlenince ve satır bir işe bağlanınca da çıkmadı. GitLab sekmesinden çıkan isteklerin hepsi GET’ti. |
+| Ekibin önerilere karışmaması | S28–S30 dışında denemelerin kendisi de sınandı. Kodun bir kopyasında ekip bilgisi bilerek önerilere bağlandı, atama denetimi kaldırıldı, eski hesabın cevabı kabul edildi. Her birinde en az bir deneme düştü. Gerçek sunucuyla henüz denenmedi. |
 | Onaysız iş oluşmaması | GitLab’dan, yapay zekâdan ve nottan gelenler yalnız öneri olur. Gerçek modelle henüz denenmedi. |
 | Rocket.Chat mesajının gelmesi | Sahte sunucuda denendi: okunan, silinmiş ve erişilemeyen mesaj, yanlış anahtar, ulaşılamayan sunucu. Gerçek sunucuyla henüz denenmedi. |
 | Üstüne kurarak güncelleme | 1.3.1, 1.3.0 açıkken üstüne kuruldu, sonra bir kez daha kuruldu. Kayıtlar, ayarlar ve GitLab anahtarı aynen durdu, eski sürümden dosya kalmadı. Kaldırınca da kayıtlar yerindeydi. |
