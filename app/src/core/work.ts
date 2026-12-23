@@ -70,6 +70,13 @@ export function readFields(hours: string, minutes: string): SpanReading {
 
 // Mesai
 
+/** Giriş ve çıkış saati elle yazılır: “08:30”, “8:30”, “8.30”, “830” ve “8” okunur. Boş bırakılan saat girilmemiş demektir. */
+export function readClock(typed: string): SpanReading {
+  const text = typed.trim(), m = /^(\d{1,2})(?:[:.]?(\d{2}))?$/.exec(text);
+  if (!text) return read(null);
+  if (!m || Number(m[1]) > 23 || Number(m[2] ?? 0) > 59) return wrong('Saati 08:30 gibi yaz.');
+  return read(Number(m[1]) * 60 + Number(m[2] ?? 0));
+}
 export const netOf = (h: Pick<WorkDay, 'start' | 'end' | 'rest'>) =>
   h.start === null || h.end === null || h.rest === null ? null : h.end - h.start - h.rest;
 
@@ -104,11 +111,14 @@ export const entriesByDay = (s: State): Map<Day, WorkEntry[]> =>
 export const sumOf = (entries: readonly WorkEntry[]) => entries.reduce((sum, e) => sum + (e.minutes ?? 0), 0);
 export const unknownIn = (entries: readonly WorkEntry[]) => entries.filter((e) => e.minutes === null).length;
 
-export function dayWork(s: State, day: Day, byDay = entriesByDay(s)): DayWork {
-  const hours = s.workDays[day] ?? null, entries = byDay.get(day) ?? [], known = sumOf(entries);
-  const net = hours?.kind === 'work' ? netOf(hours) : null;
+function tally(day: Day, hours: WorkDay | null, entries: WorkEntry[]): DayWork {
+  const known = sumOf(entries), net = hours?.kind === 'work' ? netOf(hours) : null;
   return { day, hours, entries, known, unknown: unknownIn(entries), net, left: net === null ? null : net - known };
 }
+export const dayWork = (s: State, day: Day, byDay = entriesByDay(s)): DayWork => tally(day, s.workDays[day] ?? null, byDay.get(day) ?? []);
+/** Kaydedince gün nasıl görünecek? Görevin o gün satırı varsa eski süresi düşer, yenisi sayılır. */
+export const withWork = (w: DayWork, there: WorkEntry | undefined, minutes: number | null): DayWork =>
+  tally(w.day, w.hours, [...w.entries.filter((e) => e !== there), { minutes } as WorkEntry]);
 /** Aralığın her günü, en yenisi önce. Kaydı olmayan gün de içindedir. */
 export function worksBetween(s: State, from: Day, to: Day, byDay = entriesByDay(s)): DayWork[] {
   const out: DayWork[] = [];

@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { ac, dugme, grup, satir, satirlar, sayi, type Uygulama } from './yardim.ts';
+import { ac, bitir, dugme, grup, satir, satirlar, sayi, type Uygulama } from './yardim.ts';
 
 async function dene(ad: string, secenek: Parameters<typeof ac>[0], is: (u: Uygulama) => Promise<void>) {
   await test(ad, async () => {
@@ -22,7 +22,7 @@ const adlar = async (u: Uygulama, g: 'day' | 'pool') => (await satirlar(u.p, g).
 await dene('ilk açılışta karşılama görünür, örnek veriler kendi kayıtlara karışmaz', { ornek: false }, async ({ p }) => {
   await dugme(p, 'Örnek verilerle gez').click();
   await satir(p, 'CAN hattını yükte test et').waitFor();
-  await dugme(p, 'Tamamla, Eda ile şemayı incele').click();
+  await bitir(p, 'Eda ile şemayı incele');
   await dugme(p, 'Kendi kayıtlarıma dön').click();
   await p.getByRole('heading', { name: 'Haftanın işleri burada duracak' }).waitFor();
   assert.deepEqual(await sayi(p), [0, 0]);
@@ -72,9 +72,9 @@ await dene('vurgu rengi hemen değişir', {}, async ({ p }) => {
 
 await dene('geçmişten bir ana dönülür ve bundan da vazgeçilir', {}, async (u) => {
   const { p } = u;
-  await dugme(p, 'Tamamla, Eda ile şemayı incele').click();
+  await bitir(p, 'Eda ile şemayı incele');
   await dugme(p, 'Günü boşalt').click();
-  await dugme(p, 'Tamamla, 40 A koruma testini yap').click();
+  await bitir(p, '40 A koruma testini yap');
   await p.keyboard.press('Control+k');
   await p.keyboard.type('geçmiş');
   await p.keyboard.press('Enter');

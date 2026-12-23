@@ -8,17 +8,19 @@
   import { prefersReducedMotion } from 'svelte/motion';
   import { drag } from '../lib/drag.svelte.ts';
   import Icon from './Icon.svelte';
-  let { rows, row, what, place = '', children }: {
+  let { rows, row, what, place = '', least = 320, children }: {
     /** Sıfır ekrana sığdırır, −1 hepsini gösterir, sayı o kadar satırı kaydırmadan gösterir. */
     rows: number;
     /** Sayılan satırların seçicisi ve “3 iş daha” derkenki adı. Adı yoksa kalan yazılmaz. */
     row: string; what?: string;
     /** Değişince liste başa döner. */
     place?: string;
+    /** Pencere ne kadar kısa olursa olsun listeye kalan en az yer. */
+    least?: number;
     children: Snippet;
   } = $props();
-  /** Pencere ne kadar kısa olursa olsun listeye kalan en az yer. Taşma bundan azsa liste kısılmaz, son satır yarım kalmaz. */
-  const LEAST = 320, SLIGHT = 24;
+  /** Taşma bundan azsa liste kısılmaz, son satır yarım kalmaz. */
+  const SLIGHT = 24;
   let list: HTMLElement, inner: HTMLElement;
   let below = $state(0);
 
@@ -35,7 +37,7 @@
     const panels = column.matches('.panel') ? [column] : ([...column.children] as HTMLElement[]);
     // Kısa kalan listenin altındaki boşluk da onundur: listenin değil, içinde durduğu kutunun boyu düşülür.
     const around = panels.reduce((sum, x) => sum + x.offsetHeight, 0) + (panels.length - 1) * (parseFloat(getComputedStyle(column).rowGap) || 0) - list.parentElement!.offsetHeight;
-    return Math.max(LEAST, scroll.clientHeight - (page.offsetHeight - view.offsetHeight) - around);
+    return Math.max(least, scroll.clientHeight - (page.offsetHeight - view.offsetHeight) - around);
   }
   function measure() {
     const top = list.scrollTop;

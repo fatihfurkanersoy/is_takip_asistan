@@ -1,8 +1,9 @@
 <script lang="ts">
-  import type { IssueLink } from '../../core/model.ts';
+  import type { IssueLink, WorkLink } from '../../core/model.ts';
   import { openLink } from '../lib/menus.ts';
   import Icon from './Icon.svelte';
-  let { link }: { link: IssueLink } = $props();
+  /** Günlük satırının bağında işin durumu yoktur. */
+  let { link }: { link: WorkLink & Partial<Pick<IssueLink, 'state'>> } = $props();
 </script>
 
 <button

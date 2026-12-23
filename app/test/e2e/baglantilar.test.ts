@@ -258,6 +258,7 @@ await dene('GitLab’da kapanan iş kendi satırında sorulur', async ({ p }) =>
   await cek(p, 'bitti-mi-proje');
   await dugme(p, 'Planım').click();
   await dugme(p, 'Bitir, Termokapül okuma').click();
+  await dugme(p, 'Sadece bitir').click();
   await p.getByRole('button', { name: 'Tamamlananlar (1)' }).waitFor();
   await p.keyboard.press('Control+z');
   await satir(p, 'Termokapül okuma').getByText('bitti mi?').waitFor();

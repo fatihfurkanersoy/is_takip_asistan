@@ -3,16 +3,19 @@
   import { nextStep, progress } from '../../core/plan.ts';
   import { art } from '../design/cizim.ts';
   import { a, headingOf, iconOf, nameOf } from '../lib/app.svelte.ts';
+  import { logTask } from '../lib/logging.ts';
   import { groupMenu, openMenu, stepMenu, taskMenu } from '../lib/menus.ts';
   import Ask from '../parts/Ask.svelte';
   import Entry from '../parts/Entry.svelte';
   import Icon from '../parts/Icon.svelte';
   import IssueChip from '../parts/IssueChip.svelte';
+  import LogForm from '../parts/LogForm.svelte';
   let { task }: { task: Task } = $props();
 
   const ART = art('odak');
   const p = $derived(progress(task));
   const next = $derived(nextStep(task));
+  const logging = $derived(a.logging?.id === task.id);
   const cancel = () => (a.entry = null);
   const done = (command: Parameters<typeof a.run>[0]) => a.run(command).then((r) => { if (r) a.entry = null; return r; });
   const addSteps = (group: string | null, titles: string[]) => a.run({ type: 'step.add', id: task.id, group, titles });
@@ -38,11 +41,12 @@
       {#if task.link}<IssueChip link={task.link} />{/if}
     </div>
     <h1>{task.title}</h1>
-    <div class="row wrap">
-      <button type="button" class="solid" onclick={() => a.run({ type: 'task.done', id: task.id, done: true }).then((r) => r && a.leaveZoom())}><Icon name="check" />İşi bitir</button>
+    <div class={['row wrap', { hiding: logging }]}>
+      <button type="button" class="solid" aria-expanded={logging && a.logging!.finish} onclick={() => logTask(task.id, true)}><Icon name="check" />İşi bitir</button>
+      <button type="button" class="ghost" title="Süre yaz, görev açık kalır" aria-expanded={logging && !a.logging!.finish} onclick={() => logTask(task.id, false)}><Icon name="clock" />Süre yaz</button>
       <button type="button" class="ghost" onclick={() => a.release()}>Odağı bırak</button>
     </div>
-    <Ask taskId={task.id} />
+    {#if logging}<div class="logging"><LogForm title={task.title} ondone={() => a.leaveZoom()} /></div>{:else}<Ask taskId={task.id} />{/if}
   </div>
   <div class="inside zoominside">
     <div class="pair">

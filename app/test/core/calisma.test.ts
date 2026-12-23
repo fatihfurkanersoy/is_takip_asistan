@@ -5,7 +5,7 @@ import { addDays, type Day } from '../../src/core/dates.ts';
 import { applyChanges, emptyState, heal, revert, type State, type WorkEntry } from '../../src/core/model.ts';
 import { byPos } from '../../src/core/model.ts';
 import {
-  dayStatus, dayWork, entriesByDay, hoursProblem, markNote, markOf, readFields, readSpan, recordedDays, shortSpan, signedSpan, waitingOf, worksBetween,
+  dayStatus, dayWork, entriesByDay, hoursProblem, markNote, markOf, readClock, readFields, readSpan, recordedDays, shortSpan, signedSpan, waitingOf, withWork, worksBetween,
 } from '../../src/core/work.ts';
 import { bul, ornek, projeId, PZT, sirala as pztSirala, yap as pztYap } from './yardim.ts';
 import { bag, cagi, CARSAMBA, onGun, projesi, satir } from './calisma-ornek.ts';
@@ -63,6 +63,13 @@ test('saat ve dakika alanları birlikte okunur', () => {
   assert.match(oku('1', '-5').problem!, /eksi/);
 });
 
+test('giriş ve çıkış saati birkaç türlü yazılabilir, yanlış saat düzeltilmez', () => {
+  for (const [metin, dakika] of [['08:30', 510], ['8:30', 510], ['8.30', 510], ['0830', 510], ['830', 510], ['8', 480], ['00:00', 0], ['23:59', 1439], ['', null], ['  ', null]] as const) {
+    assert.deepEqual(readClock(metin), { minutes: dakika, problem: null }, metin);
+  }
+  for (const metin of ['24:00', '8:60', '8:3', 'sekiz', '8:30:00', '-8']) assert.equal(readClock(metin).problem, 'Saati 08:30 gibi yaz.', metin);
+});
+
 test('süre kısa yazılır, farkın işareti okunur', () => {
   assert.deepEqual([120, 150, 45, 0, -60].map(shortSpan), ['2 sa', '2 sa 30 dk', '45 dk', '0 sa', '−1 sa']);
   assert.deepEqual([180, -180, 0].map(signedSpan), ['+3 sa', '−3 sa', '0 sa']);
@@ -107,6 +114,21 @@ test('izne ya da tatile çevrilen günün saatleri ve işleri durur, geri dönü
   const geri = sirala(s, { type: 'work.day', day: SALI, kind: 'work' });
   assert.equal(gunluk(geri, SALI).net, 540);
   assert.equal(yap(s0, { type: 'work.day', day: '2026-12-13', kind: 'holiday' }).notice, null, 'boş günde söylenecek bir şey yoktur');
+});
+
+test('yanlış güne yazılan mesai silinir, o günün işleri durur', () => {
+  const s = onGun(), sonra = sirala(s, { type: 'work.day', day: SALI, kind: null }), g = gunluk(sonra, SALI);
+  assert.deepEqual([g.hours, g.net, g.entries.length, dayStatus(g).text], [null, null, 3, 'Mesai girilmedi']);
+  assert.deepEqual(sirala(sonra, { type: 'work.day', day: SALI, kind: null }), sonra, 'olmayan mesaiyi silmek bir şey değiştirmez');
+  const bos = sirala(emptyState(), { type: 'work.day', day: SALI, kind: 'holiday' }, { type: 'work.day', day: SALI, kind: null });
+  assert.deepEqual([recordedDays(bos), dayStatus(gunluk(bos, SALI)).text], [[], 'Kayıt yok']);
+});
+
+test('formda yazılan süre kaydedilmeden günün yeni hâli görünür, değişiklikte eski süre düşer', () => {
+  const g = gunluk(onGun({ ilki: false }), CARSAMBA), can = g.entries.find((e) => e.minutes === 150)!;
+  assert.deepEqual([withWork(g, undefined, 120).known, dayStatus(withWork(g, undefined, 120)).text], [360, '3 sa eksik']);
+  assert.deepEqual([withWork(g, can, 210).known, withWork(g, can, null).known, withWork(g, can, null).unknown], [300, 90, 1]);
+  assert.equal(g.known, 240, 'asıl gün değişmez');
 });
 
 test('tutarsız mesai nedeniyle reddedilir, gece kendiliğinden ertesi güne geçmez', () => {
@@ -274,6 +296,17 @@ test('işaretlendikten sonra değişen süre yeniden kontrol ister, eski hâline
   assert.equal(markOf(sirala(s, { type: 'work.edit', id, minutes: 120 }).workEntries[id]!), 'done');
 });
 
+test('kutu satırla birlikte düzeltilirse yeni süreyle işaretlenir, ikisi tek işlemdir', () => {
+  const s = onGun(), id = satir(s, CARSAMBA, 'Saha testine hazırlık').id, islem = yap(s, { type: 'work.edit', id, minutes: 300, marked: true });
+  assert.deepEqual([markOf(islem.state.workEntries[id]!), islem.state.workEntries[id]!.markedMinutes], ['done', 300]);
+  assert.deepEqual(applyChanges(islem.state, revert(islem.state, islem.changes)), s);
+  const kaldir = sirala(islem.state, { type: 'work.edit', id, marked: false });
+  assert.deepEqual([markOf(kaldir.workEntries[id]!), kaldir.workEntries[id]!.minutes], ['open', 300]);
+  // Süresi aynı kalan işaretin ne zaman konduğu korunur.
+  const sonra = pztYap(islem.state, { type: 'work.edit', id, note: 'Fren hattı söküldü', marked: true }, cagi(CARSAMBA, '19:00')).state;
+  assert.equal(sonra.workEntries[id]!.markedAt, islem.state.workEntries[id]!.markedAt);
+});
+
 test('bekleyenlerin süresi değişmiş kaydı içermez, süresizler ayrı sayılır', () => {
   const s0 = onGun();
   assert.deepEqual(waitingOf(satirlar(s0)), { count: 5, known: 675, unknown: 1, changed: 0 });
@@ -359,6 +392,7 @@ test('günlük komutlarının tersi durumu birebir geri getirir', () => {
     { type: 'work.finish', id, day: CARSAMBA, minutes: 90 }, { type: 'work.finish', id, day: addDays(PZT, -60), minutes: null }, { type: 'work.log', id, day: SALI, minutes: 45 }, { type: 'work.meet', id: m, from: SALI, minutes: 30 },
     { type: 'work.add', day: PZT, title: 'Serbest', projectId }, { type: 'work.edit', id: e, day: PZT, title: 'Başka' }, { type: 'work.edit', id: e, day: SALI, merge: 'add' },
     { type: 'work.mark', id: e, done: true }, { type: 'work.remove', id: e }, { type: 'work.day', day: SALI, kind: 'holiday' }, { type: 'work.day', day: PZT, kind: 'work', start: 480, end: null, rest: 30 },
+    { type: 'work.day', day: SALI, kind: null }, { type: 'work.edit', id: e, minutes: 75, marked: true },
   ] as Command[]) {
     const { state, changes } = yap(s, k);
     assert.ok(changes.length > 0, k.type);

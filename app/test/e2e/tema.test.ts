@@ -123,6 +123,7 @@ await dene('odak iş değiştirince yeni projenin rengine geçer, bırakınca ve
 
   await odaklan(p, 'Şarj eğrisini doğrula');
   await dugme(p, 'İşi bitir').click();
+  await dugme(p, 'Sadece bitir').click();
   await p.locator('.completed').waitFor();
   assert.equal(await p.locator('.resume, .closer, .pin[aria-pressed=true]').count(), 0);
 });

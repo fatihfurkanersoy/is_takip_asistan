@@ -1,7 +1,8 @@
 // Sağ tık (ve klavyedeki menü tuşu) seçenekleri. Aynı işlemlerin düğmeyle yapılan yolu da vardır.
 import { addDays, weekDays, weekOf, type Day } from '../../core/dates.ts';
-import { byPos, type Id, type Meeting, type Project, type Section, type Step, type StepGroup, type Suggestion, type Task, type Wait } from '../../core/model.ts';
+import { byPos, type Id, type Meeting, type Project, type Section, type Step, type StepGroup, type Suggestion, type Task, type Wait, type WorkEntry } from '../../core/model.ts';
 import { planned } from '../../core/plan.ts';
+import { markOf } from '../../core/work.ts';
 import { a, attempt, hasNote, type MenuItem, type OpenMenu } from './app.svelte.ts';
 import { api } from './bridge.ts';
 
@@ -74,6 +75,19 @@ export function meetingMenu(m: Pick<Meeting, 'id' | 'repeat'>, day: Day): MenuIt
           { icon: 'trash', label: 'Tüm tekrarları sil', danger: true, run: () => remove(false) } as const,
         ]
       : [{ icon: 'trash', label: 'Sil', danger: true, run: () => remove(false) } as const]),
+  ];
+}
+/** Günlük satırı. Görevin kendisine dokunan tek seçenek odaklanmaktır. */
+export function workMenu(e: WorkEntry, edit: () => void): MenuItem[] {
+  const id = e.id, state = markOf(e), task = a.state.tasks[e.taskId ?? ''];
+  const mark = (done: boolean) => () => void a.run({ type: 'work.mark', id, done });
+  return [
+    { icon: 'edit', label: 'Düzenle', run: edit }, ...link(e.link?.url, 'GitLab’da aç'),
+    ...(task && !task.doneAt ? [{ icon: 'target', label: 'Göreve odaklan', run: () => void a.open(task.id) } as const] : []),
+    null,
+    ...(state === 'done' ? [] : [{ icon: 'check', label: 'GitLab’a girdim', run: mark(true) } as const]),
+    ...(state === 'open' ? [] : [{ icon: 'x', label: 'GitLab işaretini kaldır', run: mark(false) } as const]),
+    null, { icon: 'trash', label: 'Sil', danger: true, run: () => void a.run({ type: 'work.remove', id }) },
   ];
 }
 export const projectMenu = (p: Project): MenuItem[] => [

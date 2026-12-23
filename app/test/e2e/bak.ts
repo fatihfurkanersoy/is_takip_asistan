@@ -1,10 +1,12 @@
 // Elle bakmak için: uygulamayı açar, verilen adımları yapar, ekran görüntüsü alır.
 // Örnek: node test/e2e/bak.ts plan 1024 784 "tık:Projeler"
+// ORNEK=0 boş açar, GUNLUK=1 çalışma günlüğünün on günlük örneğini yükler, SAAT açılış anıdır.
 import path from 'node:path';
-import { ac, cikti } from './yardim.ts';
+import { ac, cikti, gunlukAc } from './yardim.ts';
 
 const [ad = 'bak', en = '1024', boy = '784', ...adimlar] = process.argv.slice(2);
-const u = await ac({ en: Number(en), boy: Number(boy), ...(process.env.SAAT && { saat: process.env.SAAT }), ornek: process.env.ORNEK !== '0' });
+const { SAAT, ORNEK, GUNLUK } = process.env;
+const u = await (GUNLUK ? gunlukAc : ac)({ en: Number(en), boy: Number(boy), ...(SAAT && { saat: SAAT }), ornek: !GUNLUK && ORNEK !== '0' });
 for (const adim of adimlar) {
   const [tur, ...r] = adim.split(':'), deger = r.join(':');
   if (tur === 'tık') await u.p.getByRole('button', { name: deger.replace(/^=/, ''), exact: deger[0] === '=' }).first().click();

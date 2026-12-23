@@ -2,7 +2,7 @@
 // Hiçbir iş kendiliğinden eklenmez ya da bitmez: yalnız öneri çıkar, karar kullanıcınındır.
 import type { Context } from './commands.ts';
 import { dayAt, isDay, type Day } from './dates.ts';
-import { Draft, same, type Activity, type Change, type Id, type IssueLink, type Project, type State, type StepGroup, type Suggestion, type Task } from './model.ts';
+import { Draft, same, type Activity, type Change, type Id, type IssueLink, type Project, type State, type StepGroup, type Suggestion, type Task, type WorkLink } from './model.ts';
 import { capitalize, clean, fold } from './text.ts';
 
 export interface RawIssue {
@@ -35,8 +35,8 @@ const issueKey = (i: RawIssue) => `${pathOf(i)}#${i.iid}`;
 const linkKey = (l: IssueLink) => `${l.project}#${l.iid}`;
 /** GitLab yolları büyük küçük harf ayırmaz, elle yapıştırılan adres farklı yazılmış olabilir. */
 const norm = (name: string) => name.toLowerCase();
-const siteOf = (l: IssueLink) => norm(l.url.split('/-/')[0]!);
-export const sameIssue = (a: IssueLink | null, b: IssueLink | null) => !!a && !!b && a.iid === b.iid && siteOf(a) === siteOf(b);
+const siteOf = (l: WorkLink) => norm(l.url.split('/-/')[0]!);
+export const sameIssue = (a: WorkLink | null, b: WorkLink | null) => !!a && !!b && a.iid === b.iid && siteOf(a) === siteOf(b);
 const dayOrNull = (value: string | null | undefined): Day | null => (isDay(value) ? value : null);
 const timeOf = (value: string | null) => Date.parse(value ?? '') || 0;
 const dueOf = (i: RawIssue) => dayOrNull(i.due_date) ?? dayOrNull(i.milestone?.due_date);

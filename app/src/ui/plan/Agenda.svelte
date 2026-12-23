@@ -14,5 +14,6 @@
     <Arrows />
   </div>
   <Days />
-  <Fit rows={Math.min(a.settings.rows, 0)} row=".event,.laterrow" what="toplantı"><Schedule /><Later /></Fit>
+  <!-- Altındaki günlük özeti de proje kartları gibi ekranda kalır, toplantılara kalan yer azalabilir. -->
+  <Fit rows={Math.min(a.settings.rows, 0)} row=".event,.laterrow" what="toplantı" least={180}><Schedule /><Later /></Fit>
 </div>

@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { Locator, Page } from 'playwright-core';
-import { ac, boyut, dugme, grup, satir, satirlar, sayi, type Uygulama } from './yardim.ts';
+import { ac, bitir, boyut, dugme, grup, satir, satirlar, sayi, type Uygulama } from './yardim.ts';
 
 const dene = (ad: string, is: (u: Uygulama) => Promise<void>) =>
   test(ad, async () => {
@@ -102,7 +102,7 @@ dene('pencere genişledikçe içerik de sağa sola açılır', async ({ app, p }
 });
 
 dene('aramadan gelinen tamamlanmış iş, projesinde açık listede görünür', async ({ p }) => {
-  await dugme(p, `Tamamla, ${TEST}`).click();
+  await bitir(p, TEST);
   await p.keyboard.press('Control+k');
   await p.keyboard.type('koruma testini');
   await p.keyboard.press('Enter');

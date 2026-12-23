@@ -21,6 +21,7 @@
       <div
         class={['notice', { caution: a.notice.warn }]} in:fly={slide} onpointermove={() => (held = a.notice?.id ?? null)} onpointerleave={() => (held = null)}>
         <Icon name={a.notice.warn ? 'bell' : 'check'} />{a.notice.text}
+        {#if a.notice.work}<button type="button" onclick={() => a.openWork(a.notice!.work!)}>Günlükte gör</button>{/if}
         {#if a.notice.undo}<button type="button" onclick={() => a.undo()}>Geri al</button>{/if}
         <button type="button" class={['icon', { alone: !a.notice.undo }]} aria-label="Bildirimi kapat" onclick={() => (a.notice = null)}>
           <Icon name="x" />

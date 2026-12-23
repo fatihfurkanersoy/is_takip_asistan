@@ -105,16 +105,16 @@ export type Command =
       type: 'work.add'; day: Day; title: string; minutes?: number | null; projectId?: Id | null; taskId?: Id | null; link?: WorkLink | null; note?: string;
       merge?: Merge;
     }
-  /** Yalnız verilen alanlar değişir. */
+  /** Yalnız verilen alanlar değişir. `marked` GitLab kutusudur, birlikte değişen yeni süreyle işaretlenir. */
   | {
       type: 'work.edit'; id: Id; day?: Day; title?: string; minutes?: number | null; projectId?: Id | null; taskId?: Id | null; link?: WorkLink | null; note?: string;
-      merge?: Merge;
+      marked?: boolean; merge?: Merge;
     }
   /** “Bu çalışmayı GitLab’a girdim” kutusu. O andaki süre de saklanır. */
   | { type: 'work.mark'; id: Id; done: boolean }
   | { type: 'work.remove'; id: Id }
-  /** Günün mesaisi. Verilmeyen saatler olduğu gibi kalır. */
-  | { type: 'work.day'; day: Day; kind: DayKind; start?: number | null; end?: number | null; rest?: number | null };
+  /** Günün mesaisi. Verilmeyen saatler olduğu gibi kalır. Türü boş verilirse mesai kaydı silinir, işleri durur. */
+  | { type: 'work.day'; day: Day; kind: DayKind | null; start?: number | null; end?: number | null; rest?: number | null };
 
 /** Görevin o gün zaten kaydı varsa kullanıcının seçimi: süreler toplansın ya da yenisi yazılsın. */
 export type Merge = 'add' | 'replace';
@@ -261,6 +261,11 @@ const worksOfMeeting = (d: Draft, meetingId: Id, day?: Day) => d.all('workEntrie
 const twinOf = (d: Draft, e: Pick<WorkEntry, 'id' | 'taskId' | 'day'>) => d.all('workEntries').find((x) => x.taskId && x.taskId === e.taskId && x.day === e.day && x.id !== e.id);
 const spanOr = (minutes: number | null) => (minutes === null ? 'süresiz' : shortSpan(minutes));
 
+/** GitLab kutusu: işaretlenince o andaki süre de saklanır. Süresi değişmemiş işaretin tarihi yenilenmez. */
+function boxed(e: WorkEntry, done: boolean | undefined, ctx: Context): Partial<WorkEntry> {
+  if (done === undefined || (done && markOf(e) === 'done')) return {};
+  return done ? { markedAt: ctx.now, markedMinutes: e.minutes } : { markedAt: null, markedMinutes: null };
+}
 function newWork(d: Draft, ctx: Context, fields: Pick<WorkEntry, 'day' | 'title' | 'minutes'> & Partial<WorkEntry>): WorkEntry {
   return {
     id: ctx.id(), projectId: null, projectName: null, taskId: null, meetingId: null, meetingDay: null, link: null, note: '', markedAt: null, markedMinutes: null,
@@ -736,18 +741,21 @@ const handlers: Handlers = {
     return { text: `${fmtFar(day, ctx.today)} günlüğüne ${spanOr(e.minutes)} eklendi.`, about: title, quiet: true, created: e.id };
   },
   'work.edit'(d, c, ctx) {
-    const e = need(d, 'workEntries', c.id), next = {
+    const e = need(d, 'workEntries', c.id), next: WorkEntry = {
       ...e, ...(c.title !== undefined && { title: titled(c.title) }), ...(c.day !== undefined && { day: worked(c.day, ctx) }),
       ...(c.minutes !== undefined && { minutes: spent(c.minutes) }), ...(c.projectId !== undefined && projectOf(d, c.projectId)),
       ...(c.taskId !== undefined && { taskId: c.taskId === null ? null : need(d, 'tasks', c.taskId).id }), ...(c.link !== undefined && { link: bare(c.link) }),
       ...(c.note !== undefined && { note: workNote(c.note) }),
     };
+    Object.assign(next, boxed(next, c.marked, ctx));
     if (same(next, e)) return { text: 'Kayıt aynı kaldı', about: e.title, quiet: true, created: e.id };
     const twin = twinOf(d, next), moved = next.day !== e.day;
     if (twin && !c.merge) throw already(twin, ctx);
     if (twin) {
       const edited = Object.fromEntries((['title', 'projectId', 'projectName', 'link'] as const).filter((k) => !same(next[k], e[k])).map((k) => [k, next[k]]));
-      return mergeWork(d, ctx, twin, next, edited, c.merge!);
+      const merged = mergeWork(d, ctx, twin, next, edited, c.merge!);
+      d.patch('workEntries', twin.id, boxed(need(d, 'workEntries', twin.id), c.marked, ctx));
+      return merged;
     }
     d.put('workEntries', { ...next, updatedAt: ctx.now, ...(moved && { pos: bottom(worksOn(d, next.day)) }) });
     if (moved) return { text: `${fmtFar(next.day, ctx.today)} gününe taşındı.`, about: next.title, created: e.id };
@@ -756,8 +764,7 @@ const handlers: Handlers = {
   },
   'work.mark'(d, c, ctx) {
     const e = need(d, 'workEntries', c.id);
-    if (c.done && markOf(e) !== 'done') d.patch('workEntries', e.id, { markedAt: ctx.now, markedMinutes: e.minutes });
-    if (!c.done) d.patch('workEntries', e.id, { markedAt: null, markedMinutes: null });
+    d.patch('workEntries', e.id, boxed(e, !!c.done, ctx));
     return { text: c.done ? 'GitLab’a girildi diye işaretlendi' : 'GitLab işareti kaldırıldı', about: e.title, quiet: true, created: e.id };
   },
   'work.remove'(d, c) {
@@ -767,6 +774,10 @@ const handlers: Handlers = {
   },
   'work.day'(d, c, ctx) {
     const day = worked(c.day, ctx), there = d.get('workDays', day), when = fmtFar(day, ctx.today);
+    if (c.kind === null) {
+      if (there) d.remove('workDays', day);
+      return { text: `${when} mesaisi silindi`, about: '' };
+    }
     if (!KINDS.includes(c.kind)) throw new Refusal('Günün türü bilinmiyor.');
     const { start = there?.start ?? null, end = there?.end ?? null, rest = there?.rest ?? null } = c;
     const hours = { start, end, rest: start === null && end === null ? null : rest }, problem = hoursProblem(hours);

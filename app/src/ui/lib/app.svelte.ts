@@ -6,11 +6,12 @@ import { applyChanges, emptyState, type Change, type Id, type NotePage, type Pro
 import { attendedIn, focused, offers, planned, planView, toAttend } from '../../core/plan.ts';
 import { noLink, type Place, type Push, type RunResult, type Status, type UndoInfo } from '../../core/protocol.ts';
 import { defaultSettings, type Settings, type SettingsPatch } from '../../core/settings.ts';
+import { periodOf, shiftPeriod, type Span } from '../../core/work-period.ts';
 import { api } from './bridge.ts';
 import type { IconName } from '../design/cizim.ts';
 import { drag } from './drag.svelte.ts';
 
-export type Nav = 'today' | 'projects' | 'calendar' | 'history' | 'settings';
+export type Nav = 'today' | 'projects' | 'calendar' | 'worklog' | 'history' | 'settings';
 export type Kind = 'task' | 'meeting' | 'wait';
 export interface Preset { projectId?: Id | null; day?: Day | null; week?: Day | null; start?: number; duration?: number; title?: string }
 export type Dialog =
@@ -26,7 +27,35 @@ export type Dialog =
   | { type: 'project'; id: Id | null; name?: string }
   /** `ref` doluysa metni gelmeyen mesajın metni yazılır. */
   | { type: 'message'; projectId: Id; ref?: string };
-export interface Notice { id: number; text: string; undo: boolean; warn: boolean }
+/** `work` doluysa bildirimden günlükteki o satıra gidilir. */
+export interface Notice { id: number; text: string; undo: boolean; warn: boolean; work: Id | null }
+
+/** Görev ya da toplantı satırında açılan süre formu. Kaydedilene kadar hiçbir şey yazmaz. */
+export interface Logging {
+  id: Id;
+  /** Toplantının hangi günkü tekrarı. Görevde boştur. */
+  from: Day | null;
+  /** Görev de bitecek mi, yoksa yalnız süresi mi yazılacak? */
+  finish: boolean;
+  /** Çalışılan gün. Görevin planlandığı günle ilgisi yoktur. */
+  day: Day;
+  hours: string; minutes: string;
+}
+/** Günlük ekranında görünen dönem ve süzgeç. */
+export interface LogView {
+  span: Span;
+  /** Dönemin seçili günü. Boşsa bugündür, gece yarısı kendiliğinden ilerler. */
+  at: Day | null;
+  /** “Önceki günleri göster” ile eklenen dönemlerin sayısı. */
+  more: number;
+  /** Yalnız GitLab’a girilecek satırlar görünür. */
+  waiting: boolean;
+  /** Günlük yerine istatistikler açık. */
+  stats: boolean;
+}
+export const LOG_START: LogView = { span: 'days', at: null, more: 0, waiting: false, stats: false };
+/** Bildiriminde “Günlükte gör” olan işlemler. */
+const LOGS: readonly Command['type'][] = ['work.finish', 'work.log', 'work.meet', 'work.edit'];
 
 export type MenuItem =
   | { icon: IconName; label: string; run: () => void; danger?: boolean }
@@ -35,7 +64,7 @@ export type MenuItem =
 export interface OpenMenu { x: number; y: number; items: MenuItem[]; label: string; from: HTMLElement | null }
 
 /** Pencere tepside beklerken bırakılıp yeniden kurulunca aynı kalan alanlar. */
-const KEPT = ['nav', 'projectId', 'picked', 'tab', 'zoom', 'showDone', 'allOffers', 'oldOffers', 'skippedOffers', 'month'] as const;
+const KEPT = ['nav', 'projectId', 'picked', 'tab', 'zoom', 'showDone', 'allOffers', 'oldOffers', 'skippedOffers', 'month', 'log'] as const;
 type View = Pick<Asistan, (typeof KEPT)[number]> & { scroll: number[] };
 /** Sayfa ve Planım’ın kendi içinde kayan listesi. */
 const scrollers = () => [...document.querySelectorAll('.scroll, .fitlist')];
@@ -69,6 +98,9 @@ class Asistan {
   skippedOffers = $state(false);
   /** Takvimde hafta yerine ay görünür. */
   month = $state(false);
+  log = $state.raw<LogView>(LOG_START);
+  /** Açık süre formu. Aynı anda tek form açıktır. */
+  logging = $state<Logging | null>(null);
 
   /** Aramadan gelinen satır. */
   flash = $state<Id | null>(null);
@@ -145,7 +177,7 @@ class Asistan {
   }
   /** Pencere bir süredir gizli. Yeniden kurulunca aynen gelmeyecek bir şey açıksa yanıt verilmez, pencere bellekte kalır. */
   #rest() {
-    const busy = this.dialog || this.entry || this.menu || drag.cargo || !['today', 'projects', 'calendar'].includes(this.nav)
+    const busy = this.dialog || this.entry || this.menu || drag.cargo || !['today', 'projects', 'calendar', 'worklog'].includes(this.nav)
       || document.querySelector('form') || (this.nav === 'projects' && document.querySelector('[aria-expanded=true]'));
     if (busy) return;
     const view = { ...Object.fromEntries(KEPT.map((key) => [key, this[key]])), scroll: scrollers().map((x) => x.scrollTop) };
@@ -155,7 +187,7 @@ class Asistan {
   #visit({ day, meeting }: Place) {
     // Tek adımda değişir: ekran geçişi sonradan uygulansaydı açılan toplantıyı kapatırdı.
     this.nav = 'calendar';
-    this.projectId = this.dialog = this.entry = null;
+    this.projectId = this.dialog = this.entry = this.logging = null;
     this.month = false;
     this.pick(day);
     if (meeting && this.state.meetings[meeting]) this.show({ type: 'meeting', id: meeting, day });
@@ -173,11 +205,11 @@ class Asistan {
 
   // İşlemler
 
-  async #attempt(work: () => Promise<RunResult>, undoable: boolean): Promise<RunResult | null> {
+  async #attempt(work: () => Promise<RunResult>, undoable: boolean, logs = false): Promise<RunResult | null> {
     try {
       const r = await work();
       this.#accept(r.rev, r.changes, r.undo);
-      if (r.notice) this.say(r.notice, { undo: undoable && r.changes.length > 0 });
+      if (r.notice) this.say(r.notice, { undo: undoable && r.changes.length > 0, work: logs ? r.created : null });
       return r;
     } catch (error) {
       this.say(error instanceof Refusal ? error.message : 'Bir sorun oluştu, değişiklik kaydedilmedi.', { warn: true });
@@ -185,7 +217,7 @@ class Asistan {
     }
   }
   run(command: Command) {
-    return this.#attempt(() => api.run(command), true);
+    return this.#attempt(() => api.run(command), true, LOGS.includes(command.type));
   }
   undo() {
     return this.#attempt(() => api.undo(), false);
@@ -203,8 +235,8 @@ class Asistan {
       this.say(error instanceof Error ? error.message : String(error), { warn: true });
     }
   }
-  say(text: string, { undo = false, warn = false } = {}) {
-    this.notice = { id: ++this.#notices, text, undo, warn };
+  say(text: string, { undo = false, warn = false, work = null }: { undo?: boolean; warn?: boolean; work?: Id | null } = {}) {
+    this.notice = { id: ++this.#notices, text, undo, warn, work };
   }
 
   // Gezinme
@@ -219,16 +251,18 @@ class Asistan {
   }
   reset() {
     this.nav = 'today';
-    this.projectId = this.picked = this.dialog = this.menu = this.entry = null;
+    this.projectId = this.picked = this.dialog = this.menu = this.entry = this.logging = null;
     this.zoom = false;
     this.tab = 'tasks';
+    this.log = LOG_START;
   }
   go(nav: Nav, projectId: Id | null = null) {
     this.#move(() => {
-      this.dialog = this.entry = null;
+      this.dialog = this.entry = this.logging = null;
       this.nav = nav;
       this.projectId = projectId;
       if (nav === 'today') this.zoom = false;
+      if (nav === 'worklog') this.log = { ...this.log, stats: false };
     });
   }
   pick(day: Day) {
@@ -245,7 +279,7 @@ class Asistan {
   async open(taskId: Id) {
     if (this.focus?.id !== taskId && !(await this.run({ type: 'focus.set', id: taskId }))) return;
     this.#move(() => {
-      this.dialog = this.entry = this.projectId = null;
+      this.dialog = this.entry = this.projectId = this.logging = null;
       this.nav = 'today';
       this.tab = 'tasks';
       this.zoom = true;
@@ -266,14 +300,44 @@ class Asistan {
       this.pick(t.day ?? (t.week === weekOf(this.today) ? this.today : (t.week ?? this.today)));
       if (t.doneAt) this.showDone = true;
     }
+    this.#light(id);
+  }
+  #light(id: Id) {
     this.flash = id;
     setTimeout(() => { if (this.flash === id) this.flash = null; }, 2200);
   }
   leaveZoom() {
     this.#move(() => {
       this.zoom = false;
-      this.entry = null;
+      this.entry = this.logging = null;
     });
+  }
+
+  // Çalışma günlüğü
+
+  /** Günlükte görünen günler. */
+  get period() {
+    const { span, at, more } = this.log;
+    return periodOf(span, at ?? this.today, this.today, more);
+  }
+  setLog(change: Partial<LogView>) {
+    this.log = { ...this.log, ...change };
+  }
+  shiftLog(step: -1 | 1) {
+    const { span, at } = this.log;
+    this.setLog({ at: shiftPeriod(span, at ?? this.today, this.today, step), more: 0 });
+  }
+  /** Günlüğü verilen günde açar ve `at` satırını vurgular. Gün zaten görünüyorsa dönem değişmez, son on gündeyse bilinen görünüm gelir. */
+  openLog(day: Day, at: Id = day) {
+    const { from, to } = this.period, here = this.nav === 'worklog' && day >= from && day <= to;
+    this.log = here ? { ...this.log, waiting: false, stats: false } : day > addDays(this.today, -10) ? LOG_START : { ...LOG_START, at: day };
+    if (this.nav !== 'worklog') this.go('worklog');
+    this.#light(at);
+  }
+  /** Kaydı günlükteki yerinde gösterir ve kısa süre vurgular. */
+  openWork(id: Id) {
+    const e = this.state.workEntries[id];
+    if (e) this.openLog(e.day, id);
   }
   async release() {
     await this.run({ type: 'focus.set', id: null });

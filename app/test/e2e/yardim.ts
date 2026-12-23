@@ -4,6 +4,9 @@ import os from 'node:os';
 import path from 'node:path';
 import electronYolu from 'electron';
 import { _electron, type ElectronApplication, type Locator, type Page } from 'playwright-core';
+import type { Command } from '../../src/core/commands.ts';
+import type { Bridge, Reply, RunResult } from '../../src/core/protocol.ts';
+import { CARSAMBA, kur } from '../core/calisma-ornek.ts';
 
 export const kok = path.resolve(import.meta.dirname, '../..');
 export const cikti = path.join(import.meta.dirname, 'cikti');
@@ -96,3 +99,21 @@ export const grup = (p: Page, id: 'day' | 'pool' | 'waiting' | 'done') => p.loca
 export const satirlar = (p: Page, id: 'day' | 'pool' | 'waiting' | 'done') => grup(p, id).locator('.line:not(.offer,.meet)');
 export const satir = (p: Page, ad: string) => p.locator('.weekwork .line', { hasText: ad });
 export const sayi = async (p: Page) => [await satirlar(p, 'day').count(), await satirlar(p, 'pool').count()];
+/** Arayüzün komutlarını doğrudan gönderir. Oluşan kaydın kimliğini döndürür. */
+export const komut = (p: Page, c: Command) => p.evaluate(async (x) => {
+  const r = await (window as unknown as { asistan: Bridge }).asistan.call('run', x) as Reply<RunResult>;
+  if (!r.ok) throw Error(r.message);
+  return r.value.created!;
+}, c);
+/** Çalışma günlüğünün temsili on günüyle açar: 14 – 23 Aralık. */
+export async function gunlukAc(a: Acilis = {}, secim?: { ilki?: boolean }): Promise<Uygulama> {
+  const u = await ac({ ornek: false, saat: `${CARSAMBA}T18:00:05`, ...a }), adimlar = kur(secim);
+  for (let adim = adimlar.next(); !adim.done;) adim = adimlar.next(await komut(u.p, adim.value));
+  return u;
+}
+/** Halka süre formunu açar, “Sadece bitir” görevi günlüğe yazmadan tamamlar. */
+export async function bitir(p: Page, ad: string) {
+  await dugme(p, `Tamamla, ${ad}`).click();
+  await dugme(p, 'Sadece bitir').click();
+  await p.locator('.logform').waitFor({ state: 'detached' });
+}

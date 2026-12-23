@@ -15,6 +15,7 @@
     { icon: 'layers', title: 'Proje ekle', words: 'yeni', run: () => a.show({ type: 'project', id: null }) },
     { icon: 'sun', title: 'Planım', words: 'bugün hafta', run: () => { a.go('today'); a.picked = null; } },
     { icon: 'calendar', title: 'Takvim', run: () => a.go('calendar') },
+    { icon: 'book', title: 'Çalışma Günlüğü', words: 'mesai süre obsidian dışa aktar istatistik', run: () => a.go('worklog') },
     { icon: 'history', title: 'Geçmiş', words: 'önceki hâl geri dön', run: () => a.go('history') },
     { icon: 'gear', title: 'Ayarlar', words: 'yazı boyutu font tema renk bildirim gitlab yapay zeka yedek', run: () => a.go('settings') },
   ];

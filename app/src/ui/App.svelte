@@ -4,6 +4,7 @@
   import Dock from './dialogs/Dock.svelte';
   import History from './history/History.svelte';
   import { api } from './lib/bridge.ts';
+  import { closeLogging } from './lib/logging.ts';
   import Mast from './parts/Mast.svelte';
   import Menu from './parts/Menu.svelte';
   import Notice from './parts/Notice.svelte';
@@ -11,12 +12,14 @@
   import Board from './projects/Board.svelte';
   import ProjectView from './projects/ProjectView.svelte';
   import Settings from './settings/Settings.svelte';
+  import WorkLog from './worklog/WorkLog.svelte';
   const project = $derived(a.nav === 'projects' ? a.project(a.projectId) : undefined);
   let scroller = $state<HTMLElement>();
   function shortcut(event: KeyboardEvent) {
     if (event.defaultPrevented || !a.ready) return;
     const { key, shiftKey } = event, ctrl = event.ctrlKey || event.metaKey, k = key.toLocaleLowerCase('en');
-    const typing = (event.target as HTMLElement).closest?.('input,textarea,select');
+    // Formun düğmelerindeyken de sayı ve harfler ekran değiştirmez.
+    const typing = (event.target as HTMLElement).closest?.('input,textarea,select,form');
     const run = () => {
       if (ctrl && !event.altKey) {
         if (k === 'k') return a.show({ type: 'search' });
@@ -25,14 +28,15 @@
         if (k === 'y' || (k === 'z' && shiftKey)) return void a.redo();
         return k === 'z' ? void a.undo() : false;
       }
-      if (key === 'Escape') return a.dialog ? a.close() : a.entry ? void (a.entry = null) : a.zoom && a.nav === 'today' ? a.leaveZoom() : false;
+      if (key === 'Escape') return a.dialog ? a.close() : a.logging ? closeLogging() : a.entry ? void (a.entry = null) : a.zoom && a.nav === 'today' ? a.leaveZoom() : false;
       if (typing || ctrl || event.altKey) return false;
       if (k === 'n') return a.add();
       if (k === '/') return a.show({ type: 'search' });
-      if (k === 'b') return void (a.picked = null);
-      const nav = ({ 1: 'today', 2: 'projects', 3: 'calendar' } as const)[key as '1'];
+      if (k === 'b') return void (a.nav === 'worklog' ? a.setLog({ at: null, more: 0 }) : (a.picked = null));
+      const nav = ({ 1: 'today', 2: 'projects', 3: 'calendar', 4: 'worklog' } as const)[key as '1'];
       if (nav) return a.go(nav);
       const step = { ArrowLeft: -1, ArrowRight: 1 }[key];
+      if (step && a.nav === 'worklog') return a.log.stats ? false : a.shiftLog(step as -1 | 1);
       return step && a.nav !== 'projects' ? a.shiftDay(step) : false;
     };
     if (run() !== false) event.preventDefault();
@@ -58,6 +62,7 @@
         <!-- Projenin içi projenin renginde, üst çubuk ve Planım vurgu renginde. -->
         <div class={['page', { inproject: project }]} style:--steel={project?.color}>
           {#if a.nav === 'calendar'}<Calendar />
+          {:else if a.nav === 'worklog'}<WorkLog />
           {:else if a.nav === 'history'}<History />
           {:else if a.nav === 'settings'}<Settings />
           {:else if project}{#key project.id}<ProjectView {project} />{/key}

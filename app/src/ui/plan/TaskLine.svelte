@@ -4,10 +4,12 @@
   import { a, colorOf, iconOf, nameOf } from '../lib/app.svelte.ts';
   import { flash } from '../lib/flash.ts';
   import { drag, type Cargo } from '../lib/drag.svelte.ts';
+  import { logTask } from '../lib/logging.ts';
   import { openMenu, taskMenu } from '../lib/menus.ts';
   import Ask from '../parts/Ask.svelte';
   import Icon from '../parts/Icon.svelte';
   import IssueChip from '../parts/IssueChip.svelte';
+  import LogForm from '../parts/LogForm.svelte';
   import Stamp from '../parts/Stamp.svelte';
   import Tick from '../parts/Tick.svelte';
   let { task, inside = false, ondropbefore, onkeydown }: {
@@ -20,6 +22,7 @@
   const done = $derived(!!task.doneAt);
   const assigned = $derived(task.day === a.day);
   const chosen = $derived(a.focus?.id === task.id);
+  const logging = $derived(!done && a.logging?.id === task.id);
   const isToday = $derived(a.day === a.today);
   const move = $derived(assigned ? 'Hafta listesine bırak' : isToday ? 'Bugüne al' : `${dayName(a.day)} gününe al`);
   const info = $derived(
@@ -35,10 +38,13 @@
 
 <!-- svelte-ignore a11y_no_static_element_interactions -->
 <div
-  class={['line', { inactive: done, closed: done, chosen, dragged: drag.has(task.id), over: drag.over === task.id && !drag.has(task.id) }]}
-  style:--pc={colorOf(task.projectId)} data-task={task.id} data-flash={a.flash === task.id || undefined} {@attach flash(task.id)} draggable={!done} oncontextmenu={menu} {onkeydown}
+  class={['line', { inactive: done, closed: done, chosen, logging, dragged: drag.has(task.id), over: drag.over === task.id && !drag.has(task.id) }]}
+  style:--pc={colorOf(task.projectId)} data-task={task.id} data-flash={a.flash === task.id || undefined} {@attach flash(task.id)} draggable={!done && !logging} oncontextmenu={menu} {onkeydown}
   ondragstart={(e) => drag.start(e, { kind: 'task', ids: [task.id], projectId: task.projectId })} ondragend={drag.end} {...ondropbefore ? drag.zone(task.id, ondropbefore) : {}}>
-  <Tick {done} name={task.title} onclick={() => a.run({ type: 'task.done', id: task.id, done: !done })} />
+  <!-- Çift tıklama açılan formu geri kapatmasın. -->
+  <Tick
+    {done} name={task.title} open={done ? undefined : logging && a.logging!.finish}
+    onclick={(e) => (done ? a.run({ type: 'task.done', id: task.id, done: false }) : e.detail < 2 && logTask(task.id, true))} />
   <div class="taskcopy">
     {#if done}
       <span class="plain">{task.title}</span>
@@ -55,7 +61,7 @@
         {/if}
       </span>
     {/if}
-    {#if !done}<Ask taskId={task.id} />{/if}
+    {#if !done && !logging}<Ask taskId={task.id} />{/if}
   </div>
   <button type="button" class="icon more" aria-label="Seçenekler, {task.title}" title="Seçenekler" onclick={menu}><Icon name="dots" /></button>
   {#if inside}
@@ -71,6 +77,7 @@
     <span class="small muted end">Bitti</span>
   {:else}
     <span class="commands">
+      <button type="button" class="icon timebtn" aria-label="Süre yaz, {task.title}" title="Süre yaz, görev açık kalır" aria-expanded={logging && !a.logging!.finish} onclick={() => logTask(task.id, false)}><Icon name="clock" /></button>
       <button
         type="button" class={['movejob', { release: assigned, bring: !assigned }]} aria-label="{move}, {task.title}" title={move}
         onclick={() => a.run({ type: 'task.plan', id: task.id, day: assigned ? null : a.day })}>
@@ -81,4 +88,5 @@
       </button>
     </span>
   {/if}
+  {#if logging}<LogForm title={task.title} />{/if}
 </div>
