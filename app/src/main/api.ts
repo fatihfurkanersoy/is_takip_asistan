@@ -3,7 +3,8 @@ import path from 'node:path';
 import { app, BrowserWindow, clipboard, dialog, ipcMain, shell } from 'electron';
 import { Refusal } from '../core/commands.ts';
 import { dayAt, isDay, type Day } from '../core/dates.ts';
-import type { Api, Push, Reply } from '../core/protocol.ts';
+import { noTeam, type Api, type Push, type Reply } from '../core/protocol.ts';
+import { START_CHOICE } from '../core/team.ts';
 import { workFileName, workMarkdown } from '../core/work-markdown.ts';
 import type { Desktop } from './desktop.ts';
 import { folder, now, shift } from './env.ts';
@@ -124,6 +125,10 @@ export function serveApi(records: Records, desktop: Desktop, links: Links) {
     leaveGitLab: () => links.gitlab.leave(),
     readGitLab: () => links.gitlab.read(),
     wikiPages: (address) => links.gitlab.wiki(address),
+    // Örnek veriler gezilirken gerçek ekip gösterilmez.
+    openTeam: async () => (records.demo ? { status: noTeam, team: null, faces: {}, choice: START_CHOICE } : links.team.open()),
+    readTeam: (now) => { if (!records.demo) void links.team.read(now === true); },
+    keepTeam: (key, choice) => { if (!records.demo) links.team.keep(key, choice); },
     connectRocket: (address, user, token) => links.rocket.connect(address, user, token),
     leaveRocket: () => links.rocket.leave(),
     readRocket: () => links.rocket.read(),

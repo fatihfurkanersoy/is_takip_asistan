@@ -4,6 +4,7 @@
   import { byPos } from '../../core/model.ts';
   import { a, attempt, clockOf } from '../lib/app.svelte.ts';
   import { api } from '../lib/bridge.ts';
+  import { flash } from '../lib/flash.ts';
   import { openLink } from '../lib/menus.ts';
   import Row from './Row.svelte';
 
@@ -47,7 +48,7 @@
   }
 </script>
 
-<div class="panel spaced">
+<div class="panel spaced" data-flash={a.flash === 'gitlab' || undefined} {@attach flash('gitlab')}>
   <div class="pair"><h2>GitLab</h2><span class="count">Yalnız okur</span></div>
   {#if connected}
     <div>
@@ -126,6 +127,8 @@
       <dd>Göreve sağ tıkla, “GitLab işi bağla” de. İşi listeden seç ya da numarasını yaz: #31. Görevi eklerken de aynı alan var.</dd>
       <dt>Başlığa</dt>
       <dd>Projenin sayfasında başlığa sağ tıkla, “GitLab işi bağla” de. Altındaki görevler o işin parçası sayılır.</dd>
+      <dt>Ekibin işleri</dt>
+      <dd>GitLab sekmesinde görünür. Orada bir işe bakmak onu Planım’a getirmez, yalnız sana atananlar önerilir.</dd>
       <dt>Bitince</dt>
       <dd>İş GitLab’da kapanınca görevin yanında “bitti mi?” diye sorulur. Burada yaptığın hiçbir şey GitLab’a yazılmaz.</dd>
     </dl>

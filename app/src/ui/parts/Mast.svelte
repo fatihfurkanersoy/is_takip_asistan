@@ -2,7 +2,7 @@
   import { LOGO } from '../design/cizim.ts';
   import { a, type Nav } from '../lib/app.svelte.ts';
   import Icon from './Icon.svelte';
-  const MENU = [['today', 'sun', 'Planım'], ['projects', 'layers', 'Projeler'], ['calendar', 'calendar', 'Takvim'], ['worklog', 'book', 'Çalışma Günlüğü']] as const;
+  const MENU = [['today', 'sun', 'Planım'], ['projects', 'layers', 'Projeler'], ['calendar', 'calendar', 'Takvim'], ['worklog', 'book', 'Çalışma Günlüğü'], ['gitlab', 'git', 'GitLab']] as const;
   const current = (id: Nav) => (a.nav === id ? 'page' : undefined);
 </script>
 

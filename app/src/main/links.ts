@@ -2,13 +2,14 @@
 import { session } from 'electron';
 import type { Status } from '../core/protocol.ts';
 import { AiLink } from './ai-link.ts';
-import { now } from './env.ts';
+import { now, system } from './env.ts';
 import { GitLabLink } from './gitlab-link.ts';
 import { log } from './log.ts';
 import { Mirror } from './mirror.ts';
 import type { Fetch } from './outside.ts';
 import type { Records } from './records.ts';
 import { RocketLink } from './rocket-link.ts';
+import { TeamLink, type TeamNews } from './team-link.ts';
 import { aiVault, gitlabVault, rocketVault } from './vault.ts';
 
 /**
@@ -19,14 +20,21 @@ const fetchOutside: Fetch = (url, init) => session.fromPartition('baglanti', { c
 
 export class Links {
   onStatus = () => {};
+  onTeam: (news: TeamNews) => void = () => {};
   readonly gitlab: GitLabLink;
+  readonly team: TeamLink;
   readonly rocket: RocketLink;
   readonly ai: AiLink;
   readonly mirror: Mirror;
 
   constructor(records: Records) {
     const common = { records, now, log, fetch: fetchOutside, onStatus: () => this.onStatus() };
-    this.gitlab = new GitLabLink({ ...common, vault: gitlabVault });
+    this.gitlab = new GitLabLink({ ...common, vault: gitlabVault, onAccount: () => this.team.reset() });
+    // Ekip okumasına kayıtlar verilmez, yalnız bağlantının yeri ve ekranın seçimleri verilir.
+    this.team = new TeamLink({
+      place: () => records.settings.gitlab, client: () => this.gitlab.client(), folder: system, now, log, onNews: (news) => this.onTeam(news),
+      load: () => records.own.getMeta('team'), save: (choices) => records.own.setMeta('team', choices),
+    });
     this.rocket = new RocketLink({ ...common, vault: rocketVault });
     this.ai = new AiLink({ ...common, vault: aiVault });
     this.mirror = new Mirror(common);

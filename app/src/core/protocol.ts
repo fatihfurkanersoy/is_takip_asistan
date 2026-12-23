@@ -4,6 +4,7 @@ import type { Day } from './dates.ts';
 import type { Change, Id, State } from './model.ts';
 import type { NoteTask } from './notes.ts';
 import type { Settings, SettingsPatch } from './settings.ts';
+import type { Team, TeamChoice } from './team.ts';
 import type { WikiPage } from './wiki.ts';
 
 export interface UndoLabel { text: string; about: string }
@@ -24,6 +25,27 @@ export interface LinkStatus {
 }
 
 export const noLink: LinkStatus = { ready: false, busy: false, at: null, problem: null, note: null };
+
+/** GitLab sekmesindeki ekip okumasının durumu. Kişisel okumadan ayrıdır. */
+export interface TeamStatus {
+  /** Bağlantı açık ve anahtarı var. */
+  ready: boolean;
+  /** Şu an okunan: işler ve üyeler ya da yorumlar. */
+  reading: 'issues' | 'notes' | null;
+  /** Son okuma neden tamamlanamadı? Geçiciyse eldeki bilgi durur. */
+  problem: string | null;
+  /** Anahtar bu projeyi artık okuyamıyor, eldeki bilgi de silindi. */
+  denied: boolean;
+}
+/** GitLab sekmesinin göstereceği her şey. Kayıtlara, aramaya ve önerilere geçmez. */
+export interface TeamBox {
+  status: TeamStatus; team: Team | null;
+  /** Kişinin numarası → küçük fotoğrafı, `data:` adresi olarak. */
+  faces: Record<number, string>;
+  /** Bu sunucu, proje ve hesapta en son seçilenler. */
+  choice: TeamChoice;
+}
+export const noTeam: TeamStatus = { ready: false, reading: null, problem: null, denied: false };
 
 /** Ayarlar ekranının gösterdiği, kayıtlara girmeyen canlı bilgiler. */
 export interface Status {
@@ -89,6 +111,12 @@ export interface Api {
   readGitLab(): Promise<void>;
   /** Wiki’nin sayfaları. Wiki bağlı GitLab’da değilse null döner. */
   wikiPages(address: string): Promise<WikiPage[] | null>;
+  /** GitLab sekmesi açılınca. Eldeki bilgi hemen gelir; yoksa ya da eskidiyse okuma ayrıca başlar, sonucu `team` haberiyle gelir. */
+  openTeam(): Promise<TeamBox>;
+  /** Sekme açıkken her dakika. `now` verilirse (Yenile) süresini beklemez. */
+  readTeam(now: boolean): void;
+  /** Sekmenin seçimlerini, ait oldukları ekip için saklar. */
+  keepTeam(key: string, choice: TeamChoice): void;
   /** Kimliği ve anahtarı sınar, bağlanır, bekleyen mesajları okur. İkisi de boşsa kayıtlı olan kullanılır. */
   connectRocket(address: string, user: string, token: string): Promise<void>;
   leaveRocket(): Promise<void>;
@@ -125,6 +153,8 @@ export type Push =
   | { type: 'changes'; rev: number; changes: Change[]; undo: UndoInfo }
   | { type: 'settings'; settings: Settings }
   | { type: 'status'; status: Status }
+  /** Ekip okumasından yenilik. Yazmayan alan değişmemiştir. */
+  | { type: 'team'; box: Pick<TeamBox, 'status'> & Partial<TeamBox> }
   | { type: 'place'; place: Place }
   | { type: 'cards'; view: CardView }
   /** Pencere bir süredir gizli, bırakılabilir mi? */

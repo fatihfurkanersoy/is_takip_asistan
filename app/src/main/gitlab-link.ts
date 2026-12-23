@@ -1,4 +1,5 @@
-// GitLab bağlantısı: anahtarı saklar, belirli aralıkla okur, sonucu kayıtlara öneri olarak yansıtır.
+// GitLab bağlantısı: anahtarı saklar, belirli aralıkla kişisel işleri okur, sonucu kayıtlara öneri olarak yansıtır.
+// Önerilere giden tek yol buradaki okumadır. Ekip okuması (team-link.ts) yalnız istemciyi paylaşır.
 import { Refusal } from '../core/commands.ts';
 import { addDays, dayAt, diffDays } from '../core/dates.ts';
 import { absorb, forget, linkedIssues, parseAddress } from '../core/gitlab.ts';
@@ -9,7 +10,13 @@ import { GitLab, GitLabError } from './gitlab.ts';
 import { NOT_KEPT, ServerKey, type Fetch, type Vault } from './outside.ts';
 import type { Records } from './records.ts';
 
-interface Options { records: Records; vault: Vault; now: () => number; fetch?: Fetch; onStatus?: () => void; log?: (where: string, error: unknown) => void }
+interface Options {
+  records: Records; vault: Vault; now: () => number; fetch?: Fetch; onStatus?: () => void; log?: (where: string, error: unknown) => void;
+  /** Bağlantı kuruldu ya da kesildi: önceki hesaptan kalan her şey bırakılmalı. */
+  onAccount?: () => void;
+}
+/** Kayıtlarda duran son okuma. `user` okuyan hesaptır, sunucu söylemediyse yoktur. */
+interface LastRead { at: number; user?: number }
 
 const EVERY = 15 * 60_000;
 /** Uzun aradan sonra da en çok bu kadar geriye bakılır. */
@@ -39,8 +46,13 @@ export class GitLabLink {
     if (this.#client?.url === url) return this.#client.git;
     const token = await this.#key.for(url);
     if (!token) return null;
-    this.#client = { url, git: new GitLab({ url, token }, this.#o.fetch) };
+    // Anahtar beklenirken başka bir okuma aynı istemciyi kurmuş olabilir.
+    if (this.#client?.url !== url) this.#client = { url, git: new GitLab({ url, token }, this.#o.fetch) };
     return this.#client.git;
+  }
+  /** Ekip okuması da aynı güvenli istemciden geçer. Bağlantı kapalıysa ya da anahtar yoksa null. */
+  async client(): Promise<GitLab | null> {
+    return this.#settings.on ? this.#open(this.#settings.url) : null;
   }
 
   async connect(address: string, token: string) {
@@ -49,12 +61,19 @@ export class GitLabLink {
     const { url } = place, typed = token.trim();
     const git = typed ? new GitLab({ url, token: typed }, this.#o.fetch) : await this.#open(url);
     if (!git) throw new Refusal('Bu sunucunun erişim anahtarını yaz.');
-    const project = await git.project(place.project);
+    const project = await git.project(place.project), { records } = this.#o;
     if (typed) {
+      const kept = await this.#key.keep(url, typed), user = (await git.me().catch(() => null))?.id;
+      const before = records.own.getMeta<LastRead>('gitlab')?.user;
       this.#client = { url, git };
-      this.#report({ note: (await this.#key.keep(url, typed)) ? null : NOT_KEPT });
+      this.#report({ note: kept ? null : NOT_KEPT });
+      // Başka bir hesaba geçildiyse öncekinin önerileri ve geçtikleri yenisine kalmaz.
+      if (user && before && user !== before) records.own.external(forget(records.own.state, 'gitlab'));
     }
-    this.#o.records.saveSettings({ gitlab: { on: true, url, project } });
+    records.saveSettings({ gitlab: { on: true, url, project } });
+    this.#o.onAccount?.();
+    // Önceki bağlantının süren okuması beklenir, sonucu `#read` içinde atılır.
+    await this.#work;
     await this.read();
   }
   async leave() {
@@ -65,6 +84,7 @@ export class GitLabLink {
     this.#o.records.saveSettings({ gitlab: { on: false } });
     own.setMeta('gitlab', undefined);
     own.external(forget(own.state, 'gitlab'));
+    this.#o.onAccount?.();
     this.#report(noLink);
   }
 
@@ -89,16 +109,17 @@ export class GitLabLink {
     this.#next = now() + EVERY;
     const git = await this.#open(url);
     if (!git) return this.#report({ ready: false, problem: 'Erişim anahtarını yeniden yaz.' });
-    const last = records.own.getMeta<{ at: number }>('gitlab')?.at ?? null;
+    const last = records.own.getMeta<LastRead>('gitlab')?.at ?? null;
     this.#report({ ready: true, busy: true, at: last });
     try {
       const today = dayAt(now()), back = last ? diffDays(dayAt(last), today) + 1 : 0;
-      const { reading, limited } = await git.read(project, linkedIssues(records.own.state, url), addDays(today, -Math.min(LOOK_BACK[1], Math.max(LOOK_BACK[0], back))));
-      // Okurken bağlantı kapatıldıysa sonuç atılır.
-      if (!this.#settings.on || this.#settings.url !== url) return this.#report({ busy: false });
+      const { reading, limited, me } = await git.read(project, linkedIssues(records.own.state, url), addDays(today, -Math.min(LOOK_BACK[1], Math.max(LOOK_BACK[0], back))));
+      // Okurken bağlantı kapatıldıysa ya da başka proje ve hesaba geçildiyse sonuç atılır.
+      const { on, url: server, project: place } = this.#settings;
+      if (!on || server !== url || place !== project || this.#client?.git !== git) return this.#report({ busy: false });
       const at = now();
       records.own.external(absorb(records.own.state, reading, { now: at, today, id: () => newId(at) }));
-      records.own.setMeta('gitlab', { at });
+      records.own.setMeta('gitlab', { at, ...(me && { user: me.id }) } satisfies LastRead);
       this.#report({ busy: false, at, problem: null, ...(limited && { note: 'Gönderimlerin de görünmesi için anahtara read_user izni ekle.' }) });
     } catch (error) {
       if (error instanceof GitLabError) this.#next = Math.max(this.#next, now() + error.wait);

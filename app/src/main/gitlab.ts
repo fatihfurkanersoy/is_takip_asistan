@@ -1,7 +1,9 @@
-// GitLab’ı yalnız okur. Ağa çıkan tek yer `#get`, tek yöntem GET’tir; yazan bir yol bilerek yoktur.
+// GitLab’ı yalnız okur. Ağa çıkan tek yer `#send`, tek yöntem GET’tir; yazan bir yol bilerek yoktur.
+// Kişisel okuma (`read`) ile ekip okuması (`team`, `comments`, `picture`) ayrıdır, dönüş tipleri de birbirinin yerine geçmez.
 import { Refusal } from '../core/commands.ts';
 import { addDays, type Day } from '../core/dates.ts';
 import type { RawIssue, RawMerge, RawPush, Reading } from '../core/gitlab.ts';
+import type { RawPerson, RawTeamIssue, TeamReading } from '../core/team.ts';
 import { wikiPages, type RawPage, type WikiPage, type WikiPlace } from '../core/wiki.ts';
 import { BAD_CERTIFICATE, failure, isToken, type Fetch } from './outside.ts';
 
@@ -20,7 +22,12 @@ export class GitLabError extends Refusal {
 }
 const BAD_TOKEN = 'Erişim anahtarı geçersiz ya da süresi dolmuş.';
 const REDIRECTS = 'Bu adres başka yere yönlendiriyor. Tarayıcıda açılan son adresi yapıştır.';
+const NO_REPLY = 'GitLab’a ulaşılamadı.', NOT_GITLAB = 'Bu adreste GitLab bulunamadı.', CUT = 'GitLab listenin tamamını göndermedi.';
 const TIMEOUT = 20_000, PAGE = 100, CHUNK = 50;
+/** GitLab’ın kendi sayfalama sınırı elli bin kayıttır. Ötesi, sonu gelmeyen bir listedir. */
+const LAST_PAGE = 500;
+/** GitLab yüklenen fotoğrafı 200 KB ile sınırlar. Ekranda en çok 60 piksel görünür, büyük ekranda net kalsın diye 192 istenir. */
+const PICTURE = 200 * 1024, PICTURE_WIDTH = 192;
 const isForbidden = (error: unknown) => error instanceof GitLabError && [400, 403, 404].includes(error.status);
 
 export class GitLab {
@@ -28,6 +35,9 @@ export class GitLab {
   #fetch: Fetch;
   /** Depo numarası → yolu. */
   #paths = new Map<number, string>();
+  #me: RawPerson | null = null;
+  /** Şimdiye kadar gönderilen istek. Yenileme sıklığı buna göre seçilir. */
+  asked = 0;
 
   constructor(access: Access, fetch: Fetch = globalThis.fetch) {
     if (!isToken(access.token)) throw new GitLabError(BAD_TOKEN, 401);
@@ -35,47 +45,80 @@ export class GitLab {
     this.#fetch = fetch;
   }
 
-  async #get(path: string, query: Query = {}): Promise<{ data: unknown; next: number }> {
-    const url = new URL(`${this.#access.url}/api/v4/${path}`);
-    for (const [name, value] of Object.entries(query)) for (const v of [value].flat()) url.searchParams.append(name, String(v));
+  async #send(url: URL, headers: Record<string, string>): Promise<Response> {
     let reply: Response;
+    this.asked++;
     try {
       reply = await this.#fetch(url.href, {
-        method: 'GET', headers: { 'PRIVATE-TOKEN': this.#access.token, accept: 'application/json' },
+        method: 'GET', headers,
         // Yönlendirme izlenmez, anahtar yalnız kullanıcının yazdığı sunucuya gider.
         redirect: 'manual', credentials: 'omit', cache: 'no-store', signal: AbortSignal.timeout(TIMEOUT),
       });
     } catch (error) {
       const cause = failure(error);
-      throw new GitLabError(cause === 'redirect' ? REDIRECTS : cause === 'certificate' ? BAD_CERTIFICATE : 'GitLab’a ulaşılamadı.');
+      if (cause === 'redirect') throw new GitLabError(REDIRECTS, 302);
+      throw new GitLabError(cause === 'certificate' ? BAD_CERTIFICATE : NO_REPLY);
     }
     if (!reply.ok) throw refusal(reply);
+    return reply;
+  }
+  /** `next` sonraki sayfadır, sonuncuda sıfır. Sunucu sayfa bilgisi vermiyorsa null. */
+  async #get(path: string, query: Query = {}): Promise<{ data: unknown; next: number | null }> {
+    const url = new URL(`${this.#access.url}/api/v4/${path}`);
+    for (const [name, value] of Object.entries(query)) for (const v of [value].flat()) url.searchParams.append(name, String(v));
+    const reply = await this.#send(url, { 'PRIVATE-TOKEN': this.#access.token, accept: 'application/json' });
+    const answer = await reply.text().catch(() => { throw new GitLabError(NO_REPLY); });
     let data: unknown;
     try {
-      data = JSON.parse(await reply.text());
+      data = JSON.parse(answer);
     } catch {
-      throw new GitLabError('Bu adreste GitLab bulunamadı.');
+      throw new GitLabError(NOT_GITLAB);
     }
-    const link = /[?&]page=(\d+)[^>]*>;\s*rel="next"/.exec(reply.headers.get('link') ?? '')?.[1];
-    return { data, next: Number(reply.headers.get('x-next-page') || link || 0) };
+    const next = reply.headers.get('x-next-page'), links = reply.headers.get('link');
+    const link = /[?&]page=(\d+)[^>]*>;\s*rel="next"/.exec(links ?? '')?.[1];
+    return { data, next: next === null && links === null ? null : Number(next || link || 0) };
   }
   async #list<T>(path: string, query: Query, parse: (row: Row) => T, pages: number): Promise<T[]> {
     const out: T[] = [];
     for (let page = 1; page && pages > 0; pages--) {
       const { data, next } = await this.#get(path, { ...query, per_page: PAGE, page });
-      if (!Array.isArray(data)) throw new GitLabError('Bu adreste GitLab bulunamadı.');
+      if (!Array.isArray(data)) throw new GitLabError(NOT_GITLAB);
       out.push(...data.filter(isRow).map(parse));
-      page = next;
+      page = next ?? 0;
     }
     return out;
+  }
+  /**
+   * Listenin bütün sayfaları, aynı kayıt bir kez. Bir sayfa okunamazsa, yinelenirse ya da liste bitmezse hata verir:
+   * yarım liste tamammış gibi dönmez.
+   */
+  async #all<T extends object>(path: string, query: Query, parse: (row: Row) => T | null, idOf: (item: T) => number): Promise<T[]> {
+    const out = new Map<number, T>(), pages = new Set<string>();
+    for (let page = 1; page;) {
+      const { data, next } = await this.#get(path, { ...query, per_page: PAGE, page });
+      if (!Array.isArray(data)) throw new GitLabError(NOT_GITLAB);
+      const rows = data.filter(isRow), mark = rows.map((x) => `${x.id}/${x.iid}`).join();
+      if (pages.has(mark) || page > LAST_PAGE || (next && next <= page)) throw new GitLabError(CUT);
+      pages.add(mark);
+      for (const item of rows.map(parse)) if (item && !out.has(idOf(item))) out.set(idOf(item), item);
+      // Aradaki bir sunucu sayfa bilgisini sildiyse, dolu sayfanın ardına da bakılır.
+      page = next ?? (data.length < PAGE ? 0 : page + 1);
+    }
+    return [...out.values()];
   }
 
   /** Projeyi bulur; adresi, anahtarı ve erişimi tek istekle sınar. */
   async project(path: string): Promise<string> {
     const { data } = await this.#get(`projects/${encodeURIComponent(path)}`);
     const found = isRow(data) ? text(data.path_with_namespace) : '';
-    if (!found) throw new GitLabError('Bu adreste GitLab bulunamadı.');
+    if (!found) throw new GitLabError(NOT_GITLAB);
     return found;
+  }
+
+  /** Oturumdaki kullanıcı. Sunucu söylemiyorsa null, yerine başkası geçmez. */
+  async me(): Promise<RawPerson | null> {
+    this.#me ??= toPerson(await this.#get('user').then((x) => x.data, (error) => { if (isForbidden(error)) return null; throw error; }));
+    return this.#me;
   }
 
   /** Wiki sayfalarının adları. İçerikleri istenmez. */
@@ -88,11 +131,16 @@ export class GitLab {
     }
   }
 
-  /** `limited`, anahtarın gönderimleri okumaya yetmediğini söyler. */
-  async read(project: string, linked: Map<string, number[]>, since: Day): Promise<{ reading: Reading; limited: boolean }> {
+  // Kişisel okuma
+
+  /** Kişisel önerilerin tek kaynağı: bana atanmış açık işler. `limited`, anahtarın gönderimleri okumaya yetmediğini söyler. */
+  async read(project: string, linked: Map<string, number[]>, since: Day): Promise<{ reading: Reading; limited: boolean; me: RawPerson | null }> {
     // En son değişen önce istenir: iş çoksa okunmayan sayfalarda yalnız eskiler kalır.
     const query = { scope: 'assigned_to_me', state: 'opened', order_by: 'updated_at', sort: 'desc' };
-    const issues = await this.#list(`projects/${encodeURIComponent(project)}/issues`, query, toIssue, 5);
+    const found = await this.#list(`projects/${encodeURIComponent(project)}/issues`, query, (x) => ({ issue: toIssue(x), owners: ownersOf(x) }), 5);
+    // Süzgeç sunucudadır, sonucu burada da denetlenir: atananları yazıp beni yazmayan iş öneriye hiç ulaşmaz.
+    const me = found.some((x) => x.owners) ? await this.me() : null;
+    const issues = found.filter(({ owners }) => !me || !owners || owners.some((p) => p.id === me.id)).map((x) => x.issue);
     const seen = new Set(issues.map((i) => i.iid));
     const others: RawIssue[] = [];
     for (const [path, all] of linked) {
@@ -108,7 +156,7 @@ export class GitLab {
     }
     const merges = await this.#list('merge_requests', { state: 'merged', scope: 'created_by_me', updated_after: `${since}T00:00:00Z` }, toMerge, 2);
     const { pushes, limited } = await this.#pushes(since);
-    return { reading: { issues: issues.filter(isReal), linked: others.filter(isReal), merges, pushes }, limited };
+    return { reading: { issues: issues.filter(isReal), linked: others.filter(isReal), merges, pushes }, limited, me };
   }
 
   async #pushes(since: Day): Promise<{ pushes: RawPush[]; limited: boolean }> {
@@ -134,6 +182,50 @@ export class GitLab {
     }
     return path;
   }
+
+  // Ekip okuması. Yalnız GitLab sekmesi içindir, sonucu kişisel kayıtlara hiç verilmez.
+
+  /** Projenin açık işlerinin tamamı, üyeleri ve oturumdaki kullanıcı. */
+  async team(project: string): Promise<TeamReading> {
+    const at = `projects/${encodeURIComponent(project)}`;
+    const [me, members, issues] = await Promise.all([
+      this.me(), this.#members(at),
+      this.#all(`${at}/issues`, { state: 'opened', scope: 'all', order_by: 'created_at', sort: 'asc' }, toTeamIssue, (i) => i.iid),
+    ]);
+    return { me, members, issues };
+  }
+  /** Gruptan gelen üyeler de içindedir. Engellenen hesaplar ve erişim anahtarlarının robotları kişi sayılmaz. Liste görünmüyorsa null. */
+  async #members(at: string): Promise<RawPerson[] | null> {
+    const isOut = (x: Row) => (x.state !== undefined && x.state !== 'active') || /^(?:project|group)_\d+_bot/.test(text(x.username));
+    try {
+      return await this.#all(`${at}/members/all`, {}, (x) => (isOut(x) ? null : toPerson(x)), (p) => p.id);
+    } catch (error) {
+      if (isForbidden(error)) return null;
+      throw error;
+    }
+  }
+  /** Bir işe kullanıcıların yazdığı yorumlar. “Atandı” gibi sistem notları alınmaz. */
+  async comments(project: string, iid: number): Promise<string[]> {
+    const path = `projects/${encodeURIComponent(project)}/issues/${iid}/notes`;
+    const notes = await this.#all(path, { activity_filter: 'only_comments', order_by: 'created_at', sort: 'asc' }, (x) => ({ id: number(x.id), said: text(x.body), system: x.system === true }), (x) => x.id);
+    return notes.filter((n) => !n.system).map((n) => n.said);
+  }
+  /**
+   * Kullanıcının fotoğrafı, `data:` adresi olarak. Yalnız bu sunucuya yüklenmiş olan alınır, dış fotoğraf servislerine gidilmez.
+   * Fotoğraflar herkese açıktır, anahtar gönderilmez. Uygun fotoğraf yoksa null.
+   */
+  async picture(avatar: string): Promise<string | null> {
+    const file = /\/uploads\/(?:-\/system\/)?user\/avatar\/\d+\/[^/]+$/.exec(URL.parse(avatar, `${this.#access.url}/`)?.pathname ?? '')?.[0];
+    if (!file) return null;
+    try {
+      const reply = await this.#send(new URL(`${this.#access.url}${file}?width=${PICTURE_WIDTH}`), { accept: 'image/*' });
+      const bytes = await upTo(PICTURE, reply), type = bytes && PICTURES.find(([, starts]) => starts.test(bytes.toString('latin1', 0, 16)))?.[0];
+      return type && reply.headers.get('content-type')?.split(';')[0]!.trim() === type ? `data:${type};base64,${bytes.toString('base64')}` : null;
+    } catch (error) {
+      if (error instanceof GitLabError && error.status >= 300 && error.status < 500 && error.status !== 429) return null;
+      throw error;
+    }
+  }
 }
 
 function refusal({ status, headers, type }: Response) {
@@ -141,8 +233,26 @@ function refusal({ status, headers, type }: Response) {
   if (status === 403) return new GitLabError('Bu anahtarın okuma izni yok. İzinlerde read_api seçili olmalı.', status);
   if (status === 404) return new GitLabError('Proje bulunamadı ya da bu anahtar onu göremiyor.', status);
   if (status === 429) return new GitLabError('GitLab bir süre bekletiyor.', status, (Number(headers.get('retry-after')) || 60) * 1000);
-  if (type === 'opaqueredirect' || (status >= 300 && status < 400)) return new GitLabError(REDIRECTS);
+  if (type === 'opaqueredirect' || (status >= 300 && status < 400)) return new GitLabError(REDIRECTS, 302);
   return new GitLabError(`GitLab yanıt vermiyor (${status}).`, status);
+}
+
+/** Gösterilen resim türleri ve ilk baytları. Yazılan tür içerikle uyuşmalıdır. */
+const PICTURES: [type: string, starts: RegExp][] = [['image/png', /^\x89PNG\r\n\x1a\n/], ['image/jpeg', /^\xff\xd8\xff/], ['image/gif', /^GIF8[79]a/], ['image/webp', /^RIFF[^]{4}WEBP/]];
+/** Yanıtın gövdesi. Sınırı aşan indirme yarıda bırakılır ve null döner. */
+async function upTo(limit: number, reply: Response): Promise<Buffer | null> {
+  const parts: Uint8Array[] = [], reader = reply.body?.getReader();
+  for (let size = 0; reader;) {
+    const { done, value } = await reader.read().catch(() => { throw new GitLabError(NO_REPLY); });
+    if (done) break;
+    size += value.length;
+    if (size > limit) {
+      void reader.cancel().catch(() => {});
+      return null;
+    }
+    parts.push(value);
+  }
+  return Buffer.concat(parts);
 }
 
 // Yanıtlar güvenilmeyen veridir: yalnız beklenen alanlar, beklenen türde alınır.
@@ -157,12 +267,31 @@ const isReal = (i: RawIssue) => Number.isInteger(i.iid) && i.iid > 0;
 
 const toIssue = (x: Row): RawIssue => ({
   project_id: number(x.project_id), iid: number(x.iid), title: text(x.title), description: textOrNull(x.description),
-  state: x.state === 'closed' ? 'closed' : 'opened', labels: Array.isArray(x.labels) ? x.labels.map((l) => text(isRow(l) ? l.name : l)).filter(Boolean) : [],
+  state: x.state === 'closed' ? 'closed' : 'opened', labels: labelsOf(x),
   milestone: isRow(x.milestone) ? { title: text(x.milestone.title), due_date: textOrNull(x.milestone.due_date) } : null,
   due_date: textOrNull(x.due_date), created_at: textOrNull(x.created_at), updated_at: textOrNull(x.updated_at), closed_at: textOrNull(x.closed_at),
   web_url: webUrl(x.web_url), references: { full: text(row(x.references).full) },
   time_stats: { time_estimate: number(row(x.time_stats).time_estimate), total_time_spent: number(row(x.time_stats).total_time_spent) },
 });
+const labelsOf = (x: Row) => (Array.isArray(x.labels) ? x.labels.map((l) => text(isRow(l) ? l.name : l)).filter(Boolean) : []);
+const toPerson = (x: unknown): RawPerson | null => {
+  const p = row(x), id = number(p.id), username = text(p.username);
+  return Number.isInteger(id) && id > 0 && username ? { id, username, name: text(p.name) || username, avatar: textOrNull(p.avatar_url) } : null;
+};
+/** Resmî atamalar. Eski sunucular tek kişiyi `assignee` ile yazar. Yanıtta ikisi de yoksa null. */
+const ownersOf = (x: Row): RawPerson[] | null => {
+  if (!Array.isArray(x.assignees) && x.assignee === undefined) return null;
+  const all = Array.isArray(x.assignees) && x.assignees.length ? x.assignees : [x.assignee];
+  return all.map(toPerson).filter((p) => p !== null);
+};
+const toTeamIssue = (x: Row): RawTeamIssue | null => {
+  const iid = number(x.iid);
+  return Number.isInteger(iid) && iid > 0 ? {
+    iid, title: text(x.title), description: textOrNull(x.description), state: text(x.state), labels: labelsOf(x),
+    created_at: textOrNull(x.created_at), updated_at: textOrNull(x.updated_at), due_date: textOrNull(x.due_date),
+    assignees: ownersOf(x) ?? [], notes: typeof x.user_notes_count === 'number' ? x.user_notes_count : null,
+  } : null;
+};
 const toPage = (x: Row): RawPage => ({ slug: text(x.slug), title: text(x.title) });
 const toMerge = (x: Row): RawMerge => ({
   id: number(x.id), title: text(x.title), description: textOrNull(x.description), merged_at: textOrNull(x.merged_at),

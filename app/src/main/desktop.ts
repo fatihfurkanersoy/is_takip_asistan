@@ -49,6 +49,7 @@ export class Desktop {
     this.#records = records;
     this.#links = links;
     links.onStatus = () => this.report();
+    links.onTeam = (box) => send(this.#main, { type: 'team', box });
     this.#watch = new ReminderWatch({
       // Örnek veriler gezilirken de kullanıcının kendi toplantıları hatırlatılır.
       state: () => records.own.state, now, lead: () => records.settings.lead,

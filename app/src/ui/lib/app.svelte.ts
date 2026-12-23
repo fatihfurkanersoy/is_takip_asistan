@@ -6,12 +6,13 @@ import { applyChanges, emptyState, type Change, type Id, type NotePage, type Pro
 import { attendedIn, focused, offers, planned, planView, toAttend } from '../../core/plan.ts';
 import { noLink, type Place, type Push, type RunResult, type Status, type UndoInfo } from '../../core/protocol.ts';
 import { defaultSettings, type Settings, type SettingsPatch } from '../../core/settings.ts';
+import type { Who } from '../../core/team.ts';
 import { NEAR, periodOf, shiftPeriod, type Period, type Span } from '../../core/work-period.ts';
 import { api } from './bridge.ts';
 import type { IconName } from '../design/cizim.ts';
 import { drag } from './drag.svelte.ts';
 
-export type Nav = 'today' | 'projects' | 'calendar' | 'worklog' | 'history' | 'settings';
+export type Nav = 'today' | 'projects' | 'calendar' | 'worklog' | 'gitlab' | 'history' | 'settings';
 export type Kind = 'task' | 'meeting' | 'wait';
 export interface Preset { projectId?: Id | null; day?: Day | null; week?: Day | null; start?: number; duration?: number; title?: string }
 export type Dialog =
@@ -59,6 +60,19 @@ export interface LogView {
 }
 export type StatsView = { span: Span; at: Day | null } | ({ span: 'range' } & Period);
 export const LOG_START: LogView = { span: 'days', at: null, more: 0, waiting: false, exporting: false, stats: null, top: 0 };
+/** GitLab sekmesinde kalınan yer. Uygulama kapanınca unutulur; görünüm, kişiler, ölçek ve tarihsizler ekip için ayrıca saklanır. */
+export interface TeamPlace {
+  /** Hangi ekip için. Başka hesaba ya da projeye geçilince baştan başlar. */
+  key: string;
+  /** Çizelgenin sol kenarındaki gün. Boşsa bugünün çevresidir, gece yarısı kendiliğinden ilerler. */
+  at: number | null;
+  text: string; label: string | null; late: boolean;
+  /** Daraltılmış kişiler. */
+  shut: Who[];
+  /** Sekmeden çıkarken sayfanın kaydırıldığı yer. */
+  top: number;
+}
+export const TEAM_START: TeamPlace = { key: '', at: null, text: '', label: null, late: false, shut: [], top: 0 };
 /** Bildiriminde “Günlükte gör” olan işlemler. */
 const LOGS: readonly Command['type'][] = ['work.finish', 'work.log', 'work.meet', 'work.edit'];
 
@@ -69,7 +83,7 @@ export type MenuItem =
 export interface OpenMenu { x: number; y: number; items: MenuItem[]; label: string; from: HTMLElement | null }
 
 /** Pencere tepside beklerken bırakılıp yeniden kurulunca aynı kalan alanlar. */
-const KEPT = ['nav', 'projectId', 'picked', 'tab', 'zoom', 'showDone', 'allLate', 'allOffers', 'oldOffers', 'skippedOffers', 'month', 'log'] as const;
+const KEPT = ['nav', 'projectId', 'picked', 'tab', 'zoom', 'showDone', 'allLate', 'allOffers', 'oldOffers', 'skippedOffers', 'month', 'log', 'gitlab'] as const;
 type View = Pick<Asistan, (typeof KEPT)[number]> & { scroll: number[] };
 /** Sayfa ve Planım’ın kendi içinde kayan listesi. */
 const scrollers = () => [...document.querySelectorAll('.scroll, .fitlist')];
@@ -106,6 +120,7 @@ class Asistan {
   /** Takvimde hafta yerine ay görünür. */
   month = $state(false);
   log = $state.raw<LogView>(LOG_START);
+  gitlab = $state.raw<TeamPlace>(TEAM_START);
   /** Açık süre formu. Aynı anda tek form açıktır. */
   logging = $state<Logging | null>(null);
 
@@ -155,6 +170,8 @@ class Asistan {
     this.touch();
     const view = boot.view as View | null;
     if (view) for (const key of KEPT) (this[key] as unknown) = view[key];
+    // Ekibin işleri birazdan gelir, sayfayı o zaman kendi ekranı kaydırır.
+    if (view?.nav === 'gitlab') this.gitlab = { ...this.gitlab, top: view.scroll[0] ?? 0 };
     if (this.projectId && !this.state.projects[this.projectId]) this.projectId = null;
     this.ready = true;
     if (boot.place) this.#visit(boot.place);
@@ -184,8 +201,8 @@ class Asistan {
   }
   /** Pencere bir süredir gizli. Yeniden kurulunca aynen gelmeyecek bir şey açıksa yanıt verilmez, pencere bellekte kalır. */
   #rest() {
-    const busy = this.dialog || this.entry || this.menu || drag.cargo || !['today', 'projects', 'calendar', 'worklog'].includes(this.nav)
-      || document.querySelector('form') || (this.nav === 'projects' && document.querySelector('[aria-expanded=true]'));
+    const busy = this.dialog || this.entry || this.menu || drag.cargo || !['today', 'projects', 'calendar', 'worklog', 'gitlab'].includes(this.nav)
+      || document.querySelector('form, :popover-open') || (this.nav === 'projects' && document.querySelector('[aria-expanded=true]'));
     if (busy) return;
     const view = { ...Object.fromEntries(KEPT.map((key) => [key, this[key]])), scroll: scrollers().map((x) => x.scrollTop) };
     void api.rest(view).catch(() => {});
@@ -262,6 +279,7 @@ class Asistan {
     this.zoom = false;
     this.tab = 'tasks';
     this.log = LOG_START;
+    this.gitlab = TEAM_START;
   }
   go(nav: Nav, projectId: Id | null = null) {
     this.#move(() => {
