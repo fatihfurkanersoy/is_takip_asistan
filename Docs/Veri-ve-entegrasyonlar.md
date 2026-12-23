@@ -2,7 +2,7 @@
 
 [Başlangıç](README.md) · [Kararlar](Kararlar.md) · [Teknoloji kaydı](Teknoloji.md)
 
-Bu sayfa 1.3.2 sürümünün davranışını anlatır.
+Bu sayfa 1.4.0 sürümünü anlatır.
 
 ## Bilgiler arasındaki ilişkiler
 
@@ -19,12 +19,16 @@ Aşağıdaki ayrım ekranların tutarlı davranmasını sağlar. Tabloların ala
 | Toplantı | Proje bağlantısı, başlangıç, süre, konum ve hatırlatma. Her günü için “katıldım” ayrı işaretlenir. | Pazartesi 10.00, 30 dakika, Toplantı odası |
 | Not | Birkaç satırlık yazı. Bir toplantının gününe ya da doğrudan projeye aittir. | Toplantıda konuşulanlar |
 | Bekleyen | Yanıt ya da dış bağımlılık, başlangıç ve kapanış bilgisi | Tedarikçinin anten fiyatı |
+| Çalışma kaydı | Bir günde yapılan işin adı ve süresi. Görev, proje ve GitLab işi isteğe bağlıdır. | 23 Aralık, saha testine hazırlık, 2 saat |
+| Günün mesaisi | Giriş, çıkış ve mola. Gün izinli ya da tatil de olabilir. | 08:30 – 18:30, 1 saat mola |
 | Odak | Kullanıcının seçtiği açık göreve bağlantı. Seçimsiz durum geçerlidir. | Bugün planlanmamış bir test de açılabilir. |
 | Görev notu / proje özeti | Biri işe dönerken, diğeri projeler arasında geçerken okunur. | “Grafik kaldı” / “Paket kaybı %1’e düştü” |
 
 **Önemli ayrım.** Kullanıcı pazartesi planladığı işi çarşambaya taşırsa teslim günü perşembe kalır. Toplantı saati, dış işin durumu ve odak seçimi ayrı bilgilerdir. Günün boşaltılması bir silme işlemi değildir.
 
 Görevin kısa notu, görev değişiminde kendi üzerinde kalır. Proje kartı kullanıcının en yeni izini gösterir ([A02](Kararlar.md)). Karttaki tarih o izin tarihidir. GitLab’da daha yeni bir hareket varsa altında ayrı satırda görünür ve proje “uzun süredir dokunulmadı” sayılmaz.
+
+Çalışılan gün; planlanan günden, son günden ve kaydın yazıldığı andan bağımsızdır. Çalışma kaydı görevden gelse de kendi adını, süresini ve projesinin adını taşır: görev değişince, silinince ya da proje kalkınca geçmişteki süre olduğu gibi durur. Süresi boş kayıt “bilinmiyor” demektir, toplamlarda sıfır sayılmaz, sayısı ayrıca yazar.
 
 Toplantı silinirse notu silinmez, toplantının adıyla projede kalır. Katılım işareti toplantıyı görev listesinden düşürür, takvimdeki yerini değiştirmez.
 
@@ -60,6 +64,8 @@ Kullanıcının ekip yapısında iş planlama ve geliştirme farklı depolarda y
 | Bağlı iş kapandı ya da işi anan istek birleşti | İşin satırında “bitti mi?” diye sorar. |
 | Teslim tarihi değişti | Kullanıcı son günü elle değiştirmediyse izler. |
 | Depoya gönderim yapıldı | Proje kartında ayrı satırda gösterir. |
+
+**Çalışma Günlüğü’ndeki kutu.** “Bu çalışmayı GitLab’a girdim” diyen kullanıcının kendi işaretidir, yalnız bu bilgisayarda durur. Asistan GitLab’a süre girilip girilmediğini bilmez. GitLab’dan okunan süre işin bütün zamanıdır, bir kişinin bir günde harcadığı süre ondan çıkarılmaz. Bu yüzden orada sonradan yapılan değişiklik günlükte görünmez.
 
 **Yazma sınırı.** İş ekleme, başlık düzenleme, kapatma, zaman girişi, yorum, etiket, wiki güncellemesi veya başka bir GitLab değişikliği gönderilmez. Bağlantı yokken yerel kayıtların tamamı çalışır. Son okuma zamanı Ayarlar’da yazar. Bağlantı kesilince anahtar ve öneriler silinir, görevler kalır.
 
@@ -110,6 +116,7 @@ Kapalı gelir. Ayarlar’da sunucunun adresi ve varsa erişim anahtarı girilinc
 | Örnek veriler | yalnız bellekte | Klasöre yazılmaz, kendi kayıtlarına dönünce ya da uygulama kapanınca silinir. |
 | GitLab, Rocket.Chat ve yapay zekâ anahtarları | `sistem/` altında, şifreli | Güncellemede durur. Yedeğe girmez, başka bilgisayarda açılmaz. |
 | Önbellek, pencerenin yeri, hata günlüğü | `sistem/` | Her güncellemede silinir. |
+| Çalışma Günlüğü’nün çıktısı | pano ya da kullanıcının seçtiği `.md` dosyası | Yalnız istenince yazılır, sonradan kendiliğinden güncellenmez. İş numaraları, adresler ve iç kimlikler içinde yoktur. |
 | Markdown kopyası | kullanıcının seçtiği klasörde `Asistan/` | Haftalar, projeler ve notları, Obsidian bağlantılarıyla. Tek yönlüdür, kullanıcının kendi dosyalarına dokunmaz. |
 
 Kayıt dosyası bozulursa uygulama son sağlam yedeğe döner, bozuk dosyayı silmez ve durumu söyler. GitLab’dan, Rocket.Chat’ten ve yapay zekâdan gelen bilgi geçmişe yazılmaz, geri alma yalnız kullanıcının işlemlerini kapsar.

@@ -101,6 +101,24 @@ Kaynaktaki `light-dark()` çiftlerinin ilk değeri açık zemin içindir. Uygula
 | Proje ayrıntısı | Kaldığın yer alanı ve vurgular projenin renginde, **Notlar** bölümü var. | Kullanıcı istedi (K07, K21). |
 | Projeler | **Proje ekle**, proje ayrıntısında **Başlık ekle** | Taslağın proje listesi sabitti. |
 | Yeni ekranlar | Geçmiş, Ayarlar, karşılama, hatırlatma kartı | Aynı renk ve ölçülerle eklendi. |
+| Çalışma Günlüğü | Üst çubukta dördüncü bölüm. Görev satırında saat simgesi, halkanın altında süre formu, sağda günün özeti | Kullanıcı istedi (K24). |
+
+### Çalışma Günlüğü
+
+![Çalışma Günlüğü’nün gün kartları ve sağdaki özeti](../Uygulama/gunluk.png)
+
+Taslakta yoktur. Düzenini önerilenler arasından kullanıcı seçti (K24), renkleri ve ölçüleri taslaktan gelir.
+
+| Yer | Görünüm |
+|---|---|
+| Süre formu | [Satırın altında](../Uygulama/planim-sure.png) açılır. Uzun listede liste formu gösterecek kadar kayar, Kaldığın yer kartları yerinde kalır. |
+| Gün kartları | Tarih çubuğunda 10 gün, Hafta ve Ay seçimi durur. Kayıt, uygulamanın ortak bildirimiyle söylenir. **Günlükte gör** denince satır kısa süre parlar. |
+| Yeni iş | Tek satırda yazılır. Görev, GitLab işi ve not istenince açılır. |
+| Mesai | İpucu saatler soluktur. Hızlı seçimler alanı doldurur, kaydetmez. |
+| Dışa aktarma ve istatistikler | Günlüğün yerinde açılır, kapanınca aynı yere dönülür. Grafiğin yanında aynı sayıların tablosu vardır. |
+| Dar pencere | 860 px ve altında özet günlerin altına iner. 640 px ve altında projenin yalnız simgesi kalır, iş numarası adın altına geçer. |
+
+Grafikte kayıtlı süre ile net mesai vurgu renginin iki tonudur. Günler hafta ya da ay olarak toplanınca mesaisi girilmemiş günlerin süresi içi boş çizilir. Durumlar renkle birlikte yazıyla da söylenir.
 
 ## Çizimler ve düzenlenebilir kaynak
 

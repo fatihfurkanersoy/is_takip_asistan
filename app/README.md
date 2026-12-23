@@ -20,7 +20,7 @@ Node.js 24 ya da yenisi gerekir, 26.15 ile denendi. Komutlar bu klasörde çalı
 
 `npm run paket` “Can’t open output file” diye durursa virüs tarayıcı yeni yazılan dosyayı o an tutuyordur. Komutu yeniden çalıştır.
 
-**Yeni sürüm yayımlamak.** `npm version --no-git-tag-version 1.4.0` ile numarayı değiştir, `npm run test:paket` geçince commit’le. Önceki sürümün üstüne kurmayı GitHub da dener, kayıt kaybolursa yayımlamaz. Sonra `git tag -a v1.4.0` ve `git push origin main v1.4.0`. GitHub [aynı kodu dener, paketler](../.github/workflows/surum.yml) ve [Releases](https://github.com/fatihfurkanersoy/is_takip_asistan/releases) bölümüne koyar. Etiketin açıklamasındaki satırlar “Yenilikler” olur. Pencere denemeleri orada çalışmaz.
+**Yeni sürüm yayımlamak.** `npm version --no-git-tag-version 1.5.0` ile numarayı değiştir, `npm run test:paket` geçince commit’le. Önceki sürümün üstüne kurmayı GitHub da dener, kayıt kaybolursa yayımlamaz. Sonra `git tag -a v1.5.0` ve `git push origin main v1.5.0`. GitHub [aynı kodu dener, paketler](../.github/workflows/surum.yml) ve [Releases](https://github.com/fatihfurkanersoy/is_takip_asistan/releases) bölümüne koyar. Etiketin açıklamasındaki satırlar “Yenilikler” olur. Pencere denemeleri orada çalışmaz.
 
 ## Nerede ne var?
 
@@ -44,10 +44,13 @@ GitLab, Rocket.Chat ve yapay zekâdan gelen bilgi `Store.external` ile yazılır
 ## Değiştirirken
 
 - Yeni bir alan `model.ts` içindeki `TABLES` tablosuna, veritabanı adımı `database.ts` içindeki `MIGRATIONS` listesinin sonuna eklenir. Yayımlanan adım değiştirilmez.
+- Çalışma Günlüğü `workDays` ve `workEntries` tablolarındadır. SQLite’taki `journal` geri alma ve geçmiş içindir, ikisi ayrıdır.
+- Boş süre `null` olarak kalır, sıfıra çevrilmez ([A17](../Docs/Kararlar.md)). Toplamlar `core/work.ts` içinden alınır. Günlük, istatistik ve Obsidian metni aynı işlevleri kullanır.
+- `task.done` görevi yalnız bitirir. Süreyle birlikte bitiren `work.finish` ayrı komuttur.
 - Kaybolmaması gereken her bilgi kayıt dosyasına yazılır (`setMeta`). `sistem/` klasörü her güncellemede boşalır, orada yalnız anahtarlar kalır ([A14](../Docs/Kararlar.md)).
 - `src/main/gitlab.ts` ve `src/main/rocket-link.ts` yalnız GET bilir. Yazan bir istek eklenmez ([K08](../Docs/Kararlar.md)).
 - Ana pencere tepside beklerken yok olabilir ([A15](../Docs/Kararlar.md)). Ekranın hatırlaması gereken yeni bir alan `app.svelte.ts` içindeki `KEPT` listesine eklenir. Yeniden kurulamayan yarım iş varsa `#rest` pencereyi bıraktırmaz.
 - Deneme bayrakları: `--ornek` örnek veri, `--tepsi` pencere açmadan başlangıç, `--hizli` yalnız hızlı ekleme.
-- Elle bakmak için: `node test/e2e/bak.ts takvim 1024 784 "tık:Takvim"`. Görüntü `test/e2e/cikti/` içine düşer.
+- Elle bakmak için: `node test/e2e/bak.ts takvim 1024 784 "tık:Takvim"`. Görüntü `test/e2e/cikti/` içine düşer. `GUNLUK=1` ortam değişkeni on günlük örnek günlüğü yükler ([calisma-ornek.ts](test/core/calisma-ornek.ts)).
 - Taslakla karşılaştırmak için: `node scripts/derle.ts && node test/e2e/karsilastir.ts`. Sonuna `--yaz` eklenirse belgelerdeki görseller de yenilenir.
 - Renkler: genel vurgu `--steel` (projenin sayfasında o projenin rengi), projeninki `--pc`, odaktaki `--focus`. Yeni bir ekran sabit renk yazmaz, bunları kullanır ([K07](../Docs/Kararlar.md)).

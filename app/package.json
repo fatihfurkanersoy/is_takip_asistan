@@ -1,7 +1,7 @@
 {
   "name": "asistan",
   "productName": "Asistan",
-  "version": "1.3.2",
+  "version": "1.4.0",
   "private": true,
   "type": "module",
   "description": "Kişisel, çevrimdışı haftalık plan, proje hafızası ve toplantı takvimi",

@@ -31,12 +31,16 @@
 | K21 | Toplantıda konuşulanlar ve proje notları projede durur, görevler oradan seçilir. | Yapay zekâ yalnız istenince çalışır, hangi işin ekleneceğini kullanıcı seçer (K10). |
 | K22 | Görevler çoğalınca Kaldığın yer kartları aşağı kaymaz. | Listenin boyunu kullanıcı da seçebilir (A11). |
 | K23 | Yeni sürüm eskisinin üstüne kurulur. Kayıtlar ve ayarlar durur, gerisi sıfırdan başlar. | Kullanıcı sık güncellemek istiyor. Verisini kaybetmekten çekinmemeli, eski sürümden kalan bir dosya da yenisini bozmamalı (A14). |
+| K24 | Görevi bitirirken harcanan süre ve çalışılan gün de yazılır, iş **Çalışma Günlüğü**’nde o günün altında görünür. | Kullanıcı aynı işi Planım’a, Obsidian’a ve GitLab’a ayrı ayrı yazıyordu. Günler sonra topluca giriş, plansız iş ve süresi hatırlanmayan iş de hızlı yazılabilmeli. Görünümü önerilen düzenlerden kullanıcı seçti. |
+| K25 | Günlükteki kutu “Bu çalışmayı GitLab’a girdim” demektir ve elle işaretlenir. | Süre GitLab’a gönderilmez, oradan da okunmaz (K08). Günlük; proje, iş numarası ve bağlantı olmadan da tam çalışır. |
+| K26 | Günlük, istenince düz Markdown olarak panoya ya da dosyaya aktarılır. | Kullanıcı kendi Obsidian notuna yapıştırıyor. Haftaların ve projelerin kendiliğinden yazılan kopyasından ayrıdır (A07). |
+| K27 | İstatistikler yalnız günlüğün içinden açılır. Toplantıya katılmak tek başına çalışma sayılmaz. | Günlükte önce hızlı giriş ve eksikleri tamamlama durmalı. |
 
 ## Taslağın gösterdiği ayrıntılar
 
 | Kimlik | Mevcut tercih | Açıklama |
 |---|---|---|
-| T01 | Üst çubukta Planım, Projeler, Takvim, arama ve Hızlı ekle | Başlangıç ekranı Planım. Proje kartları açılışın altında. |
+| T01 | Üst çubukta Planım, Projeler, Takvim, arama ve Hızlı ekle | Uygulamada Takvim’den sonra Çalışma Günlüğü gelir (K24). Başlangıç ekranı Planım. Proje kartları açılışın altında. |
 | T02 | Haftalık işin günü boş kalabilir. | Bir işi güne almak, gününü kaldırmak ve günü topluca boşaltmak teslimi değiştirmez. |
 | T03 | Bir anda en fazla bir açık odak gösterilir. | Hafta planına dönmek odağı korur, odak kartı proje renginde listenin üstünde durur. İş değiştirmek başka işe geçirir. Adımlar ve kaydedilen notlar her işte kalır. |
 | T04 | Bekleyenler tüm haftalarda erişilebilir. | Yanıt bekleyen konu, ilgili proje ve bekleme süresi birlikte gösterilir. |
@@ -52,7 +56,7 @@
 | A03 | Odak ve tamamlama | Alt adımlar açıkken de iş bitirilir, adımlar olduğu gibi kalır. Odak, gün ve hafta değişse de durur. | Bir iş iki üç gün sürebilir (K04). |
 | A04 | Takvim | Hafta içi her gün, haftalık, iki haftalık ve aylık tekrar. Değişiklik yalnız o güne ya da hepsine uygulanır. Hafta ve ay görünümü var. Konum takvimde ve hatırlatmada da yazar. Haftada mesai dışı bir toplantı varsa saatler ona kadar uzar. Büyüyen kısa toplantının gerçek süresini solundaki çizgi gösterir. Pencere kapanınca uygulama tepside bekler ve hatırlatır. Uykudan dönünce kalan süreyi ya da başladığını söyler, biten toplantı için uyarmaz. | Toplantı kaçırmamak için pencerenin açık kalması gerekmemeli (K06). |
 | A05 | Hızlı kayıt | Proje boş kalabilir, iş “Projesiz” görünür. “yarın 14:00 Batarya toplantısı 45 dk @Toplantı odası” ya da “raporu cumaya kadar yaz” gibi bir satır alanları kendisi doldurur. Proje, gün, saat, konum ve GitLab işi ayrı renklerle işaretlenir. Son gün elle de girilir. | Kayıt birkaç saniye sürmeli, seçim zorlamamalı. |
-| A06 | GitLab ile yerel durum ayrışırsa | Yerelde biten iş bitmiş kalır. GitLab’da kapatılan ya da birleştirilen işin satırında “bitti mi?” diye sorulur. | GitLab’a yazılmaz (K08), yerelde de habersiz değişiklik olmaz (K10). |
+| A06 | GitLab ile yerel durum ayrışırsa | Yerelde biten iş bitmiş kalır. GitLab’da kapatılan ya da birleştirilen işin satırında “bitti mi?” diye sorulur, **Bitir** denince süre de yazılabilir. | GitLab’a yazılmaz (K08), yerelde de habersiz değişiklik olmaz (K10). |
 | A07 | Yerel veri ve geçmiş | Tek bir SQLite dosyası. Her işlem geçmişe yazılır, son bir yıldaki herhangi bir ana dönülür. Her gün yedek alınır, son 30’u saklanır. İstenirse haftalar ve projeler Markdown olarak bir klasöre kopyalanır. | Bir hafta önceki hâle dönmek istendi. Markdown tek yönlüdür, iki yönlü eşitleme çakışma çıkarır. |
 | A08 | İsteğe bağlı bağlantılar | GitLab, Rocket.Chat ve yapay zekâ kapalı gelir. Rocket.Chat bağlanınca yapıştırılan bağlantının metni, göndereni ve tarihi sunucudan okunur, bağlı değilken mesaj elle yazılır. Okunan metin sonradan silinse de burada kalır. Yapay zekâ yalnız Asistan’daki kayıtları okur ve yalnız kullanıcının yazdığı sunucuya bağlanır: bu bilgisayar, yerel ağ ya da şirketin sunucusu. Ekibin wiki’si projeye adresiyle bağlanır, sayfaları tarayıcıda açılır. | Uygulama bunlar olmadan tam çalışmalı. |
 | A09 | Önerilerin yeri | GitLab ve yapay zekâ önerileri ayrı ekranda değil, haftanın işlerinin altında çıkar. En son değişen iş önce gelir ve en çok üçü görünür, kalanı tek düğmeyle açılır. 30 gündür dokunulmayanlar “eski öneri” olarak ayrı durur. Eklenmeden göreve dönüşmez. Geçilen öneri ve silinen görevin GitLab işi silinmez, “geçilen öneriler” altında bekler. Hepsi tek düğmeyle gizlenip geri getirilir. | Ek takip yeri açılmamalı. 1.1.0 eski işleri öne çıkarıyordu, 1.2.0’da geçilen öneriye dönülemiyordu. |
@@ -62,6 +66,13 @@
 | A13 | Başlığa bağlı GitLab işi | Altındaki görevler o işin parçası sayılır, iş ayrıca önerilmez. | Büyük bir iş ekipte tek kayıt, kullanıcıda birkaç adımdır. |
 | A14 | Güncelleme | Yeni sürüm ilk açılışta önce kayıtları yedekler, sonra önbelleği, pencerenin yerini ve hata günlüğünü siler. Bağlantı anahtarları durur. Aynı sürüm yeniden kurulunca ve taşınabilir sürümde de böyledir. | Bir güncelleme sorun çıkarırsa önceki hâle dönülebilmeli. Pencerenin yeri saklandığı için bir görüntü sorunu yeniden açınca da sürüyordu. |
 | A15 | Tepside beklerken bellek | Pencere beş dakika gizli kalınca arayüz bellekten bırakılır, tepsi ve hatırlatmalar sürer. Açılınca aynı ekran, gün ve kaydırma yeri gelir. Açık form, yazılmakta olan metin, proje sayfasında açılmış bir liste, Ayarlar ya da Geçmiş varsa pencere bırakılmaz, eskisi gibi gizli bekler. | Kullanıcı tepside boşuna yer tutulmasını istemiyor. Yarım kalan yazı kaybolacaksa bellek kazancı buna değmez. Kısa aralarda pencere anında gelmeli. |
+| A16 | Görevin halkası | Halka görevi hemen bitirmez, altında çalışma tarihi ve süre açılır. **Bitir ve kaydet** ikisini tek işlemde yazar, birlikte geri alınır. **Sadece bitir** günlüğe dokunmaz. Saat simgesi görevi bitirmeden süre yazar. Son on gün listeden, daha eskisi takvimden seçilir, gelecek gün seçilemez. Günün toplamı kaydetmeden önce sağda görünür, bu özet Ayarlar’dan kapatılabilir. | Yanlış basınca görev bitmemeli. Kayıt çoğu zaman birkaç gün sonra topluca yazılıyor. |
+| A17 | Süre | Tam dakikadır. `2`, `2,5`, `1:25`, `45 dk` ve `3 sa 15 dk` okunur. “2.30” iki türlü okunabildiği için kabul edilmez, nedeni yazar. Boş süre “bilinmiyor” demektir, hiçbir yerde sıfır sayılmaz. | Sessizce düzeltilen süre GitLab’a da yanlış girilirdi. |
+| A18 | Günün kaydı | Bir görevin bir günde tek satırı olur, yazılan süre günün toplamıdır. Satır taşınınca o günde aynı görev varsa toplamak mı değiştirmek mi istendiği sorulur. Adı benzeyen serbest satırlar birleşmez. Görev, proje ya da toplantı silinse de satır ve süresi durur. | Plan değişince geçmişte harcanan süre değişmez. |
+| A19 | Mesai | 06:00 ve 17:00 soluk ipucudur. 08:30 ve 18:30 basınca dolar. Kaydedilene kadar ikisi de sayılmaz. Mesaisi eksik günde fark hesaplanmaz. İzinli ve tatil günü eksik çıkarmaz, yazılmış saatler ve işler durur. Gece yarısını geçen mesainin kalanı ertesi güne yazılır. | Tahmin edilen mesai gerçek kayıt gibi görünmemeli. |
+| A20 | GitLab kutusu | İşaretlenirken o anki süre de saklanır. Süre sonra değişirse satırda eskisi, yenisi ve farkı yazar, yeniden bakılması istenir. Bu satır bekleyen süreye katılmaz, ayrı sayılır. | Aynı saat GitLab’a iki kez girilmemeli. |
+| A21 | Fazla mesai | Normal süre ve günler yazılmadıkça hesaplanmaz. Eksikler gün gün toplanır, bir günün fazlası öbürünün eksiğini kapatmaz. | Kullanıcının normal çalışma haftası henüz belli değil (B05). |
+| A22 | Toplantının süresi | Satırdaki saat simgesi, panelindeki ya da sağ tıktaki **Günlüğe yaz** ile yazılır. Planlanan süre hazır gelir, düzeltilebilir. Tekrarlanan toplantının her günü bir kez yazılır. | Plan ile gerçekte geçen süre aynı olmayabilir (K27). |
 
 ## Açık konular
 
@@ -71,6 +82,8 @@
 | B02 | Gerçek yapay zekâ sunucusu | 1.1.0 yerel ağ dışındaki adresi reddediyordu. 1.2.0 kabul ediyor ama yalnız sahte sunucuyla denendi. Bağlanıyor mu, modelin Türkçe tek cümlesi işe yarıyor mu, toplantı notundan doğru işleri çıkarıyor mu? |
 | B03 | Diğer cihazlar | Android ve bilgisayarlar arası eşitleme isteniyor mu? İlk sürümde yok. |
 | B04 | Gerçek Rocket.Chat sunucusu | 1.3.0 yalnız sahte sunucuyla denendi. Şirket kişisel anahtar oluşturmaya izin veriyor mu, yapıştırılan bağlantının metni geliyor mu? |
+| B05 | Normal çalışma düzeni | Hafta hangi günler, günde kaç saat? Ayarlar’daki **Çalışma düzeni**’ne yazılınca istatistikler fazla mesaiyi de hesaplar. |
+| B06 | Süreyi GitLab’a girmek | Kutuyu elle işaretlemek yetiyor mu, yoksa süreyi ileride Asistan mı girsin? İkincisi K08’i değiştirir. |
 
 ## Yön değişiklikleri
 
@@ -79,4 +92,5 @@
 - İlk görseldeki GitHub bağlantısının yerini kullanıcının iş akışındaki GitLab aldı. Önceki İzlek adı Asistan olarak değişti.
 - [Eski araştırma raporundaki](../arsiv/reports/Sade%20proje%20g%C3%B6rev%20takip%20uygulamalar%C4%B1.md) Tauri ve React önerisi yerine Electron ve Svelte seçildi. Gerekçe [teknoloji kaydında](Teknoloji.md).
 - 1.0.0’ın yeşil vurgusu 1.1.0’da çelik mavisine döndü, odak projenin rengini aldı (K07). Vurgu rengini hiç değiştirmemiş olan yeni tonu görür, başka renk seçmiş olanın seçimi durur.
+- Görevin halkası 1.3.2’ye kadar görevi tek tıkla bitiriyordu. 1.4.0’da önce süreyi soruyor (A16).
 - Uygulamaya GPT başlamıştı. Kullanıcı işi Claude’a verdi, kod baştan yazıldı. GPT’nin başlangıcı Git geçmişinde `0981ba0` kaydında duruyor.
