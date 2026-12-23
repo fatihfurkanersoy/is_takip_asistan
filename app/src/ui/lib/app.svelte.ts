@@ -8,6 +8,7 @@ import { noLink, type Place, type Push, type RunResult, type Status, type UndoIn
 import { defaultSettings, type Settings, type SettingsPatch } from '../../core/settings.ts';
 import { api } from './bridge.ts';
 import type { IconName } from '../design/cizim.ts';
+import { drag } from './drag.svelte.ts';
 
 export type Nav = 'today' | 'projects' | 'calendar' | 'history' | 'settings';
 export type Kind = 'task' | 'meeting' | 'wait';
@@ -32,6 +33,12 @@ export type MenuItem =
   | { days: Day[]; current: Day | null; run: (day: Day) => void }
   | null;
 export interface OpenMenu { x: number; y: number; items: MenuItem[]; label: string; from: HTMLElement | null }
+
+/** Pencere tepside beklerken bırakılıp yeniden kurulunca aynı kalan alanlar. */
+const KEPT = ['nav', 'projectId', 'picked', 'tab', 'zoom', 'showDone', 'allOffers', 'oldOffers', 'skippedOffers', 'month'] as const;
+type View = Pick<Asistan, (typeof KEPT)[number]> & { scroll: number[] };
+/** Sayfa ve Planım’ın kendi içinde kayan listesi. */
+const scrollers = () => [...document.querySelectorAll('.scroll, .fitlist')];
 
 /** Pencerenin tamamının paylaştığı durum. Kayıtlar ana süreçten gelir, burada yalnız gösterilir. */
 class Asistan {
@@ -107,8 +114,12 @@ class Asistan {
     this.info = { version: boot.version, folder: boot.folder };
     this.status = boot.status;
     this.touch();
+    const view = boot.view as View | null;
+    if (view) for (const key of KEPT) (this[key] as unknown) = view[key];
+    if (this.projectId && !this.state.projects[this.projectId]) this.projectId = null;
     this.ready = true;
     if (boot.place) this.#visit(boot.place);
+    else if (view) void tick().then(() => scrollers().forEach((x, i) => (x.scrollTop = view.scroll[i] ?? 0)));
     if (boot.message) this.say(boot.message, { warn: true });
     else if (boot.updated) this.say(`Asistan ${boot.version} kuruldu. Kayıtların ve ayarların duruyor.`);
   }
@@ -125,15 +136,26 @@ class Asistan {
     if (event.type === 'changes') this.#accept(event.rev, event.changes, event.undo);
     else if (event.type === 'settings') this.settings = event.settings;
     else if (event.type === 'status') this.status = event.status;
-    else if (event.type === 'place') this.#visit(event.place);
+    else if (event.type === 'place') this.#move(() => this.#visit(event.place));
+    else if (event.type === 'rest') this.#rest();
     else if (event.type === 'reload') {
       this.reset();
       void this.#load();
     }
   }
+  /** Pencere bir süredir gizli. Yeniden kurulunca aynen gelmeyecek bir şey açıksa yanıt verilmez, pencere bellekte kalır. */
+  #rest() {
+    const busy = this.dialog || this.entry || this.menu || drag.cargo || !['today', 'projects', 'calendar'].includes(this.nav)
+      || document.querySelector('form') || (this.nav === 'projects' && document.querySelector('[aria-expanded=true]'));
+    if (busy) return;
+    const view = { ...Object.fromEntries(KEPT.map((key) => [key, this[key]])), scroll: scrollers().map((x) => x.scrollTop) };
+    void api.rest(view).catch(() => {});
+  }
   /** Hatırlatmadan ya da tepsiden gelinen toplantıyı takvimde açar. */
   #visit({ day, meeting }: Place) {
-    this.go('calendar');
+    // Tek adımda değişir: ekran geçişi sonradan uygulansaydı açılan toplantıyı kapatırdı.
+    this.nav = 'calendar';
+    this.projectId = this.dialog = this.entry = null;
     this.month = false;
     this.pick(day);
     if (meeting && this.state.meetings[meeting]) this.show({ type: 'meeting', id: meeting, day });

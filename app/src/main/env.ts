@@ -17,6 +17,9 @@ export const devServer = app.isPackaged ? undefined : env.ASISTAN_ARAYUZ;
 /** Denemede gerçek ekranın yerine geçen ölçü, “2560x1440”. Verilmezse yazı büyümez, görüntüler taslakla aynı ölçüde kalır. */
 export const fakeScreen = testing ? (env.ASISTAN_EKRAN ?? '0x0').split('x').map(Number) : null;
 
+/** Gizlenen ana pencerenin ne kadar sonra bellekten bırakılacağı. Kısa aralarda pencere anında geri gelir. */
+export const REST_AFTER = testing && env.ASISTAN_BIRAK ? Number(env.ASISTAN_BIRAK) : 5 * 60_000;
+
 export const shift = testing && env.ASISTAN_SAAT ? Date.parse(env.ASISTAN_SAAT) - Date.now() : 0;
 export const now = () => Date.now() + shift;
 

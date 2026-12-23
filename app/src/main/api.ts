@@ -27,7 +27,7 @@ export function serveApi(records: Records, desktop: Desktop, links: Links) {
       message = null;
       updated = false;
       return {
-        rev: store.rev, state: store.state, undo: store.undoInfo, settings, status: desktop.status, place: desktop.takePlace(win),
+        rev: store.rev, state: store.state, undo: store.undoInfo, settings, status: desktop.status, ...desktop.takePlace(win),
         shift, demo, version: app.getVersion(), folder, ...once,
       };
     },
@@ -108,6 +108,8 @@ export function serveApi(records: Records, desktop: Desktop, links: Links) {
       });
       if (!canceled && filePaths[0]) links.mirror.connect(filePaths[0]);
     },
+
+    rest: (view) => desktop.rest(win, view),
 
     cards: () => desktop.cards,
     card: (key, action) => desktop.answer(key, action),

@@ -4,7 +4,7 @@ import { clock, dayAt, minutesAt } from '../core/dates.ts';
 import type { Card, CardAction, CardView, Place, Push, Status } from '../core/protocol.ts';
 import { nextMeeting, nextMeetingLine, type Reminder } from '../core/reminders.ts';
 import { nextTextSize, type Settings } from '../core/settings.ts';
-import { asset, HIDDEN, now, QUICK, quiet, shift, startHidden, testing } from './env.ts';
+import { asset, HIDDEN, now, QUICK, quiet, REST_AFTER, shift, startHidden, testing } from './env.ts';
 import type { Links } from './links.ts';
 import { log } from './log.ts';
 import type { Records } from './records.ts';
@@ -30,6 +30,11 @@ export class Desktop {
   #extra: Card[] = [];
   #place: Place | null = null;
   #loaded = false;
+  /** Bırakılan ana pencerenin kaldığı yer. Pencere yeniden kurulunca arayüze geri verilir. */
+  #view: unknown = null;
+  #rest: NodeJS.Timeout | undefined;
+  /** Tepsi menüsünde şu an yazan toplantı. */
+  #trayShows: string | undefined;
   /** Yazı büyüklüğü, kat olarak. Chromium aynı adresteki sayfaları birlikte büyütür, bu yüzden bütün pencerelerde ortaktır. */
   #scale = 1;
   /** Küçük pencerelerin istediği son yükseklik, büyütülmemiş. */
@@ -155,7 +160,7 @@ export class Desktop {
   }
   /** Ayarlar ekranındaki canlı bilgileri yeniler. */
   report() {
-    send(this.#main, { type: 'status', status: this.status });
+    if (this.#main) send(this.#main, { type: 'status', status: this.status });
   }
 
   // Tepsi
@@ -166,6 +171,7 @@ export class Desktop {
   #setTray(on: boolean) {
     this.#tray?.destroy();
     this.#tray = null;
+    this.#trayShows = undefined;
     if (!on || quiet) return;
     this.#tray = new Tray(asset(process.platform === 'win32' ? 'tepsi.ico' : 'tepsi.png'));
     this.#tray.on('click', () => this.open());
@@ -174,6 +180,9 @@ export class Desktop {
   #refreshTray() {
     if (!this.#tray) return;
     const { state } = this.#records.own, line = nextMeetingLine(state, now()), next = nextMeeting(state, now());
+    const shows = JSON.stringify([line, next?.id, next?.day]);
+    if (shows === this.#trayShows) return;
+    this.#trayShows = shows;
     this.#tray.setToolTip(line ? `Asistan\nSıradaki toplantı: ${line}`.slice(0, 120) : 'Asistan');
     this.#tray.setContextMenu(Menu.buildFromTemplate([
       { label: 'Asistan’ı aç', click: () => this.open() },
@@ -193,6 +202,7 @@ export class Desktop {
 
   open(where: Place | null = null) {
     this.#place = where ?? this.#place;
+    clearTimeout(this.#rest);
     if (this.#main) {
       if (this.#loaded && this.#place) send(this.#main, { type: 'place', place: this.#place });
       if (this.#loaded) this.#place = null;
@@ -212,6 +222,8 @@ export class Desktop {
       if (this.leaving || !this.#inTray) return;
       event.preventDefault();
       win.hide();
+      clearTimeout(this.#rest);
+      this.#rest = setTimeout(() => { if (this.#resting(win)) send(win, { type: 'rest' }); }, REST_AFTER);
       if (this.#records.own.getMeta('trayExplained')) return;
       this.#records.own.setMeta('trayExplained', true);
       this.#extra.push({ kind: 'tray', key: EXPLAIN });
@@ -219,18 +231,35 @@ export class Desktop {
     });
     win.on('closed', () => {
       clearTimeout(settle);
+      clearTimeout(this.#rest);
       this.#main = null;
       this.#loaded = false;
       if (!this.#inTray) app.quit();
     });
   }
-  /** Ana pencere verisini istediğinde, açması istenen yeri de alır. */
-  takePlace(win: BrowserWindow | null) {
-    if (!win || win !== this.#main) return null;
-    const where = this.#place;
-    this.#place = null;
+  /** Ana pencere verisini istediğinde, açması istenen yeri ve bırakılmadan önce kaldığı yeri de alır. */
+  takePlace(win: BrowserWindow | null): { place: Place | null; view: unknown } {
+    if (!win || win !== this.#main) return { place: null, view: null };
+    const place = this.#place, view = this.#view;
+    this.#place = this.#view = null;
     this.#loaded = true;
-    return where;
+    return { place, view };
+  }
+  /** Simge durumundaki pencerenin yeri saklanmadığı için o bırakılmaz. */
+  #resting(win: BrowserWindow) {
+    return win === this.#main && this.#loaded && this.#inTray && !win.isDestroyed() && !win.isVisible() && !win.isMinimized();
+  }
+  /**
+   * Tepside beklerken arayüzün belleği geri verilir, tepsi ve hatırlatmalar ana süreçte sürer.
+   * Arayüz yarım iş varsa yanıt vermez, pencere o zaman eskisi gibi gizli bekler.
+   */
+  rest(win: BrowserWindow | null, view: unknown) {
+    // İstek yanıtlandıktan sonra kapanır. O arada pencere açıldıysa vazgeçilir.
+    setImmediate(() => {
+      if (!win || !this.#resting(win)) return;
+      this.#view = view;
+      win.destroy();
+    });
   }
 
   // Küçük pencereler

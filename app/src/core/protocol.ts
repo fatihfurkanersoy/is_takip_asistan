@@ -46,6 +46,8 @@ export interface CardView { cards: Card[]; shift: number; accent: string; sound:
 
 export interface Boot {
   rev: number; state: State; undo: UndoInfo; settings: Settings; status: Status; place: Place | null;
+  /** Tepside beklerken bırakılan pencerenin kaldığı yer. Yalnız arayüz anlar, bir kez verilir. */
+  view: unknown;
   /** Deneme sırasında saate eklenen fark. Normalde sıfırdır. */
   shift: number;
   demo: boolean; version: string; folder: string;
@@ -100,6 +102,9 @@ export interface Api {
   /** Markdown kopyasının yazılacağı klasörü seçtirir. Vazgeçilirse hiçbir şey değişmez. */
   pickMirror(): Promise<void>;
 
+  /** `rest` haberine yanıt: yarım iş yoksa kalınan yer verilir, gizli pencere kapanır. */
+  rest(view: unknown): void;
+
   cards(): CardView;
   card(key: string, action: CardAction): void;
   /** Ayarlar’daki “Dene”. */
@@ -117,6 +122,8 @@ export type Push =
   | { type: 'status'; status: Status }
   | { type: 'place'; place: Place }
   | { type: 'cards'; view: CardView }
+  /** Pencere bir süredir gizli, bırakılabilir mi? */
+  | { type: 'rest' }
   | { type: 'reload' };
 
 /** Köprünün (preload) arayüze verdiği tek nesne. */
