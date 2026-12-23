@@ -97,7 +97,7 @@ Kaynaktaki `light-dark()` çiftlerinin ilk değeri açık zemin içindir. Uygula
 | Yazı ve genişlik | Yazı ekrana göre büyür: 1920×1080’de %125, 2560×1440’ta %165. İçerik pencerenin %96’sına yayılır, en çok 2100 px. | Taslağın sabit ölçüleri büyük ekranda küçük kalıyor, içerik ortada toplanıyordu. |
 | Proje simgeleri | Seçicinin başında motorlar ve işlemciler var, her simgenin adı üstüne gelince görünür. | Taslakta yalnız altı örnek projenin simgesi vardı. |
 | Hızlı ekle | **Son gün**, **Proje başlığı**, **GitLab işi** ve toplantıda **Konum** alanları. Anlaşılan proje, gün, saat, konum ve iş ayrı renkte | Teslim tarihi girilemiyordu, neyin anlaşıldığı görünmüyordu. |
-| Planım | Aynı başlığın görevleri tek blokta, günün toplantıları listenin başında, haftanın diğer toplantıları sağda. Uzun liste kendi içinde kayar. | Kullanıcı istedi (K17, K18, K22). |
+| Planım | Aynı başlığın görevleri tek blokta, günün toplantıları listenin başında, haftanın diğer toplantıları sağda. Günü geçen işler Bugün’ün üstünde, tarihlerinin yanında `#FF7F77` kırmızısıyla “2 gün gecikti” yazar. Uzun liste kendi içinde kayar. | Kullanıcı istedi (K17, K18, K22, K28). |
 | Proje ayrıntısı | Kaldığın yer alanı ve vurgular projenin renginde, **Notlar** bölümü var. | Kullanıcı istedi (K07, K21). |
 | Projeler | **Proje ekle**, proje ayrıntısında **Başlık ekle** | Taslağın proje listesi sabitti. |
 | Yeni ekranlar | Geçmiş, Ayarlar, karşılama, hatırlatma kartı | Aynı renk ve ölçülerle eklendi. |
@@ -113,7 +113,8 @@ Taslakta yoktur. Düzenini önerilenler arasından kullanıcı seçti (K24), ren
 |---|---|
 | Süre formu | [Satırın altında](../Uygulama/planim-sure.png) açılır. Uzun listede liste formu gösterecek kadar kayar, Kaldığın yer kartları yerinde kalır. |
 | Gün kartları | Tarih çubuğunda 10 gün, Hafta ve Ay seçimi durur. Kayıt, uygulamanın ortak bildirimiyle söylenir. **Günlükte gör** denince satır kısa süre parlar. |
-| Yeni iş | Tek satırda yazılır. Görev, GitLab işi ve not istenince açılır. |
+| Satırlar | Süre solda, yanında işin adı, sağda proje ve GitLab kutusu (K29). |
+| Yeni iş | Tek satırda, aynı sütunların altında yazılır. İmleç süreden başlar. Görev, GitLab işi ve not istenince açılır. |
 | Mesai | İpucu saatler soluktur. Hızlı seçimler alanı doldurur, kaydetmez. |
 | Dışa aktarma ve istatistikler | Günlüğün yerinde açılır, kapanınca aynı yere dönülür. Grafiğin yanında aynı sayıların tablosu vardır. |
 | Dar pencere | 860 px ve altında özet günlerin altına iner. 640 px ve altında projenin yalnız simgesi kalır, iş numarası adın altına geçer. |

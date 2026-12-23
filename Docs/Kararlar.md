@@ -35,6 +35,8 @@
 | K25 | Günlükteki kutu “Bu çalışmayı GitLab’a girdim” demektir ve elle işaretlenir. | Süre GitLab’a gönderilmez, oradan da okunmaz (K08). Günlük; proje, iş numarası ve bağlantı olmadan da tam çalışır. |
 | K26 | Günlük, istenince düz Markdown olarak panoya ya da dosyaya aktarılır. | Kullanıcı kendi Obsidian notuna yapıştırıyor. Haftaların ve projelerin kendiliğinden yazılan kopyasından ayrıdır (A07). |
 | K27 | İstatistikler yalnız günlüğün içinden açılır. Toplantıya katılmak tek başına çalışma sayılmaz. | Günlükte önce hızlı giriş ve eksikleri tamamlama durmalı. |
+| K28 | Planlanan günü geçen iş haftanın diğer işlerine karışmaz, Bugün’ün üstünde **Gecikenler**’de durur. Tarihinin yanında kırmızıyla “2 gün gecikti” gibi yazar. | Geciken iş, haftanın sıradan işleri arasında fark edilmiyordu (A23). |
+| K29 | Günlükte süre, işin adının solundadır. | Kullanıcı kendi notunda önce süreyi yazmaya alışkın. |
 
 ## Taslağın gösterdiği ayrıntılar
 
@@ -51,7 +53,7 @@
 
 | Kimlik | Konu | Davranış | Neden |
 |---|---|---|---|
-| A01 | Haftası biten açık iş | Bu haftanın listesinde kendiliğinden görünür, altında “Geçen haftadan” ya da “3 haftadır” yazar. Kaydı değişmez. | Kullanıcı elle taşımak istemiyor. İlk planlandığı hafta kayıtta kaldığı için ne zamandır beklediği de görünür. |
+| A01 | Haftası biten açık iş | Bu haftanın listesinde kendiliğinden görünür. Günü yoksa altında “Geçen haftadan” ya da “3 haftadır” yazar, günü varsa gecikenlerdedir (K28). Kaydı değişmez. | Kullanıcı elle taşımak istemiyor. İlk planlandığı hafta kayıtta kaldığı için ne zamandır beklediği de görünür. |
 | A02 | Görev notu ile proje özeti | Proje kartı kullanıcının o projedeki en yeni izini gösterir: proje notu, görev notu, işaretlenen adım ya da biten iş. GitLab ve yapay zekâ bilgisi ayrı satırda, simgesiyle durur. | Aynı bilgi iki yere yazılmaz. Kullanıcının cümlesinin yerine başka metin geçmez. |
 | A03 | Odak ve tamamlama | Alt adımlar açıkken de iş bitirilir, adımlar olduğu gibi kalır. Odak, gün ve hafta değişse de durur. | Bir iş iki üç gün sürebilir (K04). |
 | A04 | Takvim | Hafta içi her gün, haftalık, iki haftalık ve aylık tekrar. Değişiklik yalnız o güne ya da hepsine uygulanır. Hafta ve ay görünümü var. Konum takvimde ve hatırlatmada da yazar. Haftada mesai dışı bir toplantı varsa saatler ona kadar uzar. Büyüyen kısa toplantının gerçek süresini solundaki çizgi gösterir. Pencere kapanınca uygulama tepside bekler ve hatırlatır. Uykudan dönünce kalan süreyi ya da başladığını söyler, biten toplantı için uyarmaz. | Toplantı kaçırmamak için pencerenin açık kalması gerekmemeli (K06). |
@@ -73,6 +75,7 @@
 | A20 | GitLab kutusu | İşaretlenirken o anki süre de saklanır. Süre sonra değişirse satırda eskisi, yenisi ve farkı yazar, yeniden bakılması istenir. Bu satır bekleyen süreye katılmaz, ayrı sayılır. | Aynı saat GitLab’a iki kez girilmemeli. |
 | A21 | Fazla mesai | Normal süre ve günler yazılmadıkça hesaplanmaz. Eksikler gün gün toplanır, bir günün fazlası öbürünün eksiğini kapatmaz. | Kullanıcının normal çalışma haftası henüz belli değil (B05). |
 | A22 | Toplantının süresi | Satırdaki saat simgesi, panelindeki ya da sağ tıktaki **Günlüğe yaz** ile yazılır. Planlanan süre hazır gelir, düzeltilebilir. Tekrarlanan toplantının her günü bir kez yazılır. | Plan ile gerçekte geçen süre aynı olmayabilir (K27). |
+| A23 | Gecikenler | Gecikme takvim günüyle sayılır, gece yarısında kendiliğinden artar. Günü olmayan işin son günü geçtiyse o da buradadır, sayı son günden başlar. Bugüne ya da ileri bir güne alınan iş çıkar. Günü kaldırılan da çıkar, son günü geçmişse kalır. Sırayı kullanıcı belirler, dışarıdan iş bırakılamaz. Çoksa ilk üç dört iş görünür, kalanı “3 geciken daha” ile açılır. Geçmiş bir gün seçilince o günün işi kendi gününde durur. | Son günü geçen işi aşağıda bırakmak listenin adıyla çelişirdi. Bugünün işleri de gecikenlerin altında kaybolmamalı. |
 
 ## Açık konular
 
@@ -93,4 +96,5 @@
 - [Eski araştırma raporundaki](../arsiv/reports/Sade%20proje%20g%C3%B6rev%20takip%20uygulamalar%C4%B1.md) Tauri ve React önerisi yerine Electron ve Svelte seçildi. Gerekçe [teknoloji kaydında](Teknoloji.md).
 - 1.0.0’ın yeşil vurgusu 1.1.0’da çelik mavisine döndü, odak projenin rengini aldı (K07). Vurgu rengini hiç değiştirmemiş olan yeni tonu görür, başka renk seçmiş olanın seçimi durur.
 - Görevin halkası 1.3.2’ye kadar görevi tek tıkla bitiriyordu. 1.4.0’da önce süreyi soruyor (A16).
+- Günü geçen iş 1.4.0’a kadar “Haftanın diğer işleri”ndeydi, önceki haftalardan kalanın günü ekranda görünmüyordu. 1.4.1’de Gecikenler’e ayrıldı (K28).
 - Uygulamaya GPT başlamıştı. Kullanıcı işi Claude’a verdi, kod baştan yazıldı. GPT’nin başlangıcı Git geçmişinde `0981ba0` kaydında duruyor.
