@@ -1,7 +1,7 @@
 <script lang="ts">
   // Planım’daki küçük günlük özeti. Süre formu açıkken onun gününü ve kaydedince ne olacağını da gösterir.
   import { fmtDay } from '../../core/dates.ts';
-  import { dayStatus, dayWork, readFields, shortSpan, withWork } from '../../core/work.ts';
+  import { dayStatus, dayWork, readFields, shortSpan, withWork, type DayWork } from '../../core/work.ts';
   import { a } from '../lib/app.svelte.ts';
   import { recordOf } from '../lib/logging.ts';
   import Icon from '../parts/Icon.svelte';
@@ -19,6 +19,8 @@
   const status = $derived(dayStatus(shown));
   const scale = $derived(Math.max(shown.net ?? 0, now.known, shown.known) || 1);
   const percent = (n: number) => `${(100 * n) / scale}%`;
+  /** Süresi bilinen iş yoksa sıfır yazılmaz, neden bilinmediği yazılır. */
+  const said = (w: DayWork) => (w.known ? shortSpan(w.known) : w.unknown ? `${w.unknown} süresiz` : 'kayıt yok');
 </script>
 
 <div class="panel daylog" role="group" aria-label="{fmtDay(day)} günlüğü">
@@ -34,6 +36,6 @@
   {#if shown.net !== null}
     <div class="meter" aria-hidden="true"><i style:width={percent(Math.min(now.known, shown.known))}></i><i class="coming" style:width={percent(Math.abs(shown.known - now.known))}></i></div>
   {/if}
-  {#if after}<p class="small">Şu an {shortSpan(now.known)} · Kaydedince {shortSpan(after.known)}</p>
+  {#if after}<p class="small">Şu an {said(now)} · Kaydedince {said(after)}</p>
   {:else if now.entries.length}<p class="small">{now.entries.length} çalışma kaydı{#if now.unknown}&nbsp;· {now.unknown} süresiz{/if}</p>{/if}
 </div>

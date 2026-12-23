@@ -7,7 +7,7 @@ import path from 'node:path';
 import type { Page } from 'playwright-core';
 import { addDays } from '../../src/core/dates.ts';
 import { bag, CARSAMBA, projesi, satir as kayit } from '../core/calisma-ornek.ts';
-import { ac, dugme, gunlukAc, gunun, kayitlar, komut, type Uygulama } from './yardim.ts';
+import { ac, dugme, gunlukAc, gunun, kayitlar, komut, temiz, type Uygulama } from './yardim.ts';
 
 const SAAT = `${CARSAMBA}T18:00:05`;
 /** `bos` hiç kaydı olmayan bir günlükle açar. */
@@ -18,7 +18,7 @@ const dene = (ad: string, govde: (u: Uygulama) => Promise<void>, { bos = false }
       await u.p.keyboard.press('4');
       await u.p.locator('.workday').first().waitFor();
       await govde(u);
-      assert.deepEqual(u.hatalar, []);
+      await temiz(u);
     } finally {
       await u.kapat();
     }
@@ -26,6 +26,8 @@ const dene = (ad: string, govde: (u: Uygulama) => Promise<void>, { bos = false }
 const kart = (p: Page, gun: string) => p.locator(`.workday[data-day="${gun}"]`);
 const is = (p: Page, gun: string, ad: string) => kart(p, gun).locator('.workrow', { hasText: ad });
 const kutu = (p: Page, gun: string, ad: string) => kart(p, gun).getByRole('checkbox', { name: `GitLab’a girdim, ${ad}`, exact: true });
+/** Klavye odağı adı verilen düğmeye gelene kadar bekler. */
+const odaktaki = (p: Page, ad: string) => p.waitForFunction((x) => document.activeElement!.ariaLabel === x, ad, { timeout: 2000 });
 /** Süreyi satırda değiştirir. */
 async function sureYaz(p: Page, gun: string, ad: string, sure: string) {
   await is(p, gun, ad).locator('.spancell').click();
@@ -69,9 +71,14 @@ test('geçmiş günler doldurulur, plansız iş yalnız adıyla kaydedilir, yeni
     await p.keyboard.type('Plansız 1 numaralı arıza');
     await p.keyboard.press('Enter');
     await is(p, CARSAMBA, 'Plansız 1 numaralı arıza').locator('.unset').getByText('Süre gir').waitFor();
-    // Form açık kalır, aynı güne arka arkaya yazılır.
+    // Form açık kalır, aynı güne arka arkaya yazılır. Çift tıklama aynı işi iki kez yazmaz.
     assert.equal(await p.evaluate(() => (document.activeElement as HTMLElement).ariaLabel), 'Yapılan iş');
+    await p.keyboard.type('Çift tıklanan iş');
+    await dugme(p, 'Ekle').dblclick();
+    await is(p, CARSAMBA, 'Çift tıklanan iş').waitFor();
+    assert.equal(gunun(await kayitlar(p), CARSAMBA).length, 2);
     await p.keyboard.press('Escape');
+    await komut(p, { type: 'work.remove', id: gunun(await kayitlar(p), CARSAMBA)[1]!.id });
 
     await komut(p, { type: 'work.day', day: CARSAMBA, kind: 'work', start: 510, end: 1110, rest: 60 });
     await kart(p, CARSAMBA).getByText('9 sa eksik').waitFor();
@@ -86,7 +93,7 @@ test('geçmiş günler doldurulur, plansız iş yalnız adıyla kaydedilir, yeni
     const s = await kayitlar(p);
     assert.deepEqual([Object.keys(s.workEntries).length, Object.keys(s.tasks).length, Object.keys(s.suggestions).length], [10, 0, 0], 'görev ya da GitLab işi oluşmaz');
     assert.deepEqual(gunun(s, CARSAMBA).map((e) => [e.title, e.minutes, e.projectId, e.taskId, e.link]), [['Plansız 1 numaralı arıza', 300, null, null, null]]);
-    assert.deepEqual(u.hatalar, []);
+    await temiz(u);
     await u.kapat();
 
     u = await ac(ayar);
@@ -196,6 +203,20 @@ await dene('süzgeç açıkken açık form ve yazılan metin kaybolmaz', async (
   assert.equal(await kart(p, '2026-12-15').getByLabel('Yapılan iş').inputValue(), 'Yarım kalan yazı');
   await kart(p, '2026-12-15').getByRole('button', { name: 'Vazgeç' }).click();
   await kart(p, '2026-12-15').waitFor({ state: 'detached' });
+  await p.waitForFunction(() => document.activeElement!.matches('.sieve'), undefined, { timeout: 2000 });
+});
+
+await dene('kaydedilirken kapatılan form kaydı bir kez yazar, hata vermez', async ({ p }) => {
+  await kart(p, CARSAMBA).locator('.addwork').click();
+  await p.keyboard.type('Kapanırken yazılan iş');
+  // Yanıt gelmeden Esc.
+  await kart(p, CARSAMBA).getByLabel('Yapılan iş').evaluate((x) => {
+    (x as HTMLInputElement).form!.requestSubmit();
+    x.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+  });
+  await is(p, CARSAMBA, 'Kapanırken yazılan iş').waitFor();
+  assert.equal(await kart(p, CARSAMBA).getByRole('form').count(), 0);
+  assert.equal(gunun(await kayitlar(p), CARSAMBA).filter((e) => e.title === 'Kapanırken yazılan iş').length, 1);
 });
 
 await dene('satır ayrıntısıyla düzeltilir, başka güne taşınır, silinir ve geri alınır', async ({ p }) => {
@@ -218,13 +239,46 @@ await dene('satır ayrıntısıyla düzeltilir, başka güne taşınır, silinir
   const e = (await kayitlar(p)).workEntries[id]!;
   assert.deepEqual([e.day, e.minutes, e.projectId, e.link?.iid, e.note, e.markedAt], ['2026-12-20', 195, null, 212, 'Güç katı ayrıca bakılacak', null]);
   await kart(p, '2026-12-20').locator('.dayhead').getByText('Tatil').waitFor();
+  // Satır başka güne geçince de silinince de klavye günün içinde kalır.
+  await odaktaki(p, 'Çalışma ekle, 22 Aralık');
 
   await is(p, '2026-12-20', 'Şema kontrolü, son hâli').locator('.namebtn').click();
   await dugme(p, 'Kaydı sil, Şema kontrolü, son hâli').click();
   await is(p, '2026-12-20', 'Şema kontrolü, son hâli').waitFor({ state: 'detached' });
+  await odaktaki(p, 'Günün türünü değiştir, 20 Aralık');
   await p.locator('.toast').getByRole('button', { name: 'Geri al' }).click();
   await is(p, '2026-12-20', 'Şema kontrolü, son hâli').waitFor();
   assert.deepEqual((await kayitlar(p)).workEntries[id], e);
+});
+
+await dene('GitLab bağı kalkınca ve projesi silinince satır, süresi ve işareti durur', async ({ p }) => {
+  const AD = 'CAN kayıtlarını inceleme', s0 = await kayitlar(p), once = kayit(s0, CARSAMBA, AD);
+  const ac = async (gun: string, ad: string) => {
+    await is(p, gun, ad).locator('.namebtn').click();
+    return p.getByRole('form', { name: `Çalışmayı düzenle, ${ad}` });
+  };
+  const form = await ac(CARSAMBA, AD);
+  await form.getByRole('button', { name: 'GitLab bağını kaldır' }).click();
+  await form.getByRole('button', { name: 'Kaydet', exact: true }).click();
+  await form.waitFor({ state: 'detached' });
+  const { updatedAt: _, ...kalan } = kayit(await kayitlar(p), CARSAMBA, AD), { updatedAt: _o, ...eski } = once;
+  assert.deepEqual(kalan, { ...eski, link: null });
+
+  // Silinen projenin adı satırda kalır. Başka alanı düzeltmek onu silmez, istenince değişir.
+  const GUN = '2026-12-22', IS = 'Telemetri gecikme analizi';
+  await komut(p, { type: 'project.remove', id: projesi(s0, 'Telemetri') });
+  let duzelt = await ac(GUN, IS);
+  assert.equal(await duzelt.getByRole('combobox', { name: 'Proje' }).evaluate((x) => (x as HTMLSelectElement).selectedOptions[0]!.text), 'Telemetri (silindi)');
+  await duzelt.getByLabel('Süre', { exact: true }).fill('4');
+  await duzelt.getByRole('button', { name: 'Kaydet', exact: true }).click();
+  await duzelt.waitFor({ state: 'detached' });
+  const proje = async () => { const e = kayit(await kayitlar(p), GUN, IS); return [e.minutes, e.projectId, e.projectName]; };
+  assert.deepEqual(await proje(), [240, null, 'Telemetri']);
+  duzelt = await ac(GUN, IS);
+  await duzelt.getByRole('combobox', { name: 'Proje' }).selectOption({ label: 'Projesiz' });
+  await duzelt.getByRole('button', { name: 'Kaydet', exact: true }).click();
+  await duzelt.waitFor({ state: 'detached' });
+  assert.deepEqual(await proje(), [240, null, null]);
 });
 
 await dene('görevin aynı güne düşen iki kaydı sorulur: toplanır ya da değiştirilir', async ({ p }) => {

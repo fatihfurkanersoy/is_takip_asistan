@@ -31,10 +31,15 @@ const projectKey = (e: WorkEntry) => e.projectId ?? (e.projectName ? `ad:${e.pro
 function jobsOf(s: State, entries: readonly WorkEntry[]): Job[] {
   const groups = new Map<string, WorkEntry[]>();
   for (const e of entries) {
-    const own = e.taskId && `iş:${e.taskId}`, named = `ad:${fold(e.title)}|${projectKey(e)}`, group = (own && groups.get(own)) || groups.get(named) || [];
+    const named = `ad:${fold(e.title)}|${projectKey(e)}`, own = e.taskId ? `iş:${e.taskId}` : named;
+    const mine = groups.get(own), alike = groups.get(named), group = mine ?? alike ?? [];
     group.push(e);
-    if (own) groups.set(own, group);
-    groups.set(named, group);
+    // Satırın görevi bir kümede, adı başka kümedeyse ikisi aynı iştir.
+    if (mine && alike && mine !== alike) {
+      mine.push(...alike);
+      for (const [key, list] of groups) if (list === alike) groups.set(key, mine);
+    }
+    groups.set(own, group).set(named, group);
   }
   return [...new Set(groups.values())].map((all) => {
     const last = all.reduce((x, y) => (y.day > x.day ? y : x));

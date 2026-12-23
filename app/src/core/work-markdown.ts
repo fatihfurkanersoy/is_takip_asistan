@@ -34,7 +34,7 @@ function line(e: WorkEntry): string {
 
 /** Aylar, haftalar, günler ve işleri. Yeniden eskiye, iki uç da dahil. `most` verilirse yalnız ilk günler yazılır. */
 export function workMarkdown(s: State, from: Day, to: Day, most = Infinity): WorkExport {
-  const byDay = entriesByDay(s), days = recordedDays(s).filter((day) => day >= from && day <= to).map((day) => dayWork(s, day, byDay));
+  const byDay = entriesByDay(s, from, to), days = recordedDays(s).filter((day) => day >= from && day <= to).map((day) => dayWork(s, day, byDay));
   const blocks: string[] = [];
   let month = '', week = '';
   for (const w of days.slice(0, most)) {

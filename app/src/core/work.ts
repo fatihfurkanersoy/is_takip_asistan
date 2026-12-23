@@ -105,9 +105,9 @@ export interface DayWork {
   /** Net mesaiden kayıtlı süre çıkınca kalan. Artıysa eksik kayıt, eksiyse fazla kayıt vardır. */
   left: number | null;
 }
-/** Bütün satırlar, güne göre ve ekrandaki sırasıyla. */
-export const entriesByDay = (s: State): Map<Day, WorkEntry[]> =>
-  Map.groupBy(Object.values(s.workEntries).sort((x, y) => byPos(x, y) || x.createdAt - y.createdAt), (e) => e.day);
+/** Aralıktaki satırlar, güne göre ve ekrandaki sırasıyla. Yılların kaydı her değişiklikte baştan sıralanmasın diye önce aralık seçilir. */
+export const entriesByDay = (s: State, from: Day, to: Day): Map<Day, WorkEntry[]> =>
+  Map.groupBy(Object.values(s.workEntries).filter((e) => e.day >= from && e.day <= to).sort((x, y) => byPos(x, y) || x.createdAt - y.createdAt), (e) => e.day);
 export const sumOf = (entries: readonly WorkEntry[]) => entries.reduce((sum, e) => sum + (e.minutes ?? 0), 0);
 export const unknownIn = (entries: readonly WorkEntry[]) => entries.filter((e) => e.minutes === null).length;
 
@@ -115,13 +115,13 @@ function tally(day: Day, hours: WorkDay | null, entries: WorkEntry[]): DayWork {
   const known = sumOf(entries), net = hours?.kind === 'work' ? netOf(hours) : null;
   return { day, hours, entries, known, unknown: unknownIn(entries), net, left: net === null ? null : net - known };
 }
-export const dayWork = (s: State, day: Day, byDay = entriesByDay(s)): DayWork => tally(day, s.workDays[day] ?? null, byDay.get(day) ?? []);
+export const dayWork = (s: State, day: Day, byDay = entriesByDay(s, day, day)): DayWork => tally(day, s.workDays[day] ?? null, byDay.get(day) ?? []);
 /** Kaydedince gün nasıl görünecek? Görevin o gün satırı varsa eski süresi düşer, yenisi sayılır. */
 export const withWork = (w: DayWork, there: WorkEntry | undefined, minutes: number | null): DayWork =>
   tally(w.day, w.hours, [...w.entries.filter((e) => e !== there), { minutes } as WorkEntry]);
 /** Aralığın her günü, en yenisi önce. Kaydı olmayan gün de içindedir. */
-export function worksBetween(s: State, from: Day, to: Day, byDay = entriesByDay(s)): DayWork[] {
-  const out: DayWork[] = [];
+export function worksBetween(s: State, from: Day, to: Day): DayWork[] {
+  const out: DayWork[] = [], byDay = entriesByDay(s, from, to);
   for (let day = to; day >= from; day = addDays(day, -1)) out.push(dayWork(s, day, byDay));
   return out;
 }

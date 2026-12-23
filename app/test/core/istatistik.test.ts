@@ -50,6 +50,14 @@ test('aynı görevin günleri adı düzeltilse de tek iştir', () => {
   assert.deepEqual(ozet(s).jobs.map((j) => [j.title, j.minutes, j.days]), [['Rapor, son hâli', 90, 2], ['Başka', 15, 1]]);
 });
 
+test('görevi ve adı ayrı satırlarda eşleşen iş birleşince hiçbir süre kaybolmaz', () => {
+  const s0 = sirala(emptyState(), { type: 'task.add', title: 'Rapor', projectId: null }), id = Object.keys(s0.tasks)[0]!;
+  // Serbest satır görevin yeni adıyla, bugünün satırı eski adıyla durur. İkisini dünkü satır bağlar.
+  const s1 = sirala(s0, { type: 'work.add', day: CARSAMBA, title: 'Rapor, son hâli', minutes: 15 }, { type: 'work.add', day: CARSAMBA, title: 'Rapor', taskId: id, minutes: 30 }, { type: 'work.log', id, day: '2026-12-22', minutes: 60 });
+  const s = sirala(s1, { type: 'work.edit', id: satir(s1, '2026-12-22', 'Rapor').id, title: 'Rapor, son hâli' }), o = ozet(s);
+  assert.deepEqual([o.known, o.jobs.length, o.jobs[0]!.minutes, o.jobs[0]!.days], [105, 1, 105, 2]);
+});
+
 test('fazla mesai yalnız düzen belirlenince, günün kendi düzenine göre hesaplanır', () => {
   const g = gunler(onGun());
   assert.equal(overtime(g, defaultSettings.norm), null);

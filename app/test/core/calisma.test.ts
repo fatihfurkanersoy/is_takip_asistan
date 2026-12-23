@@ -377,7 +377,8 @@ test('ay ve yıl sınırını aşan günler doğru sırada ve bir kez gelir', ()
 });
 
 test('satırlar yazıldıkları sırada durur, görevden gelen en üste girer', () => {
-  const s = onGun(), sirali: WorkEntry[] = entriesByDay(s).get(CARSAMBA)!;
+  const s = onGun(), sirali: WorkEntry[] = entriesByDay(s, CARSAMBA, CARSAMBA).get(CARSAMBA)!;
+  assert.deepEqual([...entriesByDay(s, SALI, CARSAMBA).keys()].sort(), [SALI, CARSAMBA], 'aralığın dışındaki gün gelmez');
   assert.deepEqual([...sirali].sort(byPos), sirali);
   const { s: s1, id } = gorevli();
   const son = sirala(s1, { type: 'work.add', day: CARSAMBA, title: 'İlk' }, { type: 'work.add', day: CARSAMBA, title: 'İkinci' }, { type: 'work.finish', id, day: CARSAMBA, minutes: 30 });

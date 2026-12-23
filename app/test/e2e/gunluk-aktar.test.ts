@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { ElectronApplication, Page } from 'playwright-core';
 import { CARSAMBA } from '../core/calisma-ornek.ts';
-import { ac, dugme, gunlukAc, kayitlar, komut, kok, otur, type Uygulama } from './yardim.ts';
+import { ac, dugme, gunlukAc, kayitlar, kok, komut, otur, temiz, type Uygulama } from './yardim.ts';
 
 const ORNEK = fs.readFileSync(path.join(kok, 'test/core/calisma-ornek.md'), 'utf8').replaceAll('\r\n', '\n');
 interface Sahte { pano: string[]; pencere: number; oneri: string; bozuk: boolean }
@@ -31,7 +31,7 @@ const dene = (ad: string, govde: (u: Uygulama) => Promise<void>, { bos = false }
       await u.p.keyboard.press('4');
       await u.p.locator('.workday').first().waitFor();
       await govde(u);
-      assert.deepEqual(u.hatalar, []);
+      await temiz(u);
     } finally {
       await u.kapat();
     }

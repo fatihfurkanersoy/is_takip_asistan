@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import type { Page } from 'playwright-core';
 import { addDays } from '../../src/core/dates.ts';
 import { CARSAMBA } from '../core/calisma-ornek.ts';
-import { ac, boyut, dugme, gunlukAc, gunun, kayitlar, komut, otur, satir, type Uygulama } from './yardim.ts';
+import { ac, boyut, dugme, gunlukAc, gunun, kayitlar, komut, otur, satir, temiz, type Uygulama } from './yardim.ts';
 
 const dene = (ad: string, govde: (u: Uygulama) => Promise<void>) =>
   test(ad, async () => {
@@ -13,7 +13,7 @@ const dene = (ad: string, govde: (u: Uygulama) => Promise<void>) =>
       await u.p.keyboard.press('4');
       await u.p.locator('.workday').first().waitFor();
       await govde(u);
-      assert.deepEqual(u.hatalar, []);
+      await temiz(u);
     } finally {
       await u.kapat();
     }
@@ -213,7 +213,7 @@ test('yoğun günlükte ekran akıcı kalır', async () => {
     await sigar(p, 'dolu yıl', '.yeargrid');
     await p.keyboard.press('1');
     await p.locator('.daylog').getByText('40 çalışma kaydı').waitFor();
-    assert.deepEqual(u.hatalar, []);
+    await temiz(u);
   } finally {
     await u.kapat();
   }

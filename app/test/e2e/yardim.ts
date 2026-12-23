@@ -1,4 +1,5 @@
 // Gerçek uygulamayı görünmeyen bir pencerede açar. Her açılış kendi geçici veri klasörünü kullanır.
+import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -119,6 +120,11 @@ export async function gunlukAc(a: Acilis = {}, secim?: { ilki?: boolean }): Prom
   const u = await ac({ ornek: false, saat: `${CARSAMBA}T18:00:05`, ...a }), adimlar = kur(secim);
   for (let adim = adimlar.next(); !adim.done;) adim = adimlar.next(await komut(u.p, adim.value));
   return u;
+}
+/** Pencerede yakalanmamış hata ya da uyarı yok. Son tıklamadan sonra geç gelen hata da beklenir. */
+export async function temiz({ p, hatalar }: Uygulama) {
+  await p.evaluate(() => new Promise((r) => setTimeout(r, 60)));
+  assert.deepEqual(hatalar, []);
 }
 /** Halka süre formunu açar, “Sadece bitir” görevi günlüğe yazmadan tamamlar. */
 export async function bitir(p: Page, ad: string) {

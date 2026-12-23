@@ -162,7 +162,7 @@
     <section class="panel spaced" aria-label="İşler ve fazla mesai">
       <h2>En çok zaman alan işler</h2>
       <div class="jobs">
-        {#each allJobs ? sum.jobs : sum.jobs.slice(0, SHOWN - 1) as j (`${j.title}|${j.projectId ?? j.projectName}`)}
+        {#each allJobs ? sum.jobs : sum.jobs.slice(0, SHOWN - 1) as j, i (i)}
           <div class="job"><span class="ell">{j.title}{#if j.days > 1}<span class="muted">&nbsp;· {j.days} gün</span>{/if}</span><b>{shortSpan(j.minutes)}</b></div>
         {:else}<p class="quiet">Süresi yazılmış iş yok.</p>{/each}
       </div>

@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { Page } from 'playwright-core';
 import { CARSAMBA, projesi } from '../core/calisma-ornek.ts';
-import { ac, bitir, dugme, gunlukAc, gunun, kayitlar, komut, otur, satir, type Uygulama } from './yardim.ts';
+import { ac, bitir, dugme, gunlukAc, gunun, kayitlar, komut, otur, satir, temiz, type Uygulama } from './yardim.ts';
 
 const IS = 'Saha testine hazırlık', SALI = '2026-12-22', PAZARTESI = '2026-12-21';
 /** 23 Aralık’ta 4 saat kayıtlı, 9 saat net. Görev henüz günlükte yok. */
@@ -15,7 +15,7 @@ const dene = (ad: string, govde: (u: Uygulama & { id: string; motor: string }) =
       const id = await komut(u.p, { type: 'task.add', title: IS, projectId: motor, day: CARSAMBA });
       await satir(u.p, IS).waitFor();
       await govde({ ...u, id, motor });
-      assert.deepEqual(u.hatalar, []);
+      await temiz(u);
     } finally {
       await u.kapat();
     }
@@ -127,10 +127,22 @@ await dene('saat simgesi görevi bitirmeden yazar: aynı gün tek satır, ertesi
   await alan(p, 'Saat').fill('4');
   await form(p).getByText('Mevcut kayıt güncellenecek · 3 sa → 4 sa').waitFor();
   await ozet(p, '22 Aralık').getByText('Şu an 11 sa · Kaydedince 12 sa').waitFor();
-  // Salının süresi pazartesiye taşınmaz.
+  // Salının süresi pazartesiye taşınmaz, salıya dönünce kayıtlı süre gelir.
   await tarih(p).selectOption(PAZARTESI);
   assert.deepEqual([await alan(p, 'Saat').inputValue(), await alan(p, 'Dakika').inputValue()], ['', '']);
+  await tarih(p).selectOption(SALI);
+  assert.deepEqual([await alan(p, 'Saat').inputValue(), await alan(p, 'Dakika').inputValue()], ['3', '00']);
+  // Kaydı olmayan günlerde yazılan süre taşınır. Süresi bilinen iş yoksa toplam sıfır diye gösterilmez.
+  await tarih(p).selectOption(PAZARTESI);
+  await alan(p, 'Saat').fill('2');
+  await tarih(p).selectOption('2026-12-17');
+  assert.equal(await alan(p, 'Saat').inputValue(), '2');
+  await ozet(p, '17 Aralık').getByText('Şu an kayıt yok · Kaydedince 2 sa').waitFor();
+  // Form açıkken satır sürüklenmez.
+  assert.equal(await satir(p, IS).getAttribute('draggable'), 'false');
   await p.keyboard.press('Escape');
+  await form(p).waitFor({ state: 'detached' });
+  assert.equal(await satir(p, IS).getAttribute('draggable'), 'true');
 
   await kaydet(SALI, '4', '22 Aralık kaydı güncellendi, 3 sa → 4 sa.');
   await kaydet(CARSAMBA, '2', '23 Aralık günlüğüne 2 sa eklendi.');
@@ -268,7 +280,7 @@ test('uzun listede form görünür kalır, proje kartları ve kaydırma yeri de�
     await otur(p);
     assert.ok(Math.abs(await liste.evaluate((x) => x.scrollTop) - kaydirma) < 60, 'liste başa dönmez');
     assert.equal(await odaktaki(p), 'Tamamla, Uzun listenin 15. işi', 'klavye sıradaki işte');
-    assert.deepEqual(u.hatalar, []);
+    await temiz(u);
   } finally {
     await u.kapat();
   }

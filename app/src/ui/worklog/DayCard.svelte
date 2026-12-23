@@ -27,14 +27,14 @@
   let editing = $state<Id | null>(null);
   /** Yazılacak bir şeyi olmayan gün tek satırdır. */
   const slim = $derived(!work.entries.length && (off || !hours) && !timing && !adding);
-  let card: HTMLElement;
+  let card: HTMLElement | null = null;
   $effect(() => {
     if (!timing && !adding && !editing) return;
     untrack(() => hold(true));
     return () => untrack(() => hold(false));
   });
 
-  /** Kapanan form odağı onu açan düğmeye bırakır. */
+  /** Kapanan form odağı onu açan düğmeye bırakır. Satır silindiyse ya da başka güne geçtiyse odak günde kalır, süzgeç kartı kaldırdıysa süzgece geçer. */
   async function shut(what: 'timing' | 'adding' | 'editing') {
     const row = editing;
     if (what === 'timing') timing = false;
@@ -42,7 +42,9 @@
     else editing = null;
     await tick();
     const to = what === 'timing' ? '.hoursline, .setday' : what === 'adding' ? '.addwork' : `[data-work="${row}"] .namebtn`;
-    if (document.activeElement === document.body) card.querySelector<HTMLElement>(to)?.focus({ preventScroll: true });
+    if (document.activeElement !== document.body) return;
+    const button = card ? (card.querySelector<HTMLElement>(to) ?? card.querySelector<HTMLElement>('.addwork, .setday')) : document.querySelector<HTMLElement>('.sieve');
+    button?.focus({ preventScroll: true });
   }
   const setKind = (kind: DayKind) => void a.run({ type: 'work.day', day, kind });
 </script>

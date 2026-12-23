@@ -14,16 +14,18 @@
   const id = $props.id();
   // Form her açılışta yeniden kurulur, başlangıç değerleri bir kez okunur.
   const first = untrack(() => entry), onDay = untrack(() => day);
+  /** Silinen projenin adı satırda durur, başka proje seçilmedikçe de korunur. */
+  const GONE = 'silinen', gone = first?.projectId ? null : first?.projectName, ownProject = gone ? GONE : (first?.projectId ?? null);
   const blank = () => ({ title: '', span: '', day: onDay, projectId: null as Id | null, taskId: null as Id | null, link: null as WorkLink | null, issue: null as string | null, note: '' });
   let f = $state.raw(first
-    ? { ...blank(), title: first.title, span: first.minutes === null ? '' : shortSpan(first.minutes), projectId: first.projectId, taskId: first.taskId, link: first.link, note: first.note }
+    ? { ...blank(), title: first.title, span: first.minutes === null ? '' : shortSpan(first.minutes), projectId: ownProject, taskId: first.taskId, link: first.link, note: first.note }
     : blank());
   let more = $state({ task: false, issue: false, note: false });
   /** Kutuya bu formda basıldıysa yeni hâli. Kaydederken yeni süreyle birlikte işaretlenir. */
   let box = $state<boolean | null>(null);
   let warned = $state(false);
   let busy = false;
-  let titleInput = $state<HTMLInputElement>()!, spanInput = $state<HTMLInputElement>()!;
+  let titleInput = $state<HTMLInputElement>(), spanInput = $state<HTMLInputElement>();
   let issueInput = $state<HTMLInputElement>(), dateInput = $state<HTMLInputElement>(), extra = $state<HTMLElement>();
 
   const set = (change: Partial<typeof f>) => (f = { ...f, ...change });
@@ -80,7 +82,7 @@
     const r = await a.run(first
       ? {
           type: 'work.edit', id: first.id, merge, ...(title.trim() !== first.title && { title }), ...(minutes !== first.minutes && { minutes }), ...(f.day !== first.day && { day: f.day }),
-          ...(projectId !== first.projectId && { projectId }), ...(taskId !== first.taskId && { taskId }), ...(note.trim() !== first.note && { note }),
+          ...(projectId !== ownProject && { projectId }), ...(taskId !== first.taskId && { taskId }), ...(note.trim() !== first.note && { note }),
           ...(link?.url !== first.link?.url && { link }), ...(box !== null && { marked: box }),
         }
       : { type: 'work.add', day: f.day, title, minutes, projectId, taskId, link, note, merge });
@@ -92,19 +94,21 @@
     warned = false;
     more = { task: false, issue: false, note: false };
     await tick();
-    titleInput.focus();
-    titleInput.scrollIntoView({ block: 'nearest' });
+    // Kaydedilirken Esc’e basıldıysa form kapanmıştır.
+    titleInput?.focus();
+    titleInput?.scrollIntoView({ block: 'nearest' });
   }
   const remove = async () => void ((await a.run({ type: 'work.remove', id: first!.id })) && onclose());
   onMount(() => {
-    titleInput.focus({ preventScroll: true });
-    titleInput.form!.scrollIntoView({ block: 'nearest' });
+    titleInput!.focus({ preventScroll: true });
+    titleInput!.form!.scrollIntoView({ block: 'nearest' });
   });
 </script>
 
 {#snippet project()}
   <select class="field" aria-label="Proje" value={f.projectId ?? ''} onchange={(e) => set({ projectId: valueOf(e) || null })}>
     <option value="">Projesiz</option>
+    {#if gone}<option value={GONE}>{gone} (silindi)</option>{/if}
     {#each projects as p (p.id)}<option value={p.id}>{p.name}</option>{/each}
   </select>
 {/snippet}
