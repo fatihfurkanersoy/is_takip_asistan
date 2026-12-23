@@ -135,7 +135,7 @@
         <button type="button" class="icon" aria-label="GitLab bağını kaldır" title="Bağı kaldır, kayıt durur" onclick={() => { set({ issue: '' }); issueInput?.focus(); }}><Icon name="x" /></button>
       {/if}
     </span>
-    <datalist id="işler-{id}">{#each issueOptions() as value (value)}<option {value}></option>{/each}</datalist>
+    <datalist id="işler-{id}">{#each issueOptions(true) as value (value)}<option {value}></option>{/each}</datalist>
   </label>
 {/snippet}
 {#snippet note()}

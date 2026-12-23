@@ -125,6 +125,16 @@ export const knownIssues = (s: State) =>
   Object.values(s.suggestions).filter((x) => x.source === 'gitlab' && x.kind === 'task' && x.link && x.state !== 'taken')
     .sort((a, b) => (b.link!.at ?? 0) - (a.link!.at ?? 0));
 
+/** Günlükte seçilebilen işler: önerilenler ile bir göreve ya da başlığa bağlanmış olanlar. Bir işe birçok günde çalışılabilir. */
+export function workIssues(s: State): { link: IssueLink; title: string }[] {
+  const found = new Map<string, { link: IssueLink; title: string }>();
+  for (const { link, title } of [...knownIssues(s), ...Object.values(s.tasks), ...Object.values(s.sections)]) {
+    const key = link && `${siteOf(link)}#${link.iid}`;
+    if (key && !found.has(key)) found.set(key, { link, title });
+  }
+  return [...found.values()].sort((a, b) => (b.link.at ?? 0) - (a.link.at ?? 0));
+}
+
 /** Projesi bulunamayan işler, başlıklarının önündeki ada göre. Kalabalık olan önce gelir, önünde ad olmayanlar sonda. */
 export function unplaced(s: State): { name: string | null; titles: string[] }[] {
   const lost = knownIssues(s).filter((x) => !x.projectId).map((x) => splitTitle(x.title));

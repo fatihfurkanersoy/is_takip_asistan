@@ -1,5 +1,5 @@
 import { clock, fmtSpan } from '../../core/dates.ts';
-import { knownIssues, parseIssue, sameIssue } from '../../core/gitlab.ts';
+import { knownIssues, parseIssue, sameIssue, workIssues } from '../../core/gitlab.ts';
 import type { IssueLink, Meeting, Repeat, WorkLink } from '../../core/model.ts';
 import { a } from './app.svelte.ts';
 export const REPEATS: [Repeat | '', string][] = [
@@ -22,9 +22,9 @@ export const ISSUE_HELP = 'İşin adresini ya da numarasını yaz, örneğin #31
 /** İşin GitLab’daki adı biliniyorsa numarasının yanında yazar. */
 export const offerOf = (link: WorkLink | null) => (link ? knownIssues(a.state).find((x) => sameIssue(x.link, link)) : undefined);
 export const issueName = (link: WorkLink) => [`#${link.iid}`, offerOf(link)?.title].filter(Boolean).join(' ');
-/** Yazarken önerilen işler. Aynı numara iki projede varsa adresiyle yazılır. */
-export function issueOptions(): string[] {
-  const all = knownIssues(a.state).map((x) => ({ link: x.link!, title: x.title }));
+/** Yazarken önerilen işler. Aynı numara iki projede varsa adresiyle yazılır. `used` göreve bağlanmış işleri de katar. */
+export function issueOptions(used = false): string[] {
+  const all = used ? workIssues(a.state) : knownIssues(a.state).map((x) => ({ link: x.link!, title: x.title }));
   const twice = (l: IssueLink) => all.some((x) => x.link.iid === l.iid && !sameIssue(x.link, l));
   return all.slice(0, 200).map(({ link, title }) => (twice(link) ? link.url : `#${link.iid} ${title}`));
 }

@@ -7,7 +7,7 @@ import path from 'node:path';
 import type { Page } from 'playwright-core';
 import { ANAHTAR, sahteGitLab, sahteIs } from '../sahte-gitlab.ts';
 import { sahteModel } from '../sahte-model.ts';
-import { ac, cikti, dugme, grup, satir, type Uygulama } from './yardim.ts';
+import { ac, cikti, dugme, grup, kayitlar, satir, type Uygulama } from './yardim.ts';
 
 const git = await sahteGitLab(), model = await sahteModel(), kasa = fs.mkdtempSync(path.join(os.tmpdir(), 'asistan-kasa-'));
 
@@ -262,6 +262,52 @@ await dene('GitLab’da kapanan iş kendi satırında sorulur', async ({ p }) =>
   await p.getByRole('button', { name: 'Tamamlananlar (1)' }).waitFor();
   await p.keyboard.press('Control+z');
   await satir(p, 'Termokapül okuma').getByText('bitti mi?').waitFor();
+});
+
+await dene('günlükteki süre, kutu ve bağ GitLab’a hiç istek göndermez, GitLab’daki süre de onları değiştirmez', async ({ p }) => {
+  await projeEkle(p, 'Motor ECU');
+  git.isler = [sahteIs(git, 31, 'Motor ECU — Termokapül okuma'), sahteIs(git, 32, 'Motor ECU — Sürücü'), sahteIs(git, 33, 'Motor ECU — Isıl test')];
+  await baglan(p);
+  await dugme(p, 'Planım').click();
+  for (const ad of ['Sürücü', 'Termokapül okuma']) await dugme(p, `Haftaya ekle, ${ad}`).click();
+  await dugme(p, 'Tamamla, Termokapül okuma').click();
+  const once = git.istekler.length;
+  await p.keyboard.type('2');
+  await p.keyboard.press('Enter');
+  await p.locator('.toast').getByText('21 Aralık günlüğüne 2 sa eklendi.').waitFor();
+
+  // İşin numarası görevden gelir. Serbest satırın işi numarasıyla seçilir: önerilen de göreve bağlanmış olan da listededir.
+  await p.keyboard.press('4');
+  const bugun = p.locator('.workday[data-day="2026-12-21"]'), is = bugun.locator('.workrow', { hasText: 'Termokapül okuma' }), kutu = is.getByRole('checkbox');
+  await is.locator('.issue', { hasText: '#31' }).waitFor();
+  assert.equal(await kutu.getAttribute('aria-checked'), 'false', 'görev bitince kutu kendiliğinden işaretlenmez');
+  await kutu.click();
+  await is.locator('[aria-checked=true]').waitFor();
+  await is.locator('.spancell').click();
+  await is.locator('input.spancell').fill('5');
+  await p.keyboard.press('Enter');
+  await is.getByText('+3 sa').waitFor();
+  await kutu.click();
+  await is.locator('[aria-checked=true]').waitFor();
+  await bugun.locator('.addwork').click();
+  await p.keyboard.type('Sürücü denemesi');
+  await dugme(p, 'GitLab işi').click();
+  assert.deepEqual((await bugun.locator('datalist option').evaluateAll((l) => l.map((x) => (x as HTMLOptionElement).value))).sort(), ['#31 Termokapül okuma', '#32 Sürücü', '#33 Isıl test']);
+  await bugun.getByRole('combobox', { name: /^GitLab işi/ }).fill('#32');
+  await p.keyboard.press('Enter');
+  await bugun.locator('.workrow', { hasText: 'Sürücü denemesi' }).locator('.issue', { hasText: '#32' }).waitFor();
+  await p.keyboard.press('Escape');
+  assert.deepEqual(git.istekler.slice(once), [], 'sunucuya okuma isteği bile gitmez');
+
+  // İş orada kapansa ve süresi değişse de günlük aynı kalır.
+  const gunluk = (await kayitlar(p)).workEntries;
+  git.isler = [31, 32, 33].map((n) => sahteIs(git, n, 'Motor ECU — Kapanan iş', { state: 'closed', closed_at: '2026-12-21T06:55:00Z', time_stats: { time_estimate: 0, total_time_spent: 3600 } }));
+  await dugme(p, 'Ayarlar').click();
+  await dugme(p, 'Şimdi oku').click();
+  const okundu = async () => Object.values((await kayitlar(p)).tasks).some((t) => t.link!.state === 'closed');
+  for (let i = 0; i < 100 && !(await okundu()); i++) await new Promise((r) => setTimeout(r, 30));
+  assert.ok(await okundu(), 'işin yeni durumu açık göreve yazılır');
+  assert.deepEqual((await kayitlar(p)).workEntries, gunluk);
 });
 
 await dene('yönlendiren ve yanlış anahtar isteyen sunucuda kısa bir açıklama çıkar', async ({ p }) => {
