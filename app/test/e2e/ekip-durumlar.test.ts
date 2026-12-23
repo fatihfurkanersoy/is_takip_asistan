@@ -1,9 +1,9 @@
 // GitLab sekmesinin saklanan seçimleri, boş ve kesintili hâlleri, gece yarısı, kalabalık proje, büyük yazı ve fotoğraflar.
 import assert from 'node:assert/strict';
 import type { Page } from 'playwright-core';
-import { ahmet, deniz, eda, ornekIs, osman } from '../ekip-ornek.ts';
+import { ahmet, deniz, eda, ornekIs, ornekIsler, osman } from '../ekip-ornek.ts';
 import { boyut, dugme, otur, type Uygulama } from './yardim.ts';
-import { ayrinti, baglan, cizelge, cubuk, dene, git, kisiler, okundu, sayilar, sec, sekme, yenile, yeniden } from './ekip-yardim.ts';
+import { ayrinti, baglan, cizelge, cubuk, dene, git, kisiler, kutu, okundu, sayilar, sec, sekme, yenile, yeniden } from './ekip-yardim.ts';
 
 const aralik = (p: Page) => p.locator('.gl-when b').innerText();
 const kaydi = (p: Page) => p.evaluate(() => Math.round(document.querySelector('.scroll')!.scrollTop));
@@ -51,11 +51,19 @@ await dene('seçimler yeniden açılınca, çizelgenin yeri sekme değişince ve
   assert.equal(await dugme(u.p, 'Planım').getAttribute('aria-current'), 'page');
   await sekme(u.p);
   assert.deepEqual([(await cizelge(u.p)).map((x) => x[0]), await aralik(u.p), await u.p.getByLabel('Ölçek').inputValue(), await u.p.getByLabel('Tarihsizleri göster').isChecked(), await kaydi(u.p)], [['Deniz Yılmaz Kara', 'Osman', 'Eda'], '14 Ara 2026 – 10 Oca 2027', '28', true, 0]);
+  // Fareyle seçilen ara ölçek de, liste görünümü de saklanır.
+  const gunler = (await u.p.locator('.gl-days').boundingBox())!;
+  await u.p.mouse.move(gunler.x + 300, gunler.y + 100);
+  await u.p.mouse.wheel(0, -300);
+  await otur(u.p);
   await dugme(u.p, 'Tüm işler').click();
   await yeniden(u);
   await sekme(u.p);
   assert.equal(await dugme(u.p, 'Tüm işler').getAttribute('aria-pressed'), 'true');
-}, { boy: 700, ortam: { ASISTAN_BIRAK: '300' } });
+  await dugme(u.p, 'Ekip planı').click();
+  assert.equal(await u.p.getByLabel('Ölçek').inputValue(), '18');
+  // Yeniden açılan pencere daha yüksektir, orada da kayacak kadar iş olmalı.
+}, { boy: 700, ortam: { ASISTAN_BIRAK: '300' }, isler: [...ornekIsler(), ...Array.from({ length: 20 }, (_, i) => ornekIs(201 + i, `Ek iş ${i + 1}`, '2026-12-14', '2027-01-10', [deniz]))] });
 
 await dene('bağlı değilken, boş projede, erişim kalkınca ve ağ yokken ne olduğu yazar', async (u) => {
   await u.p.keyboard.press('5');
@@ -114,12 +122,12 @@ await dene('yüzlerce işte yalnız ekrana yakın satırlar çizilir, son satır
   await baglan(p);
   await sekme(p);
   assert.equal(await sayilar(p), '300 iş');
-  assert.ok((await p.locator('.gl-job').count()) < 70, 'görünmeyen satırlar çizilmez');
+  assert.ok((await p.locator('.gl-job').count()) < 110, 'görünmeyen satırlar çizilmez');
   const son = await p.evaluate(() => document.querySelector('.scroll')!.scrollHeight);
-  assert.ok(son > 300 * 41, 'kaydırma çubuğu bütün işlerin boyunu bilir');
+  assert.ok(son > 300 * 24, 'kaydırma çubuğu bütün işlerin boyunu bilir');
   await kaydir(p, son);
   await cubuk(p, 300).waitFor();
-  assert.ok((await p.locator('.gl-job').count()) < 70);
+  assert.ok((await p.locator('.gl-job').count()) < 110);
   // Gün başlığı üstte, çizelgenin çubuğu ekranda kalır.
   await kaydir(p, 5000);
   const [bas, alt, kutu] = await p.evaluate(() => ['.gl-head', '.gl-foot', '.scroll'].map((q) => { const r = document.querySelector(q)!.getBoundingClientRect(); return [Math.round(r.top), Math.round(r.bottom)]; }));
@@ -167,7 +175,7 @@ await dene('büyük yazıda ve dar pencerede adlar kaybolmaz, sayfa yana taşmaz
   // Kısalan başlığın tamamı üstüne gelince görünür.
   await otur(p);
   await cubuk(p, 38).hover();
-  assert.equal(await cubuk(p, 38).locator('.gl-tip').innerText(), UZUN);
+  assert.equal(await kutu(p).locator('b').innerText(), UZUN);
   await p.mouse.move(5, 5);
   await cubuk(p, 38).focus();
   await p.keyboard.press('Enter');
@@ -178,8 +186,8 @@ await dene('aynı gün açılıp biten, tek güne düşen ve açılışı bilinm
   await baglan(p);
   await sekme(p);
   for (const iid of [1, 2, 3]) {
-    const kutu = (await cubuk(p, iid).boundingBox())!;
-    assert.ok(kutu.width >= 14 && kutu.height === 34, `#${iid} ${kutu.width}`);
+    const r = (await cubuk(p, iid).boundingBox())!;
+    assert.ok(r.width >= 12 && r.height === 20, `#${iid} ${r.width}`);
     await cubuk(p, iid).click();
     await ayrinti(p).waitFor();
     await p.keyboard.press('Escape');

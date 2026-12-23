@@ -1,8 +1,8 @@
 // GitLab sekmesi: Ekip planı ve Tüm işler. Beklenen değerler elle yazılıdır; bugün 23 Aralık 2026 Çarşamba, kullanıcı Deniz’dir.
 import assert from 'node:assert/strict';
 import type { Locator, Page } from 'playwright-core';
-import { dugme, grup, kayitlar } from './yardim.ts';
-import { ayrinti, baglan, cek, cizelge, cubuk, dene, git, herkes, kisiler, liste, sayilar, sec, sekme } from './ekip-yardim.ts';
+import { dugme, grup, kayitlar, otur } from './yardim.ts';
+import { ayrinti, baglan, cek, cizelge, cubuk, dene, git, herkes, kisiler, kutu, liste, sayilar, sec, sekme } from './ekip-yardim.ts';
 
 const EKIP = [
   ['Deniz Yılmaz Kara', '6 iş, 1 geciken', '#47 #38@ #52 #2@ #1 #56@'], ['Ahmet', '3 iş, 1 geciken', '#47@ #49 #2@'],
@@ -17,12 +17,12 @@ const yer = (p: Page, iid: number, ad?: string, gun = 21) => cubuk(p, iid, ad).f
   const g = document.querySelector('.gl-days')!.getBoundingClientRect(), r = x.getBoundingClientRect(), lag = x.querySelector('.gl-lag')?.getBoundingClientRect();
   return [r.left, r.right, ...(lag ? [lag.left] : [])].map((px) => Math.round(((px - g.left) / g.width) * n * 10) / 10);
 }, gun);
-async function surukle(p: Page, kutu: Locator, dx: number, nereden: { x: number; y: number }) {
-  const r = (await kutu.boundingBox())!;
+async function surukle(p: Page, neyi: Locator, dx: number, nereden: { x: number; y: number }, dy = 0) {
+  const r = (await neyi.boundingBox())!;
   await p.mouse.move(r.x + nereden.x, r.y + nereden.y);
   await p.mouse.down();
-  await p.mouse.move(r.x + nereden.x + dx / 2, r.y + nereden.y, { steps: 4 });
-  await p.mouse.move(r.x + nereden.x + dx, r.y + nereden.y, { steps: 4 });
+  await p.mouse.move(r.x + nereden.x + dx / 2, r.y + nereden.y + dy / 2, { steps: 4 });
+  await p.mouse.move(r.x + nereden.x + dx, r.y + nereden.y + dy, { steps: 4 });
   await p.mouse.up();
 }
 
@@ -92,7 +92,7 @@ await dene('iki görünüm aynı işleri doğru sırada, sayıda ve kişide gös
   assert.equal(await cubuk(p, 67).locator('.gl-fill').count(), 0, 'uydurma çubuk çizilmez');
   await p.getByLabel('Tarihsizleri göster').uncheck();
   assert.equal(git.istekler.length, istek, 'süzgeçler sunucuya sormaz');
-}, { boy: 1120 });
+}, { boy: 780 });
 
 await dene('çubuklar açılıştan son güne uzanır, çizelge yalnız kendisi kayar', async ({ p }) => {
   await baglan(p);
@@ -101,9 +101,9 @@ await dene('çubuklar açılıştan son güne uzanır, çizelge yalnız kendisi 
   const secili = () => grup(p, 'day').locator('h3').innerText(), secim = await secili();
   await sekme(p);
   await dugme(p, 'Bana özel').click();
-  // Açılışın ortasından son günün ortasına; gecikende bugüne kadar, gecikme son günden başlar.
-  assert.deepEqual([await yer(p, 47), await yer(p, 38), await yer(p, 52), await yer(p, 56), await yer(p, 71), await yer(p, 75)], [[0, 9.5, 6.5], [0, 9.5], [2.5, 11.5], [7.5, 18.5], [0, 9.5, 8.5], [5.5, 16.5]]);
-  assert.deepEqual(await yer(p, 42), [2.5, 21], 'uzak son tarih sağda sürer');
+  // Açılış gününün başından son günün sonuna; gecikende bugünün sonuna kadar, gecikme son günden sonra başlar.
+  assert.deepEqual([await yer(p, 47), await yer(p, 38), await yer(p, 52), await yer(p, 56), await yer(p, 71), await yer(p, 75)], [[0, 10, 7], [0, 10], [2, 12], [7, 19], [0, 10, 9], [5, 17]]);
+  assert.deepEqual(await yer(p, 42), [2, 21], 'uzak son tarih sağda sürer');
   assert.match(await cubuk(p, 42).getAttribute('class') ?? '', /\bafter\b/);
   assert.match(await cubuk(p, 47).first().getAttribute('class') ?? '', /\bbefore\b/);
   const cizgi = await p.evaluate(() => {
@@ -114,7 +114,7 @@ await dene('çubuklar açılıştan son güne uzanır, çizelge yalnız kendisi 
   const yazi = async (iid: number) => (await cubuk(p, iid).first().locator('.gl-due').innerText());
   assert.deepEqual([await yazi(47), await yazi(71), await yazi(38), await yazi(52), await yazi(42)], ['20 Ara · 3 gün gecikti', '22 Ara · 1 gün gecikti', '23 Ara · Bugün', '25 Ara · 2 gün kaldı', '9 Oca · 17 gün kaldı →']);
   const renk = (iid: number) => cubuk(p, iid).first().locator('.gl-fill').evaluate((x) => getComputedStyle(x).backgroundImage.match(/rgb\([^)]+\)/g)!.slice(0, 2).join(' '));
-  assert.deepEqual([await renk(47), await renk(38), await renk(52)], ['rgb(240, 87, 74) rgb(214, 58, 47)', 'rgb(79, 143, 247) rgb(47, 111, 224)', 'rgb(79, 143, 247) rgb(47, 111, 224)']);
+  assert.deepEqual([await renk(47), await renk(38), await renk(52)], ['rgb(220, 80, 70) rgb(197, 54, 44)', 'rgb(71, 131, 227) rgb(44, 101, 204)', 'rgb(71, 131, 227) rgb(44, 101, 204)']);
 
   // Kaydırmanın hiçbir türü sunucuya sormaz.
   const istek = git.istekler.length, basta = '14 Ara 2026 – 3 Oca 2027';
@@ -122,34 +122,57 @@ await dene('çubuklar açılıştan son güne uzanır, çizelge yalnız kendisi 
   assert.equal(await aralik(p), '7 Ara – 27 Ara 2026');
   await p.keyboard.press('ArrowLeft');
   assert.equal(await aralik(p), '30 Kas – 20 Ara 2026');
-  assert.deepEqual(await yer(p, 47), [3.5, 21, 20.5], '3 Aralık’taki açılış günü göründü');
+  assert.deepEqual(await yer(p, 47), [3, 21, 21], '3 Aralık’taki açılış günü göründü');
   await p.keyboard.press('b');
   assert.equal(await aralik(p), basta);
   await p.keyboard.press('ArrowRight');
   assert.equal(await aralik(p), '21 Ara 2026 – 10 Oca 2027');
-  assert.deepEqual(await yer(p, 42), [0, 19.5], 'uzak son tarih göründü');
+  assert.deepEqual(await yer(p, 42), [0, 20], 'uzak son tarih göründü');
   await dugme(p, 'Bugün').click();
 
-  // Shift ve tekerlek yana, tek başına tekerlek aşağı kaydırır.
-  const grid = (await p.locator('.gl-body').boundingBox())!, kaydi = () => p.evaluate(() => document.querySelector('.scroll')!.scrollTop);
-  await p.mouse.move(grid.x + 700, grid.y + 200);
+  // Tekerlek günlerin üstünde yakınlaştırır, imlecin altındaki gün yerinde kalır. Geri çevrilince başlanan yere dönülür.
+  const olcek = p.getByLabel('Ölçek'), gunler = (await p.locator('.gl-days').boundingBox())!, kaydi = () => p.evaluate(() => document.querySelector('.scroll')!.scrollTop);
+  const bugunde = gunler.x + (gunler.width * 9.5) / 21, altinda = () => p.locator('.gl-cell').evaluateAll((l, x) => l.find((c) => { const r = c.getBoundingClientRect(); return x >= r.left && x < r.right; })!.getAttribute('title'), bugunde);
+  const cevir = async (y: number) => { await p.mouse.wheel(0, y); await otur(p); return olcek.inputValue(); };
+  await p.mouse.move(bugunde, gunler.y + 150);
+  assert.deepEqual([await cevir(-300), await altinda(), await olcek.locator('option:checked').innerText()], ['13', '23 Aralık 2026', '13 gün']);
+  assert.deepEqual([await cevir(300), await aralik(p)], ['21', basta]);
+  assert.deepEqual([await cevir(400), await altinda()], ['38', '23 Aralık 2026']);
+  // Uçlar bir hafta ile yirmi altı haftadır.
+  assert.deepEqual([await cevir(-3000), await altinda(), await dugme(p, 'Yakınlaştır').isDisabled()], ['7', '23 Aralık 2026', true]);
+  assert.deepEqual([await cevir(6000), await dugme(p, 'Uzaklaştır').isDisabled()], ['182', true]);
+  await p.locator('.gl-days.month').waitFor();
+  assert.equal(await kaydi(), 0, 'sayfa yerinde kaldı');
+  // Düğmeler hazır ölçekler arasında gider.
+  const basinca = async (ad: string) => { await dugme(p, ad).click(); return olcek.inputValue(); };
+  assert.deepEqual([await basinca('Yakınlaştır'), await basinca('Yakınlaştır'), await basinca('Yakınlaştır'), await basinca('Uzaklaştır'), await basinca('Yakınlaştır'), await basinca('Yakınlaştır')], ['91', '56', '28', '56', '28', '21']);
+  await dugme(p, 'Bugün').click();
+  assert.equal(await aralik(p), basta);
+
+  // Shift ile çizelge, kişilerin üstünde sayfa kayar.
+  await p.mouse.move(bugunde, gunler.y + 150);
   await p.keyboard.down('Shift');
   await p.mouse.wheel(0, 200);
   await p.keyboard.up('Shift');
   await p.waitForFunction((x) => document.querySelector('.gl-when b')!.textContent !== x, basta);
-  assert.equal(await kaydi(), 0);
-  await p.mouse.wheel(0, 120);
-  await p.waitForFunction(() => document.querySelector('.scroll')!.scrollTop > 0);
+  assert.deepEqual([await kaydi(), await olcek.inputValue()], [0, '21']);
   await dugme(p, 'Bugün').click();
+  await p.mouse.move(gunler.x - 60, gunler.y + 150);
+  await p.mouse.wheel(0, 60);
+  await p.waitForFunction(() => document.querySelector('.scroll')!.scrollTop > 0);
+  assert.equal(await aralik(p), basta);
   await p.evaluate(() => document.querySelector('.scroll')!.scrollTo(0, 0));
 
-  // Boş yerden tutulan çizelge gelir. Çubuğu sürüklemek ne çizelgeyi ne işi değiştirir, ayrıntıyı da açmaz.
-  const gun = (await p.locator('.gl-days').boundingBox())!.width / 21;
-  await surukle(p, p.locator('.gl-group.me .gl-lane'), gun * 3, { x: 40, y: 110 });
+  // Tutup çekince çizelge gelir, işin üstünden tutulsa da. İş değişmez, ayrıntısı açılmaz.
+  const gun = gunler.width / 21, once = await kayitlar(p);
+  await surukle(p, p.locator('.gl-group.me .gl-lane'), gun * 3, { x: 40, y: 137 });
   assert.equal(await aralik(p), '11 Ara – 31 Ara 2026');
-  const once = await kayitlar(p);
-  await surukle(p, cubuk(p, 52).first(), gun * 4, { x: 80, y: 15 });
-  assert.deepEqual([await aralik(p), await ayrinti(p).count()], ['11 Ara – 31 Ara 2026', 0]);
+  await surukle(p, cubuk(p, 52).first(), gun * 4, { x: 80, y: 10 });
+  assert.deepEqual([await aralik(p), await ayrinti(p).count()], ['7 Ara – 27 Ara 2026', 0]);
+  // Aşağı yukarı çekince sayfa kayar.
+  await surukle(p, cubuk(p, 52).first(), 4, { x: 80, y: 10 }, -50);
+  assert.deepEqual([await aralik(p), await kaydi(), await ayrinti(p).count()], ['7 Ara – 27 Ara 2026', 50, 0]);
+  await p.evaluate(() => document.querySelector('.scroll')!.scrollTo(0, 0));
   assert.deepEqual(await kayitlar(p), once);
 
   // Alttaki çubuk: klavyeyle, tutularak ve boş yerine basılarak.
@@ -160,21 +183,21 @@ await dene('çubuklar açılıştan son güne uzanır, çizelge yalnız kendisi 
   await p.keyboard.press('End');
   assert.notEqual(await aralik(p), bas);
   assert.equal(await ray.getAttribute('aria-valuenow'), await ray.getAttribute('aria-valuemax'));
-  // Görünmeyen işin adı kenarda durur, basınca çizelge ona gider.
+  // Görünmeyen işin numarası ve kalan süresi kenarda durur, basınca çizelge ona gider.
   const uzak = cubuk(p, 47).first();
   assert.match(await uzak.getAttribute('class') ?? '', /away left/);
-  assert.match(await uzak.innerText(), /Ölçüm raporu/);
+  assert.equal((await uzak.innerText()).replace(/\s+/g, ' ').trim(), '#47 20 Ara · 3 gün gecikti');
   await uzak.click();
   assert.match(await cubuk(p, 47).first().getAttribute('class') ?? '', /\bbar\b/);
-  const kutu = (await ray.boundingBox())!;
-  await p.mouse.click(kutu.x + 5, kutu.y + 4);
+  const cizgide = (await ray.boundingBox())!;
+  await p.mouse.click(cizgide.x + 5, cizgide.y + 4);
   assert.equal(await aralik(p), bas);
   await surukle(p, ray.locator('i'), 300, { x: 20, y: 4 });
   assert.notEqual(await aralik(p), bas);
 
-  // Ölçekler. Gün sığmayınca başlık haftaya geçer.
+  // Hazır ölçekler. Dört hafta da gün gün bölünür, gün sığmayınca başlık haftaya geçer.
   await dugme(p, 'Bugün').click();
-  const olcek = p.getByLabel('Ölçek'), araliklar: string[] = [];
+  const araliklar: string[] = [];
   for (const [gunler, birim] of [['7', 'day'], ['14', 'day'], ['28', 'day'], ['56', 'week'], ['91', 'week'], ['21', 'day']] as const) {
     await olcek.selectOption(gunler);
     araliklar.push(await aralik(p));
@@ -188,7 +211,83 @@ await dene('çubuklar açılıştan son güne uzanır, çizelge yalnız kendisi 
   await dugme(p, 'Planım').click();
   assert.match(secim, /^Perşembe/);
   assert.equal(await secili(), secim);
-});
+}, { boy: 620 });
+
+await dene('sığmayan ad çubukta kesilir, yanında S3 etiketi yazar; üzerine gelince tamamı ve ayrıntısı görünür', async ({ p }) => {
+  const UZUN = 'Uzun kabloda paket kaybının yeniden üretilmesi ve kök nedeninin bulunması için ölçüm düzeninin hazırlanması ve raporlanması', isi = (iid: number) => git.isler.find((i) => i.iid === iid)!;
+  Object.assign(isi(56), { title: UZUN, labels: ['S1_Donanım', 'S3_Yazılım_Geliştirme'] });
+  Object.assign(isi(38), { labels: ['S3_Test'] });
+  Object.assign(isi(71), { title: `${UZUN}, ikinci`, labels: [] });
+  await baglan(p);
+  await dugme(p, 'Bildirimi kapat').click();
+  await sekme(p);
+  await dugme(p, 'Bana özel').click();
+  /** Yanında yazanlar ve adın çubuktaki hâli. */
+  const bak = (iid: number) => cubuk(p, iid).first().evaluate((x) => {
+    const ad = x.querySelector<HTMLElement>('.gl-name');
+    return [ad ? (ad.scrollWidth > ad.clientWidth ? 'kesik' : 'tam') : 'yok', x.querySelector('.gl-kind')?.textContent ?? '', x.querySelector('.gl-due')?.textContent ?? ''];
+  });
+  await otur(p);
+  assert.deepEqual([await bak(56), await bak(38), await bak(71)], [['kesik', 'Yazılım Geliştirme', '1 Oca · 9 gün kaldı'], ['tam', '', '23 Ara · Bugün'], ['kesik', '', '22 Ara · 1 gün gecikti']], 'etiketi olmayanın yanında yalnız kalan süre yazar');
+  // Hiçbir ölçekte ad çubuğun, yandaki yazı da çizelgenin dışına çıkmaz.
+  const olcek = p.getByLabel('Ölçek');
+  for (const gun of ['7', '14', '28', '56', '91', '182']) {
+    await (gun === '182' ? dugme(p, 'Uzaklaştır').click() : olcek.selectOption(gun));
+    await otur(p);
+    assert.equal(await olcek.inputValue(), gun);
+    assert.deepEqual(await p.locator('.gl-job.bar').evaluateAll((l) => l.flatMap((x) => {
+      const b = x.getBoundingClientRect(), g = document.querySelector('.gl-days')!.getBoundingClientRect(), ad = x.querySelector('.gl-name')?.getBoundingClientRect(), dis = x.querySelector('.gl-out')?.getBoundingClientRect();
+      return [ad && (ad.left < b.left || ad.right > b.right) && 'ad', dis && (dis.left < g.left - 1 || dis.right > g.right + 1) && 'yan'].filter(Boolean).map((ne) => `${ne} ${(x as HTMLElement).dataset.iid}`);
+    })), [], `${gun} gün`);
+  }
+  assert.deepEqual(await bak(38), ['yok', 'Test', '23 Ara · Bugün'], 'yarım yılda ada yer kalmaz, etiketi yazar');
+  await olcek.selectOption('21');
+  await otur(p);
+
+  // Kutu imlecin üstünde açılır, işin çubuğunu ve alttaki satırları örtmez.
+  const yeri = async () => (await kutu(p).boundingBox())!, satirlar = async () => (await kutu(p).innerText()).split('\n').map((x) => x.trim()).filter(Boolean);
+  const uzerine = async (is: Locator, block: ScrollLogicalPosition) => {
+    await is.evaluate((x, block) => x.scrollIntoView({ block }), block);
+    await otur(p);
+    await is.hover();
+  };
+  await uzerine(cubuk(p, 56, 'Eda'), 'center');
+  assert.deepEqual(await satirlar(), [UZUN, '#56', '21 Ara 2026 – 1 Oca 2027', '9 gün kaldı', 'Atanan', 'Eda', 'Etiketlenen', 'Deniz Yılmaz Kara', 'S1_Donanım', 'S3_Yazılım_Geliştirme']);
+  const ustte = await yeri(), cubugu = (await cubuk(p, 56, 'Eda').boundingBox())!;
+  assert.ok(ustte.y + ustte.height <= cubugu.y + cubugu.height / 2, 'üstte');
+  await cek(p, 'ekip-kutu');
+  // Pencerenin kenarlarında içeride kalır, üstte yer yoksa alta geçer.
+  const icerde = async (ad: string) => { const r = await yeri(), [w, h] = await p.evaluate(() => [innerWidth, innerHeight]); assert.ok(r.x >= 0 && r.y >= 0 && r.x + r.width <= w! && r.y + r.height <= h!, `${ad} ${JSON.stringify(r)}`); return r; };
+  const sag = (await cubuk(p, 56, 'Eda').boundingBox())!;
+  await p.mouse.move(sag.x + sag.width - 3, sag.y + 8);
+  assert.ok((await icerde('sağda')).x < sag.x + sag.width - 3, 'sola kaydı');
+  await uzerine(cubuk(p, 75), 'end');
+  await icerde('altta');
+  await uzerine(cubuk(p, 56, 'Deniz'), 'start');
+  const enUstte = (await cubuk(p, 56, 'Deniz').boundingBox())!;
+  assert.ok((await icerde('üstte')).y > enUstte.y + enUstte.height, 'alta geçti');
+  // İmleç çizelgeden çıkınca ve ölçek değişince kapanır, basınca yerini ayrıntıya bırakır.
+  await p.mouse.move(5, 5);
+  assert.equal(await kutu(p).count(), 0);
+  await p.evaluate(() => document.querySelector('.scroll')!.scrollTo(0, 0));
+  await cubuk(p, 47).first().hover();
+  assert.equal(await kutu(p).count(), 1);
+  await p.mouse.wheel(0, -200);
+  await otur(p);
+  assert.equal(await kutu(p).count(), 0);
+  await cubuk(p, 47).first().click();
+  await ayrinti(p).waitFor();
+  assert.equal(await kutu(p).count(), 0, 'aynı bilgi iki kez görünmez');
+  await p.keyboard.press('Escape');
+  await ayrinti(p).waitFor({ state: 'detached' });
+  // Klavyeyle seçilen işte de çıkar, Esc yalnız onu kapatır.
+  await p.mouse.move(5, 5);
+  await cubuk(p, 47).first().focus();
+  await p.keyboard.press('ArrowDown');
+  assert.equal((await satirlar())[0], 'Mesaj kontrolü');
+  await p.keyboard.press('Escape');
+  assert.deepEqual([await kutu(p).count(), await odak(p), await dugme(p, 'GitLab').getAttribute('aria-current')], [0, '#38 Mesaj kontrolü, yalnız etiketlendi, 23 Ara, Bugün', 'page']);
+}, { boy: 520 });
 
 await dene('Kişiler ve Filtreler menüleri hemen uygulanır, açık kalır, iki görünümde de geçerlidir', async ({ p }) => {
   for (const [iid, labels] of [[47, ['ölçüm']], [49, ['ölçüm', 'kart']], [42, ['kart']]] as const) Object.assign(git.isler.find((i) => i.iid === iid)!, { labels: [...labels] });
@@ -298,7 +397,7 @@ await dene('ayrıntı klavyeyle ve fareyle açılır, yalnız okunur; kişi sat�
   await kart.getByText('Son tarih yok').waitFor();
   await p.keyboard.press('Escape');
   await dugme(p, 'Tüm işler').click();
-  await p.locator('[data-iid="75"]').click({ position: { x: 900, y: 30 } });
+  await p.locator('[data-iid="75"]').click({ position: { x: 900, y: 20 } });
   await kart.getByText('Kimseye atanmamış').waitFor();
   await p.keyboard.press('Escape');
   await dugme(p, 'Ekip planı').click();

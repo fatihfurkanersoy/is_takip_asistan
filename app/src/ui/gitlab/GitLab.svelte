@@ -1,7 +1,7 @@
 <script lang="ts">
   // GitLab sekmesi: projenin açık işleri, kişilere göre takvimde ya da tek listede. Yalnız okur; kişisel kayıtlara da GitLab’a da bir şey yazmaz.
   import { onMount, tick, untrack } from 'svelte';
-  import { SCALES } from '../../core/team-plan.ts';
+  import { SCALES, scaleName } from '../../core/team-plan.ts';
   import { a, clockOf } from '../lib/app.svelte.ts';
   import { api } from '../lib/bridge.ts';
   import Icon from '../parts/Icon.svelte';
@@ -15,6 +15,8 @@
 
   const held = $derived(team.team), view = $derived(team.view), status = $derived(team.status), plan = $derived(team.choice.view === 'plan');
   const open = $derived(held?.issues.find((i) => i.iid === team.shown?.iid));
+  /** Fareyle seçilen ara ölçek de menüde yerini alır. */
+  const scales = $derived([...new Set([...SCALES.map(([days]) => days as number), team.days])].sort((x, y) => x - y));
   /** Tek kişinin işleri zaten farklıdır. */
   const count = $derived(view && `${view.issues.length} ${plan && view.groups.length > 1 ? 'farklı iş' : 'iş'}`);
   const read = $derived(!held ? '' : status.reading === 'issues' ? 'Okunuyor…'
@@ -98,9 +100,13 @@
           <button type="button" class="gl-btn sq" aria-label="Önceki hafta" title="Önceki hafta" onclick={() => team.shift(-1)}><Icon name="left" /></button>
           <button type="button" class="gl-btn sq" aria-label="Sonraki hafta" title="Sonraki hafta" onclick={() => team.shift(1)}><Icon name="right" /></button>
           <button type="button" class="gl-btn" onclick={() => team.home()}>Bugün</button>
-          <select class="gl-btn" aria-label="Ölçek" value={String(team.days)} onchange={(e) => team.choose({ days: Number(e.currentTarget.value) })}>
-            {#each SCALES as [days, name] (days)}<option value={String(days)}>{name}</option>{/each}
-          </select>
+          <span class="gl-scale">
+            <button type="button" class="gl-btn sq" aria-label="Uzaklaştır" title="Daha çok gün göster. Günlerin üstünde tekerlekle de olur" disabled={team.next(1) === null} onclick={() => team.scale(team.next(1)!)}><Icon name="minus" /></button>
+            <select class="gl-btn" aria-label="Ölçek" value={String(team.days)} onchange={(e) => team.scale(Number(e.currentTarget.value))}>
+              {#each scales as days (days)}<option value={String(days)}>{scaleName(days)}</option>{/each}
+            </select>
+            <button type="button" class="gl-btn sq" aria-label="Yakınlaştır" title="Daha az gün göster. Günlerin üstünde tekerlekle de olur" disabled={team.next(-1) === null} onclick={() => team.scale(team.next(-1)!)}><Icon name="plus" /></button>
+          </span>
         </div>
       {:else}<h2>Açık işler</h2>{/if}
       <div class="gl-pickers">

@@ -33,7 +33,7 @@
   <dt>{name}</dt>
   <dd class="gl-folk">
     {#each of(ids) as person (person.id)}
-      <span class="gl-one"><Avatar {person} size={26} /><span>{person.name || `@${person.username}`}{#if person.name}<small>@{person.username}</small>{/if}</span></span>
+      <span class="gl-one"><Avatar {person} /><span>{person.name || `@${person.username}`}{#if person.name}<small>@{person.username}</small>{/if}</span></span>
     {:else}<span class="muted">{none}</span>{/each}
   </dd>
 {/snippet}

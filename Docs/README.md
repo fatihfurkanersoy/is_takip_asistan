@@ -52,6 +52,7 @@ Klavyede `4` ile açılır. Bütün eylemler [akışlarda](Akislar.md#çalışma
 
 - Bağladığın projenin açık işlerini kişi kişi, son tarihleriyle gösterir. GitLab’a bir şey yazmaz.
 - **Bana özel** sana atanan ve seni etiketleyen işleri bırakır. **Kişiler**’den ekip arkadaşlarını seçersin.
+- Günlerin üstünde fare tekerleği yakınlaştırır. İşin üzerine gelince tam adı ve ayrıntısı çıkar.
 - Başkasının işine bakmak onu Planım’a getirmez. Öneriler yalnız sana atanan işlerden gelir.
 
 Klavyede `5` ile açılır. Bütün eylemler [akışlarda](Akislar.md#gitlab-sekmesi).

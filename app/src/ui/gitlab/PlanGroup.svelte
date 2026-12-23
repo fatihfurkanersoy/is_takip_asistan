@@ -9,19 +9,21 @@
   import { team } from './team.svelte.ts';
   /** `seen` sayfa biraz kayınca artar, yakındaki satırlar yeniden belirlenir. */
   let { group, seen }: { group: TeamGroup; seen: number } = $props();
-  /** 34 piksellik çubuk ve 7 piksel aralık. */
-  const ROW = 41, GAP = 7;
+  /** 20 piksellik çubuk ve 4 piksel aralık. */
+  const ROW = 24, GAP = 4;
   /** Ekranın dışında çizili duran pay. */
-  const AHEAD = 900;
+  const AHEAD = 700;
 
   const { who, person, lines, late } = $derived(group);
   const me = $derived(who === team.team?.me), shut = $derived(a.gitlab.shut.includes(who));
+  /** Yanında çubuk olmayan kişi tek satıra iner. */
+  const slim = $derived(shut || !lines.length);
   const name = $derived(person ? person.name || `@${person.username}` : 'Atanmamış');
   const count = $derived(`${lines.length} iş`);
 
   let list = $state<HTMLElement>();
   /** Yüzlerce işi olan grupta yalnız ekrana yakın satırlar çizilir. */
-  let near = $state.raw({ from: 0, to: 30 });
+  let near = $state.raw({ from: 0, to: 40 });
   $effect(() => {
     void [seen, team.view, a.gitlab.shut];
     if (!list) return;
@@ -31,11 +33,11 @@
   });
 </script>
 
-<section class={['gl-group', { me, shut, nobody: !person }]} aria-label="{name}, {count}{late ? `, ${late} geciken` : ''}">
+<section class={['gl-group', { me, slim, one: !slim && lines.length === 1, nobody: !person }]} aria-label="{name}, {count}{late ? `, ${late} geciken` : ''}">
   <div class="gl-person">
-    <Avatar {person} size={shut ? 34 : person ? 62 : 42} />
+    <Avatar {person} size={slim ? 22 : 30} />
     <div class="gl-about">
-      <b>{name}</b>
+      <b title={slim && person?.name ? `@${person.username}` : undefined}>{name}</b>
       {#if person?.name}<span class="gl-user">@{person.username}</span>{/if}
       <span class="gl-chips"><span class="gl-chip">{count}</span>{#if late}<span class="gl-chip late">{late} geciken</span>{/if}</span>
     </div>

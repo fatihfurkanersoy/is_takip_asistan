@@ -1,7 +1,7 @@
 // Ekip planının kuralları: hangi iş kiminle ilgili, hangisi görünür, son tarihine kaç gün var.
 // Buradaki hiçbir bilgi kişisel kayıtlara geçmez. Öneriler yalnız kişisel okumadan doğar (gitlab.ts, absorb).
 import { dayAt, diffDays, fmtShort, isDay, yearOf, type Day } from './dates.ts';
-import { START_SCALE, SCALES } from './team-plan.ts';
+import { DAYS_MAX, DAYS_MIN, START_SCALE } from './team-plan.ts';
 import { clean, fold } from './text.ts';
 
 /** GitLab kullanıcısı. Asıl kimliği numarasıdır, aynı adı taşıyan iki kişi birleşmez. */
@@ -259,7 +259,7 @@ export function keepKnown(people: People, team: Pick<Team, 'people'>): People {
 /** Ekranın hatırlanan seçimleri. Her sunucu, proje ve hesap için ayrı saklanır. */
 export interface TeamChoice extends Picked {
   view: 'plan' | 'list';
-  /** Takvimin ölçeği, gün. */
+  /** Takvimin ölçeği, gün. Hazır ölçeklerden biri olmayabilir. */
   days: number;
   undated: boolean;
 }
@@ -270,7 +270,7 @@ export function readChoice(saved: unknown): TeamChoice {
   const c = (typeof saved === 'object' && saved ? saved : {}) as { [K in keyof TeamChoice]?: unknown }, { people, before } = START_CHOICE;
   return {
     view: c.view === 'list' ? 'list' : 'plan', people: isPeople(c.people) ? c.people : people, before: isPeople(c.before) ? c.before : before,
-    days: SCALES.find(([days]) => days === c.days)?.[0] ?? START_SCALE, undated: c.undated === true,
+    days: Number.isInteger(c.days) && (c.days as number) >= DAYS_MIN && (c.days as number) <= DAYS_MAX ? (c.days as number) : START_SCALE, undated: c.undated === true,
   };
 }
 
@@ -338,6 +338,9 @@ export function teamView(team: Team, filter: TeamFilter, today: Day): TeamView {
 }
 /** Görünen işlerdeki GitLab etiketleri, alfabe sırasıyla. */
 export const labelsOf = (team: Team) => [...new Set(team.issues.flatMap((i) => i.labels))].sort((a, b) => a.localeCompare(b, 'tr'));
+
+/** Ekibin iş türü etiketi: “S3_Yazılım_Geliştirme” → “Yazılım Geliştirme”. Birkaç taneyse virgülle, yoksa boş. */
+export const kindOf = (labels: string[]) => labels.flatMap((l) => /^S3\s*(?:::?|[_\-/ ])\s*(\S.*)$/i.exec(l)?.[1]!.replaceAll('_', ' ').trim() || []).join(', ');
 
 // Adlar
 

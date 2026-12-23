@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  chosen, deadline, donePercent, initials, isActive, isMine, keepKnown, labelsOf, mentionsIn, namesOf, readChoice, roster, shortName, START_CHOICE, teamView, toggleMine, togglePerson, toTeamIssue, withSaid,
+  chosen, deadline, donePercent, initials, isActive, isMine, keepKnown, kindOf, labelsOf, mentionsIn, namesOf, readChoice, roster, shortName, START_CHOICE, teamView, toggleMine, togglePerson, toTeamIssue, withSaid,
   type RawPerson, type RawTeamIssue, type Team, type TeamFilter, type TeamReading, type TeamView,
 } from '../../src/core/team.ts';
 import { ahmet, BUGUN, deniz, eda, ornekIs, ornekIsler, ornekYorumlar, osman, uyeler, type OrnekIs, type OrnekKisi } from '../ekip-ornek.ts';
@@ -196,7 +196,9 @@ test('yorumda anılan ekip sırasına girer, ekipten ayrılanın eski kaydı gö
 test('saklanan seçim okunur, bozuk alanın yerine ilk açılıştaki geçer', () => {
   const secim = { view: 'list', people: [102, 'none'], before: 'me', days: 56, undated: true };
   assert.deepEqual(readChoice(secim), secim);
-  for (const x of [undefined, null, 'x', 3, [], { view: 'x', people: ['ben'], before: 5, days: 22, undated: 'evet' }]) assert.deepEqual(readChoice(x), START_CHOICE);
+  for (const x of [undefined, null, 'x', 3, [], { view: 'x', people: ['ben'], before: 5, days: '21', undated: 'evet' }]) assert.deepEqual(readChoice(x), START_CHOICE);
+  // Fareyle seçilen ara ölçek de saklanır, uçların dışındaki okunmaz.
+  assert.deepEqual([7, 17, 182, 6, 183, 21.5, NaN].map((days) => readChoice({ days }).days), [7, 17, 182, 21, 21, 21, 21]);
   assert.deepEqual(readChoice({ people: null }).people, null, 'bütün ekip de bir seçimdir');
 });
 
@@ -211,6 +213,13 @@ test('kişi kutuları: hepsi seçilince “bütün ekip” saklanır, hiçbiri k
   assert.deepEqual(keepKnown([999, ahmet.id], t), [ahmet.id]);
   assert.equal(keepKnown([999], t), null);
   assert.deepEqual([keepKnown('me', t), keepKnown(null, t), keepKnown([], t)], ['me', null, []]);
+});
+
+test('S3 etiketi iş türü olarak okunur, öbür etiketler karışmaz', () => {
+  assert.equal(kindOf(['S1_Donanım', 'S2_Kart', 'S3_Yazılım_Geliştirme', 'öncelik::yüksek']), 'Yazılım Geliştirme');
+  assert.deepEqual(['S3::Test', 'S3: Test', 's3-Test', 'S3 / Test', 'S3 Test'].map((l) => kindOf([l])), ['Test', 'Test', 'Test', 'Test', 'Test']);
+  assert.equal(kindOf(['S3_Test', 'S3_Rapor']), 'Test, Rapor');
+  assert.deepEqual([[], ['S30_Test'], ['S3'], ['S3_'], ['DS3_Test'], ['STM32']].map(kindOf), ['', '', '', '', '', '']);
 });
 
 test('Atanmamış yalnız kapsama giren işi varsa sondadır, işsiz üye boş satırla durur', () => {

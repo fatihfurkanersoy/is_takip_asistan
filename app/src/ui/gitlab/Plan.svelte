@@ -1,22 +1,27 @@
 <script lang="ts">
-  // Ekip planı: solda kişiler, sağda günler. Sayfa dikey kayar, çizelgenin kendisi yalnız yana.
+  // Ekip planı: solda kişiler, sağda günler. Sayfa dikey kayar, çizelgenin kendisi yana kayar ve yakınlaşır.
   import { onMount } from 'svelte';
   import { dayName, fmtDay, yearOf } from '../../core/dates.ts';
   import { axisOf } from '../../core/team-plan.ts';
   import type { TeamView } from '../../core/team.ts';
   import { a } from '../lib/app.svelte.ts';
+  import JobTip, { type Spot } from './JobTip.svelte';
   import PlanGroup from './PlanGroup.svelte';
   import PlanRail from './PlanRail.svelte';
   import { team } from './team.svelte.ts';
   let { view }: { view: TeamView } = $props();
-  const axis = $derived(axisOf(team.track, a.today));
+  const axis = $derived(axisOf(team.track, a.today)), step = $derived(team.width / team.days);
   const people = $derived(view.groups.filter((g) => g.person).length);
 
-  let plan: HTMLElement, seen = $state(0), held = $state(false);
+  let plan: HTMLElement, days: HTMLElement, scroller: HTMLElement, seen = $state(0), held = $state(false);
+  /** Üzerine gelinen ya da klavyeyle seçilen iş. `job` yalnız klavyeyle seçilende doludur. */
+  let tip = $state.raw<{ iid: number; spot: Spot; job?: HTMLElement } | null>(null);
   onMount(() => {
-    const scroller = plan.closest<HTMLElement>('.scroll')!;
+    scroller = plan.closest<HTMLElement>('.scroll')!;
     let last = scroller.scrollTop;
     const look = () => {
+      // Klavyeyle seçilen iş ekrana kayarken kutusu da onunla gelir.
+      tip = tip?.job ? { ...tip, spot: beside(tip.job) } : null;
       if (Math.abs(scroller.scrollTop - last) < 300) return;
       last = scroller.scrollTop;
       seen++;
@@ -27,67 +32,109 @@
     return () => { watch.disconnect(); scroller.removeEventListener('scroll', look); };
   });
 
-  /** Shift ile ya da yana kaydıran farede çizelge kayar. Dikey kaydırma ve Ctrl ile yazı büyütme olduğu gibi kalır. */
+  const told = $derived(tip && !held && team.shown?.iid !== tip.iid ? view.issues.find((i) => i.iid === tip!.iid) : undefined);
+  const jobAt = (event: Event) => (event.target as Element).closest<HTMLElement>('.gl-job');
+  function beside(job: HTMLElement): Spot {
+    const { left, top, bottom } = job.getBoundingClientRect();
+    return { x: left, top: top - 6, bottom: bottom + 6 };
+  }
+  function hover(event: PointerEvent) {
+    const job = event.pointerType === 'mouse' && !event.buttons ? jobAt(event) : null;
+    tip = job && { iid: Number(job.dataset.iid), spot: { x: event.clientX + 14, top: event.clientY - 12, bottom: event.clientY + 20 } };
+  }
+  /** Ayrıntı kapanınca odak çubuğa döner, aynı bilgi ikinci kez açılmaz. */
+  function focus(event: FocusEvent) {
+    const job = jobAt(event);
+    if (job?.matches(':focus-visible') && !(event.relatedTarget as Element | null)?.closest('.gl-card')) tip = { iid: Number(job.dataset.iid), spot: beside(job), job };
+  }
+  // Çizelge kayınca ya da ölçek değişince kutunun altındaki iş değişmiş olabilir.
+  $effect(() => {
+    void team.track;
+    tip = null;
+  });
+
+  /**
+   * Günlerin üstünde tekerlek yakınlaştırır, imlecin altındaki gün yerinde durur. Shift ile ya da yana kayan farede çizelge kayar.
+   * Kişilerin üstünde ve çizelgenin dışında sayfa kayar. Ctrl her yerde yazının boyudur.
+   */
   let rolled = 0;
   function wheel(event: WheelEvent) {
-    const across = Math.abs(event.deltaX) > Math.abs(event.deltaY);
-    if (event.ctrlKey || (!event.shiftKey && !across)) return;
+    const aside = Math.abs(event.deltaX) > Math.abs(event.deltaY), across = aside || event.shiftKey;
+    if (held || event.ctrlKey || (!across && (event.target as Element).closest('.gl-person,.gl-corner,.gl-foot'))) return;
     event.preventDefault();
-    const unit = event.deltaMode === WheelEvent.DOM_DELTA_PIXEL ? 1 : 33;
-    rolled += ((across ? event.deltaX : event.deltaY) * unit * team.days) / team.width;
+    const amount = (aside ? event.deltaX : event.deltaY) * (event.deltaMode === WheelEvent.DOM_DELTA_PIXEL ? 1 : 33);
+    if (!across) {
+      const { left, width } = days.getBoundingClientRect();
+      return team.zoom(Math.exp(amount * 0.0015), Math.max(0, Math.min((event.clientX - left) / width, 1)));
+    }
+    rolled += amount / step;
     const whole = Math.trunc(rolled);
     if (!whole) return;
     rolled -= whole;
     team.move(Math.round(team.at) + whole);
   }
-  /** Boş yerinden tutulan çizelge fareyle yana gelir. Bir işin üstünden başlayan hareket hiçbir şeyi değiştirmez. */
-  let pressed = { x: 0, y: 0 };
+
+  /** Günlerin alanından tutunca yana çekilen çizelge, aşağı yukarı çekilen sayfa gelir. Bir işin üstünden de tutulur, işin kendisi değişmez. */
+  let dragged = false;
   function grab(event: PointerEvent) {
-    pressed = { x: event.clientX, y: event.clientY };
-    if (event.button !== 0 || (event.target as Element).closest('button,.gl-person,.gl-foot')) return;
-    const from = event.clientX, at = team.at, step = team.width / team.days;
+    tip = null;
+    dragged = false;
+    if (event.button !== 0 || (event.target as Element).closest('.gl-person,.gl-corner,.gl-foot')) return;
+    const { clientX, clientY } = event, at = team.at, top = scroller.scrollTop, size = step, stop = new AbortController();
+    let aside = false;
     const move = (e: PointerEvent) => {
-      if (!held && Math.abs(e.clientX - from) < 4) return;
-      held = true;
-      team.move(at - (e.clientX - from) / step);
+      const x = e.clientX - clientX, y = e.clientY - clientY;
+      if (!held) {
+        if (Math.hypot(x, y) < 5) return;
+        held = dragged = true;
+        aside = Math.abs(x) >= Math.abs(y);
+      }
+      if (aside) team.move(at - x / size);
+      else scroller.scrollTop = top - y;
     };
     const end = () => {
-      plan.removeEventListener('pointermove', move);
-      plan.removeEventListener('lostpointercapture', end);
-      if (held) team.move(Math.round(team.at));
+      stop.abort();
+      if (held && aside) team.move(Math.round(team.at));
       held = false;
     };
-    plan.setPointerCapture(event.pointerId);
-    plan.addEventListener('pointermove', move);
-    plan.addEventListener('lostpointercapture', end);
+    addEventListener('pointermove', move, { signal: stop.signal });
+    for (const type of ['pointerup', 'pointercancel', 'blur'] as const) addEventListener(type, end, { signal: stop.signal });
   }
   /** Sürüklenip bırakılan işin ayrıntısı açılmaz. */
   function click(event: MouseEvent) {
-    if (event.detail && Math.hypot(event.clientX - pressed.x, event.clientY - pressed.y) > 6) event.stopPropagation();
+    if (dragged && event.detail) event.stopPropagation();
+    dragged = false;
   }
-  /** Yukarı ve aşağı oklar işten işe geçer. */
+  /** Yukarı ve aşağı oklar işten işe geçer, Esc açık kutuyu kapatır. */
   function key(event: KeyboardEvent) {
-    const step = { ArrowDown: 1, ArrowUp: -1 }[event.key], job = (event.target as Element).closest<HTMLElement>('.gl-job');
-    if (!step || !job || event.altKey || event.ctrlKey || event.metaKey) return;
+    if (event.key === 'Escape' && tip) {
+      tip = null;
+      return event.stopPropagation();
+    }
+    const by = { ArrowDown: 1, ArrowUp: -1 }[event.key], job = jobAt(event);
+    if (!by || !job || event.altKey || event.ctrlKey || event.metaKey) return;
     const all = [...plan.querySelectorAll<HTMLElement>('.gl-job')];
-    all[all.indexOf(job) + step]?.focus();
+    all[all.indexOf(job) + by]?.focus();
     event.preventDefault();
   }
 </script>
 
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-<div bind:this={plan} class={['gl-plan', { held }]} role="region" aria-label="Ekip planı" onwheel={wheel} onpointerdown={grab} onclickcapture={click} onkeydown={key}>
+<div
+  bind:this={plan} class={['gl-plan', { held }]} role="region" aria-label="Ekip planı" onwheel={wheel} onpointerdown={grab} onclickcapture={click} onkeydown={key}
+  onpointermove={hover} onpointerleave={() => (tip = null)} onfocusin={focus} onfocusout={() => (tip = null)}>
   <div class="gl-head">
     <div class="gl-corner"><b>{people === 1 && view.groups.length === 1 ? 'Kişi' : 'Ekip'}</b><span>{people} kişi</span></div>
-    <div class={['gl-days', axis.unit, { tight: team.width / team.days < 46 }]} bind:clientWidth={team.width}>
+    <div bind:this={days} class={['gl-days', axis.unit, { tight: axis.tight }]} bind:clientWidth={team.width}>
       {#each axis.cells as cell (cell.key)}
-        <div class={['gl-cell', { weekend: cell.weekend, now: cell.today, monday: axis.unit === 'week' || cell.key % 7 === 0 }]} style:left="{cell.left}px" style:width="{cell.width}px" title={cell.full}>
+        <div class={['gl-cell', { weekend: cell.weekend, now: cell.today, monday: axis.unit !== 'day' || cell.key % 7 === 0, opens: axis.tight && cell.label === '1' }]} style:left="{cell.left}px" style:width="{cell.width}px" title={cell.full}>
           <span class="gl-sr">{cell.full}</span>
-          {#if cell.today && axis.unit === 'day'}<span class="gl-today">Bugün</span>{:else}<span aria-hidden="true">{cell.name}</span>{/if}
+          <!-- “Bugün” dar güne sığmaz, orada günün numarası sarıdır. -->
+          {#if cell.today && axis.unit === 'day' && !axis.tight}<span class="gl-today">Bugün</span>{:else if cell.name}<span aria-hidden="true">{cell.name}</span>{/if}
           <b aria-hidden="true">{cell.label}</b>
         </div>
       {/each}
-      {#if axis.unit === 'week' && axis.now !== null}<span class="gl-today low" style:left="{axis.now}px">Bugün</span>{/if}
+      {#if axis.unit !== 'day' && axis.now !== null}<span class="gl-today low" style:left="{axis.now}px">Bugün</span>{/if}
     </div>
   </div>
   <div class="gl-body" id="gl-cizelge">
@@ -100,6 +147,7 @@
     {#each view.groups as group (group.who)}<PlanGroup {group} {seen} />{/each}
   </div>
   <PlanRail controls="gl-cizelge" />
+  {#if tip && told}<JobTip issue={told} spot={tip.spot} />{/if}
 </div>
 <div class="gl-legend">
   <ul aria-label="Renkler ve işaretler">
@@ -109,5 +157,6 @@
     <li><i class="gl-key now"></i>Bugün</li>
     <li><b>@</b>Etiketlendi</li>
   </ul>
+  <span class="gl-hint">Tekerlek yakınlaştırır, Shift ile ya da tutup çekince çizelge kayar</span>
   <span>{fmtDay(a.today)} {yearOf(a.today)} · {dayName(a.today)}</span>
 </div>

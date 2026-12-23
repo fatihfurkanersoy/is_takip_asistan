@@ -77,11 +77,13 @@ export const herkes = (p: Page) => sec(p);
 export const cizelge = (p: Page) => p.locator('.gl-group').evaluateAll((l) => l.map((g) => [
   g.querySelector('.gl-about b')!.textContent,
   [...g.querySelectorAll('.gl-chip')].map((x) => x.textContent).join(', '),
-  [...g.querySelectorAll('.gl-job')].map((x) => `${x.querySelector('.gl-iid')!.textContent}${x.querySelector('.gl-at') ? '@' : ''}`).join(' '),
+  [...g.querySelectorAll<HTMLElement>('.gl-job')].map((x) => `#${x.dataset.iid}${x.querySelector('.gl-at') ? '@' : ''}`).join(' '),
 ]));
 /** Tüm işler’in satırları, sırasıyla. */
 export const liste = (p: Page) => p.locator('.gl-line:not(.heads)').evaluateAll((l) => l.map((x) => `#${(x as HTMLElement).dataset.iid}`).join(' '));
 /** Sağ üstteki sayılar: “10 farklı iş 2 geciken”. */
 export const sayilar = async (p: Page) => (await p.locator('.gl-sums').innerText()).replace(/\s+/g, ' ').trim();
 /** Bir işin çubuğu. Aynı iş birkaç kişide olabilir. */
-export const cubuk = (p: Page, iid: number, ad?: string) => (ad ? p.locator('.gl-group', { hasText: ad }) : p).locator('.gl-job').filter({ has: p.locator('.gl-iid', { hasText: new RegExp(`^#${iid}$`) }) });
+export const cubuk = (p: Page, iid: number, ad?: string) => (ad ? p.locator('.gl-group', { hasText: ad }) : p).locator(`.gl-job[data-iid="${iid}"]`);
+/** Üzerine gelince çıkan kutu. */
+export const kutu = (p: Page) => p.locator('.gl-tip');

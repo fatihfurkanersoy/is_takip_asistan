@@ -60,7 +60,7 @@ export const PATHS = {
   tune: '<path d="M2.5 7.5H12m5.2 0h4.3M2.5 16.5h4.3m5.2 0h9.5"/><circle cx="14.6" cy="7.5" r="2.6"/><circle cx="9.4" cy="16.5" r="2.6"/>',
   refresh: '<path d="M20.4 10.6A8.6 8.6 0 0 0 4.9 7.4L3 9.6M3.6 13.4a8.6 8.6 0 0 0 15.5 3.2l1.9-2.2M3 4.4v5.2h5.2M21 19.6v-5.2h-5.2"/>',
   span: '<path d="M2.5 12h19M6.8 7.7 2.5 12l4.3 4.3M17.2 7.7l4.3 4.3-4.3 4.3"/>',
-  fold: '<path d="m6 9.5 6 6 6-6"/>',
+  fold: '<path d="m6 9.5 6 6 6-6"/>', minus: '<path d="M4 12h16"/>',
 
   // Motorlar
   turbine: `<circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="2.3"/>${around(8, 'M12 9.1q.6-4 6.2-4.5')}`,

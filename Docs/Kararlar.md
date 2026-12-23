@@ -41,7 +41,7 @@
 | K31 | Kişiye atanmayan ve geçerli bir `@kullanıcıadı` ile o kişiyi etiketlemeyen GitLab işi, o kişinin Planım önerilerine giremez. | Ekipte bir işi incelemek, başka kişileri seçmek ve ekip verisini yenilemek kişisel öneri üretmez. Bana özel hem doğrudan atamaları hem de geçerli etiketlemeleri kapsar. |
 | K32 | GitLab işi, atandığı kişilerin ve `@kullanıcıadı` ile anılanların işidir. Etiket başlıkta, açıklamada ya da kullanıcı yorumunda aranır. | Ekipte görev dağılımı açıklamaya “@ahmet proje çalışanı” gibi satırlarla da yazılıyor. Kişi hem atanmış hem anılmışsa bir kez görünür, atama önce gelir. |
 | K33 | Kapalı iş ve açıklamasındaki `Tamamlanan Kısım` satırının son yüzdesi 100 olan iş GitLab sekmesine girmez. | İş GitLab’da açık kalsa da bitmiş olabiliyor. Tek başına “done”, metindeki başka bir %100 ya da biten yerel görev bir işi gizlemez. |
-| K34 | Ekip planında çubuk, işin açıldığı günden son gününe uzanır. Yazan süre son tarihe kalan takvim günüdür. | Kimin hangi işi yaptığı ve kaç günü kaldığı bir bakışta görünmeli. Son tarih yalnız işin kendi alanından gelir, onun yerine milestone tarihi ya da harcanan süre konmaz. |
+| K34 | Ekip planında çubuk, işin açıldığı günden son gününe uzanır. Yazan süre son tarihe kalan takvim günüdür. İşin adı çubuğun dışına yazılmaz, sığmazsa yanında yalnız S3 etiketi görünür. | Kimin hangi işi yaptığı ve kaç günü kaldığı bir bakışta görünmeli. Kalabalık ekip de ekrana sığsın diye satırlar sık, yazılar küçüktür. Son tarih yalnız işin kendi alanından gelir, onun yerine milestone tarihi ya da harcanan süre konmaz. |
 
 ## Taslağın gösterdiği ayrıntılar
 
@@ -85,8 +85,10 @@
 | A25 | Ekibin okunma sıklığı | Okuma, sekme ilk açılınca başlar. Sekme açıkken beş dakikada bir, büyük projede en çok on beş dakikada bir yenilenir. **Yenile** beklemez. Kişiler, filtreler, ölçek ve kaydırma sunucuya istek göndermez. Yorumlar yalnız yeni ve değişen işlerde okunur, okunamayanların sayısı yazar. | Yorumlar iş başına ayrı istek ister. Şirketin sunucusu boşuna yorulmamalı, eksik liste de tam gibi görünmemeli. |
 | A26 | Kesinti ve hesap değişimi | Sunucuya ulaşılamazsa son bilgi, okunduğu saatle durur. Erişim izni kalkarsa, bağlantı kesilirse ya da sunucu, proje veya hesap değişirse ekip bilgisi ve fotoğraflar silinir. Başka hesaba geçilince önceki hesabın önerileri de silinir, görevler kalır. | Yeni hesap eskisinin gördüğünü görmemeli. |
 | A27 | Ekipte kimler görünür? | Önce kullanıcı, sonra proje üyeleri ve iş atananlar. İşi olmayan üye kısa bir satırla durur. Engellenmiş hesap ve proje robotu, üstünde iş yoksa görünmez. Fotoğraf yalnız bağlı GitLab’dan, anahtar gönderilmeden alınır, yoksa baş harfler görünür. Kimlik doğrulanamazsa kimse “Ben” olmaz ve **Bana özel** boş kalır. | Ekipten ayrılanlar listeyi uzatmamalı, başka birinin işleri yanlışlıkla “benim” görünmemeli. |
-| A28 | Çubuğun sığmadığı yer | Önce tarih, sonra kalan süre gider, işin adı kalır. Tamamı üstüne gelince ve ayrıntıda yazar. Çubuğu görünen günlerin dışında kalan iş kenarda adıyla durur, basınca çizelge oraya kayar. | Dar pencerede ve büyük yazıda işler adsız kalıyordu. |
+| A28 | Çubuğun sığmadığı yer | Çubukta önce numara gider, sonra adın sonu kesilir, ada hiç yer kalmazsa yazılmaz. Yanında önce tarih, sonra S3 etiketi, en son kalan süre gider. Tam ad, tarihler, kişiler ve etiketler üzerine gelince çıkan kutudadır, klavyeyle seçilen işte de çıkar. Çubuğu görünen günlerin dışında kalan iş kenarda numarasıyla durur, basınca çizelge oraya kayar. | Dışarı yazılan uzun adlar çizelgeyi karıştırıyordu. Kutu imlecin üstünde açılır ki alttaki satırları örtmesin, pencereden de taşmaz. |
 | A29 | GitLab sekmesinin hatırladıkları | Görünüm, kişiler, ölçek ve tarihsizler program kapanınca da durur; sunucu, proje ve hesap başına ayrıdır. Arama, etiket ve geciken filtresi program kapanınca kalkar, çizelge bugünün çevresinde açılır. Sekme değişince ve tepsiden dönünce hepsi yerindedir. | Unutulan bir filtre işleri günlerce gizleyebilirdi. |
+| A30 | Çizelgede fare | Günlerin üstünde tekerlek bir haftadan yarım yıla kadar yakınlaştırır, imlecin altındaki gün yerinde kalır. Kişilerin üstünde sayfa kayar. Tutup yana çekince çizelge, aşağı yukarı çekince sayfa gelir. Bir işin üstünden de tutulur, iş değişmez. | Kullanıcı yakınlaştırmayı aradı. Hazır ölçekler arası boştu. |
+| A31 | Çizelgenin başlığı | Sığdığı sürece her gün yazar. Sonra haftanın ilk günü, en uzakta ay yazar. | Dört haftada günler haftalara dönüyordu, bölünme ölçekten ölçeğe değişiyordu. |
 
 ## Açık konular
 
@@ -109,4 +111,5 @@
 - 1.0.0’ın yeşil vurgusu 1.1.0’da çelik mavisine döndü, odak projenin rengini aldı (K07). Vurgu rengini hiç değiştirmemiş olan yeni tonu görür, başka renk seçmiş olanın seçimi durur.
 - Görevin halkası 1.3.2’ye kadar görevi tek tıkla bitiriyordu. 1.4.0’da önce süreyi soruyor (A16).
 - Günü geçen iş 1.4.0’a kadar “Haftanın diğer işleri”ndeydi, önceki haftalardan kalanın günü ekranda görünmüyordu. 1.4.1’de Gecikenler’e ayrıldı (K28).
+- 1.5.0’ın ekip planında tek kişi ekranın yarısını kaplıyor, sığmayan ad çubuğun dışına yazılıyordu. Kullanıcının geri bildirimiyle satırlar, kişi sütunu ve yazılar küçüldü, ad çubukta kaldı, renkler çok az matlaştı (K34, A28, A30, A31).
 - Uygulamaya GPT başlamıştı. Kullanıcı işi Claude’a verdi, kod baştan yazıldı. GPT’nin başlangıcı Git geçmişinde `0981ba0` kaydında duruyor.

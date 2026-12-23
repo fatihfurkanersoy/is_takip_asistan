@@ -81,7 +81,7 @@ Takvimde boş bir zaman hücresinden veya **Toplantı ekle** düğmesinden giri�
 
 Bağlı projenin açık ve tamamlanmamış işlerini gösterir, yalnız okur. Klavyede `5` ile açılır. İlk girişte **Ekip planı** ve **Bana özel** seçilidir. Buradaki hiçbir eylem Planım’ı, önerileri ve görevleri değiştirmez (K31).
 
-**Ekip planı** kişileri alt alta dizer. Çubuk, işin açıldığı günden son gününe uzanır; yanında son tarih ve kalan gün yazar. Geciken iş kırmızıdır, son gününden bugüne kadarki kısmı taralıdır. Adın yanındaki `@`, kişinin atanmadığını, yalnız etiketlendiğini söyler. **Tüm işler** her işi tek satırda, ilgili herkesle birlikte listeler.
+**Ekip planı** kişileri alt alta dizer. Çubuk, işin açıldığı günden son gününe uzanır; yanında son tarih ve kalan gün yazar. Adı çubuğa sığmayan işin yanında S3 etiketi de görünür. Geciken iş kırmızıdır, son gününden bugüne kadarki kısmı taralıdır. Adın yanındaki `@`, kişinin atanmadığını, yalnız etiketlendiğini söyler. **Tüm işler** her işi tek satırda, ilgili herkesle birlikte listeler.
 
 | Eylem | Sonuç |
 |---|---|
@@ -89,10 +89,14 @@ Bağlı projenin açık ve tamamlanmamış işlerini gösterir, yalnız okur. Kl
 | **Kişiler** | Birden çok kişi seçilir, menü açık kalır. Seçilenlerden en az biriyle ilgili işler iki görünümde de kalır. |
 | **Tarihsizleri göster** | Son tarihi olmayan işler kişinin altında “Son tarih yok” diye, listede en sonda görünür. Çubukları olmaz. Sayıları düğmede yazar. |
 | **Filtreler** | Başlıkta ya da `#47` gibi numarada arama, GitLab etiketi ve yalnız gecikenler |
-| Oklar, `←` `→`, **Bugün** ya da `B` | Çizelge bir hafta kayar, bugünün çevresine döner. `Shift` ile fare tekerleği, boş yerden sürüklemek ve alttaki çubuk da kaydırır. |
-| Bir işe bas | Tam adı, açıldığı gün, son tarihi, atananlar ve etiketlenenler görünür. **GitLab’da aç** tarayıcıya gider, `Esc` kapatır. |
+| Fare tekerleği, **−** ve **+** | Günlerin üstünde çizelge bir haftadan yarım yıla kadar yakınlaşır ve uzaklaşır, imlecin altındaki gün yerinde kalır. Kişilerin üstünde tekerlek sayfayı kaydırır. |
+| Oklar, `←` `→`, **Bugün** ya da `B` | Çizelge bir hafta kayar, bugünün çevresine döner. `Shift` ile fare tekerleği, tutup yana çekmek ve alttaki çubuk da kaydırır. |
+| Bir işin üzerine gel | Tam adı, tarihleri, kalan süresi, atananlar, etiketlenenler ve GitLab etiketleri küçük bir kutuda görünür. |
+| Bir işe bas | Aynı bilgi açık kalan bir kutuya geçer. **GitLab’da aç** tarayıcıya gider, `Esc` kapatır. |
 | Kişinin yanındaki ok | Kişinin işleri daralır, sayıları görünür kalır. |
 | **Yenile** | GitLab’dan hemen okur. Son okumanın saati yanında yazar. |
+
+![Üzerine gelinen işin tam adı, tarihleri, kişileri ve etiketleri; adı sığmayan işlerin yanında S3 etiketi](Uygulama/ekip-kutu.png)
 
 Üstteki toplam her işi bir kez sayar. İki kişinin ortak işi ikisinin de satırında görünür, toplamda tek iştir. Kişinin yanındaki sayı kendi işleridir.
 
@@ -156,6 +160,8 @@ Uygulamada **Örnek verilerle gez** dört projeli bir haftayı bugünün tarihiy
 | S30 | Hiç işi olmayan bir hesapla, başkalarının 120 işi olan projeye bağlan | Ekipte 120, Bana özel’de ve önerilerde 0 iş. Yeniden açınca da böyledir. |
 | S31 | Sunucuyu kapat, izni kaldır, bağlantıyı kes, başka hesapla bağlan | Kesintide son bilgi saatiyle durur. Öbürlerinde ekip bilgisi ve fotoğraflar silinir, yeni hesaba geçmez. |
 | S32 | Gece yarısını geçir, tepsiden dön, yazıyı büyüt, pencereyi daralt | Kalan günler kendiliğinden değişir. Seçimler ve kaydırma yeri durur, kişi ve iş adları okunur. |
+| S33 | Bugünün üstünde tekerleği çevir, çizelgeyi bir işin üstünden tutup çek | Bugün imlecin altında kalır, geri çevrilince aynı aralığa dönülür. Çizelge kayar, iş değişmez, ayrıntısı açılmaz. |
+| S34 | Uzun adlı bir işe bütün ölçeklerde bak, üzerine gel | Ad hiçbir ölçekte çubuktan taşmaz, yanında S3 etiketi yazar. Kutuda tam adı ve ayrıntısı görünür, pencerenin kenarlarında da içeride kalır. |
 
 ## Uygulamada ayrıca doğrulananlar
 

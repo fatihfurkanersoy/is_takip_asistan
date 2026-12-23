@@ -130,13 +130,14 @@ Taslakta yoktur. Renkleri [gitlab.css](../../app/src/ui/gitlab/gitlab.css) dosya
 
 | Yer | Görünüm |
 |---|---|
-| Ölçüler | 1440 px genişlikte yanlarda 30 px boşluk, 300 px kişi sütunu, 60 px gün başlığı, 62 px yuvarlak fotoğraf, 34 px çubuk, çubuklar arasında 7 px |
-| Renkler | Süren iş `#4F8FF7 → #2F6FE0`, geciken `#F0574A → #D63A2F`, bugün `#FBBF24`. Her durum yazıyla da söylenir, gecikme süresi ayrıca taralıdır. |
+| Ölçüler | 1440 px genişlikte yanlarda 30 px boşluk, 204 px kişi sütunu, 44 px gün başlığı, 30 px yuvarlak fotoğraf, 20 px çubuk, çubuklar arasında 4 px. İşin adı 12 px. Tek işi olan ve daraltılan kişinin satırı daha kısadır. |
+| Renkler | Süren iş `#4783E3 → #2C65CC`, geciken `#DC5046 → #C5362C`, bugün `#FBBF24`. Her durum yazıyla da söylenir, gecikme süresi ayrıca taralıdır. |
 | Yerinde kalanlar | Yana kaydırınca kişi sütunu, aşağı kaydırınca gün başlığı ve alttaki kaydırma çubuğu |
-| Çubuk | Koyu kutuda numara, yanında işin tam adı. Son tarih ve kalan gün sağında, yer yoksa içinde yazar. Görünen günlerden taşan ucu noktalı çizgiyle kesilir. |
+| Çubuk | İlk ve son günü bütün kaplar. Koyu kutuda numara, yanında işin adı. Ad yalnız çubuğun içindedir, sığmazsa yanında çerçeveli S3 etiketi yazar. Son tarih ve kalan gün sağında, yer yoksa içinde ya da solundadır. Görünen günlerden taşan ucu noktalı çizgiyle kesilir. |
+| Ayrıntı kutusu | [Üzerine gelince](../Uygulama/ekip-kutu.png) imlecin üstünde açılır, yer yoksa altına geçer. Sol kenarı işin durumunun rengindedir. |
 | Kişi | Kullanıcının kendi satırında solda mavi çizgi vardır. Fotoğraf yoksa baş harfler, kişiye göre hep aynı renkte görünür. |
-| Uzun ölçek | Gün sütunu 33 px’in altına inince başlıkta günler yerine haftalar yazar. |
-| Dar pencere | Kişi sütunu 1180 px ve altında 252 px, 940 px ve altında 206 px olur. 720 px ve altında kişi kendi satırına çıkar, çizelge bütün eni kullanır. |
+| Uzun ölçek | 42 px’ten dar günde “Bugün” yerine günün numarası sarıdır, ayın birinde gün adının yerini ay alır. Gün 25 px’in altına inince haftanın ilk günü, hafta 52 px’in altına inince ay yazar. |
+| Dar pencere | Kişi sütunu 1180 px ve altında 186 px, 940 px ve altında 164 px olur, fotoğraf küçülür. 720 px ve altında kişi kendi satırına çıkar, çizelge bütün eni kullanır. |
 
 ## Çizimler ve düzenlenebilir kaynak
 

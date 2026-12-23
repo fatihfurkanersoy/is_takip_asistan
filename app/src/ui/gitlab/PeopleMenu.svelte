@@ -29,7 +29,7 @@
 
 {#snippet row(who: Who, person: Person | null)}
   <label class={['gl-pick', { on: has(who) }]}>
-    <input type="checkbox" checked={has(who)} onchange={() => team.toggle(who)}><Avatar {person} size={34} />
+    <input type="checkbox" checked={has(who)} onchange={() => team.toggle(who)}><Avatar {person} size={26} />
     <span class="gl-about"><b>{person ? person.name || `@${person.username}` : 'Atanmamış'}</b>{#if person?.name}<span class="gl-user">@{person.username}</span>{/if}</span>
     {#if person && person.id === team.team?.me}<span class="gl-me">Ben</span>{/if}
   </label>

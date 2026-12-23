@@ -1,6 +1,6 @@
 // GitLab sekmesinin durumu. Ekip bilgisi yalnız burada durur: kayıtlara, aramaya ve Planım’ın önerilerine geçmez.
 import { noTeam, type Push, type TeamStatus } from '../../core/protocol.ts';
-import { dayOf, fmtSpread, homeOf, reachOf, within, type Track } from '../../core/team-plan.ts';
+import { dayOf, DAYS_MAX, DAYS_MIN, fmtSpread, homeOf, pinned, reachOf, SCALES, within, type Track } from '../../core/team-plan.ts';
 import { isMine, keepKnown, labelsOf, START_CHOICE, teamView, toggleMine, togglePerson, type Team, type TeamChoice, type TeamIssue, type Who } from '../../core/team.ts';
 import { a, attempt, TEAM_START, type TeamPlace } from '../lib/app.svelte.ts';
 import { api } from '../lib/bridge.ts';
@@ -20,6 +20,9 @@ class TeamScreen {
   width = $state(0);
   shown = $state.raw<Shown | null>(null);
   #key = '';
+  #saving = 0;
+  /** Süren yakınlaştırma: günlerin yuvarlanmamış sayısı ve sol kenarı. Yuvarlanmışı ekrandakiyle aynı kaldıkça geçerlidir. */
+  #pinch = { days: 0, at: 0, real: 0, from: 0 };
 
   /** Ekipten ayrılan seçili kişiler sayılmaz. */
   people = $derived(this.team ? keepKnown(this.choice.people, this.team) : this.choice.people);
@@ -86,10 +89,13 @@ class TeamScreen {
   set(change: Partial<TeamPlace>) {
     a.gitlab = { ...a.gitlab, ...change };
   }
-  /** Görünüm, kişiler, ölçek ve tarihsizler bu ekip için saklanır, sonraki açılışta da böyle gelir. */
-  choose(change: Partial<TeamChoice>) {
+  /** Görünüm, kişiler, ölçek ve tarihsizler bu ekip için saklanır, sonraki açılışta da böyle gelir. `wait` ile sonuncusu beklenir. */
+  choose(change: Partial<TeamChoice>, wait = 0) {
     this.choice = { ...this.choice, ...change };
-    if (this.team) void api.keepTeam(this.team.key, this.choice).catch(() => {});
+    clearTimeout(this.#saving);
+    const save = () => { if (this.team) void api.keepTeam(this.team.key, this.choice).catch(() => {}); };
+    if (wait) this.#saving = window.setTimeout(save, wait);
+    else save();
   }
   toggleMine() {
     this.choose(toggleMine({ people: this.people, before: this.choice.before }, this.team?.me ?? null));
@@ -123,6 +129,28 @@ class TeamScreen {
     if (!this.view || this.choice.view !== 'plan') return false;
     this.shown = null;
     this.set({ at: null });
+  }
+  /** Bugünün çevresindeki çizelge yeni ölçekte de oradadır. Başka yerdeyse ortadaki gün ortada kalır. */
+  scale(days: number) {
+    const { at, days: old } = this;
+    this.shown = null;
+    this.choose({ days });
+    if (a.gitlab.at !== null) this.move(Math.round(pinned(at, old, days, 0.5)));
+  }
+  /** Bir sonraki hazır ölçek. Eksi yakınlaştırır. Uçta null döner. */
+  next(step: number) {
+    const all = [...SCALES.map(([days]) => days as number), DAYS_MAX];
+    return (step < 0 ? all.findLast((days) => days < this.days) : all.find((days) => days > this.days)) ?? null;
+  }
+  /** Tekerlekle yakınlaştırma. `part` imlecin yeridir, altındaki gün oynamaz. Günler tamdır, artan kesir sonraki adıma eklenir. Uca dayanan çizelge göründüğü yerden sürer. */
+  zoom(by: number, part: number) {
+    const p = this.#pinch, on = p.days === this.days && p.at === this.at, real = on ? p.real : this.days;
+    const next = Math.max(DAYS_MIN, Math.min(real * by, DAYS_MAX)), from = pinned(on ? p.from : this.at, real, next, part), days = Math.round(next);
+    if (days !== this.days) {
+      this.choose({ days }, 400);
+      this.move(Math.round(pinned(from, next, days, part)));
+    }
+    this.#pinch = { days: this.days, at: this.at, real: next, from: Math.abs(this.at - from) > 1.01 ? this.at : from };
   }
 
   /** İşin ayrıntısını açar, aynı işe yeniden basılınca kapatır. */
