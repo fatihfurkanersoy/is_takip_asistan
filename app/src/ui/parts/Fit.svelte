@@ -38,12 +38,19 @@
     return Math.max(LEAST, scroll.clientHeight - (page.offsetHeight - view.offsetHeight) - around);
   }
   function measure() {
+    const top = list.scrollTop;
+    // Karar hep aynı hâlden, sınırsız listeden verilir. Kısılınca toplantı kutuları alçalır: o anki hâle bakılırsa
+    // liste “artık sığıyor” diye açılır, kutular büyüyünce yine kısılır ve sayfa titrer.
+    list.classList.remove('capped');
+    list.style.maxHeight = '';
     // Sayı yazıldıysa sıradaki satırın yarısı da görünür: listenin sürdüğü anlaşılır.
-    const next = rows > 0 ? lines()[rows] : undefined, free = rows ? null : room();
-    const most = next ? topOf(next) + next.offsetHeight / 2 : free !== null && inner.offsetHeight - free >= SLIGHT ? free : null;
+    const next = rows > 0 ? lines()[rows] : undefined, free = rows ? null : room(), fits = () => free === null || inner.offsetHeight - free < SLIGHT;
     // Sınıf doğrudan verilir: kaydırma yeri aynı anda geri yüklenebilsin.
-    list.classList.toggle('capped', most !== null);
+    list.classList.toggle('capped', !!next || !fits());
+    // Alçalan kutularla sığıyorsa sınır gerekmez.
+    const most = next ? topOf(next) + next.offsetHeight / 2 : fits() ? null : free;
     list.style.maxHeight = most === null ? '' : `${Math.floor(most)}px`;
+    list.scrollTop = top;
     count();
   }
   function count() {
@@ -65,6 +72,8 @@
     list.scrollTop = place ? kept.top : 0;
   });
   function scrolled() {
+    // Olay bir kare sonra gelir, o arada odağa girildiyse liste kapanmıştır.
+    if (!list) return;
     count();
     if (place) kept.top = list.scrollTop;
   }

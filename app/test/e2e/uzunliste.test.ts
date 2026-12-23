@@ -137,3 +137,33 @@ dene('sağda sığmayan toplantıların sayısı yazar, kaydırınca haftanın s
   await kalan.waitFor({ state: 'detached' });
   assert.equal((await say()).altta, 0);
 });
+
+dene('pencerenin hiçbir boyunda liste açılıp kapanmaz, kartlar titremez', async ({ app, p }) => {
+  /** Sayfa durduktan sonraki karelerde listelerin ve kartların yeri. */
+  const kareler = () => p.evaluate(() => new Promise<string[]>((tamam) => {
+    const iz: string[] = [];
+    const bak = () => {
+      iz.push([...document.querySelectorAll('.fitlist,.cards')].map((x) => x.getBoundingClientRect()).map((k) => `${Math.round(k.top)}+${Math.round(k.height)}`).join(' '));
+      if (iz.length < 12) requestAnimationFrame(bak); else tamam(iz.slice(6));
+    };
+    requestAnimationFrame(bak);
+  }));
+  const titreyen: string[] = [];
+  const bak = async (en: number, boy: number) => {
+    await boyut(app, en, boy);
+    await p.waitForFunction(([w, h]) => Math.abs(innerWidth - w!) < 3 && Math.abs(innerHeight - h!) < 3, [en, boy]);
+    if (new Set(await kareler()).size > 1) titreyen.push(`${en}×${boy}`);
+  };
+  for (let boy = 700; boy <= 1700; boy += 50) await bak(1536, boy);
+  // Boş yerin yuvarlama yüzünden bir piksel oynadığı ölçü.
+  await bak(1024, 1840);
+  assert.deepEqual(titreyen, []);
+  // Yeniden ölçülünce de liste ve sayfa kaydırıldığı yerde kalır.
+  await bak(1240, 620);
+  const yerler = () => p.evaluate(() => ['.weekwork .fitlist', '.scroll'].map((s) => Math.round(document.querySelector(s)!.scrollTop)));
+  await p.evaluate(() => { document.querySelector('.weekwork .fitlist')!.scrollTop = 200; document.querySelector('.scroll')!.scrollTop = 150; });
+  await p.evaluate(() => (window as any).asistan.call('run', { type: 'task.add', title: 'Sonradan gelen iş', projectId: null, week: '2026-12-21', day: null }));
+  await satir(p, 'Sonradan gelen iş').waitFor({ state: 'attached' });
+  await otur(p);
+  assert.deepEqual(await yerler(), [200, 150]);
+});
