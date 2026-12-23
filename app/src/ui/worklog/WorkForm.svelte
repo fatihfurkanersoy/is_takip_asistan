@@ -95,13 +95,22 @@
     more = { task: false, issue: false, note: false };
     await tick();
     // Kaydedilirken Esc’e basıldıysa form kapanmıştır.
-    titleInput?.focus();
-    titleInput?.scrollIntoView({ block: 'nearest' });
+    spanInput?.focus();
+    spanInput?.scrollIntoView({ block: 'nearest' });
+  }
+  /** Süre harfle başlamaz: süreyi atlayıp doğrudan işin adını yazan ya da yapıştıran, adı yazmış olur. */
+  function skip(event: InputEvent) {
+    if (f.span || f.title || !/^\s*\p{L}/u.test(event.data ?? '')) return;
+    event.preventDefault();
+    set({ title: event.data! });
+    titleInput!.focus();
   }
   const remove = async () => void ((await a.run({ type: 'work.remove', id: first!.id })) && onclose());
   onMount(() => {
-    titleInput!.focus({ preventScroll: true });
-    titleInput!.form!.scrollIntoView({ block: 'nearest' });
+    // Yeni çalışma soldan başlayarak yazılır: süre, Tab, ad. Var olanın adına basılmıştır, imleç oradadır.
+    const start = (first ? titleInput : spanInput)!;
+    start.focus({ preventScroll: true });
+    start.form!.scrollIntoView({ block: 'nearest' });
   });
 </script>
 
@@ -166,8 +175,8 @@
   {#if first}
     <div class="pair"><h3>Çalışmayı düzenle</h3><button type="button" class="icon" aria-label="Kapat" onclick={onclose}><Icon name="x" /></button></div>
     <div class="formrow">
-      <label class="wider">Yapılan iş<input bind:this={titleInput} class="field" maxlength="200" autocomplete="off" value={f.title} oninput={(e) => set({ title: valueOf(e) })}></label>
       <label class="short">Süre<input bind:this={spanInput} class="field" autocomplete="off" maxlength="24" placeholder="Süre gir" value={f.span} oninput={(e) => set({ span: valueOf(e) })}></label>
+      <label class="wider">Yapılan iş<input bind:this={titleInput} class="field" maxlength="200" autocomplete="off" value={f.title} oninput={(e) => set({ title: valueOf(e) })}></label>
       <label class="short">Çalışma tarihi<input bind:this={dateInput} class="field" type="date" min={FIRST_DAY} max={a.today} value={f.day} oninput={(e) => set({ day: valueOf(e) })}></label>
     </div>
     <div class="formrow"><label>Proje{@render project()}</label>{@render task()}{@render issue()}</div>
@@ -187,11 +196,15 @@
     </div>
   {:else}
     <div class="addrow">
+      <input
+        bind:this={spanInput} class="field" autocomplete="off" maxlength="24" aria-label="Süre" placeholder="Süre" title="2, 2,5, 1:25, 45 dk ya da 3 sa 15 dk"
+        value={f.span} oninput={(e) => set({ span: valueOf(e) })} onbeforeinput={skip}>
       <input bind:this={titleInput} class="field" maxlength="200" autocomplete="off" aria-label="Yapılan iş" placeholder="Ne yaptın?" value={f.title} oninput={(e) => set({ title: valueOf(e) })}>
-      <input bind:this={spanInput} class="field" autocomplete="off" maxlength="24" aria-label="Süre" placeholder="Süre" title="2, 2,5, 1:25, 45 dk ya da 3 sa 15 dk" value={f.span} oninput={(e) => set({ span: valueOf(e) })}>
-      {@render project()}
-      <button type="submit" class="solid" disabled={!!twin}>Ekle</button>
-      <button type="button" class="icon" aria-label="Vazgeç" title="Vazgeç" onclick={onclose}><Icon name="x" /></button>
+      <div class="row">
+        {@render project()}
+        <button type="submit" class="solid" disabled={!!twin}>Ekle</button>
+        <button type="button" class="icon" aria-label="Vazgeç" title="Vazgeç" onclick={onclose}><Icon name="x" /></button>
+      </div>
     </div>
     {#if more.task || more.issue || more.note}
       <div class="formrow" bind:this={extra}>{#if more.task}{@render task()}{/if}{#if more.issue}{@render issue()}{/if}{#if more.note}{@render note()}{/if}</div>

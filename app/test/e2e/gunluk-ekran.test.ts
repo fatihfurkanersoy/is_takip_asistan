@@ -4,10 +4,10 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import type { Page } from 'playwright-core';
+import type { Locator, Page } from 'playwright-core';
 import { addDays } from '../../src/core/dates.ts';
 import { bag, CARSAMBA, projesi, satir as kayit } from '../core/calisma-ornek.ts';
-import { ac, dugme, gunlukAc, gunun, kayitlar, komut, temiz, type Uygulama } from './yardim.ts';
+import { ac, boyut, dugme, gunlukAc, gunun, kayitlar, komut, temiz, type Uygulama } from './yardim.ts';
 
 const SAAT = `${CARSAMBA}T18:00:05`;
 /** `bos` hiç kaydı olmayan bir günlükle açar. */
@@ -62,6 +62,7 @@ test('geçmiş günler doldurulur, plansız iş yalnız adıyla kaydedilir, yeni
     for (let i = 1; i < 10; i++) {
       const gun = addDays(CARSAMBA, -i);
       await kart(p, gun).locator('.addwork').click();
+      await p.keyboard.press('Tab');
       await p.keyboard.type(`${i}. günün işi`);
       await p.keyboard.press('Enter');
       await is(p, gun, `${i}. günün işi`).waitFor();
@@ -72,7 +73,7 @@ test('geçmiş günler doldurulur, plansız iş yalnız adıyla kaydedilir, yeni
     await p.keyboard.press('Enter');
     await is(p, CARSAMBA, 'Plansız 1 numaralı arıza').locator('.unset').getByText('Süre gir').waitFor();
     // Form açık kalır, aynı güne arka arkaya yazılır. Çift tıklama aynı işi iki kez yazmaz.
-    assert.equal(await p.evaluate(() => (document.activeElement as HTMLElement).ariaLabel), 'Yapılan iş');
+    assert.equal(await p.evaluate(() => (document.activeElement as HTMLElement).ariaLabel), 'Süre');
     await p.keyboard.type('Çift tıklanan iş');
     await dugme(p, 'Ekle').dblclick();
     await is(p, CARSAMBA, 'Çift tıklanan iş').waitFor();
@@ -106,6 +107,43 @@ test('geçmiş günler doldurulur, plansız iş yalnız adıyla kaydedilir, yeni
     await u.kapat();
     fs.rmSync(klasor, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
   }
+});
+
+await dene('süre işin solundadır, yeni iş de soldan başlayarak yazılır', async ({ app, p }) => {
+  const GUN = '2026-12-22', satiri = is(p, GUN, 'Telemetri gecikme analizi'), form = kart(p, GUN).locator('.addrow');
+  const sol = (x: Locator) => x.evaluate((e) => Math.round(e.getBoundingClientRect().left));
+  assert.deepEqual((await kart(p, GUN).locator('.workhead span').allTextContents()).map((x) => x.trim()), ['Süre', 'Yapılan iş', 'Proje', 'GitLab']);
+  await kart(p, GUN).locator('.addwork').click();
+  for (const [en, boy] of [[1240, 925], [1024, 784], [375, 812]] as const) {
+    await boyut(app, en, boy);
+    const satirda = [await sol(satiri.locator('.spancell')), await sol(satiri.locator('.workcopy')), await sol(satiri.locator('.tag'))];
+    const formda = [await sol(form.getByLabel('Süre', { exact: true })), await sol(form.getByLabel('Yapılan iş')), await sol(form.getByLabel('Proje'))];
+    assert.ok(satirda[0]! < satirda[1]! && satirda[1]! < satirda[2]!, `${en}: ${satirda}`);
+    // Dar pencerede proje seçicisi alt satıra geçer.
+    assert.deepEqual(formda, en < 640 ? [satirda[0], satirda[1], satirda[0]] : satirda, `${en}: kutular sütunların altındadır`);
+    assert.ok(await kart(p, GUN).evaluate((x) => x.scrollWidth <= x.clientWidth), `${en}: yana taşmaz`);
+  }
+  await boyut(app, 1240, 925);
+
+  // Süre, Tab, ad. Harfle başlayan yazı süre olamaz, doğrudan ada gider.
+  await form.getByLabel('Süre', { exact: true }).focus();
+  await p.keyboard.type('2');
+  await p.keyboard.press('Tab');
+  await p.keyboard.type('Süresiyle yazılan iş');
+  await p.keyboard.press('Enter');
+  await is(p, GUN, 'Süresiyle yazılan iş').locator('button.spancell').getByText('2 sa').waitFor();
+  await odaktaki(p, 'Süre');
+  await p.keyboard.type('Şimdi yalnız adı');
+  assert.deepEqual([await form.getByLabel('Süre', { exact: true }).inputValue(), await form.getByLabel('Yapılan iş').inputValue()], ['', 'Şimdi yalnız adı']);
+  await p.keyboard.press('Enter');
+  await is(p, GUN, 'Şimdi yalnız adı').locator('.unset').waitFor();
+  // Ad yazılıysa süre kutusu ona dokunmaz.
+  await odaktaki(p, 'Süre');
+  await form.getByLabel('Yapılan iş').fill('Adı hazır');
+  await form.getByLabel('Süre', { exact: true }).focus();
+  await p.keyboard.type('yarım');
+  assert.deepEqual([await form.getByLabel('Süre', { exact: true }).inputValue(), await form.getByLabel('Yapılan iş').inputValue()], ['yarım', 'Adı hazır']);
+  assert.deepEqual(gunun(await kayitlar(p), GUN).slice(-2).map((e) => [e.title, e.minutes]), [['Süresiyle yazılan iş', 120], ['Şimdi yalnız adı', null]]);
 });
 
 await dene('soluk saatler kayıt değildir, mesai tahmin edilmez', async ({ p }) => {

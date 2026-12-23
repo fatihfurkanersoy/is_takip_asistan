@@ -103,6 +103,8 @@ await dene('kısayollar: 4 günlüğü açar, oklar dönemi değiştirir, yazark
   const ekle = kart(p, CARSAMBA).locator('.addwork');
   await ekle.focus();
   await p.keyboard.press('Enter');
+  assert.equal(await odak(p), 'Süre');
+  await p.keyboard.press('Tab');
   await p.keyboard.type('1 2 3 4 b n / kart');
   await p.keyboard.press('ArrowLeft');
   assert.deepEqual([await odak(p), await p.getByLabel('Yapılan iş').inputValue(), await donem(p)], ['Yapılan iş', '1 2 3 4 b n / kart', '14 – 23 Aralık 2026']);
@@ -111,14 +113,14 @@ await dene('kısayollar: 4 günlüğü açar, oklar dönemi değiştirir, yazark
   assert.equal(await odak(p), 'Çalışma ekle, 23 Aralık', 'vazgeçince odak açan düğmede');
   assert.equal(gunun(await kayitlar(p), CARSAMBA).length, 3);
 
-  // Yalnız klavyeyle: iş, süre, kaydet, kutu.
+  // Yalnız klavyeyle: süre, iş, kaydet, kutu.
   await p.keyboard.press('Enter');
-  await p.keyboard.type('Klavyeyle yazılan iş');
-  await p.keyboard.press('Tab');
   await p.keyboard.type('1.5');
+  await p.keyboard.press('Tab');
+  await p.keyboard.type('Klavyeyle yazılan iş');
   await p.keyboard.press('Enter');
   const satiri = kart(p, CARSAMBA).locator('.workrow', { hasText: 'Klavyeyle yazılan iş' });
-  await satiri.waitFor();
+  await satiri.locator('button.spancell').getByText('1 sa 30 dk').waitFor();
   await p.keyboard.press('Escape');
   await satiri.locator('.markbox').focus();
   await p.keyboard.press('Space');

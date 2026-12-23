@@ -82,7 +82,7 @@
     {#if timing}<HoursForm {day} {hours} onclose={() => shut('timing')} />{/if}
     {#if rows.length}
       <div class="workrows">
-        <div class="workhead small" aria-hidden="true"><span>Yapılan iş</span><span>Proje</span><span>Süre</span><span><Icon name="git" />GitLab</span></div>
+        <div class="workhead small" aria-hidden="true"><span>Süre</span><span>Yapılan iş</span><span>Proje</span><span><Icon name="git" />GitLab</span></div>
         {#each rows as entry (entry.id)}
           {#if editing === entry.id}<WorkForm {day} {entry} onclose={() => shut('editing')} />
           {:else}<WorkRow {entry} onedit={() => (editing = entry.id)} />{/if}

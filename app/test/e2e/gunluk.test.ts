@@ -83,7 +83,7 @@ await dene('bildirimdeki düğme kaydı günlükteki yerinde gösterir', async (
   await p.getByRole('heading', { name: 'Çalışma Günlüğü' }).waitFor();
   const yer = p.locator(`[data-work="${gunun(await kayitlar(p), '2026-12-15').find((e) => e.taskId === id)!.id}"]`);
   await p.waitForFunction((x) => { const r = x!.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; }, await yer.elementHandle());
-  assert.match((await yer.textContent())!, /Saha testine hazırlık.*1 sa 25 dk/s);
+  assert.match((await yer.textContent())!, /^1 sa 25 dk\s*Saha testine hazırlık/);
   assert.equal(await yer.getAttribute('data-flash'), 'true');
 });
 
