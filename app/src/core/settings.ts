@@ -16,6 +16,8 @@ export interface Settings {
   meetings: boolean;
   /** GitLab ve yapay zekâ önerileri. Kapalıyken silinmez, yalnız gizlenir. */
   offers: boolean;
+  /** Planım’ın sağındaki günlük özeti. */
+  daylog: boolean;
   /** Günlükteki fazla mesai hesabı için normal çalışma düzeni. Kullanıcı süre yazana kadar hesaplanmaz. */
   norm: Norm;
   // Hatırlatma ve pencere
@@ -50,7 +52,7 @@ export const nextTextSize = (now: number, step: 1 | -1): number =>
 
 export const defaultSettings: Settings = {
   textSize: 0, accent: ACCENTS[0], drawing: true, recent: true, rows: 0,
-  waits: true, chat: true, meetings: true, offers: true, norm: { minutes: 0, days: '01234' },
+  waits: true, chat: true, meetings: true, offers: true, daylog: true, norm: { minutes: 0, days: '01234' },
   lead: 10, remind: 'card', sound: true, tray: true, autostart: false, hotkey: HOTKEYS[0],
   gitlab: { on: false, url: '', project: '' },
   rocket: { on: false, url: '', name: '' },

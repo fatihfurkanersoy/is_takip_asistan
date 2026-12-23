@@ -1,12 +1,12 @@
 import { tick } from 'svelte';
 import { prefersReducedMotion } from 'svelte/motion';
 import { Refusal, type Command } from '../../core/commands.ts';
-import { addDays, clock, dateOf, dayAt, daysInMonth, fmtShort, makeDay, minutesAt, monthOf, weekOf, yearOf, type Day } from '../../core/dates.ts';
+import { addDays, clock, dateOf, dayAt, daysInMonth, diffDays, fmtShort, makeDay, minutesAt, monthOf, weekOf, yearOf, type Day } from '../../core/dates.ts';
 import { applyChanges, emptyState, type Change, type Id, type NotePage, type ProjectIcon, type State, type Suggestion, type Task } from '../../core/model.ts';
 import { attendedIn, focused, offers, planned, planView, toAttend } from '../../core/plan.ts';
 import { noLink, type Place, type Push, type RunResult, type Status, type UndoInfo } from '../../core/protocol.ts';
 import { defaultSettings, type Settings, type SettingsPatch } from '../../core/settings.ts';
-import { periodOf, shiftPeriod, type Span } from '../../core/work-period.ts';
+import { NEAR, periodOf, shiftPeriod, type Period, type Span } from '../../core/work-period.ts';
 import { api } from './bridge.ts';
 import type { IconName } from '../design/cizim.ts';
 import { drag } from './drag.svelte.ts';
@@ -50,10 +50,15 @@ export interface LogView {
   more: number;
   /** Yalnız GitLab’a girilecek satırlar görünür. */
   waiting: boolean;
-  /** Günlük yerine istatistikler açık. */
-  stats: boolean;
+  /** Günlüğün yerinde dışa aktarma açık. */
+  exporting: boolean;
+  /** Günlüğün yerinde istatistikler açık. Dönemi ayrıdır, kayıtlara dönünce günlükte kalınan yer değişmez. */
+  stats: StatsView | null;
+  /** Dışa aktarma ya da istatistikler açılırken günlüğün kaydırıldığı yer. */
+  top: number;
 }
-export const LOG_START: LogView = { span: 'days', at: null, more: 0, waiting: false, stats: false };
+export type StatsView = { span: Span; at: Day | null } | ({ span: 'range' } & Period);
+export const LOG_START: LogView = { span: 'days', at: null, more: 0, waiting: false, exporting: false, stats: null, top: 0 };
 /** Bildiriminde “Günlükte gör” olan işlemler. */
 const LOGS: readonly Command['type'][] = ['work.finish', 'work.log', 'work.meet', 'work.edit'];
 
@@ -262,7 +267,7 @@ class Asistan {
       this.nav = nav;
       this.projectId = projectId;
       if (nav === 'today') this.zoom = false;
-      if (nav === 'worklog') this.log = { ...this.log, stats: false };
+      if (nav === 'worklog') this.leaveLog();
     });
   }
   pick(day: Day) {
@@ -300,9 +305,10 @@ class Asistan {
       this.pick(t.day ?? (t.week === weekOf(this.today) ? this.today : (t.week ?? this.today)));
       if (t.doneAt) this.showDone = true;
     }
-    this.#light(id);
+    this.light(id);
   }
-  #light(id: Id) {
+  /** Satırı ya da günü görünür alana getirip kısa süre vurgular. */
+  light(id: Id) {
     this.flash = id;
     setTimeout(() => { if (this.flash === id) this.flash = null; }, 2200);
   }
@@ -320,19 +326,32 @@ class Asistan {
     const { span, at, more } = this.log;
     return periodOf(span, at ?? this.today, this.today, more);
   }
+  /** İstatistiklerde görünen günler. */
+  get statsPeriod(): Period {
+    const { stats } = this.log;
+    return !stats ? this.period : stats.span === 'range' ? { from: stats.from, to: stats.to } : periodOf(stats.span, stats.at ?? this.today, this.today);
+  }
   setLog(change: Partial<LogView>) {
     this.log = { ...this.log, ...change };
   }
+  /** Dışa aktarma ya da istatistikler açıksa günlüğe döner. */
+  leaveLog() {
+    this.setLog({ exporting: false, stats: null });
+  }
+  /** Görünen dönemin öncesine ya da sonrasına geçer. Elle seçilen aralık kendi uzunluğu kadar kayar. */
   shiftLog(step: -1 | 1) {
-    const { span, at } = this.log;
-    this.setLog({ at: shiftPeriod(span, at ?? this.today, this.today, step), more: 0 });
+    const { span, at, stats } = this.log, move = (x: Span, day: Day | null) => shiftPeriod(x, day ?? this.today, this.today, step);
+    if (!stats) return this.setLog({ at: move(span, at), more: 0 });
+    if (stats.span !== 'range') return this.setLog({ stats: { span: stats.span, at: move(stats.span, stats.at) } });
+    const { from, to } = stats, length = diffDays(from, to) + 1, end = addDays(to, step * length);
+    if (to < this.today || step < 0) this.setLog({ stats: end < this.today ? { span: 'range', from: addDays(end, 1 - length), to: end } : { span: 'range', from: addDays(this.today, 1 - length), to: this.today } });
   }
   /** Günlüğü verilen günde açar ve `at` satırını vurgular. Gün zaten görünüyorsa dönem değişmez, son on gündeyse bilinen görünüm gelir. */
   openLog(day: Day, at: Id = day) {
     const { from, to } = this.period, here = this.nav === 'worklog' && day >= from && day <= to;
-    this.log = here ? { ...this.log, waiting: false, stats: false } : day > addDays(this.today, -10) ? LOG_START : { ...LOG_START, at: day };
+    this.log = here ? { ...this.log, waiting: false, exporting: false, stats: null } : day > addDays(this.today, -NEAR) ? LOG_START : { ...LOG_START, at: day };
     if (this.nav !== 'worklog') this.go('worklog');
-    this.#light(at);
+    this.light(at);
   }
   /** Kaydı günlükteki yerinde gösterir ve kısa süre vurgular. */
   openWork(id: Id) {
@@ -346,11 +365,13 @@ class Asistan {
 
   show(dialog: Dialog) {
     if (!this.dialog) this.#opener = document.activeElement as HTMLElement | null;
+    if (this.dialog?.type === 'meeting') this.logging = null;
     this.menu = null;
     this.dialog = dialog;
   }
   /** Paneli kapatır ve odağı onu açan düğmeye geri verir. */
   close() {
+    if (this.dialog?.type === 'meeting') this.logging = null;
     this.dialog = null;
     const opener = this.#opener;
     this.#opener = null;

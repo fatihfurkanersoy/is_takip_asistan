@@ -37,7 +37,7 @@ export function demoState(ctx: Context): State {
     const [first, second] = sections.map((title, i) =>
       add('sections', { id: ctx.id(), projectId: id, title, pos: pos * 2 + i, link: null })) as [Id, Id];
     add('messages', { id: ctx.id(), projectId: id, text: chat, author: 'Ahmet', day: day(-3), ref: null, createdAt: at(-3) });
-    return { id, first, second };
+    return { id, name, first, second };
   };
   const motor = project(1, 'Motor ECU', 'chip', '#ff7b61', at(0, 552), 'Paket kaybı %3’ten %1’e düştü.',
     ['CAN haberleşmesi', 'Sürüm hazırlığı'], 'Test düzeneği hazır.');
@@ -102,5 +102,34 @@ export function demoState(ctx: Context): State {
   meeting(2, 810, 45, telemetri, 'Anten seçimi');
   meeting(3, 540, 60, motor, 'Sürüm planı');
   meeting(4, 900, 30, sensor, 'Kart revizyonu');
+
+  // Çalışma günlüğü: önceki iş günleri. Bugününki boştur, ilk süreyi kullanıcı yazar.
+  const past = (n: number): Day => {
+    let d = today;
+    for (let left = n; left > 0;) if (weekday((d = addDays(d, -1))) < 5) left--;
+    return d;
+  };
+  const stamp = (n: number) => instant(past(n), 1110);
+  const hours = (n: number, start: number, end: number, rest: number) =>
+    add('workDays', { id: past(n), kind: 'work', start, end, rest, updatedAt: stamp(n) });
+  /** `marked` GitLab’a girildiği söylenen süredir. */
+  const work = (n: number, p: P, title: string, minutes: number | null, marked: number | null = null, iid = 0) =>
+    add('workEntries', {
+      id: ctx.id(), day: past(n), title, minutes, projectId: p.id, projectName: p.name, taskId: null, meetingId: null, meetingDay: null,
+      link: iid ? { project: issue(iid).project, iid, url: issue(iid).url } : null, note: '',
+      markedAt: marked === null ? null : stamp(n), markedMinutes: marked, pos: ++pos, createdAt: stamp(n), updatedAt: stamp(n),
+    });
+  hours(1, 510, 1110, 60);
+  work(1, motor, 'Yük altında paket kaybı ölçümü', 240, null, 142);
+  work(1, batarya, 'Akım probunun kalibrasyonu', 150, 150, 187);
+  work(1, telemetri, 'Anten tedarikçisiyle görüşme', 60);
+  hours(2, 510, 1080, 60);
+  work(2, telemetri, 'Telemetri dalında hata ayıklama', 300, 300, 205);
+  work(2, sensor, 'Şema düzeltmeleri', 210, 210, 212);
+  add('workDays', { id: past(3), kind: 'leave', start: null, end: null, rest: null, updatedAt: stamp(3) });
+  hours(4, 510, 1320, 120);
+  work(4, batarya, 'Yük testi düzeneğinin kurulumu', 360, 360, 187);
+  work(4, motor, 'CAN hattında hata sayacı denemesi', 330, 270, 142);
+  work(5, batarya, 'Isıl test planı', null);
   return applyChanges(emptyState(), rows);
 }

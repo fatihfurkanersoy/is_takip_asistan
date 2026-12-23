@@ -68,16 +68,28 @@ export function overtime(days: readonly DayWork[], norm: Norm): number | null {
 }
 
 export type Unit = 'day' | 'week' | 'month';
-export interface Bucket { key: Day; from: Day; to: Day; known: number; net: number | null; days: DayWork[] }
+export interface Bucket {
+  key: Day; from: Day; to: Day; known: number; net: number | null;
+  /** Mesaisi bilinmeyen günlerin süresi. `known` içindedir, net mesaiyle karşılaştırılmaz. */
+  loose: number;
+  days: DayWork[];
+}
 /** Günlerin toplamları, eskiden yeniye. Hafta ve ayın yalnız verilen günleri sayılır. */
 export function buckets(days: readonly DayWork[], unit: Unit): Bucket[] {
   const start = (day: Day) => (unit === 'day' ? day : unit === 'week' ? weekOf(day) : `${day.slice(0, 7)}-01`);
   const groups = Map.groupBy([...days].sort((a, b) => a.day.localeCompare(b.day)), (w) => start(w.day));
   return [...groups].map(([key, list]) => {
-    const nets = list.filter((w) => w.net !== null);
-    return { key, from: list[0]!.day, to: list.at(-1)!.day, known: list.reduce((sum, w) => sum + w.known, 0), net: nets.length ? nets.reduce((sum, w) => sum + w.net!, 0) : null, days: list };
+    const nets = list.filter((w) => w.net !== null), total = (all: readonly DayWork[]) => all.reduce((sum, w) => sum + w.known, 0), known = total(list);
+    return { key, from: list[0]!.day, to: list.at(-1)!.day, known, net: nets.length ? nets.reduce((sum, w) => sum + w.net!, 0) : null, loose: known - total(nets), days: list };
   });
 }
+/** Grafiğin çizgileri: yuvarlak saatler, en çok dört aralık. Süreler dakikadır. */
+export function axisOf(most: number): { step: number; top: number } {
+  const hours = most / 60, step = [1, 2, 3, 4, 6, 8, 10, 15, 20, 25, 40, 50, 75, 100, 150, 200, 250].find((n) => n * 4 >= hours) ?? Math.ceil(hours / 400) * 100;
+  return { step: step * 60, top: Math.max(1, Math.ceil(hours / step)) * step * 60 };
+}
+/** Yoğunluk haritasının basamakları: kayıt yok, üç, altı ve dokuz saate kadar, dokuz saat ve üstü. */
+export const levelOf = (minutes: number) => (minutes <= 0 ? 0 : minutes < 180 ? 1 : minutes < 360 ? 2 : minutes < 540 ? 3 : 4);
 /** Yılın haftaları, sütun sütun: pazartesiden pazara. Yılın dışında kalan gün boştur. */
 export function yearGrid(year: number): (Day | null)[][] {
   const first = `${year}-01-01`, last = `${year}-12-31`, out: (Day | null)[][] = [];

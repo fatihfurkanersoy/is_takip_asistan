@@ -78,6 +78,11 @@ export interface Api {
   restore(): void;
   openFolder(): Promise<void>;
 
+  /** Günlüğün verilen günlerini Markdown olarak panoya koyar. İki uç da dahildir, metni ana süreç üretir. */
+  copyWork(from: Day, to: Day): Promise<void>;
+  /** Aynı metni kullanıcının seçtiği dosyaya yazar ve adını döndürür. Vazgeçilirse boş döner, hiçbir şey yazılmaz. */
+  saveWork(from: Day, to: Day): Promise<string | null>;
+
   /** Adresi ve anahtarı sınar, bağlanır, ilk okumayı yapar. Anahtar boşsa kayıtlı olan kullanılır. */
   connectGitLab(address: string, token: string): Promise<void>;
   leaveGitLab(): Promise<void>;

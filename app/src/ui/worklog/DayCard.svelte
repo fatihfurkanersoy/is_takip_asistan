@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { tick } from 'svelte';
+  import { tick, untrack } from 'svelte';
   import { clock, dayName, fmtDay, fmtFar } from '../../core/dates.ts';
   import type { DayKind, Id } from '../../core/model.ts';
   import { dayStatus, markOf, shortSpan, type DayWork } from '../../core/work.ts';
@@ -10,11 +10,15 @@
   import WorkForm from './WorkForm.svelte';
   import WorkRow from './WorkRow.svelte';
   /** `waiting` açıkken yalnız GitLab’a girilecek satırlar görünür. Günün toplamı yine bütün işlerindir. */
-  let { work, waiting }: { work: DayWork; waiting: boolean } = $props();
+  let { work, waiting, hold }: {
+    work: DayWork; waiting: boolean;
+    /** Kartta açık form var mı? */
+    hold: (on: boolean) => void;
+  } = $props();
 
   const day = $derived(work.day), hours = $derived(work.hours), name = $derived(fmtDay(day));
   const status = $derived(dayStatus(work));
-  const rows = $derived(waiting ? work.entries.filter((e) => markOf(e) !== 'done') : work.entries);
+  const rows = $derived(waiting ? work.entries.filter((e) => markOf(e) !== 'done' || e.id === editing) : work.entries);
   const off = $derived(!!hours && hours.kind !== 'work');
   const start = $derived(hours?.start ?? null), end = $derived(hours?.end ?? null);
   /** Saat girilmemiş. 06:00 ve 17:00 yalnız ipucudur, soluk durur ve hiçbir hesaba girmez. */
@@ -24,6 +28,11 @@
   /** Yazılacak bir şeyi olmayan gün tek satırdır. */
   const slim = $derived(!work.entries.length && (off || !hours) && !timing && !adding);
   let card: HTMLElement;
+  $effect(() => {
+    if (!timing && !adding && !editing) return;
+    untrack(() => hold(true));
+    return () => untrack(() => hold(false));
+  });
 
   /** Kapanan form odağı onu açan düğmeye bırakır. */
   async function shut(what: 'timing' | 'adding' | 'editing') {

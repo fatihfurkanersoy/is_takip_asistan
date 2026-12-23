@@ -133,6 +133,7 @@ body{overflow:hidden;user-select:none;-webkit-user-select:none}
 .iz .logfoot .link:hover{color:var(--hi)}
 .iz .shut{position:absolute;top:13px;right:7px;width:28px;height:28px;--sz:16px}
 .iz .zoomhead .shut{top:5px;right:5px;width:26px;height:26px}
+.iz .meetlog{padding:13px 15px}
 
 /* Planım’daki günlük özeti */
 .iz .daylog{display:grid;gap:9px;padding:clamp(13px,1.5cqw,18px) var(--in);font-size:13.5px;color:var(--sub);font-variant-numeric:tabular-nums}
@@ -146,7 +147,7 @@ body{overflow:hidden;user-select:none;-webkit-user-select:none}
 .iz .meter{display:flex;height:5px;border-radius:3px;overflow:hidden;background:var(--stroke)}
 .iz .meter i{background:var(--strong);transition:width .2s}
 .iz .meter .coming{background:color-mix(in srgb,var(--strong) 52%,var(--surface))}
-.iz .weekview:has(.weekwork)>.stack{grid-template-rows:minmax(0,1fr) auto}
+.iz .weekview:has(.weekwork)>.stack:has(>.daylog){grid-template-rows:minmax(0,1fr) auto}
 
 /* Çalışma Günlüğü: solda gün kartları, sağda dar özet. Satır ile başlığı aynı sütunları kullanır. */
 .iz .worklog{--wproject:136px;--wspan:106px;--wmark:70px;display:grid;grid-template-columns:minmax(0,1fr) clamp(258px,27cqw,370px);gap:var(--gap);align-items:start}
@@ -267,6 +268,146 @@ body{overflow:hidden;user-select:none;-webkit-user-select:none}
 @container iz (max-width:860px){
   .iz .worklog{grid-template-columns:minmax(0,1fr)}
   .iz .logside{position:static;max-height:none}
+}
+.iz .loghead .link{gap:8px;padding:8px 10px;font-size:13.5px;font-weight:570;color:var(--hi);--sz:16px}
+.iz .loghead .link:hover{color:var(--ink)}
+.iz .loghead .ghost{gap:8px;color:var(--hi);background:none;--sz:15px}
+.iz .loghead .ghost:is(:hover,[aria-expanded=true]){color:var(--ink);background:var(--hover)}
+
+/* Dışa aktarma: solda dönem, sağda aynı metnin önizlemesi. */
+.iz .export{display:grid;grid-template-columns:minmax(250px,31%) minmax(0,1fr);overflow:hidden}
+.iz .exporthead{grid-column:1/-1;padding:13px var(--in);border-bottom:1px solid var(--line)}
+.iz .exporthead h2{font-size:18px;gap:10px;--sz:20px}
+.iz .exporthead .icon{margin-right:-8px}
+.iz .export h2{font-size:15.5px}
+.iz .export .exporthead h2{font-size:18px}
+.iz .export h3,.iz .export legend{padding:0;font-size:14.5px;font-weight:600;letter-spacing:-.02em}
+.iz .exportside{display:grid;align-content:start;gap:17px;padding:clamp(16px,1.7cqw,24px) var(--in);border-right:1px solid var(--line)}
+.iz .export fieldset{display:grid;gap:2px;min-width:0;margin:0;padding:0;border:0}
+.iz .export legend{margin-bottom:9px}
+.iz .range{display:flex;align-items:center;gap:12px;min-height:40px;padding:8px 11px;border-radius:8px;font-size:14px;cursor:pointer}
+.iz .range:hover{background:var(--hover)}
+.iz .range.on{color:var(--strong);background:color-mix(in srgb,var(--steel) 24%,var(--surface))}
+.iz .range:has(:focus-visible){outline:2px solid var(--hi);outline-offset:-2px}
+.iz .range input{appearance:none;flex:none;width:17px;height:17px;margin:0;border:1.5px solid var(--tick);border-radius:50%;outline:none;cursor:pointer}
+.iz .range input:checked{border:5px solid var(--strong)}
+.iz .exportpart{display:grid;gap:7px;padding-top:17px;border-top:1px solid var(--line);color:var(--sub);--sz:16px}
+.iz .exportpart h3{color:var(--ink)}
+.iz .exportpart .small{line-height:1.45}
+.iz .filename{font-size:13.5px;overflow-wrap:anywhere;user-select:text;-webkit-user-select:text}
+.iz .exportview{display:grid;align-content:start;gap:12px;min-width:0;padding:clamp(16px,1.7cqw,24px) var(--in)}
+.iz .exportview .empty{min-height:240px}
+.iz .mdview{margin:0;padding:15px 18px;max-height:clamp(300px,100vh - 424px,900px);overflow:auto;border:1px solid var(--stroke);border-radius:11px;background:color-mix(in srgb,var(--ground) 72%,var(--surface));color:var(--ink);font:13px/1.62 Consolas,"Cascadia Mono",ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere;user-select:text;-webkit-user-select:text}
+.iz .mdview:focus-visible{outline:2px solid var(--hi);outline-offset:-1px}
+.iz .mdview b{font-weight:600;color:var(--hi)}
+.iz .mdview .open{color:var(--late)}
+.iz .mdview .ticked{color:var(--fine)}
+.iz .exportview .link{color:var(--hi);font-size:13px;font-weight:560;padding:4px 2px}
+.iz .exportfoot{grid-column:1/-1;padding:13px var(--in);border-top:1px solid var(--line);font-size:13.5px}
+.iz .exportfoot .row{gap:9px;--sz:15px}
+.iz .exportfoot button{gap:9px;min-height:38px;padding-inline:15px;font-size:13.5px}
+@container iz (max-width:760px){
+  .iz .export{grid-template-columns:minmax(0,1fr)}
+  .iz .exportside{border-right:0;border-bottom:1px solid var(--line)}
+}
+
+/* İstatistikler. İki dizi rengi ve yoğunluk basamakları vurgu renginden türer, yanlarında hep sayı ya da ad da yazar. */
+.iz .stats{--known:var(--hi);--net:color-mix(in srgb,var(--steel) 60%,var(--surface));display:grid;gap:var(--gap)}
+.iz .statsbar{padding-top:clamp(12px,1.3cqw,18px);border-top:1px solid var(--line)}
+.iz .statsbar h2{font-size:18px}
+.iz .statsbar .views .mini{padding:7px 10px;border-color:transparent;font-size:13px;font-weight:550}
+.iz .statsbar .views .mini[aria-pressed=true]{border-color:var(--border)}
+.iz .statsbar .period{margin:0}
+.iz .statsbar .ghost{gap:10px;background:none;font-variant-numeric:tabular-nums;--sz:15px}
+.iz .statsbar .ghost:hover{background:var(--hover)}
+.iz .rangepick{justify-content:flex-end;align-items:center}
+.iz .rangepick label{flex:0 1 160px}
+.iz .rangepick p{flex:0 0 auto;align-self:end;min-height:26px}
+.iz .rangepick p:empty{display:none}
+.iz .stats h2{font-size:16.5px}
+.iz .stats h3{display:flex;justify-content:space-between;gap:12px;font-size:14.5px;font-weight:600;letter-spacing:-.02em}
+.iz .charthead{gap:6px 14px}
+.iz .charthead .mini{padding:4px 9px}
+.iz .legend{gap:6px 16px;color:var(--sub)}
+.iz .legend>span{display:inline-flex;align-items:center;gap:7px}
+.iz .legend b{color:var(--ink);font-weight:600;font-variant-numeric:tabular-nums}
+.iz .legend i{flex:none;width:11px;height:11px;border-radius:3px}
+.iz .stats i.known{background:var(--known)}
+.iz .stats i.net{background:var(--net)}
+.iz .stats i.loose{box-shadow:inset 0 0 0 1.5px var(--known)}
+.iz .columns{position:relative;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);height:clamp(228px,23cqw,330px);--top:27px;--foot:27px}
+.iz .columns.ticked{padding-left:38px}
+.iz .collines{position:absolute;inset:var(--top) 0 var(--foot);border-bottom:1px solid var(--stroke)}
+.iz .collines i{position:absolute;inset-inline:0;height:1px;background:var(--line)}
+.iz .collines span{display:none;position:absolute;left:0;bottom:3px;font-size:11px;font-style:normal;color:var(--soft);font-variant-numeric:tabular-nums}
+.iz .ticked .collines span{display:block}
+.iz .column{position:relative;display:grid;grid-template:var(--top) minmax(0,1fr) var(--foot) / minmax(0,1fr);justify-items:center;gap:0;padding:0;border-radius:8px;font-variant-numeric:tabular-nums}
+.iz .column:hover{background:color-mix(in srgb,var(--hover) 60%,transparent)}
+.iz .colvalue{font-size:12.5px;font-weight:600;white-space:nowrap;color:var(--ink)}
+.iz .colvalue.off{color:var(--soft);font-weight:470}
+.iz .colbars{align-self:stretch;display:flex;align-items:flex-end;justify-content:center;gap:clamp(1px,4%,4px);width:100%}
+.iz .pile{display:flex;flex-direction:column;gap:2px;width:min(24px,40%);border-radius:4px 4px 0 0;overflow:hidden}
+.iz .pile i{flex:1 1 0;min-height:1px}
+.iz .pile .loose{border-radius:4px 4px 0 0}
+.iz .collabel{align-self:end;font-size:12px;font-weight:460;color:var(--sub);white-space:nowrap}
+.iz .tip{position:absolute;z-index:4;display:none;gap:2px;width:max-content;max-width:240px;padding:8px 11px;border-radius:9px;font-size:12px;font-weight:460;line-height:1.4;text-align:left;color:var(--sub);background:var(--raised);border:1px solid var(--stroke);box-shadow:0 8px 24px #0008;pointer-events:none;font-variant-numeric:tabular-nums}
+.iz .tip b{color:var(--ink);font-weight:600}
+.iz .column .tip{left:50%;top:calc(var(--top) + 6px);transform:translateX(-50%)}
+.iz .column:nth-last-child(-n+2) .tip{left:auto;right:0;transform:none}
+.iz .column:nth-child(-n+3) .tip{left:0;transform:none}
+.iz .column:is(:hover,:focus-visible) .tip{display:grid}
+.iz .totals{gap:8px 20px;padding-top:14px;border-top:1px solid var(--line);font-size:13.5px;color:var(--sub);font-variant-numeric:tabular-nums}
+.iz .totals b{margin-left:6px;color:var(--ink);font-weight:600}
+.iz .totals .muted{color:var(--sub)}
+.iz .tablebox{max-height:430px;overflow:auto}
+.iz .stats table{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}
+.iz .stats :is(th,td){padding:8px 12px 8px 0;text-align:left;font-weight:460;border-bottom:1px solid var(--hair)}
+.iz .stats thead th{position:sticky;top:0;color:var(--soft);font-size:12px;background:var(--surface)}
+.iz .stats tbody th{font-weight:560}
+.iz .stats td:last-child{color:var(--sub)}
+.iz .statsgrid{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:var(--gap)}
+.iz .statsgrid .link{justify-self:start;color:var(--hi);font-size:13px;font-weight:560;--sz:14px}
+.iz .statsgrid .link:hover{color:var(--ink)}
+.iz .shares{display:grid;gap:4px}
+.iz .share{display:grid;grid-template-columns:clamp(104px,30%,170px) minmax(0,1fr) minmax(82px,auto);align-items:center;gap:14px;min-height:36px;font-size:13.5px}
+.iz .sharename{display:flex;align-items:center;gap:9px;min-width:0;color:var(--pc);--sz:16px}
+.iz .sharebar{height:9px;border-radius:5px;background:var(--stroke);overflow:hidden}
+.iz .sharebar i{display:block;height:100%;border-radius:0 5px 5px 0;background:var(--pc)}
+.iz :is(.share,.job) b{font-weight:600;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.iz .jobs{border-top:1px solid var(--line)}
+.iz .job{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:44px;font-size:13.5px;border-bottom:1px solid var(--line)}
+.iz .job .muted{font-size:12px}
+.iz .statspart{display:grid;gap:9px}
+.iz .shares~.statspart{margin-top:auto;padding-top:15px;border-top:1px solid var(--line)}
+.iz .statsgrid>.panel{align-content:stretch;grid-auto-rows:min-content}
+.iz .statspart p{line-height:1.45}
+.iz .split{display:flex;gap:2px;height:9px;border-radius:5px;overflow:hidden}
+.iz .split i{flex-basis:0}
+.iz .norm{display:grid;gap:13px}
+.iz .norm label{display:grid;gap:7px;max-width:240px;color:var(--sub);font-size:13px}
+.iz .norm .mini{min-width:40px;justify-content:center;padding:6px 8px}
+.iz .yearmap{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px;--cell:clamp(9px,1.42cqw,22px)}
+.iz .yearnames{display:grid;grid-template-rows:18px repeat(7,1fr);gap:3px;font-size:11px;color:var(--soft)}
+.iz .yearnames:before{content:""}
+.iz .yearnames span{align-self:center;line-height:1}
+.iz .yeargrid{position:relative;display:grid;grid-template-columns:repeat(var(--weeks),minmax(0,1fr));grid-template-rows:18px repeat(7,minmax(0,auto));gap:3px}
+.iz .yearmonth{grid-row:1;width:0;font-size:11px;color:var(--soft);white-space:nowrap}
+.iz .cell{display:block;width:100%;min-height:0;aspect-ratio:1;padding:0;border-radius:3px;background:color-mix(in srgb,var(--raised) 72%,var(--surface))}
+.iz .cell.ahead{background:none;box-shadow:inset 0 0 0 1px var(--hair)}
+.iz .cell[data-level="1"]{background:color-mix(in srgb,var(--steel) 40%,var(--surface))}
+.iz .cell[data-level="2"]{background:color-mix(in srgb,var(--steel) 60%,var(--surface))}
+.iz .cell[data-level="3"]{background:color-mix(in srgb,var(--steel) 82%,var(--surface))}
+.iz .cell[data-level="4"]{background:var(--hi)}
+/* İzin ve tatil süre değildir: çapraz çizgiyle ayrılır. */
+.iz .cell.off{background-image:linear-gradient(135deg,transparent 42%,var(--soft) 42% 58%,transparent 58%)}
+.iz button.cell:is(:hover,:focus-visible){outline:2px solid var(--ink);outline-offset:0}
+.iz .yeargrid .tip{display:grid;transform:translate(10px,calc(-100% - 8px))}
+.iz .yeargrid .tip.end{transform:translate(calc(-100% + 10px),calc(-100% - 8px))}
+@container iz (max-width:860px){
+  .iz .statsgrid{grid-template-columns:minmax(0,1fr)}
+  .iz .yearmap{overflow:auto hidden}
+  .iz .yeargrid{grid-template-columns:repeat(var(--weeks),minmax(11px,1fr))}
+  .iz .yeargrid .tip{display:none}
 }
 /* Dar pencerede projenin yalnız simgesi kalır. */
 @container iz (max-width:640px){

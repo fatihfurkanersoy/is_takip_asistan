@@ -1,5 +1,6 @@
 <script lang="ts">
   // Satırdaki süre. Tıklayınca ya da rakam yazınca yerinde düzenlenir: Enter kaydeder, Esc vazgeçer.
+  // Başka programa geçince yazılan yarım kalmaz, dönünce aynı yerden sürer.
   import { tick } from 'svelte';
   import type { WorkEntry } from '../../core/model.ts';
   import { readSpan, shortSpan } from '../../core/work.ts';
@@ -61,7 +62,7 @@
   <form class="spanedit" novalidate onsubmit={(e) => { e.preventDefault(); void save(true); }}>
     <input
       bind:this={input} bind:value={typed} class="spancell" aria-label="Süre, {entry.title}" aria-describedby="okunan-{entry.id}" autocomplete="off" maxlength="24" placeholder="2,5"
-      onkeydown={keys} onblur={() => save(false)}>
+      onkeydown={keys} onblur={() => { if (document.hasFocus()) void save(false); }}>
     <span class={['spanhint', { warn: warned && reading.problem }]} id="okunan-{entry.id}" role="status">{hint}</span>
   </form>
 {/if}

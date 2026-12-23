@@ -15,6 +15,14 @@ test('günlük son on günle açılır, hafta ve ay bugünü geçmez', () => {
   assert.equal(aralik('days', '2027-01-15'), '2026-12-14 2026-12-23', 'gelecek gün seçilemez');
 });
 
+test('istatistikler yılın bugüne kadarını, geçmiş yılın tamamını gösterir', () => {
+  assert.equal(aralik('year', BUGUN), '2026-01-01 2026-12-23');
+  assert.equal(aralik('year', '2024-02-29'), '2024-01-01 2024-12-31');
+  assert.equal(shiftPeriod('year', BUGUN, BUGUN, -1), '2025-12-31');
+  assert.equal(shiftPeriod('year', '2024-05-05', BUGUN, 1), '2025-12-31');
+  assert.equal(shiftPeriod('year', '2025-05-05', BUGUN, 1), null, 'içinde bulunulan yıl bugünü izler');
+});
+
 test('önceki günler ay ve yıl sınırından geçerek eklenir', () => {
   assert.equal(aralik('days', '2027-01-05', 1, '2027-01-05'), '2026-12-17 2027-01-05');
   assert.equal(aralik('week', '2027-01-05', 1, '2027-01-05'), '2026-12-28 2027-01-05');
@@ -22,7 +30,7 @@ test('önceki günler ay ve yıl sınırından geçerek eklenir', () => {
 });
 
 test('oklar boşluk ve tekrar bırakmadan ilerler, bugüne varınca seçim bugünü izler', () => {
-  for (const span of ['days', 'week', 'month'] as const) {
+  for (const span of ['days', 'week', 'month', 'year'] as const) {
     let at: Day | null = BUGUN;
     const once = periodOf(span, at, BUGUN);
     for (let i = 0, onceki = once; i < 15; i++) {

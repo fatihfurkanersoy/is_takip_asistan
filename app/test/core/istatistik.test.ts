@@ -4,7 +4,7 @@ import type { Command } from '../../src/core/commands.ts';
 import { emptyState, type State } from '../../src/core/model.ts';
 import { defaultSettings, patchSettings, readSettings } from '../../src/core/settings.ts';
 import { worksBetween } from '../../src/core/work.ts';
-import { buckets, overtime, workStats, yearGrid } from '../../src/core/work-stats.ts';
+import { axisOf, buckets, levelOf, overtime, workStats, yearGrid } from '../../src/core/work-stats.ts';
 import { yap as uygula } from './yardim.ts';
 import { cagi, CARSAMBA, onGun, projesi, satir } from './calisma-ornek.ts';
 
@@ -65,11 +65,23 @@ test('günler haftaya ve aya toplanır, sınırlar takvime uyar', () => {
     ['2026-12-14', '2026-12-14', '2026-12-20', 540 + 420 + 540 + 690 + 540, 540 * 4 + 690], ['2026-12-21', '2026-12-21', CARSAMBA, 430 + 480 + 360, 1080],
   ]);
   assert.equal(buckets(g, 'day').length, 10);
+  // Pazartesinin 7 sa 10 dakikası toplamda durur ama net mesaiyle karşılaştırılmaz.
+  assert.deepEqual(buckets(g, 'week').map((b) => b.loose), [0, 430]);
   assert.deepEqual(buckets(worksBetween(emptyState(), '2026-12-30', '2027-01-02'), 'month').map((b) => [b.key, b.net]), [['2026-12-01', null], ['2027-01-01', null]]);
   const yil = yearGrid(2026);
   assert.deepEqual([yil.length, yil[0], yil.at(-1), yil.flat().filter(Boolean).length], [
     53, [null, null, null, '2026-01-01', '2026-01-02', '2026-01-03', '2026-01-04'], ['2026-12-28', '2026-12-29', '2026-12-30', '2026-12-31', null, null, null], 365,
   ]);
+});
+
+test('grafiğin çizgileri yuvarlak saatlerdedir ve en uzun sütunu içine alır', () => {
+  const saat = (dk: number) => Object.values(axisOf(dk)).map((n) => n / 60);
+  assert.deepEqual([0, 45, 480, 690, 1440].map(saat), [[1, 1], [1, 1], [2, 8], [3, 12], [6, 24]]);
+  for (let dk = 1; dk < 400_000; dk += 997) {
+    const { step, top } = axisOf(dk);
+    assert.ok(top >= dk && top / step <= 4 && step % 60 === 0, String(dk));
+  }
+  assert.deepEqual([0, 1, 179, 180, 359, 360, 539, 540, 900].map(levelOf), [0, 1, 1, 2, 2, 3, 3, 4, 4]);
 });
 
 test('normal çalışma düzeni ayarlarda saklanır, bozuk değer eskisini değiştirmez', () => {

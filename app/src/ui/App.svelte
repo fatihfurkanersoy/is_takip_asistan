@@ -28,15 +28,18 @@
         if (k === 'y' || (k === 'z' && shiftKey)) return void a.redo();
         return k === 'z' ? void a.undo() : false;
       }
-      if (key === 'Escape') return a.dialog ? a.close() : a.logging ? closeLogging() : a.entry ? void (a.entry = null) : a.zoom && a.nav === 'today' ? a.leaveZoom() : false;
+      if (key === 'Escape') {
+        if (a.nav === 'worklog' && !a.dialog && (a.log.exporting || a.log.stats)) return a.leaveLog();
+        return a.dialog ? a.close() : a.logging ? closeLogging() : a.entry ? void (a.entry = null) : a.zoom && a.nav === 'today' ? a.leaveZoom() : false;
+      }
       if (typing || ctrl || event.altKey) return false;
       if (k === 'n') return a.add();
       if (k === '/') return a.show({ type: 'search' });
-      if (k === 'b') return void (a.nav === 'worklog' ? a.setLog({ at: null, more: 0 }) : (a.picked = null));
+      if (k === 'b') return a.nav === 'worklog' ? a.setLog(a.log.stats ? { stats: { span: a.log.stats.span === 'range' ? 'days' : a.log.stats.span, at: null } } : { at: null, more: 0 }) : void (a.picked = null);
       const nav = ({ 1: 'today', 2: 'projects', 3: 'calendar', 4: 'worklog' } as const)[key as '1'];
       if (nav) return a.go(nav);
       const step = { ArrowLeft: -1, ArrowRight: 1 }[key];
-      if (step && a.nav === 'worklog') return a.log.stats ? false : a.shiftLog(step as -1 | 1);
+      if (step && a.nav === 'worklog') return a.log.exporting ? false : a.shiftLog(step as -1 | 1);
       return step && a.nav !== 'projects' ? a.shiftDay(step) : false;
     };
     if (run() !== false) event.preventDefault();

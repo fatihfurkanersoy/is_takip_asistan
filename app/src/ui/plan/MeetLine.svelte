@@ -14,7 +14,8 @@
   const open = () => a.show({ type: 'meeting', id: meeting.id, day: meeting.day });
   const note = $derived(hasNote(meeting) ? 'Notu aç' : 'Not al');
   const menu = (event: MouseEvent) => openMenu(event, meeting.title, meetingMenu(meeting, meeting.day));
-  const logging = $derived(a.logging?.id === meeting.id && a.logging.from === meeting.day);
+  /** Toplantının paneli açıksa form oradadır. */
+  const logging = $derived(a.logging?.id === meeting.id && a.logging.from === meeting.day && a.dialog?.type !== 'meeting');
 </script>
 
 <!-- svelte-ignore a11y_no_static_element_interactions -->

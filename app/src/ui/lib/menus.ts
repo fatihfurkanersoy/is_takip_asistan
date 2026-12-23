@@ -5,6 +5,7 @@ import { planned } from '../../core/plan.ts';
 import { markOf } from '../../core/work.ts';
 import { a, attempt, hasNote, type MenuItem, type OpenMenu } from './app.svelte.ts';
 import { api } from './bridge.ts';
+import { logMeeting } from './logging.ts';
 
 /** Adresi varsayılan tarayıcıda açar. */
 export const openLink = (url: string) => void attempt(() => api.openLink(url));
@@ -64,10 +65,14 @@ export const waitMenu = (w: Wait): MenuItem[] => [
   { icon: 'edit', label: 'Düzenle', run: () => a.show({ type: 'edit', kind: 'wait', id: w.id, day: null }) },
   null, { icon: 'trash', label: 'Sil', danger: true, run: () => void a.run({ type: 'wait.remove', id: w.id }) },
 ];
-export function meetingMenu(m: Pick<Meeting, 'id' | 'repeat'>, day: Day): MenuItem[] {
+export function meetingMenu(m: Pick<Meeting, 'id' | 'repeat' | 'duration'>, day: Day): MenuItem[] {
+  const { id, duration } = m;
   const remove = (only: boolean) => void a.run({ type: 'meeting.remove', id: m.id, from: day, only });
   return [
     { icon: 'list', label: hasNote({ id: m.id, day }) ? 'Notu aç' : 'Not al', run: () => a.show({ type: 'meeting', id: m.id, day, ask: 'note' }) },
+    ...(day <= a.today
+      ? [{ icon: 'clock', label: 'Günlüğe yaz', run: () => { a.show({ type: 'meeting', id, day }); logMeeting({ id, day, duration }); } } as const]
+      : []),
     { icon: 'edit', label: 'Düzenle', run: () => a.show({ type: 'edit', kind: 'meeting', id: m.id, day }) }, null,
     ...(m.repeat
       ? [

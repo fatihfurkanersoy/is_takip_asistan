@@ -10,6 +10,8 @@
   import SpanCell from './SpanCell.svelte';
   let { entry, onedit }: { entry: WorkEntry; onedit: () => void } = $props();
 
+  // Satır düzeltilince kimliği değişmez, vurgu yeniden kaydırmaz.
+  const id = $derived(entry.id);
   const mark = $derived(markOf(entry));
   const note = $derived(markNote(entry));
   const project = $derived(workProject(a.state, entry));
@@ -24,7 +26,7 @@
 
 <!-- svelte-ignore a11y_no_static_element_interactions -->
 <div
-  bind:this={row} class={['workrow', mark]} data-work={entry.id} data-flash={a.flash === entry.id || undefined} {@attach flash(entry.id)}
+  bind:this={row} class={['workrow', mark]} data-work={id} data-flash={a.flash === id || undefined} {@attach flash(id)}
   oncontextmenu={(e) => openMenu(e, entry.title, workMenu(entry, onedit))}>
   <div class="workcopy">
     <button type="button" class="namebtn" title={entry.note ? `Not: ${entry.note}` : 'Ayrıntısını düzenle'} onclick={onedit}>

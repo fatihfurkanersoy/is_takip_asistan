@@ -3,6 +3,7 @@
   import { a } from '../lib/app.svelte.ts';
   import { api } from '../lib/bridge.ts';
   import Switch from '../parts/Switch.svelte';
+  import Norm from '../worklog/Norm.svelte';
   import AiPanel from './AiPanel.svelte';
   import GitLabPanel from './GitLabPanel.svelte';
   import RecordsPanel from './RecordsPanel.svelte';
@@ -60,7 +61,13 @@
         <Row title="Toplantılar görev listesinde" hint="Günün toplantıları “toplantıya katılım” diye görev gibi bekler">{@render flag('meetings', 'Toplantılar görev listesinde')}</Row>
         <Row title="Öneriler" hint="GitLab ve yapay zekâdan gelenler. Kapatınca silinmez, yalnız gizlenir">{@render flag('offers', 'Öneriler')}</Row>
         <Row title="Rocket.Chat mesajları" hint="Projelerde sakladığın mesajlar">{@render flag('chat', 'Rocket.Chat mesajları')}</Row>
+        <Row title="Günlük özeti" hint="Planım’ın sağında günün çalışma süresi. Kapatınca kayıtlar silinmez">{@render flag('daylog', 'Günlük özeti')}</Row>
       </div>
+    </div>
+    <div class="panel spaced">
+      <h2>Çalışma düzeni</h2>
+      <p class="small muted">Yalnız istatistiklerdeki fazla mesai için. Yazmazsan hesaplanmaz.</p>
+      <Norm />
     </div>
     <div class="panel spaced">
       <div class="pair"><h2>Hatırlatma</h2><button type="button" class="ghost" onclick={() => api.tryReminder()}>Dene</button></div>

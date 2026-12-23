@@ -13,6 +13,6 @@
 {#if a.blank}<Welcome />{/if}
 <div class="two weekview">
   {#if zoomed}<Focus task={zoomed} />{:else}<Week />{/if}
-  <div class="stack"><Agenda /><DayLog />{#if zoomed}<Switcher />{/if}</div>
+  <div class="stack"><Agenda />{#if a.settings.daylog}<DayLog />{/if}{#if zoomed}<Switcher />{/if}</div>
 </div>
 {#if a.settings.recent}<Recent />{/if}

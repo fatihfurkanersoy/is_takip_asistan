@@ -5,9 +5,12 @@
   import { byNewest } from '../../core/notes.ts';
   import { projectStatus } from '../../core/status.ts';
   import { a, colorOf, nameOf } from '../lib/app.svelte.ts';
+  import { shortSpan } from '../../core/work.ts';
+  import { logMeeting, recordOf } from '../lib/logging.ts';
   import { repeatName } from '../lib/options.ts';
   import { meetingMenu, openMenu } from '../lib/menus.ts';
   import Icon from '../parts/Icon.svelte';
+  import LogForm from '../parts/LogForm.svelte';
   import NotePad from './NotePad.svelte';
   let { id, day, ask }: { id: Id; day: Day; ask?: 'note' } = $props();
   const m = $derived(a.state.meetings[id]);
@@ -16,6 +19,9 @@
   const note = $derived(notes.find((n) => n.day === day)), others = $derived(notes.filter((n) => n !== note));
   // Panel kapanırken yazılan da bu toplantıya kaydedilir.
   const target = untrack(() => ({ meetingId: id, day }));
+  /** Bu günün günlük kaydı. Katılım tek başına çalışma sayılmaz, kullanıcı isterse yazılır. */
+  const record = $derived(recordOf({ id, from: day, day }));
+  const logging = $derived(a.logging?.id === id && a.logging.from === day);
   let allNotes = $state(false);
   const SHOWN = 3;
   $effect(() => { if (!m) a.close(); });
@@ -26,6 +32,11 @@
     <div class="pair">
       <h2 class="ell">{m.title}</h2>
       <div class="row extras">
+        {#if day <= a.today}
+          <button type="button" class="link" aria-expanded={logging} title={record ? 'Günlükteki süreyi değiştir' : 'Toplantının süresini günlüğe yaz'} onclick={() => logMeeting({ id, day, duration: m.duration })}>
+            <Icon name="clock" />{record ? `Günlükte${record.minutes === null ? '' : `, ${shortSpan(record.minutes)}`}` : 'Günlüğe yaz'}
+          </button>
+        {/if}
         <button type="button" class="link" onclick={() => a.show({ type: 'edit', kind: 'meeting', id, day })}><Icon name="edit" />Düzenle</button>
         <button
           type="button" class="link" onclick={(e) => (m.repeat ? openMenu(e, m.title, meetingMenu(m, day).slice(-2)) : a.run({ type: 'meeting.remove', id }))}>
@@ -40,6 +51,7 @@
       <span class="row muted small"><Icon name="bell" /> {a.settings.lead ? `${a.settings.lead} dk önce hatırlat` : 'Başlarken hatırlat'}</span>
       {#if m.repeat}<span class="row muted small"><Icon name="repeat" /> {repeatName(m.repeat)}</span>{/if}
     </div>
+    {#if logging}<div class="logging meetlog"><LogForm title={m.title} /></div>{/if}
     {#if m.projectId}
       <div class="pair wrap">
         <span class="summary">{status?.text}</span>
