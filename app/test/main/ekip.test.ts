@@ -246,7 +246,7 @@ test('yorumlar birkaç istekle okunur, değişmeyen iş yeniden okunmaz', async 
   yorumlat();
   const { bagla, ac, ekip, son } = kur();
   await bagla();
-  Object.assign(s, { enCok: 0, gecikme: 5 });
+  Object.assign(s, { enCok: 0, gecikme: 25 });
   await ac();
   s.gecikme = 0;
   assert.deepEqual([yollar('/notes').length, kim(son('team'), 71), son('team')!.gaps.notes], [12, [[eda.id], [deniz.id]], 0]);
@@ -406,9 +406,9 @@ test('hesap değişince eskisinin bilgisi, önerisi ve geç gelen yanıtı yeni 
   };
   const eski = [ekip.read(true), git.read()];
   while (gecikti.length < 2) await bekle(2);
-  const gecis = bagla('glpat-ahmet');
-  await bekle(30);
-  const sifir = haberler.findLastIndex((x) => x.team === null);
+  const once = haberler.length, gecis = bagla('glpat-ahmet'), silindi = () => haberler.findIndex((x, i) => i >= once && x.team === null);
+  while (silindi() < 0) await bekle(2);
+  const sifir = silindi();
   bitir();
   await Promise.all([...eski, gecis]);
   assert.deepEqual(devralinan, [0], 'yeni hesabın okuması başlarken eskisinden öneri kalmamıştır');

@@ -1,6 +1,7 @@
 // Denemeler için OpenAI uyumlu küçük bir model sunucusu. Cevapları test belirler.
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
+import { tutuldu } from './ag.ts';
 
 export interface SahteModel {
   /** Sunucunun kendisi ve OpenAI uyumlu kökün tam adresi. */
@@ -16,8 +17,6 @@ export interface SahteModel {
   cevap: (metin: string) => string;
   /** Doluysa her yanıtta tüketim ölçümü, listede de modelin bağlam sınırı yazar. */
   tuketim: { prompt_tokens: number; completion_tokens: number } | null; sinir: number | null;
-  /** Aynı anda açık kalan en çok istek. */
-  enCok: number;
   /** Doluysa istek önce buraya sorulur. True dönerse yanıtı o vermiştir. */
   araya: ((govde: Record<string, unknown> | null, yanit: http.ServerResponse, yol: string) => boolean) | null;
   sifirla(): void;
@@ -26,7 +25,7 @@ export interface SahteModel {
 
 const bastan = () => ({
   kok: '/v1', anahtar: null, modeller: ['kucuk:4b', 'metin-embed'], istekler: [], cevap: () => '{"cumle":"Sınır doğrulandı."}', araya: null,
-  tuketim: null, sinir: null, enCok: 0,
+  tuketim: null, sinir: null,
 }) satisfies Partial<SahteModel>;
 
 export async function sahteModel(): Promise<SahteModel> {
@@ -35,15 +34,12 @@ export async function sahteModel(): Promise<SahteModel> {
     sifirla: () => void Object.assign(s, bastan()),
     kapat: () => new Promise((r) => { sunucu.closeAllConnections(); sunucu.close(() => r()); }),
   };
-  let acik = 0;
   const sunucu = http.createServer(async (istek, yanit) => {
-    s.enCok = Math.max(s.enCok, ++acik);
-    yanit.on('close', () => acik--);
     let ham = '';
     for await (const parca of istek) ham += parca;
     const govde = ham ? JSON.parse(ham) : null, yetki = istek.headers.authorization;
     s.istekler.push({ yontem: istek.method!, yol: istek.url!, yetki, govde });
-    if (s.araya?.(govde, yanit, istek.url!)) return;
+    if (s.araya?.(govde, yanit, istek.url!)) return tutuldu(istek, yanit);
     const gonder = (veri: unknown, kod = 200) => {
       yanit.writeHead(kod, { 'content-type': 'application/json' });
       yanit.end(JSON.stringify(veri));

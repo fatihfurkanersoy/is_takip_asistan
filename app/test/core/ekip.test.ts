@@ -92,13 +92,15 @@ test('kişi etiketleri tam adla eşleşir', () => {
 });
 
 test('uzun ve bozuk metin okumayı kilitlemez', () => {
-  const adlar = namesOf([{ id: 1, username: 'ali' }]), basla = performance.now();
+  const adlar = namesOf([{ id: 1, username: 'ali' }]), basla = process.cpuUsage();
   for (const parca of ['`', '``` ', '<!--', '<code>', '_', 'a.', '@a/', '@', '\n', ' ', '-', 'http:', '\n    ', '`\n- ', 'Tamamlanan Kısım:,']) {
     const metin = parca.repeat(Math.ceil(300_000 / parca.length));
     mentionsIn(`${metin} @ali`, adlar);
     donePercent(metin);
   }
-  assert.ok(performance.now() - basla < 4000, `${Math.round(performance.now() - basla)} ms`);
+  // Geçen saat değil işlemci süresi ölçülür, meşgul bilgisayar sonucu değiştirmez.
+  const { user, system } = process.cpuUsage(basla), ms = Math.round((user + system) / 1000);
+  assert.ok(ms < 4000, `${ms} ms`);
 });
 
 test('tamamlanma yalnız şablondaki satırdan okunur', () => {

@@ -1,6 +1,7 @@
 import { after, beforeEach, test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import type { ServerResponse } from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { setTimeout as bekle } from 'node:timers/promises';
@@ -12,9 +13,9 @@ import { AiLink } from '../../src/main/ai-link.ts';
 import { Assist } from '../../src/main/assist-link.ts';
 import { GitLabLink } from '../../src/main/gitlab-link.ts';
 import { IssuePool } from '../../src/main/issue-pool.ts';
-import type { Fetch } from '../../src/main/outside.ts';
 import { Records } from '../../src/main/records.ts';
 import { TeamLink } from '../../src/main/team-link.ts';
+import { denemeAgi } from '../ag.ts';
 import { BUGUN, deniz, eda, ornekIs } from '../ekip-ornek.ts';
 import { EKIP, KENDI, oneriIsleri, YAKIN, YENI } from '../oneri-ornek.ts';
 import { ANAHTAR, ekibiKur, ekipIsi, sahteGitLab } from '../sahte-gitlab.ts';
@@ -38,11 +39,10 @@ const TASLAK = { baslik: 'KTR | Yedek pil ölçer kartı', s1: 'S1::Donanım', s
 
 /** Uygulamadaki bağlantıların tamamı, elle ilerleyen saatle. */
 async function kur({ gitlab = true, ai = true, ekipli = true } = {}) {
-  const klasor = fs.mkdtempSync(path.join(os.tmpdir(), 'asistan-oneri-')), suren = new Set<Promise<unknown>>(), sorunlar: unknown[] = [], acilan: string[] = [];
-  const fetch: Fetch = (url, init) => { const is = globalThis.fetch(url, init); suren.add(is); void is.catch(() => {}).finally(() => suren.delete(is)); return is; };
-  const saat = elSaati(an(BUGUN, '11:00')), { now } = saat, records = new Records(klasor, now), kasa = bellek();
+  const klasor = fs.mkdtempSync(path.join(os.tmpdir(), 'asistan-oneri-')), { fetch, durul, yolda } = denemeAgi(), sorunlar: unknown[] = [], acilan: string[] = [];
+  const saat = elSaati(an(BUGUN, '11:00'), durul), { now } = saat, records = new Records(klasor, now), kasa = bellek();
   records.own.run({ type: 'project.add', name: 'KTR', color: '#ff7b61', icon: 'chip' });
-  const git: GitLabLink = new GitLabLink({ records, vault: bellek(), now, onAccount: () => { ekip.reset(); havuz.reset(); oneri.reset(); } });
+  const git: GitLabLink = new GitLabLink({ records, vault: bellek(), now, fetch, onAccount: () => { ekip.reset(); havuz.reset(); oneri.reset(); } });
   const ekip: TeamLink = new TeamLink({ place: () => records.settings.gitlab, client: () => git.client(), folder: path.join(klasor, 'sistem'), now, load: () => undefined, save: () => {} });
   const havuz: IssuePool = new IssuePool({ records, gitlab: git, team: ekip, clock: saat }), defter = new AiBook(records, now);
   const yz: AiLink = new AiLink({ records, vault: kasa, now, book: defter, fetch, onConnect: () => oneri.reset() });
@@ -57,7 +57,6 @@ async function kur({ gitlab = true, ai = true, ekipli = true } = {}) {
   if (ai) await yz.connect(m.url);
   g.istekler = [];
   m.istekler = [];
-  m.enCok = 0;
   const proje = () => Object.values(records.own.state.projects)[0]!.id;
   const sor = (text: string, ek: Partial<Ask> = {}) => oneri.advise({ form: 'form', place: 'add', text, projectId: null, want: 'issue', asked: false, ...ek });
   /** Son tuştan sonra 500 ms geçer, yanıt beklenir. Önceki istekten beri beş saniye dolmadıysa o da geçer. */
@@ -65,25 +64,26 @@ async function kur({ gitlab = true, ai = true, ekipli = true } = {}) {
     let bitti = false;
     const is = sor(text, ek).finally(() => { bitti = true; });
     await saat.ilerle(500);
-    if (!bitti && !suren.size) await saat.ilerle(5 * SN);
+    if (!bitti && !yolda.size) await saat.ilerle(5 * SN);
     return is;
   };
   const iste = (text: string, ek: Partial<Ask> = {}) => sor(text, { place: 'review', asked: true, form: 'panel', ...ek });
   const kos = (c: Command) => records.own.run(c).created!;
   const ekle = (title: string, ek: Partial<Extract<Command, { type: 'work.add' }>> = {}) => kos({ type: 'work.add', day: BUGUN, title, minutes: 60, ...ek });
   const ayarla = (ayar: object) => { records.saveSettings({ ai: ayar }); yz.apply(); oneri.apply(); };
-  return { records, git, ekip, havuz, defter, yz, oneri, saat, kasa, suren, sorunlar, acilan, proje, sor, yaz, iste, kos, ekle, ayarla, klasor, kapaTarayici: () => (acilir = false) };
+  return { records, git, ekip, havuz, defter, yz, oneri, saat, kasa, durul, yolda, sorunlar, acilan, proje, sor, yaz, iste, kos, ekle, ayarla, klasor, kapaTarayici: () => (acilir = false) };
 }
 const sorular = () => m.istekler.filter((x) => x.yol.endsWith('/chat/completions'));
 const veri = (n = -1) => JSON.parse(sorular().at(n)!.govde!.messages[1]!.content) as { calisma: string; isler?: { no: number }[]; etiketler?: Record<string, string[]>; tercihler?: string[] };
 const no = (a: Advice | null) => a?.issue?.iid ?? null;
 const satirlar = (d: AiBook) => d.log.rows.map((r) => [r.job, r.end, r.scanned, r.sent]);
+const cevapla = (y: ServerResponse, metin = yanit()) => { if (!y.destroyed) y.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ choices: [{ message: { content: metin } }] })); };
 /** Model yanıt vermeden bekler. Dönen işlev yanıtı bırakır. */
 function asili(metin = yanit()) {
   const birak: (() => void)[] = [];
   m.araya = (govde, y) => {
     if (!govde) return false;
-    birak.push(() => { if (!y.destroyed) y.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ choices: [{ message: { content: metin } }] })); });
+    birak.push(() => cevapla(y, metin));
     return true;
   };
   return () => { m.araya = null; birak.splice(0).forEach((is) => is()); };
@@ -93,7 +93,7 @@ const hata = (kod: number, basliklar: Record<string, string> = {}) => { m.araya 
 // Yazarken
 
 test('yirmi tuş ve duruş: 499 ms sonra istek yok, 500 ms dolunca bir model isteği, GitLab’a sıfır', async () => {
-  const { sor, saat } = await kur(), eskiler: Promise<Advice | null>[] = [];
+  const { sor, saat, durul } = await kur(), eskiler: Promise<Advice | null>[] = [];
   m.cevap = () => yanit(TASLAK);
   for (let i = 0; i < 19; i++) {
     eskiler.push(sor(YENI.slice(0, i + 4)));
@@ -101,7 +101,7 @@ test('yirmi tuş ve duruş: 499 ms sonra istek yok, 500 ms dolunca bir model ist
   }
   const son = sor(YENI);
   await saat.ilerle(499);
-  await bekle(20);
+  await durul();
   assert.equal(sorular().length, 0);
   await saat.ilerle(1);
   const a = await son;
@@ -159,8 +159,16 @@ test('“uygun iş yok” sonucu da bellekte durur, hata durmaz', async () => {
 });
 
 test('bir dakika aralıklı yazarken: aynı anda bir, arada en az 5 saniye, kayan dakikada en çok 6 istek', async () => {
-  const { sor, saat } = await kur(), anlar: number[] = [];
-  m.araya = (govde) => { if (govde) anlar.push(saat.simdi); return false; };
+  const { sor, saat, yolda } = await kur(), anlar: number[] = [];
+  let ayniAnda = 0;
+  // Model bir isteği hemen, sonrakini altı saniyede yanıtlar.
+  m.araya = (govde, y) => {
+    if (!govde) return false;
+    ayniAnda = Math.max(ayniAnda, yolda.size);
+    if (anlar.push(saat.simdi) % 2) return false;
+    saat.after(6 * SN, () => cevapla(y));
+    return true;
+  };
   // İki dakika boyunca her 900 ms’de bir metin değişir, arada silinir.
   for (let i = 0; i < 134; i++) {
     void sor(i % 9 === 8 ? '' : `KTR deneme düzeneğinde ${i}. bağlantıyı kurdum`);
@@ -169,7 +177,7 @@ test('bir dakika aralıklı yazarken: aynı anda bir, arada en az 5 saniye, kaya
   assert.ok(anlar.length >= 10 && anlar.length <= 13, `iki dakikada ${anlar.length} istek`);
   for (let i = 1; i < anlar.length; i++) assert.ok(anlar[i]! - anlar[i - 1]! >= 5 * SN, `ara ${anlar[i]! - anlar[i - 1]!} ms`);
   for (const t of anlar) assert.ok(anlar.filter((x) => x >= t && x < t + DK).length <= 6);
-  assert.deepEqual([m.enCok, g.istekler.length], [1, 0]);
+  assert.deepEqual([ayniAnda, g.istekler.length], [1, 0]);
   // Yazma bitince sırada bekleyen eski metin kalmaz.
   const toplam = anlar.length;
   void sor('');
@@ -208,7 +216,7 @@ test('sıradaki metnin formu kapanırsa istek hiç gönderilmez', async () => {
 // Yavaş ve hatalı sunucu
 
 test('yanıt gelmezken kaydetmek beklemez, geç yanıt hiçbir şey değiştirmez', async () => {
-  const { sor, saat, oneri, ekle, records, defter } = await kur(), birak = asili(yanit({ eslesme: 'guclu', is: 18 }));
+  const { sor, saat, oneri, ekle, records, defter, durul } = await kur(), birak = asili(yanit({ eslesme: 'guclu', is: 18 }));
   const oneri1 = sor(YAKIN);
   await saat.ilerle(500);
   assert.equal(sorular().length, 1);
@@ -217,7 +225,7 @@ test('yanıt gelmezken kaydetmek beklemez, geç yanıt hiçbir şey değiştirme
   assert.equal(await oneri1, null, 'kapanan forma sonuç gitmez');
   const once = structuredClone(records.own.state);
   birak();
-  await bekle(20);
+  await durul();
   assert.deepEqual([records.own.state, records.own.state.workEntries[id]!.link], [once, null]);
   assert.deepEqual(satirlar(defter), [['match', 'ready', 6, 3]]);
 });
@@ -367,8 +375,8 @@ test('belirsiz yanıtta tek iş seçilmez, yeni iş de önerilmez', async () => 
 });
 
 test('inceleme sırasında gelen güçlü iş öne geçer', async () => {
-  const { iste, git, ekip, saat } = await kur(), birak = asili(yanit(TASLAK)), is = iste(YENI);
-  await bekle(20);
+  const { iste, git, ekip, saat, durul } = await kur(), birak = asili(yanit(TASLAK)), is = iste(YENI);
+  await durul();
   g.isler.push(ekipIsi(g, ornekIs(90, 'KTR | Yedek pil ölçer kartı tasarımı', BUGUN, null, [deniz], null, { updated_at: `${BUGUN}T08:30:00Z` })));
   saat.simdi += SN;
   await git.read();
@@ -401,7 +409,7 @@ test('içerideki talimat, adres ve uydurma etiket işe yaramaz', async () => {
 // Bilinçli istek
 
 test('tıklama bekleyen isteğin önüne geçer, süren isteğe katılır, çift tık yeni çağrı açmaz', async () => {
-  const { sor, iste, saat } = await kur();
+  const { sor, iste, saat, durul } = await kur();
   void sor('KTR birinci düzenek kuruldu');
   await saat.ilerle(500);
   void sor('KTR ikinci düzenek kuruldu');
@@ -409,7 +417,7 @@ test('tıklama bekleyen isteğin önüne geçer, süren isteğe katılır, çift
   assert.equal(sorular().length, 1);
   const birak = asili(yanit(TASLAK));
   const bir = iste(YENI), iki = iste(YENI);
-  await bekle(20);
+  await durul();
   assert.deepEqual([sorular().length, veri().calisma], [2, YENI], 'otomatik bekleyen sırada kaldı');
   birak();
   assert.deepEqual([await bir, (await iki)!.draft!.title], [null, TASLAK.baslik]);
@@ -417,12 +425,12 @@ test('tıklama bekleyen isteğin önüne geçer, süren isteğe katılır, çift
 });
 
 test('yazarken başlayan isteğe tıklama katılınca bekleme uzar', async () => {
-  const { sor, iste, saat } = await kur(), birak = asili(yanit(TASLAK));
+  const { sor, iste, saat, durul } = await kur(), birak = asili(yanit(TASLAK));
   void sor(YENI);
   await saat.ilerle(500);
   await saat.ilerle(5 * SN);
   const tik = iste(YENI);
-  await bekle(20);
+  await durul();
   await saat.ilerle(40 * SN);
   assert.equal(await Promise.race([tik, bekle(10, 'bekliyor')]), 'bekliyor');
   birak();
@@ -430,13 +438,13 @@ test('yazarken başlayan isteğe tıklama katılınca bekleme uzar', async () =>
 });
 
 test('kullanıcı vazgeçince istek kesilir, geçmişte hatadan ayrı durur', async () => {
-  const { iste, oneri, defter, saat } = await kur();
+  const { iste, oneri, defter, saat, durul } = await kur();
   asili();
   const is = iste(YENI);
-  await bekle(20);
+  await durul();
   oneri.cancel('panel', true);
   assert.equal(await is, null);
-  await bekle(20);
+  await durul();
   assert.equal(defter.log.rows[0]!.end, 'cancelled');
   m.araya = null;
   m.cevap = () => yanit(TASLAK);
@@ -499,7 +507,7 @@ test('kontrol tamamlanamazsa bildirilir, form yine açılır; tarayıcı açılm
 });
 
 test('formdan dönüş kaydı, kutuyu ve bağlantıyı değiştirmez, modele yeniden sormaz', async () => {
-  const { iste, oneri, saat, havuz, ekle, records } = await kur();
+  const { iste, oneri, saat, havuz, ekle, records, durul } = await kur();
   m.cevap = () => yanit(TASLAK);
   ekle(YENI);
   const a = (await iste(YENI))!, once = structuredClone(records.own.state), sorulan = sorular().length;
@@ -509,7 +517,7 @@ test('formdan dönüş kaydı, kutuyu ve bağlantıyı değiştirmez, modele yen
   await saat.ilerle(2 * DK);
   g.istekler = [];
   for (let i = 0; i < 10; i++) { havuz.focus(); await saat.ilerle(SN); havuz.blur(); }
-  await bekle(20);
+  await durul();
   assert.deepEqual([g.istekler.length, sorular().length, records.own.state], [1, sorulan, once]);
   assert.deepEqual((await oneri.find('#90', false)).issues[0]!.title, TASLAK.baslik, 'kullanıcı isterse aramada bulur');
 });
@@ -588,7 +596,7 @@ test('geçmişte metin, istek, yanıt ve anahtar yoktur; yalnız gerçek istekle
 });
 
 test('bağlam temizliği bekleyeni ve belleği bırakır; tercih, geçmiş, kayıt ve sunucunun dinlenmesi durur', async () => {
-  const { yaz, iste, oneri, ekle, defter, records, havuz, kos } = await kur();
+  const { yaz, iste, oneri, ekle, defter, records, havuz, kos, durul } = await kur();
   m.cevap = () => yanit(TASLAK);
   await yaz(YENI);
   const id = ekle(YAKIN);
@@ -597,11 +605,11 @@ test('bağlam temizliği bekleyeni ve belleği bırakır; tercih, geçmiş, kay�
   assert.equal(oneri.context().answers, 1);
   asili();
   const bekleyen = iste('KTR konektörünü değiştirdim');
-  await bekle(20);
+  await durul();
   const once = structuredClone(records.own.state);
   oneri.clear();
   assert.equal(await bekleyen, null);
-  await bekle(20);
+  await durul();
   assert.deepEqual([oneri.context().answers, defter.prefs(havuz.look().scope).length, defter.log.rows.map((r) => r.end), records.own.state], [0, 1, ['cancelled', 'ready'], once]);
   m.araya = null;
   await iste(YENI);
@@ -609,7 +617,7 @@ test('bağlam temizliği bekleyeni ve belleği bırakır; tercih, geçmiş, kay�
 });
 
 test('yönerge ve hesap değişince eski yanıt kullanılmaz, tercihler hesaba ait kalır', async () => {
-  const { yaz, iste, ayarla, saat, git, ekle, oneri, defter, havuz } = await kur();
+  const { yaz, iste, ayarla, saat, git, ekle, oneri, defter, havuz, durul } = await kur();
   m.cevap = () => yanit(TASLAK);
   await yaz(YENI);
   ayarla({ prompts: { issue: 'Başlığı kısa yaz.' } });
@@ -622,7 +630,7 @@ test('yönerge ve hesap değişince eski yanıt kullanılmaz, tercihler hesaba a
   assert.equal(defter.prefs(havuz.look().scope).length, 1);
   // Süren istek de eski hesabındır.
   const birak = asili(yanit(TASLAK)), suren = iste('KTR konektörünü değiştirdim');
-  await bekle(20);
+  await durul();
   g.hesaplar.baska = eda;
   await git.connect(`${g.url}/ekip/isler`, 'baska');
   birak();
@@ -631,8 +639,8 @@ test('yönerge ve hesap değişince eski yanıt kullanılmaz, tercihler hesaba a
 });
 
 test('ilgisiz ayar süren işi bozmaz', async () => {
-  const { iste, records, yz, oneri } = await kur(), birak = asili(yanit(TASLAK)), is = iste(YENI);
-  await bekle(20);
+  const { iste, records, yz, oneri, durul } = await kur(), birak = asili(yanit(TASLAK)), is = iste(YENI);
+  await durul();
   records.saveSettings({ theme: 'light', ai: { day: false } } as never);
   yz.apply();
   oneri.apply();

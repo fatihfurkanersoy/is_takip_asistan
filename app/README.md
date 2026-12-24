@@ -30,7 +30,7 @@ Node.js 24 ya da yenisi gerekir, 26.15 ile denendi. Komutlar bu klasörde çalı
 | `src/main` | Dosya, tepsi, hatırlatma ve ağ. Kayıtları yalnız `store.ts` yazar. `gitlab-link.ts` kişisel işleri, `team-link.ts` ekibi okur. Günlükteki önerinin sırası ve sınırları `assist-link.ts`, GitLab’dan ek okuması `issue-pool.ts` içindedir. |
 | `src/preload` | Arayüzle ana süreç arasındaki tek kapı |
 | `src/ui` | Svelte ekranları. `design/tasarim.css` üretilir, elle düzenlenmez. Uygulamaya özgü ekler `app.css` içindedir. GitLab sekmesi `gitlab/` klasöründedir, stili de oradadır. |
-| `test` | `core` ve `main` doğrudan, `e2e` gerçek pencerede. `sahte-gitlab.ts`, `sahte-rocket.ts` ve `sahte-model.ts` sunucuların yerini tutar. `ekip-ornek.ts` ekip planının dört kişilik örnek projesi, `oneri-ornek.ts` günlükteki önerilerin örnek işleridir. `main/saat.ts` beklemeleri gerçek saniyeleri harcamadan denetir. |
+| `test` | `core` ve `main` doğrudan, `e2e` gerçek pencerede. `sahte-gitlab.ts`, `sahte-rocket.ts` ve `sahte-model.ts` sunucuların yerini tutar. `ekip-ornek.ts` ekip planının dört kişilik örnek projesi, `oneri-ornek.ts` günlükteki önerilerin örnek işleridir. `main/saat.ts` beklemeleri gerçek saniyeleri harcamadan denetir, `ag.ts` yoldaki istekler yanıtlanmadan saati ilerletmez. |
 
 ## Bir değişiklik nasıl ilerler?
 

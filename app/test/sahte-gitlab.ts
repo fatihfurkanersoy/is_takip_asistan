@@ -1,6 +1,7 @@
 // Denemeler için küçük bir GitLab. Gerçek bir sunucuya hiç gidilmez.
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
+import { tutuldu } from './ag.ts';
 import { deniz, ornekIsler, ornekYorumlar, uyeler, type OrnekIs, type OrnekKisi, type OrnekYorum } from './ekip-ornek.ts';
 
 export const ANAHTAR = 'glpat-deneme';
@@ -45,7 +46,7 @@ export async function sahteGitLab(): Promise<Sahte> {
     else yanitla(istek, yanit, u, anahtar);
   });
   const yanitla = (istek: http.IncomingMessage, yanit: http.ServerResponse, u: URL, anahtar: string | undefined) => {
-    if (s.araya?.(istek.url!, yanit)) return;
+    if (s.araya?.(istek.url!, yanit)) return tutuldu(istek, yanit);
     const gonder = (veri: unknown, kod = 200, baslik: http.OutgoingHttpHeaders = {}) => {
       yanit.writeHead(kod, { 'content-type': 'application/json', ...baslik });
       yanit.end(JSON.stringify(veri));

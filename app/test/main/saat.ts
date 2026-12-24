@@ -1,16 +1,15 @@
 // Elle ilerleyen saat. Süresi gelen işler sırayla çalışır, gerçek saniyeler beklenmez.
-import { setTimeout as bekle } from 'node:timers/promises';
 import type { Clock } from '../../src/main/clock.ts';
 
 export interface ElSaati extends Clock {
   simdi: number;
-  /** Saati ilerletir. Süresi gelen her işten sonra yerel sunucuların yanıtına yer bırakılır. */
+  /** Saati ilerletir. Süresi gelen her işten önce ve sonra yoldaki yanıtlar beklenir. */
   ilerle(ms: number): Promise<void>;
   /** Süresi dolmamış beklemeler. */
   readonly bekleyen: number;
 }
-/** `durul`, yanıtlanmakta olan isteklerin bitmesini bekler. */
-export function elSaati(baslangic: number, durul: () => Promise<void> = async () => { await bekle(3); }): ElSaati {
+/** `durul`, yanıtlanmakta olan isteklerin bitmesini bekler (ag.ts). */
+export function elSaati(baslangic: number, durul: () => Promise<void>): ElSaati {
   const isler = new Map<number, { an: number; is: () => void }>();
   let simdi = baslangic, sira = 0;
   const siradaki = (son: number) => [...isler].filter(([, x]) => x.an <= son).sort((a, b) => a[1].an - b[1].an || a[0] - b[0])[0];
