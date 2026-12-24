@@ -230,6 +230,7 @@ await dene('toplantıya katılmak tek başına çalışma sayılmaz, süresi ist
 
   // Takvimden, dünkü tekrar: planlanan süre hazır gelir, düzeltilebilir.
   await p.keyboard.press('3');
+  await dugme(p, 'Hafta').click();
   const yaz = async (gun: number, saat: string, dakika: string) => {
     await p.locator('.calendar .event', { hasText: 'Ekip toplantısı' }).nth(gun).click({ button: 'right' });
     await p.getByRole('menuitem', { name: 'Günlüğe yaz' }).click();

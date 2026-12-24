@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import type { State } from '../../src/core/model.ts';
 import { answeredWaits, attendedIn, blocks, dueBetween, foremost, landing, openWaits, planView, progress, stepped, toAttend } from '../../src/core/plan.ts';
 import { meetingsOn, otherDays } from '../../src/core/calendar.ts';
-import { weekday } from '../../src/core/dates.ts';
+import { monthDays, weekday } from '../../src/core/dates.ts';
 import { demoState } from '../../src/core/demo.ts';
 import { markOf } from '../../src/core/work.ts';
 import { an, baglam, bul, gun, ornek, projeId, PZT, sirala, yap } from './yardim.ts';
@@ -186,6 +186,19 @@ test('teslimler tarih sırasıyla ve yalnız açık işler için listelenir', ()
   assert.deepEqual(adlar(dueBetween(s0, gun(4), gun(4))), ['CAN hattını yükte test et']);
   const s1 = sirala(s0, { type: 'task.done', id: can.id, done: true }, { type: 'project.archive', id: projeId(s0, 'Batarya'), archived: true });
   assert.deepEqual(dueBetween(s1, PZT, gun(6)), []);
+});
+
+test('sonraki ayın teslimleri aralıktan ocağa geçer, ayın iki ucunu da alır, biten iş girmez', () => {
+  let s = ornek();
+  for (const [title, due] of [['Yılın son günü', '2026-12-31'], ['Yılbaşı', '2027-01-01'], ['Ay ortası', '2027-01-15'], ['Biten', '2027-01-20'], ['Ay sonu', '2027-01-31'], ['Şubat', '2027-02-01']] as const) {
+    s = sirala(s, { type: 'task.add', title, projectId: null, week: null, due });
+  }
+  s = sirala(s, { type: 'task.done', id: bul(s, 'Biten').id, done: true });
+  const ay = (day: string, ahead = 0) => adlar(dueBetween(s, ...monthDays(day, ahead)));
+  assert.deepEqual(ay(PZT), ['40 A koruma testini yap', 'CAN hattını yükte test et', 'Yılın son günü']);
+  assert.deepEqual(ay(PZT, 1), ['Yılbaşı', 'Ay ortası', 'Ay sonu']);
+  assert.deepEqual([ay('2026-11-30'), ay('2026-11-30', 1)], [[], ay(PZT)], 'seçili ay boşken sonraki ay doludur');
+  assert.deepEqual([ay('2027-01-31', 1), ay('2027-02-28', 1)], [['Şubat'], []]);
 });
 
 test('rafa kaldırılan projenin işleri planda görünmez, günü boşaltmak onlara dokunmaz', () => {

@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   addDays, ago, clock, dayAt, dayName, diffDays, fmtDay, fmtFar, fmtRange, fmtShort, fmtSpan, instant, isDay,
-  minutesAt, parseClock, waitingSince, weekday, weekName, weekOf,
+  minutesAt, monthDays, parseClock, waitingSince, weekday, weekName, weekOf,
 } from '../../src/core/dates.ts';
 
 const an = (gun: string, saat: string) => instant(gun, parseClock(saat)!);
@@ -20,6 +20,15 @@ test('gün hesabı ay, yıl ve artık yıl sınırlarını geçer', () => {
   assert.equal(addDays('2028-02-28', 1), '2028-02-29');
   assert.equal(diffDays('2026-12-21', '2027-01-01'), 11);
   assert.equal(diffDays('2027-01-01', '2026-12-21'), -11);
+});
+
+test('ayın ilk ve son günü, sonraki ay için de yıl değişirken de doğrudur', () => {
+  assert.deepEqual(monthDays('2026-12-24'), ['2026-12-01', '2026-12-31']);
+  assert.deepEqual(monthDays('2026-12-24', 1), ['2027-01-01', '2027-01-31']);
+  assert.deepEqual(monthDays('2026-11-30', 1), ['2026-12-01', '2026-12-31']);
+  // Ayın son gününden sonraki aya geçerken kısa ay atlanmaz.
+  assert.deepEqual(monthDays('2027-01-31', 1), ['2027-02-01', '2027-02-28']);
+  assert.deepEqual(monthDays('2028-01-31', 1), ['2028-02-01', '2028-02-29']);
 });
 
 test('yalnız gerçek takvim günleri geçerlidir', () => {

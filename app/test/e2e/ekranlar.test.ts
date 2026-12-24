@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { Locator, Page } from 'playwright-core';
-import { ac, bitir, boyut, dugme, grup, satir, satirlar, sayi, type Uygulama } from './yardim.ts';
+import { ac, bitir, boyut, dugme, grup, komut, satir, satirlar, sayi, type Uygulama } from './yardim.ts';
 
 const dene = (ad: string, is: (u: Uygulama) => Promise<void>) =>
   test(ad, async () => {
@@ -55,8 +55,54 @@ dene('sağ tık seçenekleri aynı işi yapar, Esc menüyü kapatır', async ({ 
   await satir(p, '50 A koruma testini yap').waitFor();
 });
 
+dene('takvim aylık açılır, aydan güne ve haftaya geçilir, seçilen görünüm durur', async ({ p }) => {
+  const takvim = dugme(p, 'Takvim').first(), basili = () => p.locator('.views [aria-pressed=true]').innerText(), baslik = () => p.locator('.panel h2').first().innerText();
+  await takvim.click();
+  assert.deepEqual([await basili(), await baslik(), await p.locator('.monthday').count()], ['Ay', 'Aralık 2026', 35]);
+  await dugme(p, 'Sonraki ay').click();
+  assert.equal(await baslik(), 'Ocak 2027');
+  await dugme(p, 'Bugün').click();
+  await p.keyboard.press('ArrowRight');
+  assert.equal(await p.locator('.monthday.on .daynum').innerText(), '22');
+  // Ayın hücresindeki sayı o günün haftasını açar.
+  await dugme(p, '31 Aralık Perşembe').click();
+  assert.deepEqual([await basili(), await baslik()], ['Hafta', '28 Aralık – 3 Ocak']);
+  assert.equal(await p.locator('.calendar .day[aria-pressed=true]').getAttribute('aria-label'), '31 Aralık');
+  await dugme(p, 'Planım').click();
+  await takvim.click();
+  assert.equal(await basili(), 'Hafta', 'başka ekrana gidip dönünce');
+  await dugme(p, 'Ay').click();
+  assert.equal(await baslik(), 'Aralık 2026');
+  await dugme(p, 'Hafta').click();
+  // Kayıtların kendisi değişince ekranlar da baştan başlar.
+  await dugme(p, 'Kendi kayıtlarıma dön').click();
+  await p.locator('.demobar').waitFor({ state: 'detached' });
+  await takvim.click();
+  assert.equal(await basili(), 'Ay');
+});
+
+dene('ay görünümünde sonraki ayın teslimleri de listelenir, seçili ay boş olsa da görünür', async ({ p }) => {
+  for (const [title, due] of [['Kalibrasyon raporu', '2027-01-05'], ['Ay sonu dökümü', '2027-01-31'], ['Şubat işi', '2027-02-01'], ['Biten iş', '2027-01-10']] as const) {
+    const id = await komut(p, { type: 'task.add', title, projectId: null, week: null, due });
+    if (title === 'Biten iş') await komut(p, { type: 'task.done', id, done: true });
+  }
+  /** Takvimin altındaki teslim listeleri: başlıkları ve satırları. */
+  const listeler = () => p.locator('.panel:has(.entry)').evaluateAll((all) => all.map((x) => [x.querySelector('h2')!.textContent, ...[...x.querySelectorAll('.entry')].map((y) => (y as HTMLElement).innerText.replace(/\s+/g, ' ').trim())]));
+  const aralik = ['40 A koruma testini yap 24 Aralık', 'CAN hattını yükte test et 25 Aralık'], ocak = ['Kalibrasyon raporu 5 Ocak', 'Ay sonu dökümü 31 Ocak'];
+  await dugme(p, 'Takvim').first().click();
+  assert.deepEqual(await listeler(), [['Bu ayın teslimleri', ...aralik], ['Gelecek ayın teslimleri', ...ocak]]);
+  await dugme(p, 'Önceki ay').click();
+  assert.deepEqual(await listeler(), [['Gelecek ayın teslimleri', ...aralik]], 'kasım boş, aralık dolu');
+  for (let i = 0; i < 2; i++) await dugme(p, 'Sonraki ay').click();
+  assert.deepEqual(await listeler(), [['Seçili ayın teslimleri', ...ocak], ['Gelecek ayın teslimleri', 'Şubat işi 1 Şubat']]);
+  await dugme(p, 'Bugün').click();
+  await dugme(p, 'Hafta').click();
+  assert.deepEqual(await listeler(), [['Bu haftanın teslimleri', ...aralik]], 'hafta görünümü değişmez');
+});
+
 dene('takvimde toplantı sürüklenir, uzatılır, boş yere çizilir', async ({ p }) => {
   await dugme(p, 'Takvim').first().click();
+  await dugme(p, 'Hafta').click();
   const kutu = p.locator('.calendar .event', { hasText: 'Sürüm planı' }), yer = p.getByRole('button', { name: '26 Aralık 13:00 toplantı ekle' });
   const saat = (await yer.boundingBox())!.height;
   assert.equal(await kutu.getAttribute('title'), '09:00 – 10:00 Sürüm planı');
@@ -75,6 +121,7 @@ dene('takvimde toplantı sürüklenir, uzatılır, boş yere çizilir', async ({
 dene('takvim 08:00 ile 21:00 arasını kaydırmadan gösterir, kısa toplantı okunur', async ({ app, p }) => {
   await boyut(app, 1551, 880);
   await dugme(p, 'Takvim').first().click();
+  await dugme(p, 'Hafta').click();
   assert.deepEqual(await p.locator('.calendar .hours .time').allTextContents(), ['08:00', '10:00', '12:00', '14:00', '16:00', '18:00', '20:00']);
   const son = (await p.getByRole('button', { name: '21 Aralık 20:00 toplantı ekle' }).boundingBox())!;
   assert.ok(son.y + son.height <= 880, `günün sonu ${son.y + son.height} pikselde`);

@@ -95,9 +95,11 @@ senaryo('S09 toplantı takvimde ve günün akışında doğru saatte görünür'
   await p.getByLabel('Gün', { exact: true }).fill('2026-12-22');
   await p.getByLabel('Başlangıç', { exact: true }).fill('13:15');
   await p.keyboard.press('Enter');
-  const kutu = p.locator('.calendar .event', { hasText: 'Kalibrasyon görüşmesi' });
-  await kutu.waitFor();
-  assert.match((await kutu.getAttribute('aria-label'))!, /^13:15/);
+  const ay = p.locator('.monthday .chip', { hasText: 'Kalibrasyon görüşmesi' });
+  await ay.waitFor();
+  assert.match((await ay.getAttribute('aria-label'))!, /^13:15/);
+  await dugme(p, 'Hafta').click();
+  assert.match((await p.locator('.calendar .event', { hasText: 'Kalibrasyon görüşmesi' }).getAttribute('aria-label'))!, /^13:15/);
 
   await dugme(p, 'Planım').click();
   await dugme(p, /^22 Aralık/).click();

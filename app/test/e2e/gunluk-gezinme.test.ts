@@ -89,7 +89,7 @@ await dene('kısayollar: 4 günlüğü açar, oklar dönemi değiştirir, yazark
     await p.getByRole('heading', { name: baslik, level: 1 }).waitFor();
   }
   await p.keyboard.press('3');
-  await p.locator('.calendar').waitFor();
+  await p.locator('.month').waitFor();
   await p.keyboard.press('4');
   await p.keyboard.press('ArrowLeft');
   assert.equal(await donem(p), '4 – 13 Aralık 2026');

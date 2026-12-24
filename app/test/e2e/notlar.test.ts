@@ -56,6 +56,7 @@ dene('toplantı notu yazdıkça kaydedilir ve projenin notlarında durur', async
   // Notu olan toplantı takvimde de belli olur.
   assert.deepEqual(await p.locator('.agenda .event:has(.notemark) b').allTextContents(), ['CAN test sonuçları']);
   await dugme(p, 'Takvim').first().click();
+  await dugme(p, 'Hafta').click();
   assert.deepEqual(await p.locator('.calendar .event:has(.notemark) b').allTextContents(), ['CAN test sonuçları']);
 
   await dugme(p, 'Projeler').click();

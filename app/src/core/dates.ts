@@ -30,6 +30,11 @@ export const weekday = (day: Day) => (new Date(utc(day)).getUTCDay() + 6) % 7;
 export const weekOf = (day: Day): Day => addDays(day, -weekday(day));
 export const weekDays = (day: Day): Day[] => DAYS.map((_, i) => addDays(weekOf(day), i));
 export const daysInMonth = (year: number, month: number) => new Date(Date.UTC(year, month, 0)).getUTCDate();
+/** Günün ayının ilk ve son günü. `ahead` o kadar ay sonrasını verir, aralıktan sonra yıl da ilerler. */
+export function monthDays(day: Day, ahead = 0): [first: Day, last: Day] {
+  const index = yearOf(day) * 12 + monthOf(day) - 1 + ahead, year = Math.floor(index / 12), month = (index % 12) + 1;
+  return [makeDay(year, month, 1), makeDay(year, month, daysInMonth(year, month))];
+}
 
 /** Yerel gün ve dakikanın gerçek zamandaki karşılığı. */
 export const instant = (day: Day, minutes = 0) =>

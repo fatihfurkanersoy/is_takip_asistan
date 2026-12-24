@@ -123,8 +123,8 @@ class Asistan {
   allOffers = $state(false);
   oldOffers = $state(false);
   skippedOffers = $state(false);
-  /** Takvimde hafta yerine ay görünür. */
-  month = $state(false);
+  /** Takvim aylık açılır. Kullanıcı haftaya geçtiyse program kapanana kadar öyle kalır. */
+  month = $state(true);
   log = $state.raw<LogView>(LOG_START);
   gitlab = $state.raw<TeamPlace>(TEAM_START);
   /** Ayarlar’da açık olan yapay zekâ sayfası. Boşsa ayarların kendisi görünür. */
@@ -215,12 +215,11 @@ class Asistan {
     const view = { ...Object.fromEntries(KEPT.map((key) => [key, this[key]])), scroll: scrollers().map((x) => x.scrollTop) };
     void api.rest(view).catch(() => {});
   }
-  /** Hatırlatmadan ya da tepsiden gelinen toplantıyı takvimde açar. */
+  /** Hatırlatmadan ya da tepsiden gelinen toplantıyı takvimde açar. Hafta ya da ay, kullanıcı hangisinde bıraktıysa o görünür. */
   #visit({ day, meeting }: Place) {
     // Tek adımda değişir: ekran geçişi sonradan uygulansaydı açılan toplantıyı kapatırdı.
     this.nav = 'calendar';
     this.projectId = this.dialog = this.entry = this.logging = null;
-    this.month = false;
     this.pick(day);
     if (meeting && this.state.meetings[meeting]) this.show({ type: 'meeting', id: meeting, day });
   }
@@ -285,6 +284,7 @@ class Asistan {
     this.nav = 'today';
     this.projectId = this.picked = this.dialog = this.menu = this.entry = this.logging = this.aiPage = null;
     this.zoom = false;
+    this.month = true;
     this.tab = 'tasks';
     this.log = LOG_START;
     this.gitlab = TEAM_START;

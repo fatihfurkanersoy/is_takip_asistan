@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { addDays, fmtDay, makeDay, monthName, monthOf, weekOf, yearOf, type Day } from '../../core/dates.ts';
+  import { addDays, fmtDay, monthDays, monthName, monthOf, weekOf, yearOf } from '../../core/dates.ts';
   import { dueBetween } from '../../core/plan.ts';
   import { a, colorOf } from '../lib/app.svelte.ts';
   import Arrows from '../parts/Arrows.svelte';
@@ -10,11 +10,12 @@
   import WeekGrid from './WeekGrid.svelte';
 
   const first = $derived(weekOf(a.day));
-  const monthStart = $derived(makeDay(yearOf(a.day), monthOf(a.day), 1));
-  const range = $derived.by((): [Day, Day] =>
-    a.month ? [monthStart, addDays(makeDay(yearOf(addDays(monthStart, 31)), monthOf(addDays(monthStart, 31)), 1), -1)] : [first, addDays(first, 6)]);
-  const deadlines = $derived(dueBetween(a.state, ...range));
   const now = $derived(a.month ? monthOf(a.day) === monthOf(a.today) && yearOf(a.day) === yearOf(a.today) : first === weekOf(a.today));
+  /** Ay görünümünde sonraki ayın teslimleri de altta durur, seçili ayda teslim olmasa da görünür. */
+  const deadlines = $derived([
+    { of: `${now ? 'Bu' : 'Seçili'} ${a.month ? 'ayın' : 'haftanın'}`, tasks: a.month ? dueBetween(a.state, ...monthDays(a.day)) : dueBetween(a.state, first, addDays(first, 6)) },
+    { of: 'Gelecek ayın', tasks: a.month ? dueBetween(a.state, ...monthDays(a.day, 1)) : [] },
+  ].filter((x) => x.tasks.length));
 </script>
 
 <div class="pair wrap">
@@ -39,11 +40,11 @@
     <div class="alternates"><Days /><Schedule full /></div>
   {/if}
 </div>
-{#if deadlines.length}
+{#each deadlines as { of, tasks } (of)}
   <div class="panel spaced">
-    <h2>{now ? 'Bu' : 'Seçili'} {a.month ? 'ayın' : 'haftanın'} teslimleri</h2>
+    <h2>{of} teslimleri</h2>
     <div>
-      {#each deadlines as t (t.id)}
+      {#each tasks as t (t.id)}
         <button
           type="button" class="entry" style:--pc={colorOf(t.projectId)} onclick={() => (t.projectId ? a.go('projects', t.projectId) : a.reveal('task', t.id))}>
           <i class="dot"></i><span class="flex ell">{t.title}</span><span class={['time', { warn: t.due! <= a.today }]}>{fmtDay(t.due!)}</span><Icon name="right" />
@@ -51,4 +52,4 @@
       {/each}
     </div>
   </div>
-{/if}
+{/each}

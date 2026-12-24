@@ -1,7 +1,7 @@
 // Toplantının konumu, katılımı, notları ve haftanın kalan toplantıları, gerçek pencerede.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ac, dugme, grup, type Acilis, type Uygulama } from './yardim.ts';
+import { ac, boyut, dugme, grup, type Acilis, type Uygulama } from './yardim.ts';
 
 const dene = (ad: string, govde: (u: Uygulama) => Promise<void>, acilis?: Acilis) =>
   test(ad, async () => {
@@ -29,6 +29,7 @@ dene('cümledeki tarih, saat, konum ve proje ayrı renklenir, konum toplantıyla
   await p.keyboard.press('Enter');
 
   const kutu = p.locator('.calendar .event', { hasText: 'Batarya kalite görüşmesi' });
+  await dugme(p, 'Hafta').click();
   await kutu.waitFor();
   assert.equal(await kutu.getAttribute('aria-label'), '14:00 Batarya kalite görüşmesi, 2. kat');
   await dugme(p, 'Planım').click();
@@ -51,6 +52,7 @@ dene('daha önce yazılan konum önerilir ve işaretsiz tanınır', async ({ p }
     await p.getByLabel('Başlık', { exact: true }).fill(metin);
     if (metin.startsWith('yarın')) assert.deepEqual(await p.locator('datalist option').evaluateAll((all) => all.map((x) => (x as HTMLOptionElement).value)), ['Kırmızı oda']);
     await p.keyboard.press('Enter');
+    if (metin.startsWith('bugün')) await dugme(p, 'Hafta').click();
     await p.locator('.calendar .event', { hasText: metin.startsWith('yarın') ? 'Bütçe' : 'Stok sayımı' }).waitFor();
   }
   await dugme(p, 'Hızlı ekle').click();
@@ -78,6 +80,49 @@ dene('günün toplantıları görev listesinde de bekler, katılınca haftanın 
   await dugme(p, 'Kapat').click();
   await dugme(p, /^22 Aralık/).click();
   assert.deepEqual(await katilim.locator('.namebtn').allTextContents(), ['Akım limiti kontrolü']);
+});
+
+dene('Planım’da toplantısı az olan güne tek düğmeyle eklenir, üç toplantıdan sonra düğme kalkar', async ({ p }) => {
+  const akis = p.locator('.agenda'), ekle = dugme(akis, 'Toplantı ekle');
+  /** Seçili günün toplantı sayısı ve görünen ekleme düğmeleri. */
+  const bak = async () => [await akis.locator('.event').count(), await ekle.count()];
+  const gune = (gun: RegExp) => dugme(akis, gun).click();
+  assert.deepEqual(await bak(), [3, 0], 'bugün üç toplantı var');
+  await gune(/^27 Aralık/);
+  assert.deepEqual(await bak(), [0, 1], 'boş gün');
+  await gune(/^22 Aralık/);
+  assert.deepEqual(await bak(), [1, 1]);
+  for (const [kac, ad] of [[2, 'Kablo görüşmesi'], [3, 'Kasa görüşmesi']] as const) {
+    await ekle.click();
+    assert.equal(await p.getByLabel('Gün', { exact: true }).inputValue(), '2026-12-22', 'seçili güne eklenir');
+    await p.getByLabel('Başlık', { exact: true }).fill(ad);
+    await p.getByLabel('Başlangıç', { exact: true }).fill(`1${kac}:30`);
+    await p.keyboard.press('Enter');
+    await p.locator('.monthday .chip', { hasText: ad }).waitFor();
+    await dugme(p, 'Planım').click();
+    assert.deepEqual(await bak(), [kac, kac < 3 ? 1 : 0], ad);
+  }
+  // Toplantı sayısının sınırı yoktur: takvimden dördüncüsü de eklenir.
+  await dugme(p, 'Takvim').first().click();
+  await p.getByRole('button', { name: 'Toplantı ekle', exact: true }).click();
+  await p.getByLabel('Başlık', { exact: true }).fill('Dördüncü görüşme');
+  assert.equal(await p.getByLabel('Gün', { exact: true }).inputValue(), '2026-12-22');
+  await p.keyboard.press('Enter');
+  await dugme(p, '1 toplantı daha').waitFor();
+  await dugme(p, 'Planım').click();
+  assert.deepEqual(await bak(), [4, 0]);
+});
+
+dene('dar pencerede takvimin günlük listesi ekleme yollarını korur', async ({ app, p }) => {
+  await dugme(p, 'Takvim').first().click();
+  await dugme(p, 'Hafta').click();
+  await boyut(app, 600, 900);
+  const liste = p.locator('.alternates');
+  assert.deepEqual([await liste.locator('.event').count(), await dugme(liste, 'Toplantı').count(), await dugme(liste, 'Toplantı ekle').count()], [3, 1, 0]);
+  await dugme(liste, /^22 Aralık/).click();
+  assert.deepEqual([await liste.locator('.event').count(), await dugme(liste, 'Toplantı').count(), await dugme(liste, 'Toplantı ekle').count()], [1, 1, 0], 'az toplantıda da tek yol başlıktadır');
+  await dugme(liste, /^27 Aralık/).click();
+  assert.deepEqual([await dugme(liste, 'Toplantı').count(), await dugme(liste, 'Toplantı ekle').count()], [1, 1]);
 });
 
 dene('toplantılar istenirse görev listesinden çıkar', async ({ p }) => {

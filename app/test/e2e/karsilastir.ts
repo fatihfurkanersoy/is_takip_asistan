@@ -22,7 +22,8 @@ const yol: Record<string, { en?: number; git?: (p: Page) => Promise<unknown> }> 
   'odak-hafta': { git: async (p) => { await dugme(p, 'Odaklan, Eda ile şemayı incele').first().click(); await dugme(p, 'Hafta planı').first().click(); } },
   projeler: { git: (p) => dugme(p, 'Projeler').click() },
   'motor-ecu': { git: async (p) => { await dugme(p, 'Projeler').click(); await p.locator('.phead', { hasText: 'Motor ECU' }).click(); } },
-  takvim: { git: (p) => dugme(p, 'Takvim').first().click() },
+  // Uygulama aylık açılır, taslakta yalnız hafta vardır.
+  takvim: { git: async (p) => { await dugme(p, 'Takvim').first().click(); for (const x of await dugme(p, 'Hafta').all()) await x.click(); } },
   'hizli-ekle': { git: async (p) => { await dugme(p, 'Hızlı ekle').click(); await p.locator('.iz select').first().selectOption({ label: 'Motor ECU' }); } },
   dar: { en: 375 },
 };

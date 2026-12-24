@@ -6,6 +6,8 @@
   import Icon from './Icon.svelte';
   /** `full` takvimin dar görünümüdür: takvime gitmek yerine toplantı ekler. */
   let { full = false }: { full?: boolean } = $props();
+  /** Planım’da bu kadar toplantısı olan günde ekleme düğmesi yer kaplamaz. Toplantı sayısını sınırlamaz. */
+  const PLENTY = 3;
 
   const list = $derived(meetingsOn(a.state, a.day));
   const isToday = $derived(a.day === a.today);
@@ -21,6 +23,7 @@
 </script>
 
 {#snippet now()}<div class="clock">{clock(a.minutes)} <span></span></div>{/snippet}
+{#snippet add()}<button type="button" class="ghost" onclick={() => a.add('meeting', { day: a.day })}>Toplantı ekle</button>{/snippet}
 
 <div class="schedule">
   <div class="pair">
@@ -42,9 +45,10 @@
     {:else}
       <div class="empty">
         <Icon name="calendar" />Planlanmış toplantı yok
-        <button type="button" class="ghost" onclick={() => a.add('meeting', { day: a.day })}>Toplantı ekle</button>
+        {@render add()}
       </div>
     {/each}
     {#if list.length && line === list.length}{@render now()}{/if}
   </div>
+  {#if !full && list.length && list.length < PLENTY}{@render add()}{/if}
 </div>

@@ -52,12 +52,15 @@ async function kapatVeBirak(u: Uygulama) {
 
 await dene('gizli pencere bir süre sonra bırakılır, açılınca kaldığı yerdedir', {}, async (u) => {
   await u.p.keyboard.press('3');
-  await dugme(u.p, 'Ay').click();
-  await u.p.keyboard.press('ArrowRight');
-  const yazi = () => u.p.locator('main').innerText(), once = await yazi();
-  await kapatVeBirak(u);
-  u.p = await ac2(u);
-  assert.equal(await yazi(), once, 'aynı ay ve aynı gün');
+  const yazi = () => u.p.locator('main').innerText(), basili = () => u.p.locator('.views [aria-pressed=true]').innerText();
+  for (const gorunum of ['Hafta', 'Ay']) {
+    await dugme(u.p, gorunum).click();
+    await u.p.keyboard.press('ArrowRight');
+    const once = await yazi();
+    await kapatVeBirak(u);
+    u.p = await ac2(u);
+    assert.deepEqual([await yazi(), await basili()], [once, gorunum], 'aynı görünüm ve aynı gün');
+  }
 
   // Büyük yazıyla sayfa pencereye sığmaz, kaydırılabilir.
   await u.p.evaluate(() => (window as any).asistan.call('settings', { textSize: 185 }));
@@ -148,6 +151,9 @@ await dene('pencere bırakılınca açık duran kart yerinde kalır', { ornek: f
 
 await dene('pencere bırakılmışken hatırlatma gelir, karttan toplantı açılır', { ornek: false, saat: '2026-12-21T09:49:50' }, async (u) => {
   await komut(u.p, { type: 'meeting.add', title: 'Şema incelemesi', projectId: null, day: '2026-12-21', start: 600, duration: 30 });
+  await u.p.keyboard.press('3');
+  await dugme(u.p, 'Hafta').click();
+  await u.p.keyboard.press('1');
   await kapat(u);
   await dugme(await pencere(u, 'reminder.html'), 'Tamam').click();
   assert.ok(await birakildi(u));
@@ -157,6 +163,7 @@ await dene('pencere bırakılmışken hatırlatma gelir, karttan toplantı açı
   await kart.getByText('Şema incelemesi').click();
   const p = await pencere(u, 'index.html');
   await p.getByRole('heading', { name: 'Şema incelemesi' }).waitFor();
+  assert.equal(await p.locator('.views [aria-pressed=true]').innerText(), 'Hafta', 'takvim kullanıcının bıraktığı görünümde açılır');
 });
 
 await dene('ekran geçişi açıkken de karttan toplantının paneli açılır', { ornek: false, saat: '2026-12-21T09:55:00' }, async (u) => {
@@ -164,6 +171,7 @@ await dene('ekran geçişi açıkken de karttan toplantının paneli açılır',
   await komut(u.p, { type: 'meeting.add', title: 'Şema incelemesi', projectId: null, day: '2026-12-21', start: 600, duration: 30 });
   await (await pencere(u, 'reminder.html')).getByText('Şema incelemesi').click();
   await u.p.getByRole('heading', { name: 'Şema incelemesi' }).waitFor();
+  assert.equal(await u.p.locator('.views [aria-pressed=true]').innerText(), 'Ay', 'görünüm seçilmediyse aylık açılır');
 });
 
 await dene('pencere bırakılmışken hızlı eklenen iş açılınca görünür, geri alınabilir', { ornek: false }, async (u) => {
