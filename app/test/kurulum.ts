@@ -68,13 +68,16 @@ function kur(dosya: string) {
 const artik = [path.join(program, 'eski.dll'), path.join(sistem, 'Eski önbellek', 'dosya'), path.join(sistem, 'pencere.json'), path.join(veri, 'pencere.json')];
 const birak = () => artik.forEach((dosya) => { fs.mkdirSync(path.dirname(dosya), { recursive: true }); fs.writeFileSync(dosya, '{}'); });
 type Acilis = { version: string; state: Record<string, Record<string, Record<string, unknown>>>; settings: Record<string, unknown>; status: { gitlab: { ready: boolean; problem: string | null } } };
-/** Yeni sürüm alan ve ayar ekleyebilir, eskisinin yazdığı hiçbir değer değişmez. */
+/** Yeni sürüm alan ve ayar ekleyebilir, var olan bir ayarın içine de. Eskisinin yazdığı hiçbir değer değişmez. */
 function ayni(once: Acilis, simdi: Acilis) {
-  for (const [ad, deger] of Object.entries(once.settings)) assert.deepEqual(simdi.settings[ad], deger, `ayar: ${ad}`);
-  for (const [tablo, satirlar] of Object.entries(once.state)) {
-    assert.deepEqual(Object.keys(simdi.state[tablo]!).sort(), Object.keys(satirlar).sort(), tablo);
-    for (const [id, satir] of Object.entries(satirlar)) for (const [alan, deger] of Object.entries(satir)) assert.deepEqual(simdi.state[tablo]![id]![alan], deger, `${tablo}.${alan}`);
-  }
+  const dursun = (eski: unknown, yeni: unknown, yer: string): void => {
+    if (!eski || typeof eski !== 'object' || Array.isArray(eski)) return assert.deepEqual(yeni, eski, yer);
+    assert.ok(yeni && typeof yeni === 'object', yer);
+    for (const [ad, deger] of Object.entries(eski)) dursun(deger, (yeni as Record<string, unknown>)[ad], `${yer}.${ad}`);
+  };
+  dursun(once.settings, simdi.settings, 'ayar');
+  for (const [tablo, satirlar] of Object.entries(once.state)) assert.deepEqual(Object.keys(simdi.state[tablo]!).sort(), Object.keys(satirlar).sort(), tablo);
+  dursun(once.state, simdi.state, 'kayıt');
 }
 async function sifirdan(once: Acilis) {
   assert.deepEqual(artik.filter((dosya) => dosya.startsWith(program) && fs.existsSync(dosya)), [], 'eski program dosyası kaldı');
