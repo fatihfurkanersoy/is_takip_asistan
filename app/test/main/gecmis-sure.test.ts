@@ -83,8 +83,8 @@ test('alınanlar kapatıp açınca kaynağıyla durur', async () => {
   s.sureler = [sure(31, '2026-12-22', 90)];
   const { klasor, records, sureler } = await kur();
   sureler.take(secilen(records, (await sureler.read(false))!));
-  const yeniden = new Records(fs.mkdtempSync(path.join(os.tmpdir(), 'asistan-sure-')), () => an(BUGUN, '18:00')), yedek = path.join(klasor, 'y.db');
-  temizlik.push(() => yeniden.close());
+  const yeni = fs.mkdtempSync(path.join(os.tmpdir(), 'asistan-sure-')), yeniden = new Records(yeni, () => an(BUGUN, '18:00')), yedek = path.join(klasor, 'y.db');
+  temizlik.push(() => { yeniden.close(); fs.rmSync(yeni, { recursive: true, force: true }); });
   records.own.backupTo(yedek);
   yeniden.restore(yedek);
   const [e] = Object.values(yeniden.own.state.workEntries);
