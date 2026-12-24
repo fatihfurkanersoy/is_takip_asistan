@@ -55,11 +55,17 @@ export interface LogView {
   exporting: boolean;
   /** Günlüğün yerinde istatistikler açık. Dönemi ayrıdır, kayıtlara dönünce günlükte kalınan yer değişmez. */
   stats: StatsView | null;
+  /** Özetin yerinde “AI ile incele” açık. */
+  review: LogReview | null;
   /** Dışa aktarma ya da istatistikler açılırken günlüğün kaydırıldığı yer. */
   top: number;
 }
+/** İncelenen kayıt ve açık sekme. Kayıt yoksa listeden seçilmesi beklenir. */
+export interface LogReview { id: Id | null; tab: 'issue' | 'text' }
+/** Ayarlar’ın içindeki yapay zekâ sayfaları. */
+export type AiPage = 'home' | 'prompts' | 'memory' | 'log';
 export type StatsView = { span: Span; at: Day | null } | ({ span: 'range' } & Period);
-export const LOG_START: LogView = { span: 'days', at: null, more: 0, waiting: false, exporting: false, stats: null, top: 0 };
+export const LOG_START: LogView = { span: 'days', at: null, more: 0, waiting: false, exporting: false, stats: null, review: null, top: 0 };
 /** GitLab sekmesinde kalınan yer. Uygulama kapanınca unutulur; görünüm, kişiler, ölçek ve tarihsizler ekip için ayrıca saklanır. */
 export interface TeamPlace {
   /** Hangi ekip için. Başka hesaba ya da projeye geçilince baştan başlar. */
@@ -121,6 +127,8 @@ class Asistan {
   month = $state(false);
   log = $state.raw<LogView>(LOG_START);
   gitlab = $state.raw<TeamPlace>(TEAM_START);
+  /** Ayarlar’da açık olan yapay zekâ sayfası. Boşsa ayarların kendisi görünür. */
+  aiPage = $state<AiPage | null>(null);
   /** Açık süre formu. Aynı anda tek form açıktır. */
   logging = $state<Logging | null>(null);
 
@@ -202,7 +210,7 @@ class Asistan {
   /** Pencere bir süredir gizli. Yeniden kurulunca aynen gelmeyecek bir şey açıksa yanıt verilmez, pencere bellekte kalır. */
   #rest() {
     const busy = this.dialog || this.entry || this.menu || drag.cargo || !['today', 'projects', 'calendar', 'worklog', 'gitlab'].includes(this.nav)
-      || document.querySelector('form, :popover-open') || (this.nav === 'projects' && document.querySelector('[aria-expanded=true]'));
+      || document.querySelector('form, .review, :popover-open') || (this.nav === 'projects' && document.querySelector('[aria-expanded=true]'));
     if (busy) return;
     const view = { ...Object.fromEntries(KEPT.map((key) => [key, this[key]])), scroll: scrollers().map((x) => x.scrollTop) };
     void api.rest(view).catch(() => {});
@@ -275,7 +283,7 @@ class Asistan {
   }
   reset() {
     this.nav = 'today';
-    this.projectId = this.picked = this.dialog = this.menu = this.entry = this.logging = null;
+    this.projectId = this.picked = this.dialog = this.menu = this.entry = this.logging = this.aiPage = null;
     this.zoom = false;
     this.tab = 'tasks';
     this.log = LOG_START;
@@ -283,7 +291,7 @@ class Asistan {
   }
   go(nav: Nav, projectId: Id | null = null) {
     this.#move(() => {
-      this.dialog = this.entry = this.logging = null;
+      this.dialog = this.entry = this.logging = this.aiPage = null;
       this.nav = nav;
       this.projectId = projectId;
       if (nav === 'today') this.zoom = false;
@@ -355,9 +363,9 @@ class Asistan {
   setLog(change: Partial<LogView>) {
     this.log = { ...this.log, ...change };
   }
-  /** Dışa aktarma ya da istatistikler açıksa günlüğe döner. */
+  /** Dışa aktarma, istatistikler ya da inceleme açıksa günlüğe döner. */
   leaveLog() {
-    this.setLog({ exporting: false, stats: null });
+    this.setLog({ exporting: false, stats: null, review: null });
   }
   /** Görünen dönemin öncesine ya da sonrasına geçer. Elle seçilen aralık kendi uzunluğu kadar kayar. */
   shiftLog(step: -1 | 1) {

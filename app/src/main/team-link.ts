@@ -40,6 +40,8 @@ interface Held {
   scanned: string[];
   faces: Record<number, Face>;
   work: Promise<void> | null;
+  /** İş listesi okunuyorsa, alınınca biter. Yorumları ve fotoğrafları beklemez. */
+  listing: Promise<void> | null;
   /** Bundan önce kendiliğinden okunmaz. */
   next: number;
   /** Sunucu beklettiyse elle de okunmaz. */
@@ -58,6 +60,8 @@ export class TeamLink {
   status = noTeam;
   #o: Options;
   #held: Held | null = null;
+  /** Sekme hiç açılmadıysa önbellekteki son ekip, bir kez okunur. */
+  #kept: { url: string; project: string; team: Team | null } | null = null;
 
   constructor(options: Options) {
     this.#o = options;
@@ -79,9 +83,21 @@ export class TeamLink {
     const others = Object.entries(this.#o.load() ?? {}).filter(([k]) => k !== key).slice(0, CHOICES - 1);
     this.#o.save(Object.fromEntries([[key, readChoice(choice)], ...others.map(([k, c]) => [k, readChoice(c)])]));
   }
+  /**
+   * Zaten bilinen ekip. İstek göndermez ve okuma başlatmaz: elde yoksa önbellekteki döner.
+   * `listing`, o an süren okumanın iş listesini bekletir; `wait` sunucunun istediği beklemenin sonudur.
+   */
+  peek(): { team: Team | null; listing: Promise<void> | null; wait: number } {
+    const { on, url, project } = this.#o.place(), held = this.#held;
+    if (!on) return { team: null, listing: null, wait: 0 };
+    if (held && this.#isCurrent(held)) return { team: held.team, listing: held.listing, wait: held.wait };
+    if (this.#kept?.url !== url || this.#kept.project !== project) this.#kept = { url, project, team: this.#stored(url, project).team };
+    return { team: this.#kept.team, listing: null, wait: 0 };
+  }
   /** Bağlantı kesilince ya da yeniden kurulunca eldeki her şey silinir, sonraki hesaba bir şey kalmaz. */
   reset() {
     this.#held = null;
+    this.#kept = null;
     this.#drop();
     this.status = noTeam;
     this.#o.onNews?.({ status: this.status, team: null, faces: {} });
@@ -104,7 +120,7 @@ export class TeamLink {
       return null;
     }
     if (this.#held?.git === git && this.#isCurrent(this.#held)) return this.#held;
-    this.#held = { git, url, project, base: [], names: new Map(), work: null, next: 0, wait: 0, ...this.#stored(url, project) };
+    this.#held = { git, url, project, base: [], names: new Map(), work: null, listing: null, next: 0, wait: 0, ...this.#stored(url, project) };
     this.status = { ...noTeam, ready: true };
     return this.#held;
   }
@@ -124,12 +140,15 @@ export class TeamLink {
     return (held.work = this.#read(held).finally(() => (held.work = null)));
   }
   async #read(held: Held) {
-    const { now, log } = this.#o, { git } = held, asked = git.asked;
+    const { now, log } = this.#o, { git } = held, asked = git.asked, listed = Promise.withResolvers<void>();
+    held.listing = listed.promise;
     this.#report(held, { reading: 'issues' });
     try {
       const reading = await git.team(held.project);
       if (!this.#isCurrent(held)) return;
       const people = this.#take(held, reading, now());
+      held.listing = null;
+      listed.resolve();
       this.#report(held, { reading: 'notes', problem: null, denied: false }, { team: held.team, choice: this.#choice(held) });
       await Promise.all([this.#readNotes(held), this.#readFaces(held, people)]);
       if (!this.#isCurrent(held)) return;
@@ -149,6 +168,9 @@ export class TeamLink {
         this.#drop();
       }
       this.#report(held, { reading: null, problem: known ? error.message : 'GitLab’dan beklenmeyen bir yanıt geldi.', denied }, denied ? { team: null, faces: {} } : {});
+    } finally {
+      held.listing = null;
+      listed.resolve();
     }
   }
 

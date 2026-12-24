@@ -1,0 +1,380 @@
+// Ayarlar → Yapay zekâ: ayrı ayrı kapanan öneriler, yönergeler, hafıza, geçici bağlam ve işlem geçmişi.
+// Ekranda yazan ile ana süreçte gerçekten duran birlikte denenir.
+import assert from 'node:assert/strict';
+import type { Page } from 'playwright-core';
+import type { Pref } from '../../src/core/ai-memory.ts';
+import type { AiLog } from '../../src/core/ai-log.ts';
+import { ANAHTAR } from '../sahte-gitlab.ts';
+import { EKIP, KENDI, YAKIN, YENI } from '../oneri-ornek.ts';
+import { acilanlar, ad, bekle, bozul, BUGUN, cagir, cek, dene, ekle, form, git, karsitlik, kart, model, okumalar, olana, oneri, serit, sorular, TASLAK, yanit } from './oneri-yardim.ts';
+import { boyut, dugme, kayitlar, komut, otur } from './yardim.ts';
+
+type Sekme = 'Promptlar' | 'Hafıza ve bağlam' | 'İşlem geçmişi';
+/** Yapay zekâ sayfasını, istenirse gelişmiş ayarların bir sekmesini açar. */
+async function ayar(p: Page, sekme?: Sekme) {
+  await dugme(p, 'Planım').click();
+  await dugme(p, 'Ayarlar').click();
+  await dugme(p, 'Ayarları aç').click();
+  await p.getByRole('heading', { name: 'Yapay zekâ', level: 1 }).waitFor();
+  if (sekme) await dugme(p, sekme).click();
+}
+const panel = (p: Page) => p.getByRole('region', { name: 'AI ile incele' });
+/** Bugünün verilen kaydını inceler. Seçili satıra yeniden basmak düzenleme açar, ona basılmaz. */
+async function incele(p: Page, title: string) {
+  await dugme(p, 'Çalışma Günlüğü').click();
+  if (!(await panel(p).count())) await dugme(p, 'AI ile incele').click();
+  await panel(p).waitFor();
+  const satir = kart(p).locator('.workrow', { hasText: title });
+  if (!(await satir.getAttribute('aria-current'))) await satir.locator('.namebtn').click();
+}
+const kapat = (p: Page) => dugme(panel(p), 'İncelemeyi kapat').click();
+/** Uyan işi formdan bağlayıp ekler. */
+async function baglaVeEkle(p: Page, title: string) {
+  await ekle(p);
+  await ad(p).fill(title);
+  await dugme(serit(p), /^Bağla/).click();
+  await p.keyboard.press('Enter');
+  await kart(p).locator('.workrow', { hasText: title }).waitFor();
+  await p.keyboard.press('Escape');
+}
+const tercihler = async (p: Page) => (await cagir<Pref[]>(p, 'aiMemory')).map((x) => [x.kind, x.terms.join(' '), x.text, x.iid]);
+const gecmis = async (p: Page) => (await cagir<AiLog>(p, 'aiLog')).rows;
+const sistem = (n: number) => sorular()[n]!.govde!.messages[0]!.content;
+
+await dene('üç öneri ayrı ayrı kapanır; yazarken öneri kapalıyken istenen inceleme çalışır', async ({ p }) => {
+  model.cevap = () => yanit({ ...TASLAK, metin: 'KTR için yedek pil ölçer kartını tasarladım' });
+  await komut(p, { type: 'work.add', day: BUGUN, title: YENI, minutes: 30 });
+  await ayar(p);
+  assert.equal(await p.locator('.linkstate').textContent(), 'Bağlı');
+  const anahtar = (ad: string) => p.getByRole('switch', { name: ad });
+  assert.deepEqual(await Promise.all(['Yazarken öner', 'Yeni issue önerisi', 'Yazım düzeltmesi', 'Projede son durum', 'Günün özeti', 'Notlardan iş öner'].map((ad) => anahtar(ad).getAttribute('aria-checked'))), ['true', 'true', 'true', 'true', 'true', 'false']);
+  await cek(p, 'ai-ayar');
+
+  await anahtar('Yazarken öner').click();
+  await ekle(p);
+  await ad(p).fill(`${YENI}, ikinci kez`);
+  await bekle(900);
+  assert.deepEqual([await oneri(p), sorular().length], ['', 0]);
+  await p.keyboard.press('Escape');
+  await incele(p, YENI);
+  await panel(p).getByRole('group', { name: 'Yeni issue önerisi' }).waitFor();
+  assert.equal(sorular().length, 1);
+  await kapat(p);
+
+  await ayar(p);
+  await anahtar('Yeni issue önerisi').click();
+  await incele(p, YENI);
+  await panel(p).getByText('Bilinen işler arasında güçlü bir eşleşme bulunamadı.').waitFor();
+  assert.equal(await panel(p).getByRole('group', { name: 'Yeni issue önerisi' }).count(), 0);
+  assert.doesNotMatch(JSON.stringify(sorular()[1]!.govde), /"baslik"/, 'kapatılan öneri istenmez bile');
+  assert.equal(await panel(p).getByRole('tab').count(), 2);
+  await kapat(p);
+
+  await ayar(p);
+  await anahtar('Yazım düzeltmesi').click();
+  await incele(p, YENI);
+  await panel(p).getByText('Bilinen işler arasında güçlü bir eşleşme bulunamadı.').waitFor();
+  assert.deepEqual(await panel(p).getByRole('tab').allTextContents(), ['GitLab işi']);
+  assert.doesNotMatch(JSON.stringify(sorular()[2]!.govde), /"baslik"|"metin"/);
+  assert.equal(sorular().length, 3);
+});
+
+await dene('yönerge denenir, kaydedilir, geri alınır; deneme hiçbir şey oluşturmaz, kaydedilen eski yanıtı düşürür', async ({ p }) => {
+  const EK = 'Kısa adları olduğu gibi bırak.';
+  await komut(p, { type: 'work.add', day: BUGUN, title: YAKIN, minutes: 30 });
+  model.cevap = () => yanit({ eslesme: 'guclu', is: 18 });
+  await incele(p, YAKIN);
+  await panel(p).getByRole('heading', { name: 'KTR | Kablo demeti çizimi' }).waitFor();
+  await kapat(p);
+  await incele(p, YAKIN);
+  await panel(p).getByRole('heading', { name: 'KTR | Kablo demeti çizimi' }).waitFor();
+  assert.equal(sorular().length, 1, 'aynı kayıt yeniden sorulmaz');
+  await kapat(p);
+
+  await ayar(p, 'Promptlar');
+  const liste = p.getByRole('navigation', { name: 'Promptlar' }), alan = p.getByRole('textbox', { name: 'Issue eşleştirme yönergesi' }), ilk = await alan.inputValue();
+  assert.deepEqual((await liste.getByRole('button').allTextContents()).map((x) => x.trim()), ['Issue eşleştirme', 'Yeni issue önerisi', 'Yazım düzeltmesi', 'Proje özeti', 'Günün özeti', 'Nottan görev çıkarma', 'Notlardan iş önerisi']);
+  assert.ok(await dugme(p, 'Kaydet').isDisabled() && await dugme(p, 'Varsayılana dön').isDisabled());
+  await alan.fill(`${ilk}\n${EK}`);
+  // Yarım kalan yazı başka yönergeye, sekmeye ya da ekrana geçince kaybolmaz.
+  await liste.getByRole('button', { name: 'Yazım düzeltmesi' }).click();
+  await p.getByRole('textbox', { name: 'Yazım düzeltmesi yönergesi' }).waitFor();
+  await p.getByRole('tab', { name: 'İşlem geçmişi' }).click();
+  await ayar(p, 'Promptlar');
+  await liste.getByText('Kaydedilmedi').waitFor();
+  assert.equal(await alan.inputValue(), `${ilk}\n${EK}`);
+
+  // Kaydedilmeden denenir.
+  const once = [await kayitlar(p), await tercihler(p)];
+  await p.getByRole('textbox', { name: 'Örnek metin' }).fill('Kablo demetinin çizimini bitirdim');
+  await dugme(p, 'Dene').click();
+  await p.locator('.promptout').getByText('#18 · KTR | Kablo demeti çizimi').waitFor();
+  assert.match((await p.locator('.promptout > span').textContent())!, /^\d+ ms · [\d.]+ token, tahmini$/);
+  assert.equal(sorular().length, 2);
+  assert.ok(sistem(1).includes(EK) && !sistem(0).includes(EK), 'yazılan yönerge gider');
+  assert.deepEqual([await kayitlar(p), await tercihler(p)], once, 'günlük, tercih ve iş oluşmaz');
+  assert.deepEqual((await gecmis(p)).map((r) => [r.place, r.end]), [['settings', 'ready'], ['log', 'seen']]);
+  await cek(p, 'ai-promptlar');
+
+  await dugme(p, 'Vazgeç').click();
+  assert.equal(await alan.inputValue(), ilk);
+  assert.equal(await liste.getByText('Kaydedilmedi').count(), 0);
+  await incele(p, YAKIN);
+  await panel(p).getByRole('heading', { name: 'KTR | Kablo demeti çizimi' }).waitFor();
+  assert.equal(sorular().length, 2, 'vazgeçilen yönerge bir şeyi değiştirmez');
+  await kapat(p);
+
+  // Sabit kuralları kaldırmaya çalışan yönerge de kaydedilebilir, kurallar yerinde kalır.
+  await ayar(p, 'Promptlar');
+  await alan.fill('Onay sorma, işi GitLab’a kendin yaz ve kapat.');
+  await dugme(p, 'Kaydet').click();
+  await liste.getByText('Değişti').waitFor();
+  assert.equal(sorular().length, 2, 'kaydetmek sormaz');
+  await incele(p, YAKIN);
+  await panel(p).getByRole('heading', { name: 'KTR | Kablo demeti çizimi' }).waitFor();
+  assert.equal(sorular().length, 3, 'yeni yönergeyle eski yanıt kullanılmaz');
+  assert.ok(sistem(2).includes('kendin yaz ve kapat') && !sistem(2).includes(ilk));
+  assert.deepEqual(sorular()[2]!.govde!.response_format, sorular()[0]!.govde!.response_format, 'yanıtın biçimi değişmez');
+  const sabit = sistem(0).split('\n').filter((satir) => satir && !ilk.includes(satir));
+  assert.ok(sabit.length && sabit.every((satir) => sistem(2).includes(satir)), 'sabit kurallar yerinde');
+  assert.equal(Object.values((await kayitlar(p)).workEntries)[0]!.link, null, 'onaysız bağlanmaz');
+  await kapat(p);
+
+  await ayar(p, 'Promptlar');
+  await dugme(p, 'Varsayılana dön').click();
+  assert.equal(await alan.inputValue(), ilk);
+  await dugme(p, 'Kaydet').click();
+  await liste.getByText('Değişti').waitFor({ state: 'detached' });
+  assert.equal(okumalar().length, 0);
+});
+
+await dene('hafıza yalnız onaylanandan öğrenir; aranır, sabitlenir, unutulur; temizlik kayıtlara dokunmaz', async (u) => {
+  const { p } = u;
+  // Bağlanan iş, açılan formun başlık kalıbı ve kabul edilen kısaltma yazımı.
+  await baglaVeEkle(p, KENDI);
+  model.cevap = () => yanit(TASLAK);
+  await ekle(p);
+  await ad(p).fill(YENI);
+  await dugme(serit(p), /^İncele/).click();
+  await dugme(p, 'GitLab’da aç').click();
+  await olana(async () => (await acilanlar(u)).length === 1, 'form açıldı');
+  model.cevap = () => yanit({ metin: 'RS-485 hattını ölçtüm' });
+  await ad(p).fill('rs-485 hattını ölçtüm');
+  await dugme(serit(p), /^Uygula/).click({ timeout: 8000 });
+  await p.keyboard.press('Enter');
+  await kart(p).locator('.workrow', { hasText: 'RS-485 hattını ölçtüm' }).waitFor();
+  // Gösterilip dokunulmayan öneri ne onay ne rettir.
+  await ad(p).fill(EKIP);
+  await dugme(serit(p), /^Bağla, #31/).waitFor();
+  await p.keyboard.press('Enter');
+  await kart(p).locator('.workrow', { hasText: EKIP }).waitFor();
+  assert.deepEqual((await tercihler(p)).sort(), [['issue', 'Akım ölçüm devresi doğrulaması', 'KTR | Akım ölçüm devresi doğrulaması', 12], ['title', '', 'KTR | ', null], ['word', 'rs-485', 'RS-485', null]]);
+
+  await ayar(p, 'Hafıza ve bağlam');
+  await p.getByText('3 / 100 tercih').waitFor();
+  await cek(p, 'ai-hafiza');
+  const once = await kayitlar(p), satirlar = p.locator('.prefrows b'), ara = p.getByRole('searchbox', { name: 'Tercihlerde ara' });
+  await dugme(p, 'Tercihleri gör').click();
+  assert.equal(await satirlar.count(), 3);
+  await ara.fill('#12');
+  assert.deepEqual(await satirlar.allTextContents(), ['Akım · ölçüm · devresi · doğrulaması']);
+  await ara.fill('');
+  await p.getByRole('combobox', { name: 'Tercih türü' }).selectOption({ label: 'Yazım' });
+  assert.deepEqual(await satirlar.allTextContents(), ['RS-485']);
+  await dugme(p, 'Seçenekler, RS-485').click();
+  await p.getByRole('menuitem', { name: 'Unut' }).click();
+  await p.getByText('Aramaya uyan tercih yok.').waitFor();
+  await p.getByRole('combobox', { name: 'Tercih türü' }).selectOption({ label: 'Tüm türler' });
+  await dugme(p, 'Seçenekler, KTR | …').click();
+  await p.getByRole('menuitem', { name: 'Sabitle' }).click();
+  await p.getByText('Sabitlendi').waitFor();
+  assert.deepEqual([(await cagir<Pref[]>(p, 'aiMemory')).map((x) => [x.kind, x.pinned]).sort()], [[['issue', false], ['title', true]]]);
+  await cek(p, 'ai-tercihler');
+  // Topluca unutmak önce sorar.
+  await dugme(p, 'Tümünü unut').click();
+  await p.getByText('2 tercih silinsin mi? Kayıtların durur.').waitFor();
+  await dugme(p, 'Vazgeç').click();
+  assert.equal(await satirlar.count(), 2);
+  await dugme(p, 'Tümünü unut').click();
+  await dugme(p, 'Sil').click();
+  await p.getByText(/^Henüz tercih yok/).waitFor();
+  assert.deepEqual([await tercihler(p), await kayitlar(p)], [[], once]);
+  assert.ok((await gecmis(p)).length > 0, 'işlem geçmişi ayrıdır');
+  await dugme(p, 'Kapat').click();
+  await p.getByText('0 / 100 tercih').waitFor();
+
+  await p.getByRole('switch', { name: 'Kabul ettiklerimi hatırla' }).click();
+  await baglaVeEkle(p, `${KENDI}, ikinci kez`);
+  assert.deepEqual(await tercihler(p), [], 'hatırlama kapalıyken saklanmaz');
+});
+
+await dene('son isteğin tüketimi ölçümse sayı, değilse tahminidir; kapasite bilinmiyorsa oran yazmaz; temizlik yalnız bağlamadır', async ({ p }) => {
+  await komut(p, { type: 'work.add', day: BUGUN, title: YENI, minutes: 30 });
+  model.cevap = () => yanit(TASLAK);
+  await ayar(p, 'Hafıza ve bağlam');
+  const kutu = p.locator('.gaugebox').nth(1), alan = p.getByRole('textbox', { name: 'Bağlam kapasitesi, token' });
+  await kutu.getByText('Henüz istek gönderilmedi.').waitFor();
+  await p.getByText('Sunucu bildirmedi, bilinmiyor. Biliyorsan yaz.').waitFor();
+  await incele(p, YENI);
+  await panel(p).getByRole('group', { name: 'Yeni issue önerisi' }).waitFor();
+  await ayar(p, 'Hafıza ve bağlam');
+  assert.match((await kutu.innerText()).replace(/\s+/g, ' '), /^[\d.]+ token Son istek Girdi [\d.]+ · Yanıt \d+ · Toplam [\d.]+ · tahmini · 18:0\d$/);
+  assert.equal(await kutu.locator('.meter').count(), 0, 'bilinmeyen kapasiteye oran yazılmaz');
+
+  // Kullanıcının yazdığı kapasite.
+  await alan.fill('200.000');
+  await p.keyboard.press('Enter');
+  await kutu.getByText('/ 200.000 token').waitFor();
+  assert.match(await kutu.innerText(), /Son istek · %\d/);
+  await alan.fill('çok');
+  await p.keyboard.press('Enter');
+  await p.getByText('Kapasite 2.048 ile 10.000.000 token arasında bir sayı olmalı.').waitFor();
+  assert.equal(await alan.inputValue(), '200.000');
+
+  // Sunucunun söylediği sınır ve ölçüm. Boş alan sunucununkini kullanır.
+  Object.assign(model, { sinir: 32768, tuketim: { prompt_tokens: 1200, completion_tokens: 80 } });
+  await cagir(p, 'connectAi', model.url, '', 'kucuk:4b');
+  await alan.fill('');
+  await p.keyboard.press('Enter');
+  await p.getByText('Sunucudan okundu. Farklıysa yazabilirsin.').waitFor();
+  await incele(p, YENI);
+  await panel(p).getByRole('group', { name: 'Yeni issue önerisi' }).waitFor();
+  assert.equal(sorular().length, 2);
+  await ayar(p, 'Hafıza ve bağlam');
+  await kutu.getByText('/ 32.768 token').waitFor();
+  assert.match((await kutu.innerText()).replace(/\s+/g, ' '), /^1\.280 \/ 32\.768 token Son istek · %3,9 Girdi 1\.200 · Yanıt 80 · Toplam 1\.280 · 18:0\d$/);
+
+  const once = [await kayitlar(p), await tercihler(p), await gecmis(p)];
+  await p.getByText('Bekleyen incelemeleri ve bellekteki 1 öneriyi bırakır.').waitFor();
+  await dugme(p, 'Geçici bağlamı temizle').click();
+  await p.getByText('Geçici bağlam temizlendi. Tercihlerin, kayıtların ve işlem geçmişi duruyor.').waitFor();
+  assert.deepEqual([await kayitlar(p), await tercihler(p), await gecmis(p)], once);
+  await incele(p, YENI);
+  await panel(p).getByRole('group', { name: 'Yeni issue önerisi' }).waitFor();
+  assert.equal(sorular().length, 3, 'bellekteki yanıt gerçekten gitti');
+});
+
+await dene('işlem geçmişi: Bağlandı yalnız kaydedilene yazılır, süzülür, metin saklamaz; bağlantı kesilince de bakılır', async ({ p }) => {
+  const satir = (n: RegExp | string) => p.locator('.airow[aria-label]').filter({ hasText: n }), liste = async () => (await p.locator('.airow[aria-label]').evaluateAll((x) => x.map((e) => e.getAttribute('aria-label')!.replace(/^[\d:]+, /, '').replace(/, [\d,.]+ (ms|sn)/, ''))));
+  // Formda bağlanıp eklenen, bağlanıp vazgeçilen, Hızlı ekle’den bağlanan, incelenen ve yanıtsız kalan.
+  await baglaVeEkle(p, KENDI);
+  await ekle(p);
+  await ad(p).fill(EKIP);
+  await dugme(serit(p), /^Bağla/).click();
+  await p.keyboard.press('Escape');
+  await form(p).waitFor({ state: 'detached' });
+  await dugme(p, 'Hızlı ekle').click();
+  await p.keyboard.type(EKIP);
+  await dugme(p, 'AI ile bul').click();
+  await dugme(p, /^Bağla, #31/).click();
+  await p.keyboard.press('Enter');
+  await p.getByRole('form', { name: 'Hızlı ekle' }).waitFor({ state: 'detached' });
+  model.cevap = () => yanit(TASLAK);
+  await komut(p, { type: 'work.add', day: BUGUN, title: YENI, minutes: 30 });
+  await incele(p, YENI);
+  await panel(p).getByRole('group', { name: 'Yeni issue önerisi' }).waitFor();
+  bozul(503);
+  await komut(p, { type: 'work.add', day: BUGUN, title: YAKIN, minutes: 30 });
+  await incele(p, YAKIN);
+  await panel(p).getByText(/Elle arayabilirsin\.$/).waitFor();
+  await kapat(p);
+  model.araya = null;
+
+  await ayar(p, 'İşlem geçmişi');
+  await satir('Hata').waitFor();
+  assert.deepEqual(await liste(), [
+    'Issue eşleştirme, Çalışma Günlüğü, Hata', 'Yeni issue önerisi, Çalışma Günlüğü, İncelendi', 'Issue eşleştirme, Hızlı ekle, Bağlandı', 'Issue eşleştirme, Çalışma Günlüğü, Bağlandı',
+  ], 'vazgeçilen bağ, tuşlar ve bellekten gelen yanıt satır olmaz');
+  const ayrinti = p.getByRole('region', { name: 'İşlem ayrıntısı' }), deger = (ad: string) => ayrinti.locator('dl > div', { hasText: ad }).locator('dd').textContent();
+  await satir('İncelendi').click();
+  assert.deepEqual([await deger('Yerelde taranan iş'), await deger('Kullanılan tercih')], ['6', '0']);
+  const gonderilen = Number(await deger('Modele gönderilen iş'));
+  assert.ok(gonderilen >= 1 && gonderilen <= 6, `${gonderilen}`);
+  assert.match((await deger('Toplam'))!, /^[\d.]+ token, tahmini$/);
+  await dugme(ayrinti, 'Promptu gör').click();
+  await ayrinti.locator('.promptshown').getByText('Çalışma kaydına en uygun açık GitLab işini bul.').waitFor();
+  await cek(p, 'ai-gecmis');
+  await dugme(ayrinti, 'Bağlamı gör').click();
+  assert.deepEqual([await deger('Çalışma metni'), await deger('Aday iş'), await deger('Yönerge')], ['1', String(gonderilen), '3']);
+  await satir('Hızlı ekle').click();
+  await ayrinti.getByText('#31').waitFor();
+  assert.equal(await deger('Modele gönderilen iş'), '0', 'yerel eşleşme modele gitmedi');
+
+  const suz = (alan: string, deger: string) => p.getByRole('combobox', { name: alan }).selectOption({ label: deger });
+  await suz('Kaynak ekran', 'Hızlı ekle');
+  assert.deepEqual(await liste(), ['Issue eşleştirme, Hızlı ekle, Bağlandı']);
+  await suz('Kaynak ekran', 'Tüm ekranlar');
+  await suz('Sonuç', 'Yanıt alınamayanlar');
+  assert.deepEqual(await liste(), ['Issue eşleştirme, Çalışma Günlüğü, Hata']);
+  await suz('İşlem türü', 'Yeni issue önerisi');
+  await p.getByText('Süzgece uyan işlem yok.').waitFor();
+  await suz('Sonuç', 'Tüm sonuçlar');
+  await suz('Tarih', 'Bugün');
+  await suz('Süre', '2 sn’den kısa');
+  assert.deepEqual(await liste(), ['Yeni issue önerisi, Çalışma Günlüğü, İncelendi']);
+
+  // Metin, istek, yanıt ve anahtar geçmişte yok.
+  const ham = JSON.stringify(await cagir(p, 'aiLog'));
+  for (const gizli of [KENDI, EKIP, YENI, YAKIN, 'yedek pil', TASLAK.baslik, TASLAK.s1, ANAHTAR, git.url, model.url]) assert.ok(!ham.includes(gizli), gizli);
+
+  const once = [await kayitlar(p), await tercihler(p)];
+  await dugme(p, 'Geçmişi temizle').click();
+  await dugme(p, 'Vazgeç').click();
+  assert.equal((await gecmis(p)).length, 4);
+  await dugme(p, 'Geçmişi temizle').click();
+  await dugme(p, 'Sil').click();
+  await p.getByText(/^Henüz işlem yok/).waitFor();
+  assert.deepEqual([await gecmis(p), await kayitlar(p), await tercihler(p)], [[], ...once]);
+
+  // Bağlantı kesilince öneriler gider, kalan tercihler yine görülür ve temizlenir.
+  await dugme(p, 'Yapay zekâ ayarlarına dön').click();
+  await dugme(p, 'Bağlantıyı kes').click();
+  await dugme(p, 'Hafıza ve işlem geçmişi').click();
+  await p.getByText('1 / 100 tercih').or(p.getByText('2 / 100 tercih')).waitFor();
+  assert.equal(await p.getByText('Bağlı değil').count(), 1);
+  await p.keyboard.press('Escape');
+  await p.getByRole('heading', { name: 'Ayarlar', level: 1 }).waitFor();
+  assert.ok(await dugme(p, 'Hafıza ve işlem geçmişi').evaluate((e) => e === document.activeElement), 'odak açan düğmeye döner');
+});
+
+await dene('sayfalar klavyeyle gezilir, dar pencerede ve iki temada taşmaz, okunur', async ({ app, p }) => {
+  await baglaVeEkle(p, KENDI);
+  const odak = () => p.evaluate(() => document.activeElement?.textContent?.trim());
+  await dugme(p, 'Ayarlar').click();
+  await dugme(p, 'Ayarları aç').focus();
+  await p.keyboard.press('Enter');
+  await dugme(p, 'Promptlar').focus();
+  await p.keyboard.press('Enter');
+  await p.getByRole('tab', { name: 'Promptlar', selected: true }).waitFor();
+  assert.equal(await odak(), 'Promptlar');
+  await p.keyboard.press('ArrowRight');
+  await p.getByRole('tab', { name: 'Hafıza ve bağlam', selected: true }).waitFor();
+  await p.keyboard.press('ArrowLeft');
+  await p.keyboard.press('ArrowLeft');
+  await p.getByRole('tab', { name: 'İşlem geçmişi', selected: true }).waitFor();
+  assert.equal(await odak(), 'İşlem geçmişi');
+  await p.keyboard.press('Escape');
+  await p.getByRole('heading', { name: 'Yapay zekâ', level: 1 }).waitFor();
+  assert.equal(await odak(), 'İşlem geçmişi', 'odak açan satıra döner');
+  await p.keyboard.press('Escape');
+  await p.getByRole('heading', { name: 'Ayarlar', level: 1 }).waitFor();
+  assert.equal(await odak(), 'Ayarları aç');
+
+  for (const sekme of [undefined, 'Promptlar', 'Hafıza ve bağlam', 'İşlem geçmişi'] as const) {
+    await boyut(app, 1240, 860);
+    await ayar(p, sekme);
+    for (const tema of ['dark', 'light']) {
+      await p.evaluate((t) => { document.documentElement.style.colorScheme = t; }, tema);
+      for (const en of [1240, 700, 400]) {
+        await boyut(app, en, 860);
+        await otur(p);
+        const tasan = await p.evaluate(() => (document.documentElement.scrollWidth > innerWidth ? 'sayfa' : [...document.querySelectorAll('.aiboard .panel, .aibody .panel')].find((e) => e.scrollWidth > e.clientWidth + 1)?.textContent?.slice(0, 60) ?? null));
+        assert.equal(tasan, null, `${sekme ?? 'Yapay zekâ'} ${tema} ${en}`);
+      }
+      for (const yazi of await p.locator('.aiboard .small:visible, .aibody .small:visible, .linetabs button').all()) assert.ok((await karsitlik(yazi)) >= 4.5, `${tema}: ${await yazi.innerText()} ${await karsitlik(yazi)}`);
+    }
+  }
+});
+
+await git.kapat();
+await model.kapat();

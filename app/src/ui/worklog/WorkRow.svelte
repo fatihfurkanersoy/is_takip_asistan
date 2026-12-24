@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { WorkEntry } from '../../core/model.ts';
   import { markNote, markOf, workProject } from '../../core/work.ts';
+  import { aiOn } from '../lib/advice.svelte.ts';
   import { a, colorOf, iconOf } from '../lib/app.svelte.ts';
   import { flash } from '../lib/flash.ts';
   import { openMenu, workMenu } from '../lib/menus.ts';
@@ -15,6 +16,9 @@
   const mark = $derived(markOf(entry));
   const note = $derived(markNote(entry));
   const project = $derived(workProject(a.state, entry));
+  /** İnceleme açıkken ada basmak kaydı seçer, seçilisine basmak düzenler. */
+  const review = $derived(aiOn() ? a.log.review : null), selected = $derived(review?.id === id);
+  const press = () => (review && !selected ? a.setLog({ review: { ...review, id } }) : onedit());
   let row: HTMLElement;
   async function toggle() {
     // Süzgeç açıkken işaretlenen satır kalkar, klavye odağı sıradaki kutuya geçer.
@@ -26,11 +30,11 @@
 
 <!-- svelte-ignore a11y_no_static_element_interactions -->
 <div
-  bind:this={row} class={['workrow', mark]} data-work={id} data-flash={a.flash === id || undefined} {@attach flash(id)}
+  bind:this={row} class={['workrow', mark, { selected }]} aria-current={selected || undefined} data-work={id} data-flash={a.flash === id || undefined} {@attach flash(id)}
   oncontextmenu={(e) => openMenu(e, entry.title, workMenu(entry, onedit))}>
   <SpanCell {entry} />
   <div class="workcopy">
-    <button type="button" class="namebtn" title={entry.note ? `Not: ${entry.note}` : 'Ayrıntısını düzenle'} onclick={onedit}>
+    <button type="button" class="namebtn" title={review && !selected ? 'Bu kaydı incele' : entry.note ? `Not: ${entry.note}` : 'Ayrıntısını düzenle'} onclick={press}>
       <span>{entry.title}</span>{#if entry.note}<span class="stamp" aria-label="Notu var"><Icon name="list" /></span>{/if}
     </button>
     {#if entry.link}<IssueChip link={entry.link} />{/if}

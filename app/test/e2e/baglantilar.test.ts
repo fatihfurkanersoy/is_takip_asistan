@@ -292,7 +292,9 @@ await dene('günlükteki süre, kutu ve bağ GitLab’a hiç istek göndermez, G
   await bugun.locator('.addwork').click();
   await p.keyboard.type('Sürücü denemesi');
   await dugme(p, 'GitLab işi').click();
-  assert.deepEqual((await bugun.locator('datalist option').evaluateAll((l) => l.map((x) => (x as HTMLOptionElement).value))).sort(), ['#31 Termokapül okuma', '#32 Sürücü', '#33 Isıl test']);
+  const bulunan = bugun.getByRole('option');
+  await bulunan.nth(2).waitFor();
+  assert.deepEqual((await bulunan.locator('.findname').allInnerTexts()).sort(), ['Motor ECU — Isıl test', 'Motor ECU — Sürücü', 'Motor ECU — Termokapül okuma']);
   await bugun.getByRole('combobox', { name: /^GitLab işi/ }).fill('#32');
   await p.keyboard.press('Enter');
   await bugun.locator('.workrow', { hasText: 'Sürücü denemesi' }).locator('.issue', { hasText: '#32' }).waitFor();
@@ -375,7 +377,7 @@ await dene('şirketin sunucusundaki modele eksik adresle ve anahtarla bağlanıl
   await p.getByLabel('Erişim anahtarı (varsa)').press('Enter');
   await p.getByText('Model yanıt veriyor, özetlenecek yeni bir şey yok').waitFor();
   assert.equal(await p.getByLabel('Model', { exact: true }).inputValue(), 'kucuk:4b');
-  assert.equal(model.istekler.at(-1)!.yol, '/llll/v1/chat/completions');
+  assert.ok(model.istekler.some((x) => x.yol === '/llll/v1/chat/completions'), 'adresin eksik parçası bulundu');
   await cek(p, 'ayarlar-yz-sirket');
   gizli(klasor, 'yapay-zeka.anahtar', 'sk-deneme-123');
   await dugme(p, 'Bağlantıyı kes').click();

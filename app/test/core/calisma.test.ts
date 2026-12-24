@@ -5,7 +5,7 @@ import { addDays, type Day } from '../../src/core/dates.ts';
 import { applyChanges, emptyState, heal, revert, type State, type WorkEntry } from '../../src/core/model.ts';
 import { byPos } from '../../src/core/model.ts';
 import {
-  dayStatus, dayWork, entriesByDay, hoursProblem, markNote, markOf, readClock, readFields, readSpan, recordedDays, shortSpan, signedSpan, waitingOf, withWork, worksBetween,
+  dayStatus, dayWork, entriesByDay, hoursProblem, markNote, markOf, readClock, readFields, readSpan, recordedDays, sameWorks, shortSpan, signedSpan, waitingOf, withWork, worksBetween,
 } from '../../src/core/work.ts';
 import { bul, ornek, projeId, PZT, sirala as pztSirala, yap as pztYap } from './yardim.ts';
 import { bag, cagi, CARSAMBA, onGun, projesi, satir } from './calisma-ornek.ts';
@@ -266,6 +266,45 @@ test('ikisi de girilmiş iki satır birleşince GitLab’a yeniden girilmesi ist
   const { s: s0, id } = gorevli(), a = yap(s0, { type: 'work.log', id, day: SALI, minutes: 180 }), b = yap(a.state, { type: 'work.log', id, day: CARSAMBA, minutes: 120 });
   const s = sirala(b.state, { type: 'work.mark', id: a.created!, done: true }, { type: 'work.mark', id: b.created!, done: true }, { type: 'work.edit', id: b.created!, day: SALI, merge: 'add' });
   assert.deepEqual(satirlar(s).map((e) => [e.minutes, markOf(e)]), [[300, 'done']]);
+});
+
+// GitLab bağı
+
+test('birkaç kayıt aynı işe tek adımda bağlanır: tarih, süre ve GitLab kutusu değişmez', () => {
+  const s0 = onGun(), secilen = [satir(s0, CARSAMBA, 'Saha testine hazırlık'), satir(s0, SALI, 'Saha testine hazırlık')], ids = secilen.map((e) => e.id);
+  const islem = pztYap(s0, { type: 'work.link', ids: [...ids, ids[0]!], link: bag(18) }, cagi(CARSAMBA, '19:00'));
+  assert.deepEqual(islem.changes.map((c) => [c.t, c.id, Object.keys(c.a!).sort()]), ids.map((id) => ['workEntries', id, ['link', 'updatedAt']]));
+  for (const once of secilen) {
+    const { link, updatedAt, ...geri } = islem.state.workEntries[once.id]!, { link: _, updatedAt: __, ...oncesi } = once;
+    assert.equal(link?.iid, 18);
+    assert.deepEqual(geri, oncesi);
+  }
+  assert.equal(satirlar(islem.state).filter((e) => e.link?.iid === 18).length, 2, 'adı aynı da olsa seçilmeyen satır bağlanmaz');
+  assert.deepEqual(applyChanges(islem.state, revert(islem.state, islem.changes)), s0, 'tek geri alma ikisini de çözer');
+  assert.deepEqual(yap(islem.state, { type: 'work.link', ids, link: bag(18) }).changes, [], 'zaten bağlı satır geçmişe yazılmaz');
+  assert.equal(yap(islem.state, { type: 'work.link', ids: [ids[0]!], link: null }).state.workEntries[ids[0]!]!.link, null);
+  assert.throws(() => yap(s0, { type: 'work.link', ids: [], link: bag(18) }), Refusal);
+  assert.throws(() => yap(s0, { type: 'work.link', ids: ['yok'], link: bag(18) }), Refusal);
+});
+
+test('aynı işin öbür günleri: görevi ya da adı aynı, işi seçilmemiş satırlar, en yakın gün önce', () => {
+  const { s: s0, id, projectId } = gorevli(), KABLO = 'Kablo demetini yeniledim';
+  const s1 = yap(s0, { type: 'project.add', name: 'Batarya', color: '#8a97a6', icon: 'battery' });
+  const s = sirala(
+    s1.state,
+    { type: 'work.add', day: CARSAMBA, title: KABLO, minutes: 150, projectId }, { type: 'work.add', day: SALI, title: 'kablo demetini yeniledim.', minutes: 120 },
+    { type: 'work.add', day: PZT, title: KABLO, projectId }, { type: 'work.add', day: '2026-12-10', title: KABLO, minutes: 60, projectId },
+    { type: 'work.add', day: CARSAMBA, title: KABLO, minutes: 30, projectId: s1.created! }, { type: 'work.add', day: SALI, title: KABLO, minutes: 45, projectId: s1.created! },
+    { type: 'work.add', day: '2026-12-18', title: KABLO, projectId, link: bag(18) }, { type: 'work.add', day: SALI, title: 'Kablo demetini söktüm', projectId },
+    { type: 'work.log', id, day: CARSAMBA, minutes: 60 }, { type: 'work.log', id, day: SALI, minutes: 60 }, { type: 'work.add', day: PZT, title: 'Saha testine hazırlık', projectId },
+  );
+  const oteki = (day: Day, title: string, minutes: number | null) => sameWorks(s, satirlar(s).find((e) => e.day === day && e.title === title && e.minutes === minutes)!).map((e) => [e.day, e.minutes]);
+  assert.deepEqual(oteki(CARSAMBA, KABLO, 150), [[SALI, 120], [PZT, null], ['2026-12-10', 60]], 'başka projenin ve başka bir işe bağlı olanın satırı gelmez, süreler ayrı kalır');
+  assert.deepEqual(oteki(CARSAMBA, KABLO, 30), [[SALI, 120], [SALI, 45]], 'projesi yazılmamış satır iki projeyle de aynı iş olabilir');
+  const bagsiz = sirala(s, ...satirlar(s).filter((e) => e.taskId === id).map((e): Command => ({ type: 'work.link', ids: [e.id], link: null })));
+  const gorevin = satirlar(bagsiz).find((e) => e.taskId === id && e.day === CARSAMBA)!;
+  assert.deepEqual(sameWorks(bagsiz, gorevin).map((e) => [e.day, e.taskId === id]), [[SALI, true], [PZT, false]], 'görevden yazılmayan aynı adlı satır da gelir');
+  assert.equal(sameWorks(s, satirlar(s).find((e) => e.title === KABLO)!, 1).length, 1);
 });
 
 // GitLab işareti

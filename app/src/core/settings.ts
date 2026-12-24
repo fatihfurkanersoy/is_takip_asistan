@@ -1,3 +1,5 @@
+import { noPrompts, PROMPT_MAX, type Prompts } from './ai-prompts.ts';
+import { LIMITS } from './assist-limits.ts';
 import type { Norm } from './work-stats.ts';
 
 export interface Settings {
@@ -32,8 +34,29 @@ export interface Settings {
   gitlab: { on: boolean; url: string; project: string };
   /** `name`, Rocket.Chat’teki kullanıcı adı. Ayarlar’da hangi hesapla bağlanıldığını gösterir. */
   rocket: { on: boolean; url: string; name: string };
-  ai: { on: boolean; url: string; model: string; status: boolean; tasks: boolean; day: boolean };
+  ai: AiSettings;
   mirror: { on: boolean; folder: string };
+}
+/** Eski kurulum ve yedeklerde yalnız ilk altısı vardır, eksik alanın yerine varsayılan geçer. */
+export interface AiSettings {
+  on: boolean; url: string; model: string; status: boolean; tasks: boolean; day: boolean;
+  /** Çalışma ekle’de yazarken öneri. Kapalıyken de kullanıcı isteyince inceleme çalışır. */
+  typing: boolean;
+  /** Güçlü bir iş bulunamayınca yeni işin başlığı ve etiketleri. */
+  drafts: boolean;
+  /** Günlük metni için yazım düzeltmesi. */
+  wording: boolean;
+  /** Onaylanan seçimlerden kısa tercihler öğrenilsin mi? */
+  remember: boolean;
+  /** Bir istekte en çok kaç tercih kullanılır, kaç gün kullanılmayan unutulur. Sıfır gün hiç unutmaz. */
+  examples: number; forget: number;
+  /** Modelin bağlam kapasitesi, token. Sıfırsa sunucunun söylediği kullanılır, o da söylemiyorsa bilinmiyor demektir. */
+  capacity: number;
+  shorten: boolean;
+  /** Kısaltmanın başladığı doluluk, yüzde. */
+  shortenAt: number;
+  /** Düzenlenen yönergeler. Boşsa varsayılan kullanılır. */
+  prompts: Prompts;
 }
 /** İç içe bölümlerde yalnız değişen alan gönderilebilir. */
 export type SettingsPatch = { [K in keyof Settings]?: Settings[K] extends object ? Partial<Settings[K]> : Settings[K] };
@@ -56,7 +79,10 @@ export const defaultSettings: Settings = {
   lead: 10, remind: 'card', sound: true, tray: true, autostart: false, hotkey: HOTKEYS[0],
   gitlab: { on: false, url: '', project: '' },
   rocket: { on: false, url: '', name: '' },
-  ai: { on: false, url: 'http://localhost:11434/v1', model: '', status: true, tasks: false, day: true },
+  ai: {
+    on: false, url: 'http://localhost:11434/v1', model: '', status: true, tasks: false, day: true,
+    typing: true, drafts: true, wording: true, remember: true, examples: LIMITS.examples, forget: LIMITS.forgetDays, capacity: 0, shorten: true, shortenAt: 80, prompts: noPrompts(),
+  },
   mirror: { on: false, folder: '' },
 };
 
@@ -68,9 +94,13 @@ const RULES: Partial<Record<keyof Settings, (v: never) => boolean>> = {
   lead: (v: number) => Number.isInteger(v) && v >= 0 && v <= 120,
   remind: (v: string) => v === 'card' || v === 'system',
 };
+const between = (from: number, to: number) => (v: number) => Number.isInteger(v) && v >= from && v <= to;
+export const CAPACITY = { least: 2048, most: 10_000_000 } as const;
 /** İç içe bölümlerin kuralları. */
-const INNER: Partial<Record<keyof Settings, Record<string, (v: never) => boolean>>> = {
-  norm: { minutes: (v: number) => Number.isInteger(v) && v >= 0 && v <= 1440, days: (v: string) => /^[0-6]{0,7}$/.test(v) },
+const INNER: Record<string, Record<string, (v: never) => boolean>> = {
+  norm: { minutes: between(0, 1440), days: (v: string) => /^[0-6]{0,7}$/.test(v) },
+  ai: { examples: between(0, LIMITS.examples), forget: between(0, 365), capacity: (v: number) => v === 0 || between(CAPACITY.least, CAPACITY.most)(v), shortenAt: between(50, 95) },
+  prompts: Object.fromEntries(Object.keys(noPrompts()).map((id) => [id, (v: string) => v.length <= PROMPT_MAX])),
 };
 
 function merge<T extends object>(base: T, saved: unknown, rules: Record<string, ((v: never) => boolean) | undefined> = {}): T {
@@ -78,7 +108,7 @@ function merge<T extends object>(base: T, saved: unknown, rules: Record<string, 
   const out: Record<string, unknown> = {};
   for (const [key, fallback] of Object.entries(base)) {
     const value = saved[key];
-    if (isObject(fallback)) out[key] = merge(fallback, value, INNER[key as keyof Settings]);
+    if (isObject(fallback)) out[key] = merge(fallback, value, INNER[key]);
     else out[key] = typeof value === typeof fallback && (rules[key]?.(value as never) ?? true) ? value : fallback;
   }
   return out as T;

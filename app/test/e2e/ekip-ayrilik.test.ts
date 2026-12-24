@@ -10,7 +10,7 @@ import { ayrinti, baglan, cek, cizelge, cubuk, dene, git, herkes, liste, okundu,
 const BASKASININ = [49, 42, 71, 75, 67];
 const oneri = (p: Page) => p.locator('.offer');
 
-/** Kişisel GitLab bilgisinin durduğu ve göründüğü her yer. */
+/** Kişisel GitLab bilgisinin durduğu ve göründüğü her yer. `gunlukte`, günlükteki aramanın bir şey yazılmadan gösterdikleridir. */
 async function kisisel(p: Page) {
   await dugme(p, 'Planım').click();
   for (const ad of [/geçilen öneri/, /öneri daha$/]) if (await dugme(p, ad).and(p.locator('[aria-expanded=false]')).isVisible()) await dugme(p, ad).click();
@@ -21,8 +21,8 @@ async function kisisel(p: Page) {
   await dugme(p, 'Çalışma Günlüğü').click();
   await p.locator('.addwork').first().click();
   await dugme(p.locator('.workadd'), 'GitLab işi').click();
-  await p.getByRole('combobox', { name: /^GitLab işi/ }).waitFor();
-  const gunlukte = await p.locator('[id^="işler-"] option').evaluateAll((l) => l.map((x) => (x as HTMLOptionElement).value));
+  await p.locator('.workadd .find').first().waitFor();
+  const gunlukte = await p.locator('.workadd .find').evaluateAll((l) => l.map((x) => `${x.querySelector('b')!.textContent} ${x.querySelector('.findname')!.textContent}`));
   await p.keyboard.press('Escape');
   await dugme(p, 'Ayarlar').click();
   const sorular = await p.locator('.panel', { hasText: 'GitLab' }).locator('b,small,p').allInnerTexts();
@@ -39,14 +39,14 @@ await dene('ekipte gezinmek önerileri, geçilenleri, görev bağlarını ve say
   await komut(p, { type: 'task.add', title: 'Besleme kontrolü', projectId: null });
   await baglan(p);
   await dugme(p, 'Planım').click();
-  await dugme(p, 'Haftaya ekle, Kişisel iş 90').click();
-  await satir(p, 'Kişisel iş 90').and(p.locator(':not(.offer)')).waitFor();
+  await dugme(p, 'Haftaya ekle, Kişisel iş 92').click();
+  await satir(p, 'Kişisel iş 92').and(p.locator(':not(.offer)')).waitFor();
   await dugme(p, 'Öneriyi geç, Kişisel iş 91').click();
   await dugme(p, '1 geçilen öneri').waitFor();
 
   const once = await kisisel(p), rev = await surum(p);
   const kimlikler = Object.values(once.durum.suggestions).map((x) => [x.id, x.state]).sort();
-  assert.deepEqual(kimlikler, [['gl:is:ekip/isler#1', 'open'], ['gl:is:ekip/isler#47', 'open'], ['gl:is:ekip/isler#52', 'open'], ['gl:is:ekip/isler#90', 'taken'], ['gl:is:ekip/isler#91', 'skipped'], ['gl:is:ekip/isler#92', 'open']]);
+  assert.deepEqual(kimlikler, [['gl:is:ekip/isler#1', 'open'], ['gl:is:ekip/isler#47', 'open'], ['gl:is:ekip/isler#52', 'open'], ['gl:is:ekip/isler#90', 'open'], ['gl:is:ekip/isler#91', 'skipped'], ['gl:is:ekip/isler#92', 'taken']]);
   assert.equal(once.sayi.replace(/\s+/g, ' '), 'Öneriler 4');
   assert.equal(once.gorevde.length, 5, 'önerilenler ve geçilen');
   assert.equal(once.gunlukte.length, 6, 'göreve bağlanan da');
@@ -72,7 +72,8 @@ await dene('ekipte gezinmek önerileri, geçilenleri, görev bağlarını ve say
   await cek(p, 'ekip-liste');
 
   const sonra = await kisisel(p);
-  assert.deepEqual(sonra, once, 'kayıtlar ve ekranlar aynı');
+  assert.deepEqual({ ...sonra, gunlukte: once.gunlukte }, once, 'kayıtlar ve ekranlar aynı');
+  assert.deepEqual(sonra.gunlukte.filter((x) => !once.gunlukte.includes(x)), ['#61 Not düzeni', '#56 Paket kaybı'], 'günlükteki aramaya yalnız Deniz’in etiketlendiği işler eklenir');
   assert.equal(await surum(p), rev, 'tek bir kayıt bile yazılmadı');
 
   // Yeniden açılınca kişisel okuma aynı yanıtı alır, ekip önbellekten gelir.
@@ -80,7 +81,7 @@ await dene('ekipte gezinmek önerileri, geçilenleri, görev bağlarını ve say
   await sekme(u.p);
   assert.equal(await sayilar(u.p), '15 iş 2 geciken', 'seçimler ve ekip duruyor');
   const acilinca = await kisisel(u.p);
-  assert.deepEqual(acilinca, once, 'yeniden açılınca da aynı');
+  assert.deepEqual(acilinca, sonra, 'yeniden açılınca da aynı');
   for (const { durum, plan, gorevde, gunlukte, sorular } of [once, sonra, acilinca]) {
     const metin = JSON.stringify([durum.suggestions, durum.activities, gorevde, gunlukte, sorular]);
     for (const iid of BASKASININ) assert.ok(!new RegExp(`#${iid}\\b`).test(metin + plan), `#${iid} kişisel bir yerde görünmez`);

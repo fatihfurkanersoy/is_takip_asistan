@@ -1,6 +1,8 @@
 // Çalışma günlüğünün hesapları. Süreler tam dakikadır. Boş süre “bilinmiyor” demektir, hiçbir yerde sıfır sayılmaz.
-import { addDays, type Day } from './dates.ts';
+import { addDays, diffDays, type Day } from './dates.ts';
+import { normalText } from './match.ts';
 import { byPos, type State, type WorkDay, type WorkEntry } from './model.ts';
+import { fold } from './text.ts';
 
 export const DAY_MINUTES = 1440;
 
@@ -148,6 +150,12 @@ export function dayStatus(w: DayWork): { state: DayState; text: string } {
 
 /** Projenin bugünkü adı. Proje silindiyse satırın yazıldığı günkü adı. */
 export const workProject = (s: State, e: Pick<WorkEntry, 'projectId' | 'projectName'>) => s.projects[e.projectId ?? '']?.name ?? e.projectName;
+/** Aynı işin başka günlerdeki, GitLab işi seçilmemiş satırları: aynı görevin ya da aynı projede aynı adla yazılanlar. En yakın gün önce gelir. */
+export function sameWorks(s: State, e: WorkEntry, most = 6): WorkEntry[] {
+  const nameOf = (x: WorkEntry) => fold(normalText(x.title)), name = nameOf(e), far = (x: WorkEntry) => Math.abs(diffDays(x.day, e.day));
+  const same = (x: WorkEntry) => (e.taskId && x.taskId ? x.taskId === e.taskId : nameOf(x) === name && (!x.projectId || !e.projectId || x.projectId === e.projectId));
+  return Object.values(s.workEntries).filter((x) => x.day !== e.day && !x.link && same(x)).sort((x, y) => far(x) - far(y) || y.day.localeCompare(x.day) || byPos(x, y)).slice(0, most);
+}
 /** Görevin o gündeki satırı. */
 export const workOf = (s: State, taskId: string, day: Day) => Object.values(s.workEntries).find((e) => e.taskId === taskId && e.day === day);
 

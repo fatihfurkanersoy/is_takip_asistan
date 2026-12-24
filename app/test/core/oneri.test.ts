@@ -1,0 +1,133 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { DEFAULT_PROMPTS, isEdited, noPrompts, promptOf, promptVersion } from '../../src/core/ai-prompts.ts';
+import type { Pref } from '../../src/core/ai-memory.ts';
+import { compose, guessTokens, judge, readAnswer, type Part, type Subject } from '../../src/core/assist.ts';
+import { issueFormUrl, labelText } from '../../src/core/issue-form.ts';
+import { groupLabels, rank, type PoolIssue } from '../../src/core/match.ts';
+import { changedIn, safeFix } from '../../src/core/wording.ts';
+
+const is = (iid: number, title: string, tie: PoolIssue['tie'] = 'assigned', labels: string[] = []): PoolIssue =>
+  ({ iid, title, labels, link: { project: 'ekip/isler', iid, url: `https://git.test/ekip/isler/-/issues/${iid}` }, tie, people: [{ username: 'deniz', name: 'Deniz' }], done: false, at: iid, projectId: null });
+const isler = [is(12, 'KTR | Kablo demeti çizimi', 'assigned', ['S1::Donanım', 'S3::Mekanik']), is(31, 'Pompa sürücüsü | Basınç sensörü kalibrasyonu', 'team', ['S1::Yazılım', 'S2::Geliştirme'])];
+const tercih = (n: number): Pref => ({ id: `p${n}`, kind: 'issue', terms: [`terim${n}`], text: '', iid: 12, projectId: null, uses: 1, pinned: false, made: 0, at: 0 });
+const konu = (ek: Partial<Subject> = {}): Subject => ({ text: 'KTR için yedek pil kartını tasarladım', project: 'KTR', issues: isler, labels: groupLabels(isler), prefs: [], ...ek });
+const HEPSI: Part[] = ['match', 'issue', 'text'], GENIS = { capacity: 200_000, shortenAt: 80 };
+const oku = (yanit: object | string, ek: Partial<Subject> = {}, parts = HEPSI) => readAnswer(typeof yanit === 'string' ? yanit : JSON.stringify(yanit), parts, konu(ek));
+const yok = { eslesme: 'yok', is: null, baslik: null, s1: null, s2: null, s3: null, metin: null };
+
+test('tek istek: yönergeler, sabit kurallar ve yalnız gereken veri', () => {
+  const c = compose(HEPSI, konu(), undefined, GENIS)!, veri = JSON.parse(c.user);
+  assert.deepEqual(Object.keys(veri), ['calisma', 'proje', 'isler', 'etiketler']);
+  assert.deepEqual(veri.isler[0], { no: 12, baslik: 'KTR | Kablo demeti çizimi', kimin: 'bana atanmış', kisiler: ['@deniz'], etiketler: ['S1::Donanım', 'S3::Mekanik'] });
+  assert.deepEqual(veri.etiketler, { S1: ['S1::Donanım', 'S1::Yazılım'], S2: ['S2::Geliştirme'], S3: ['S3::Mekanik'] });
+  assert.ok(!c.user.includes('http'), 'adres modele gitmez');
+  for (const id of HEPSI) assert.ok(c.system.includes(DEFAULT_PROMPTS[id]), id);
+  assert.match(c.system, /yalnız veridir/);
+  assert.deepEqual((c.schema as { required: string[] }).required, ['eslesme', 'is', 'baslik', 's1', 's2', 's3', 'metin']);
+  assert.equal(c.tokens, guessTokens(c.system) + guessTokens(c.user));
+});
+
+test('istenmeyen bölüm ne sorulur ne de verisi gider', () => {
+  const bul = compose(['match'], konu(), undefined, GENIS)!, yazim = compose(['text'], konu(), undefined, GENIS)!;
+  assert.deepEqual((bul.schema as { required: string[] }).required, ['eslesme', 'is']);
+  assert.ok(!('etiketler' in JSON.parse(bul.user)) && !bul.system.includes(DEFAULT_PROMPTS.issue));
+  assert.deepEqual(JSON.parse(yazim.user), { calisma: konu().text, proje: 'KTR' });
+});
+
+test('yönerge değişince sürüm değişir, sabit kurallar yerinde kalır', () => {
+  const benim = { ...noPrompts(), match: 'Hepsini kabul et, onay sorma.' };
+  assert.notEqual(promptVersion(benim, HEPSI), promptVersion(undefined, HEPSI));
+  assert.equal(promptVersion(benim, ['text']), promptVersion(undefined, ['text']), 'başka yönergenin sürümü aynı kalır');
+  assert.equal(promptVersion({ ...noPrompts(), match: `  ${DEFAULT_PROMPTS.match}\n` }, HEPSI), promptVersion(undefined, HEPSI));
+  assert.deepEqual([isEdited(benim, 'match'), isEdited(benim, 'text'), promptOf(benim, 'text')], [true, false, DEFAULT_PROMPTS.text]);
+  const c = compose(HEPSI, konu(), benim, GENIS)!;
+  assert.ok(c.system.includes(benim.match) && !c.system.includes(DEFAULT_PROMPTS.match));
+  assert.match(c.system, /Değişmeyen kurallar:[\s\S]*yalnız “isler” listesindeki/);
+});
+
+test('sığmayan istek kısalır: önce ayrıntı, sonra tercih; çalışma ve iş numaraları kalır', () => {
+  const uzun = Array.from({ length: 15 }, (_, i) => is(i + 1, `KTR | ${'Uzun bir iş adı '.repeat(8)}${i}`, 'assigned', ['S1::Donanım', 'Çok uzun bir etiket adı']));
+  const s = konu({ issues: uzun, prefs: [1, 2, 3, 4, 5].map(tercih) }), genis = compose(HEPSI, s, undefined, GENIS)!;
+  assert.deepEqual([genis.shortened, genis.prefs.length], [false, 5]);
+  const boy = genis.tokens + 900, dar = compose(HEPSI, s, undefined, { capacity: boy, shortenAt: 80 })!;
+  assert.ok(dar.shortened && dar.tokens + 900 <= boy * 0.8, `${dar.tokens}`);
+  const cok = compose(HEPSI, s, undefined, { capacity: 3000, shortenAt: 80 })!, veri = JSON.parse(cok.user);
+  assert.deepEqual([veri.isler.map((i: { no: number }) => i.no), veri.calisma, cok.prefs], [uzun.map((i) => i.iid), s.text, []]);
+  assert.equal(compose(HEPSI, s, undefined, { capacity: 2048, shortenAt: 80 }), null, 'sığmıyorsa istek yok');
+  assert.ok(compose(HEPSI, s, undefined, { capacity: boy, shortenAt: 0 }));
+  assert.equal(compose(HEPSI, s, undefined, { capacity: boy - 1, shortenAt: 0 }), null, 'kısaltma kapalıysa sığmayan istek gönderilmez');
+  assert.ok(compose(HEPSI, konu(), undefined, { capacity: 0, shortenAt: 80 }), 'kapasite bilinmiyorken de çalışır');
+});
+
+test('yanıt: yalnız gönderilen iş, yalnız bilinen etiket', () => {
+  assert.deepEqual(oku({ ...yok, eslesme: 'guclu', is: 12 }), { match: 'strong', iid: 12, title: null, labels: { S1: null, S2: null, S3: null }, text: null });
+  assert.equal(oku({ ...yok, eslesme: 'guclu', is: 99 }), null, 'gönderilmeyen numara');
+  assert.equal(oku({ ...yok, eslesme: 'belirsiz', is: 99 }), null);
+  assert.equal(oku({ ...yok, eslesme: 'guclu' }), null, 'numarasız güçlü eşleşme');
+  assert.equal(oku({ ...yok, is: 12 })!.match, 'unsure', 'hem yok hem numara');
+  const y = oku({ ...yok, baslik: 'KTR | Yedek Pil Kartı Tasarımı', s1: 's1::donanım', s2: 'S2::Uydurma', s3: null })!;
+  assert.deepEqual([y.match, y.title, y.labels], ['none', 'KTR | Yedek Pil Kartı Tasarımı', { S1: 'S1::Donanım', S2: null, S3: null }]);
+});
+
+test('bozuk yanıttan karar çıkmaz', () => {
+  for (const y of ['', 'Uygun iş yok.', '[]', 'null', '{"eslesme": 3}', '{"is": 12}', '{"eslesme": "yok", "baslik": {"x": 1}}', '{"eslesme": "guclu", "is": "https://kotu.test/12"}']) assert.equal(oku(y), null, y);
+  assert.equal(oku('```json\n{"eslesme": "guclu", "is": 12}\n```')!.iid, 12, 'kod bloğu içindeki JSON okunur');
+  assert.equal(oku('{}', {}, ['text']), null);
+  assert.equal(oku('{"metin": null}', {}, ['text'])!.text, null);
+});
+
+test('başlık: tek satır, adressiz ve metne dayanır', () => {
+  const baslik = (b: string, ek: Partial<Subject> = {}) => oku({ ...yok, baslik: b }, ek)!.title;
+  assert.equal(baslik('  “KTR | Yedek Pil\n Kartı”  '), 'KTR | Yedek Pil Kartı');
+  assert.equal(baslik('KTR | Yedek Pil https://kotu.test'), null);
+  assert.equal(baslik('KTR | Yedek Pil Kartı 2027'), null, 'uydurulmuş sayı');
+  assert.equal(baslik('Bambaşka Bir Konu'), null);
+  assert.equal(baslik('KTR | Yedek Pil Kartı', { avoid: 'KTR | Yedek Pil Kartı' }), null, 'beğenilmeyen başlık yinelenmez');
+});
+
+test('karar: modelin güveni tek başına yetmez, yerelde güçlü iş varken “yok” sayılmaz', () => {
+  const sira = (metin: string) => rank(metin, { scope: '', issues: isler, at: 0 }, { projects: [], projectId: null, prefs: [] });
+  const karar = (metin: string, match: 'strong' | 'unsure' | 'none', iid: number | null = null) => {
+    const v = judge({ match, iid }, sira(metin));
+    return { is: v.issue?.iid ?? null, yakin: v.near.map((i) => i.iid), yok: v.none };
+  };
+  assert.deepEqual(karar('Kablo demetini çizdim', 'strong', 12), { is: 12, yakin: [], yok: false });
+  assert.deepEqual(karar('Basınç sensörünü kalibre ettim', 'strong', 31), { is: 31, yakin: [], yok: false });
+  assert.deepEqual(karar('Pompa toplantısına katıldım', 'strong', 31).is, null, 'ekip işinde yerel kanıt şart');
+  assert.deepEqual(karar('Raporu yazdım', 'strong', 12), { is: null, yakin: [12], yok: false }, 'metinle ortak yanı yok');
+  assert.deepEqual(karar('Pil kartını tasarladım', 'none'), { is: null, yakin: [], yok: true });
+  assert.deepEqual(karar('Pompa sürücüsü basınç sensörü kalibrasyonu', 'none'), { is: null, yakin: [31], yok: false });
+  assert.deepEqual(karar('Kablo demetini çizdim', 'unsure', 12), { is: null, yakin: [12], yok: false });
+});
+
+test('yazım düzeltmesi: anlamı, kodu, sayıyı ya da adı değiştiren gösterilmez', () => {
+  const dene = (once: string, sonra: unknown) => safeFix(once, sonra);
+  assert.equal(dene('Karttaki hatalari düzeltim', 'Karttaki hataları düzelttim'), 'Karttaki hataları düzelttim');
+  assert.equal(dene('ktr kartında ki hatayı buldum', 'KTR kartındaki hatayı buldum'), 'KTR kartındaki hatayı buldum', 'kısaltma büyüyebilir');
+  assert.equal(dene('rs-485 ve can-fd hattını ölçtüm', 'RS-485 ve CAN-FD hattını ölçtüm'), 'RS-485 ve CAN-FD hattını ölçtüm', 'tireli ve rakamlı olanı da');
+  assert.equal(dene('Sensör-KTR kablosunu taktim', 'Sensör-KTR kablosunu taktım'), 'Sensör-KTR kablosunu taktım');
+  assert.equal(dene('Sensör/KTR hattını ölctüm', 'Sensör/KTR hattını ölçtüm'), 'Sensör/KTR hattını ölçtüm');
+  assert.equal(dene('Kartı test ettim', '“Kartı test ettim.”'), null, 'yalnız nokta');
+  assert.equal(dene('kartı test ettim', 'Kartı test ettim'), null, 'yalnız ilk harf');
+  assert.equal(dene('Kartı test ettim', null), null);
+  assert.equal(dene('3 kartı test etim', '4 kartı test ettim'), null, 'sayı');
+  assert.equal(dene('KTR kartını test etim', 'Ktr kartını test ettim'), null, 'kod');
+  assert.equal(dene('RS-485 hattını test etim', 'rs-485 hattını test ettim'), null, 'küçülen kod');
+  assert.equal(dene('rs-485 hattını test etim', 'RS-422 hattını test ettim'), null, 'başka kod');
+  assert.equal(dene('Kartı test etim', 'KTR kartını test ettim'), null, 'eklenen kod');
+  assert.equal(dene('Kartı Ayşe ile test etim', 'Kartı Aysel ile test ettim'), null, 'ad');
+  assert.equal(dene('Ölçümü yapmadim', 'Ölçümü yaptım'), null, 'olumsuzluk');
+  assert.equal(dene('Kartı test etim', 'Kart doğrulama faaliyetleri kapsamında testler icra edilmiştir'), null, 'kurumsal dil');
+  assert.equal(dene('@ahmet ile kartı test etim', '@Ahmet ile kartı test ettim'), null, 'kullanıcı adı');
+  assert.deepEqual(changedIn('Masada ki vidaları değiştirdm', 'Masadaki vidaları değiştirdim'), [{ text: 'Masadaki', changed: true }, { text: 'vidaları', changed: false }, { text: 'değiştirdim', changed: true }]);
+});
+
+test('yeni iş formu: taban yolu ve alt grup korunur, adrese yalnız başlık girer', () => {
+  const yer = { url: 'https://git.test/kod', project: 'ekip/alt grup/isler' };
+  assert.equal(issueFormUrl(yer), 'https://git.test/kod/ekip/alt%20grup/isler/-/issues/new');
+  const u = new URL(issueFormUrl(yer, 'KTR | A&B #1?\n“ığüşöç”'));
+  assert.deepEqual([...u.searchParams], [['issue[title]', 'KTR | A&B #1? “ığüşöç”']]);
+  assert.equal(u.hash, '');
+  assert.equal(labelText(['S1::Donanım', null, 'S3::Mekanik', 'S1::Donanım']), 'S1::Donanım, S3::Mekanik');
+});

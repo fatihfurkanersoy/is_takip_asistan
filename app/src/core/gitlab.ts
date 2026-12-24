@@ -60,6 +60,8 @@ function findProject(projects: Project[], hints: (string | null)[]): Project | n
   const hits = chosen.length ? chosen : matching((p) => [p.name]);
   return hits.length === 1 ? hits[0]! : null;
 }
+/** İşin kullanıcının hangi projesine ait olduğu. Başlıktaki ad açıkça yazılmıştır, etiketlere ancak o yoksa ya da tanınmıyorsa bakılır. */
+export const projectOfIssue = (projects: Project[], title: string, labels: string[]) => findProject(projects, [splitTitle(title).prefix]) ?? findProject(projects, labels);
 export const sameName = (a: string, b: string) => key(a) === key(b);
 const calledBy = (p: Project, name: string) => [p.name, ...p.labels, ...p.repos.map((r) => lastPart(r, '/'))].some((n) => sameName(n, name));
 
@@ -223,8 +225,7 @@ export function absorb(s: State, r: Reading, ctx: Context): Change[] {
 }
 
 function suggest(s: State, issue: RawIssue, id: Id, old: Suggestion | undefined, ctx: Context): Suggestion {
-  // Başlıktaki ad açıkça yazılmıştır, etiketlere ancak o yoksa ya da tanınmıyorsa bakılır.
-  const { prefix, rest } = splitTitle(issue.title), projects = Object.values(s.projects), project = findProject(projects, [prefix]) ?? findProject(projects, issue.labels);
+  const { prefix, rest } = splitTitle(issue.title), project = projectOfIssue(Object.values(s.projects), issue.title, issue.labels);
   const steps = stepsFrom(issue.description, ctx);
   return {
     id, kind: 'task', source: 'gitlab', projectId: project?.id ?? null, taskId: null,

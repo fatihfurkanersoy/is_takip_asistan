@@ -1,4 +1,4 @@
-import { app, dialog, Menu } from 'electron';
+import { app, BrowserWindow, dialog, Menu } from 'electron';
 import { serveApi } from './api.ts';
 import { Desktop } from './desktop.ts';
 import { devServer, folder, now, QUICK, startWithDemo, system, testing } from './env.ts';
@@ -45,6 +45,9 @@ function start(updating: boolean) {
   desktop.start();
   app.on('second-instance', (_, args) => (args.includes(QUICK) ? desktop.quick() : desktop.open()));
   app.on('activate', () => desktop.open());
+  // Kendi pencereleri arasında geçiş uygulamadan çıkmak sayılmaz. Yalnız yeni iş formundan dönüş işine yarar.
+  app.on('browser-window-blur', () => setImmediate(() => { if (!BrowserWindow.getFocusedWindow()) links.pool.blur(); }));
+  app.on('browser-window-focus', () => links.pool.focus());
   app.on('will-quit', () => {
     links.stop();
     records.close();

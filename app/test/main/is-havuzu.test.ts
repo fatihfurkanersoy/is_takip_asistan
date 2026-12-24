@@ -1,0 +1,257 @@
+import { after, beforeEach, test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { setTimeout as bekle } from 'node:timers/promises';
+import { knownIssues } from '../../src/core/gitlab.ts';
+import { GitLabLink } from '../../src/main/gitlab-link.ts';
+import { IssuePool } from '../../src/main/issue-pool.ts';
+import { Records } from '../../src/main/records.ts';
+import { TeamLink } from '../../src/main/team-link.ts';
+import { BUGUN, eda, ornekIs } from '../ekip-ornek.ts';
+import { oneriIsleri } from '../oneri-ornek.ts';
+import { ANAHTAR, ekibiKur, ekipIsi, sahteGitLab } from '../sahte-gitlab.ts';
+import { an } from '../core/yardim.ts';
+import { bellek } from './kasa.ts';
+import { elSaati } from './saat.ts';
+
+const s = await sahteGitLab(), temizlik: (() => void)[] = [], DK = 60_000;
+beforeEach(() => ekibiKur(s, oneriIsleri()));
+after(async () => {
+  temizlik.forEach((is) => is());
+  await s.kapat();
+});
+
+/** Uygulamadaki gibi: üç okuma aynı istemciyi paylaşır. */
+async function kur({ bagli = true } = {}) {
+  const klasor = fs.mkdtempSync(path.join(os.tmpdir(), 'asistan-havuz-')), saat = elSaati(an(BUGUN, '09:50')), { now } = saat, records = new Records(klasor, now), sorunlar: unknown[] = [];
+  const git: GitLabLink = new GitLabLink({ records, vault: bellek(), now, onAccount: () => { ekip.reset(); havuz.reset(); } });
+  const ekip: TeamLink = new TeamLink({
+    place: () => records.settings.gitlab, client: () => git.client(), folder: path.join(klasor, 'sistem'), now, load: () => records.own.getMeta('team'), save: (x) => records.own.setMeta('team', x),
+  });
+  const havuz: IssuePool = new IssuePool({ records, gitlab: git, team: ekip, clock: saat, log: (_, e) => sorunlar.push(e) });
+  temizlik.push(() => { records.close(); fs.rmSync(klasor, { recursive: true, force: true }); });
+  if (bagli) await git.connect(`${s.url}/ekip/isler`, ANAHTAR);
+  s.istekler = [];
+  return { records, git, ekip, havuz, saat, sorunlar, klasor };
+}
+const nolar = (h: IssuePool) => h.look().issues.filter((i) => !i.done).map((i) => i.iid).sort((a, b) => a - b);
+const yeniIs = () => s.isler.push(ekipIsi(s, ornekIs(90, 'KTR | Yedek pil ölçer kartı', BUGUN, null, [eda], null, { updated_at: `${BUGUN}T06:50:00Z` })));
+const kaynak = (ad: string) => fs.readFileSync(path.join(import.meta.dirname, '../../src', ad), 'utf8').replace(/^\s*(?:\/\/|\*|\/\*).*$/gm, '');
+
+test('bakmak istek göndermez; kişisel okuma ekip sekmesi açılmadan da kullanılır', async () => {
+  const { havuz } = await kur();
+  for (let i = 0; i < 50; i++) havuz.look();
+  assert.deepEqual([nolar(havuz), havuz.look().at, havuz.look().known, s.istekler.length], [[12, 18], null, true, 0]);
+  assert.equal(havuz.look(), havuz.look(), 'değişen bir şey yoksa yeniden kurulmaz');
+});
+
+test('proje bilgisi yoksa açık istek tek sayfa okur: 50 iş, bütün kapsam, son değişen önce', async () => {
+  const { havuz, saat } = await kur();
+  assert.equal(await havuz.fresh(), true);
+  assert.equal(s.istekler.length, 1);
+  const { pathname, searchParams: q } = new URL(s.istekler[0]!.yol, s.url);
+  assert.equal(decodeURIComponent(pathname), '/api/v4/projects/ekip/isler/issues');
+  assert.deepEqual([...q].sort(), [['order_by', 'updated_at'], ['page', '1'], ['per_page', '50'], ['scope', 'all'], ['sort', 'desc']]);
+  assert.deepEqual([s.istekler[0]!.yontem, nolar(havuz)], ['GET', [12, 18, 25, 31, 33, 40]], 'kapalı #51 ve tamamlanmış #53 aday değildir');
+  // On beş dakika boyunca güncel sayılır.
+  saat.simdi += 14 * DK;
+  assert.deepEqual([await havuz.fresh(), s.istekler.length], [true, 1]);
+  saat.simdi += 2 * DK;
+  assert.deepEqual([await havuz.fresh(), s.istekler.length], [true, 2]);
+});
+
+test('daha çok iş olsa da ikinci sayfa, ayrıntı, üye ya da yorum istenmez; önbellek güncel sayılmaz', async () => {
+  const { havuz, ekip, klasor } = await kur();
+  for (let i = 200; i < 280; i++) s.isler.push(ekipIsi(s, ornekIs(i, `İş ${i}`, '2026-12-01', null, [eda], null, { updated_at: `${BUGUN}T07:00:00Z` })));
+  await havuz.fresh();
+  assert.equal(s.istekler.length, 1);
+  // Sayfada yer almayan kişisel işler silinmez.
+  assert.deepEqual([nolar(havuz).length, nolar(havuz).includes(12), nolar(havuz).includes(31)], [52, true, false]);
+  assert.deepEqual([ekip.peek().team, fs.existsSync(path.join(klasor, 'sistem/ekip.json'))], [null, false]);
+});
+
+test('ek okuma dakikada en çok bir kez başlar, çakışan istekler aynı sonucu bekler', async () => {
+  const { havuz, saat } = await kur();
+  await Promise.all([havuz.fresh(), havuz.fresh(), havuz.fresh()]);
+  assert.equal(s.istekler.length, 1);
+  // Hata, bekleme süresini kısaltmaz ve kendiliğinden yinelenmez.
+  saat.simdi += 20 * DK;
+  s.araya = (_, yanit) => { yanit.writeHead(500).end('{}'); return true; };
+  assert.equal(await havuz.fresh(), false);
+  for (let i = 0; i < 5; i++) await havuz.fresh();
+  assert.equal(s.istekler.length, 2);
+  await saat.ilerle(59_000);
+  s.araya = null;
+  assert.deepEqual([await havuz.fresh(), s.istekler.length, saat.bekleyen], [false, 2, 0]);
+  await saat.ilerle(1000);
+  assert.deepEqual([await havuz.fresh(), s.istekler.length], [true, 3]);
+});
+
+test('GitLab sekmesinin yeni okuması yeterlidir, sürüyorsa ona katılınır', async () => {
+  const { havuz, ekip, saat } = await kur();
+  s.gecikme = 15;
+  void ekip.read();
+  await bekle(3);
+  assert.equal(await havuz.fresh(), true);
+  assert.ok(!s.istekler.some((x) => x.yol.includes('order_by=updated_at')), 'ayrı okuma yapılmadı');
+  await ekip.read();
+  s.istekler = [];
+  s.gecikme = 0;
+  saat.simdi += 10 * DK;
+  assert.deepEqual([await havuz.fresh(), s.istekler.length, nolar(havuz)], [true, 0, [12, 18, 25, 31, 33, 40]]);
+});
+
+test('yavaş sunucu en çok dört saniye bekletir, geç gelen sonuç yine işe yarar', async () => {
+  const { havuz, saat } = await kur();
+  let birak = () => {};
+  s.araya = (_, yanit) => { birak = () => { yanit.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify(s.isler)); }; return true; };
+  const istek = havuz.fresh();
+  await bekle(20);
+  await saat.ilerle(3999);
+  assert.equal(await Promise.race([istek, bekle(10, 'bekliyor')]), 'bekliyor');
+  await saat.ilerle(1);
+  assert.equal(await istek, false);
+  birak();
+  await bekle(20);
+  assert.ok(nolar(havuz).includes(31));
+});
+
+test('sunucunun beklemesi ve sınırı aşan istek atlanmaz', async () => {
+  const { havuz, saat } = await kur();
+  s.araya = (_, yanit) => { yanit.writeHead(429, { 'retry-after': '300' }).end('{}'); return true; };
+  assert.equal(await havuz.fresh(), false);
+  s.araya = null;
+  saat.simdi += 4 * DK;
+  assert.deepEqual([await havuz.fresh(), s.istekler.length], [false, 1]);
+  saat.simdi += DK;
+  assert.deepEqual([await havuz.fresh(), s.istekler.length], [true, 2]);
+});
+
+test('bağlantı kapalıyken ve örnek verilerde istek yoktur', async () => {
+  const { havuz, records } = await kur({ bagli: false });
+  assert.deepEqual([await havuz.fresh(), havuz.look().scope], [false, 'yerel']);
+  const bagli = await kur();
+  bagli.records.setDemo(true);
+  assert.deepEqual([await bagli.havuz.fresh(), bagli.havuz.look().scope, s.istekler.length], [false, 'yerel', 0]);
+  assert.equal(records.settings.gitlab.on, false);
+});
+
+test('başka hesaba ya da projeye geçince eski okuma kullanılmaz, süren sonuç atılır', async () => {
+  const { havuz, git, saat } = await kur();
+  await havuz.fresh();
+  assert.ok(nolar(havuz).includes(31));
+  s.hesaplar.baska = eda;
+  await git.connect(`${s.url}/ekip/isler`, 'baska');
+  assert.deepEqual([havuz.look().scope, nolar(havuz)], [`${s.url}/ekip/isler#104`, [33]], 'yalnız Eda’nın işi kaldı');
+  // Okurken bağlantı kesilirse sonuç hiçbir yere geçmez.
+  saat.simdi += 2 * DK;
+  s.gecikme = 15;
+  const suren = havuz.fresh();
+  await bekle(5);
+  await git.leave();
+  assert.equal(await suren, false);
+  await bekle(30);
+  assert.deepEqual([havuz.look().scope, havuz.look().issues], ['yerel', []]);
+});
+
+// Tarayıcıdan dönüş
+
+test('sıradan pencere geçişi hiçbir okuma başlatmaz', async () => {
+  const { havuz, saat } = await kur();
+  for (let i = 0; i < 10; i++) {
+    havuz.blur();
+    await saat.ilerle(3000);
+    havuz.focus();
+  }
+  await saat.ilerle(20 * DK);
+  assert.deepEqual([s.istekler.length, saat.bekleyen], [0, 0]);
+});
+
+test('form açıldıktan sonraki ilk dönüş tek okuma yapar, sonraki geçişler yapmaz', async () => {
+  const { havuz, saat } = await kur();
+  await havuz.fresh();
+  assert.equal(s.istekler.length, 1);
+  saat.simdi += 2 * DK;
+  havuz.opened();
+  // Odak hiç gitmediyse dönüş de yoktur.
+  havuz.focus();
+  await saat.ilerle(0);
+  assert.equal(s.istekler.length, 1);
+  havuz.blur();
+  yeniIs();
+  await saat.ilerle(3 * DK);
+  havuz.focus();
+  await saat.ilerle(0);
+  await bekle(20);
+  assert.deepEqual([s.istekler.length, nolar(havuz).includes(90)], [2, true], 'bilgi sessizce tazelendi');
+  for (let i = 0; i < 10; i++) {
+    havuz.blur();
+    await saat.ilerle(2 * DK);
+    havuz.focus();
+  }
+  assert.deepEqual([s.istekler.length, saat.bekleyen], [2, 0]);
+});
+
+test('dakika sınırı dolmadıysa dönüş okuması tek bekleyen olur, güncel okuma gelirse düşer', async () => {
+  const { havuz, saat, ekip } = await kur();
+  await havuz.fresh();
+  havuz.opened();
+  havuz.blur();
+  await saat.ilerle(20_000);
+  havuz.focus();
+  for (let i = 0; i < 10; i++) { havuz.blur(); havuz.focus(); }
+  assert.deepEqual([s.istekler.length, saat.bekleyen], [1, 1]);
+  await saat.ilerle(39_999);
+  assert.equal(s.istekler.length, 1);
+  await saat.ilerle(1);
+  await bekle(20);
+  assert.deepEqual([s.istekler.length, saat.bekleyen], [2, 0]);
+  // Beklerken GitLab sekmesi okuduysa ikinci okumaya gerek kalmaz.
+  havuz.opened();
+  havuz.blur();
+  havuz.focus();
+  assert.equal(saat.bekleyen, 1);
+  await saat.ilerle(10_000);
+  await ekip.read();
+  s.istekler = [];
+  await saat.ilerle(5 * DK);
+  assert.deepEqual([s.istekler, saat.bekleyen], [[], 0]);
+});
+
+test('on dakikadan sonraki dönüş, kapanan bağlantı ve değişen hesap okuma başlatmaz', async () => {
+  const { havuz, saat, git } = await kur();
+  havuz.opened();
+  havuz.blur();
+  await saat.ilerle(10 * DK + 1);
+  havuz.focus();
+  await saat.ilerle(2 * DK);
+  assert.equal(s.istekler.length, 0, 'işaretin süresi doldu');
+  havuz.opened();
+  havuz.blur();
+  s.hesaplar.baska = eda;
+  await git.connect(`${s.url}/ekip/isler`, 'baska');
+  s.istekler = [];
+  havuz.focus();
+  await saat.ilerle(2 * DK);
+  assert.equal(s.istekler.length, 0, 'işaret eski hesabındı');
+  havuz.opened();
+  havuz.blur();
+  await git.leave();
+  s.istekler = [];
+  havuz.focus();
+  await saat.ilerle(2 * DK);
+  assert.deepEqual([s.istekler.length, saat.bekleyen], [0, 0]);
+});
+
+test('ek okuma kayıtlara, Planım önerilerine ve ekibin önbelleğine hiçbir şey yazmaz', async () => {
+  const { havuz, records, ekip } = await kur(), once = structuredClone({ durum: records.own.state, rev: records.own.rev, gecmis: records.own.history().length });
+  await havuz.fresh();
+  assert.ok(nolar(havuz).includes(31));
+  assert.deepEqual({ durum: records.own.state, rev: records.own.rev, gecmis: records.own.history().length }, once);
+  assert.deepEqual([knownIssues(records.own.state).map((x) => x.link!.iid).sort(), ekip.peek().team], [[12, 18, 53], null]);
+  // Yazacak yolu kaynakta da yoktur.
+  for (const ad of ['main/issue-pool.ts', 'core/pool.ts', 'core/match.ts', 'core/assist.ts']) assert.doesNotMatch(kaynak(ad), /absorb|external\(|\.run\(|setMeta|execute\(/, ad);
+  assert.doesNotMatch(kaynak('main/assist-link.ts'), /absorb|external\(|\.run\(|setMeta|execute\(/);
+});

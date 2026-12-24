@@ -31,7 +31,8 @@
         return k === 'z' ? void a.undo() : false;
       }
       if (key === 'Escape') {
-        if (a.nav === 'worklog' && !a.dialog && (a.log.exporting || a.log.stats)) return a.leaveLog();
+        if (a.nav === 'worklog' && !a.dialog && (a.log.exporting || a.log.stats || a.log.review)) return a.leaveLog();
+        if (a.nav === 'settings' && !a.dialog && a.aiPage) return void (a.aiPage = a.aiPage === 'home' || !a.settings.ai.on ? null : 'home');
         return a.dialog ? a.close() : a.logging ? closeLogging() : a.entry ? void (a.entry = null) : a.zoom && a.nav === 'today' ? a.leaveZoom() : false;
       }
       if (typing || ctrl || event.altKey) return false;
@@ -49,7 +50,7 @@
     if (run() !== false) event.preventDefault();
   }
   $effect(() => {
-    void [a.projectId, a.zoom];
+    void [a.projectId, a.zoom, a.aiPage];
     // GitLab sekmesi kaldığı yerden sürer, yerini kendisi bulur.
     if (a.nav !== 'gitlab') scroller?.scrollTo(0, 0);
   });

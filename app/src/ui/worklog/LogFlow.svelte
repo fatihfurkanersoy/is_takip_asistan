@@ -5,10 +5,12 @@
   import { addDays, fmtDay, isDay, monthOf, weekOf, type Day } from '../../core/dates.ts';
   import { markOf, worksBetween } from '../../core/work.ts';
   import { NEAR, periodName, type Span } from '../../core/work-period.ts';
+  import { aiOn, hasProject } from '../lib/advice.svelte.ts';
   import { a } from '../lib/app.svelte.ts';
   import Icon from '../parts/Icon.svelte';
   import DayCard from './DayCard.svelte';
   import LogSide from './LogSide.svelte';
+  import Review from './Review.svelte';
 
   const SPANS: [Span, string, string][] = [['days', `${NEAR} gün`, `${NEAR} gün`], ['week', 'Hafta', 'hafta'], ['month', 'Ay', 'ay']];
   const log = $derived(a.log);
@@ -20,6 +22,8 @@
   const busy = new SvelteSet<Day>();
   const shown = $derived(log.waiting ? days.filter((d, i) => waits[i] || busy.has(d.day)) : days);
   const count = $derived(waits.reduce((sum, n) => sum + n, 0));
+  /** Görünen kayıtlar, ekrandaki sırasıyla. */
+  const listed = $derived(shown.flatMap((d) => (log.waiting ? d.entries.filter((e) => markOf(e) !== 'done') : d.entries)));
 
   let view = $state<HTMLElement>(), dateInput: HTMLInputElement;
   /** Sayfanın görünen boyu: sağdaki özet kendi içinde kayar, hep erişilebilir kalır. */
@@ -53,6 +57,12 @@
     [chosen, arrived, current] = [day, false, day];
     if (shown.some((d) => d.day === day)) a.light(day);
     else a.openLog(day);
+  }
+  /** “AI ile incele” bakılan günün ilk kaydıyla açılır. O gün boşsa ondan önceki ilk kayda geçer. */
+  export function review() {
+    if (log.review) return a.setLog({ review: null });
+    const from = current ?? a.today, first = listed.find((e) => e.day <= from) ?? listed[0];
+    a.setLog({ review: { id: first?.id ?? null, tab: hasProject() || !a.settings.ai.wording ? 'issue' : 'text' } });
   }
   function pickDate(value: string) {
     if (isDay(value) && value >= FIRST_DAY && value <= a.today) go(value);
@@ -90,5 +100,7 @@
     {/each}
     <button type="button" class="link older" onclick={() => a.setLog({ more: log.more + 1 })}><Icon name="down" />Önceki günleri göster</button>
   </div>
-  <aside class="logside" aria-label="Günlüğün özeti"><LogSide {days} range={periodName(period).replace(/ \d{4}$/, '')} {current} onpick={go} /></aside>
+  <aside class="logside" aria-label="Günlüğün özeti">
+    {#if log.review && aiOn()}<Review list={listed} />{:else}<LogSide {days} range={periodName(period).replace(/ \d{4}$/, '')} {current} onpick={go} />{/if}
+  </aside>
 </div>

@@ -21,8 +21,8 @@
   const rows = $derived(waiting ? work.entries.filter((e) => markOf(e) !== 'done' || e.id === editing) : work.entries);
   const off = $derived(!!hours && hours.kind !== 'work');
   const start = $derived(hours?.start ?? null), end = $derived(hours?.end ?? null);
-  /** Saat girilmemiş. 06:00 ve 17:00 yalnız ipucudur, soluk durur ve hiçbir hesaba girmez. */
-  const hinting = $derived(start === null && end === null);
+  /** Saat girilmemiş. Yerinde yalnız soluk bir ipucu durur, kaydedilmedikçe hiçbir hesaba girmez. */
+  const hinting = $derived(start === null && end === null), HINT = '06.00 – 17.00';
   let timing = $state(false), adding = $state(false);
   let editing = $state<Id | null>(null);
   /** Yazılacak bir şeyi olmayan gün tek satırdır. */
@@ -59,7 +59,7 @@
       {#if work.unknown && status.state !== 'unknown'}<span class="muted">{work.unknown} süresiz</span>{/if}
       {#if status.state !== 'none'}<b class="state" data-state={status.state}>{status.text}</b>{/if}
       {#if slim && !hours}
-        <button type="button" class="link setday" onclick={() => (timing = true)}><Icon name="clock" />Mesai gir</button>
+        <button type="button" class="link setday" title="Örnek saatler, kaydedilmedi" onclick={() => (timing = true)}><Icon name="clock" /><span class="hint" aria-hidden="true">{HINT}</span>Mesai gir</button>
         <button type="button" class="link addwork" aria-label="Çalışma ekle, {name}" onclick={() => (adding = true)}><Icon name="plus" />Çalışma ekle</button>
         <button type="button" class="link" aria-label="{name} izinli" onclick={() => setKind('leave')}>İzinli</button>
         <button type="button" class="link" aria-label="{name} tatil" onclick={() => setKind('holiday')}>Tatil</button>
@@ -73,10 +73,14 @@
       <button
         type="button" class={['hoursline', { hinting }]} title={hinting ? 'Örnek saatler, kaydedilmedi' : 'Mesaiyi değiştir'}
         aria-label="{hinting ? 'Mesai gir' : 'Mesaiyi değiştir'}, {name}" onclick={() => (timing = true)}>
-        <Icon name="clock" /><span>{hinting ? '06:00 – 17:00' : `${start === null ? '…' : clock(start)} – ${end === null ? '…' : clock(end)}`}</span>
-        <Icon name="cup" /><span>{hours?.rest === 0 ? 'Mola yok' : shortSpan(hours?.rest ?? 60)}</span>
-        <Icon name="edit" />
-        {#if hinting}<span class="call">Mesai gir</span>{:else if work.net !== null}<span class="net">Net {shortSpan(work.net)}</span>{/if}
+        <Icon name="clock" />
+        {#if hinting}<span>{HINT}</span><span class="call">Mesai gir</span>
+        {:else}
+          <span>{start === null ? '…' : clock(start)} – {end === null ? '…' : clock(end)}</span>
+          <Icon name="cup" /><span>{hours?.rest === 0 ? 'Mola yok' : shortSpan(hours?.rest ?? 60)}</span>
+          <Icon name="edit" />
+          {#if work.net !== null}<span class="net">Net {shortSpan(work.net)}</span>{/if}
+        {/if}
       </button>
     {/if}
     {#if timing}<HoursForm {day} {hours} onclose={() => shut('timing')} />{/if}

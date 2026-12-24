@@ -1,9 +1,11 @@
 <script lang="ts">
+  import { tick, untrack } from 'svelte';
   import { ACCENTS, HOTKEYS, TEXT_SIZES, type Settings } from '../../core/settings.ts';
   import { a } from '../lib/app.svelte.ts';
   import { api } from '../lib/bridge.ts';
   import Switch from '../parts/Switch.svelte';
   import Norm from '../worklog/Norm.svelte';
+  import AiPage from './AiPage.svelte';
   import AiPanel from './AiPanel.svelte';
   import GitLabPanel from './GitLabPanel.svelte';
   import RecordsPanel from './RecordsPanel.svelte';
@@ -15,10 +17,18 @@
   const keys = (hotkey: string) => hotkey.replace('Control', 'Ctrl').replace('Space', 'Boşluk').replaceAll('+', ' ');
   const valueOf = (event: Event) => (event.currentTarget as HTMLSelectElement).value;
   type Flag = { [K in keyof Settings]: Settings[K] extends boolean ? K : never }[keyof Settings];
+  // Yapay zekâ sayfasından dönünce odak onu açan düğmeye geçer.
+  let inside = untrack(() => !!a.aiPage);
+  $effect(() => {
+    const now = !!a.aiPage;
+    if (inside && !now) void tick().then(() => document.querySelector<HTMLElement>('[data-opens=ai]')?.focus());
+    inside = now;
+  });
 </script>
 
 {#snippet flag(name: Flag, label: string)}<Switch on={s[name]} {label} onchange={(on) => a.set({ [name]: on })} />{/snippet}
 
+{#if a.aiPage && !a.demo}<AiPage />{:else}
 <h1>Ayarlar</h1>
 <div class="board">
   <div class="stack">
@@ -111,3 +121,4 @@
   </div>
 </div>
 <p class="small muted">Asistan {a.info.version} · Kayıtların bu bilgisayarda durur.</p>
+{/if}

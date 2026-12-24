@@ -3,6 +3,7 @@ import path from 'node:path';
 import { app, BrowserWindow, clipboard, dialog, ipcMain, shell } from 'electron';
 import { Refusal } from '../core/commands.ts';
 import { dayAt, isDay, type Day } from '../core/dates.ts';
+import { labelText } from '../core/issue-form.ts';
 import { noTeam, type Api, type Push, type Reply } from '../core/protocol.ts';
 import { START_CHOICE } from '../core/team.ts';
 import { workFileName, workMarkdown } from '../core/work-markdown.ts';
@@ -31,6 +32,17 @@ export function serveApi(records: Records, desktop: Desktop, links: Links) {
     if (!text) throw new Refusal('Bu aralıkta kayıt yok.');
     return text;
   };
+  /** Pano o an başka bir programdaysa yazma sessizce boşa gidebilir, bu yüzden geri okunur. */
+  const copy = async (text: string) => {
+    try {
+      await clipboard.writeText(text);
+      if ((await clipboard.readText()).replaceAll('\r\n', '\n') !== text) throw new Error('Panodaki metin farklı.');
+    } catch (error) {
+      log('panoya kopyalama', error);
+      throw new Refusal('Panoya kopyalanamadı. Birazdan yeniden dene.');
+    }
+  };
+  const { assist, book, pool } = links, scope = () => pool.look().scope, prefs = () => book.prefs(scope());
   const apiFor = (win: BrowserWindow | null): Api => ({
     boot() {
       const { store, settings, demo } = records, once = { message, updated };
@@ -54,6 +66,7 @@ export function serveApi(records: Records, desktop: Desktop, links: Links) {
     },
     demo(on) {
       records.setDemo(on);
+      assist.apply();
       broadcast({ type: 'reload' });
     },
     openLink(url) {
@@ -94,17 +107,7 @@ export function serveApi(records: Records, desktop: Desktop, links: Links) {
       if (failed) throw new Refusal('Klasör açılamadı.');
     },
 
-    async copyWork(from, to) {
-      const text = workText(from, to);
-      try {
-        await clipboard.writeText(text);
-        // Pano o an başka bir programdaysa yazma sessizce boşa gidebilir.
-        if ((await clipboard.readText()).replaceAll('\r\n', '\n') !== text) throw new Error('Panodaki metin farklı.');
-      } catch (error) {
-        log('panoya kopyalama', error);
-        throw new Refusal('Panoya kopyalanamadı. Birazdan yeniden dene.');
-      }
-    },
+    copyWork: async (from, to) => copy(workText(from, to)),
     async saveWork(from, to) {
       const text = workText(from, to);
       // Yalnız ad verilince Windows en son seçilen klasörü açar.
@@ -142,6 +145,39 @@ export function serveApi(records: Records, desktop: Desktop, links: Links) {
     aiModels: () => links.ai.models(),
     runAi: () => links.ai.run(true),
     noteTasks: (id) => links.ai.tasksOf(id),
+
+    advise: (ask) => assist.advise(ask),
+    cancelAdvice: (form, stop) => assist.cancel(form, stop),
+    settleAdvice: (id, end, record) => assist.settle(id, end, record),
+    checkDraft: (id) => assist.checkDraft(id),
+    findIssues: (text, look) => assist.find(text, look),
+    openIssueForm: (title, advice, sure) => assist.openForm(title, advice, sure),
+    async copyLabels(labels) {
+      const text = labelText(labels);
+      if (!text) throw new Refusal('Önce bir etiket seç.');
+      await copy(text);
+    },
+    aiLog: () => book.log,
+    clearAiLog: () => book.clearLog(),
+    aiMemory: prefs,
+    pinMemory(id, pinned) {
+      book.pin(scope(), id, pinned);
+      return prefs();
+    },
+    forgetMemory(id) {
+      book.forget(scope(), id);
+      return prefs();
+    },
+    clearMemory() {
+      book.forgetAll(scope());
+      return prefs();
+    },
+    aiContext: () => assist.context(),
+    clearAiContext() {
+      assist.clear();
+      return assist.context();
+    },
+    tryPrompt: (id, prompt, sample) => assist.tryPrompt(id, prompt, sample),
     async pickMirror() {
       const { canceled, filePaths } = await dialog.showOpenDialog(win!, {
         title: 'Markdown kopyası hangi klasöre yazılsın?', defaultPath: records.settings.mirror.folder || app.getPath('documents'),

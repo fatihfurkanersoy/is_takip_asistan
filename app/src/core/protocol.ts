@@ -1,6 +1,10 @@
 // Arayüz ile ana süreç arasında geçen bilgiler.
+import type { AiLog, Tokens } from './ai-log.ts';
+import type { Pref } from './ai-memory.ts';
+import type { PromptId } from './ai-prompts.ts';
 import type { Command } from './commands.ts';
 import type { Day } from './dates.ts';
+import type { Group, Labels, PoolIssue } from './match.ts';
 import type { Change, Id, State } from './model.ts';
 import type { NoteTask } from './notes.ts';
 import type { Settings, SettingsPatch } from './settings.ts';
@@ -46,6 +50,54 @@ export interface TeamBox {
   choice: TeamChoice;
 }
 export const noTeam: TeamStatus = { ready: false, reading: null, problem: null, denied: false };
+
+/** Bir metin için istenen öneri. Kayıtlara dokunmaz. */
+export interface Ask {
+  /** Formun ya da panelin kimliği. Aynı yerden gelen yeni istek eskisini geçersiz kılar. */
+  form: string;
+  /** Çalışma ekle formu, kayıtlı işin incelemesi ya da Hızlı ekle. */
+  place: 'add' | 'review' | 'quick';
+  text: string; projectId: Id | null;
+  /** Uyan iş (yoksa taslak ve yazım da), yalnız yazım ya da yalnız yeni bir taslak. */
+  want: 'issue' | 'text' | 'draft';
+  /** Kullanıcı mı istedi? Değilse yazarken kendiliğinden sorulur. */
+  asked: boolean;
+  /** “Yeniden öner” denen başlık. */
+  avoid?: string;
+}
+export interface IssueDraft { title: string; labels: Labels; /** Projede bilinen etiketler. */ choices: Record<Group, string[]> }
+export interface Advice {
+  id: Id;
+  /** Önerilen tek iş. */
+  issue: PoolIssue | null;
+  /** Aralarında karar verilemeyen yakın işler. */
+  near: PoolIssue[];
+  /** Uyan güçlü bir iş çıkmadıysa açılabilecek yeni iş. */
+  draft: IssueDraft | null;
+  /** Yazımı düzeltilmiş metin. */
+  text: string | null;
+  /** Öneri neden hazırlanamadı? Yalnız kullanıcı istediyse dolar. */
+  problem: string | null;
+}
+/** Kullanıcının öneriyle ne yaptığı. Bağlamak ve uygulamak ancak kayıtta gerçekten görünüyorsa sayılır. */
+export type AdviceEnd = 'linked' | 'applied' | 'skipped';
+/** Taslak açılırken ve form açılmadan önce son bakış. */
+export interface DraftCheck {
+  /** Bu arada gelen, güçlü biçimde uyan işler. */
+  issues: PoolIssue[];
+  /** Eldeki iş bilgisi güncel mi? */
+  fresh: boolean;
+}
+export interface FoundIssues { issues: PoolIssue[]; /** Gösterilmeyenlerin sayısı. */ more: number }
+export interface AiContext {
+  /** Bağlam sınırı, token. Bilinmiyorsa null. */
+  capacity: number | null;
+  from: 'user' | 'server' | null;
+  last: AiLog['last'];
+  /** Bellekte duran öneriler. */
+  answers: number;
+}
+export interface Trial { lines: string[]; tokens: Tokens | null; ms: number }
 
 /** Ayarlar ekranının gösterdiği, kayıtlara girmeyen canlı bilgiler. */
 export interface Status {
@@ -132,6 +184,33 @@ export interface Api {
   runAi(): Promise<void>;
   /** Nottaki işleri modele çıkartır. Hiçbir kaydı değiştirmez. */
   noteTasks(id: Id): Promise<NoteTask[]>;
+  /**
+   * Yazılan çalışma için öneri. Yazarken sorulan 500 ms bekler, araya yeni istek girerse ya da gösterilecek bir şey yoksa null döner.
+   * GitLab’a yalnız kullanıcı istediğinde ve bilgi eskiyse gidilir.
+   */
+  advise(ask: Ask): Promise<Advice | null>;
+  /** Formdan çıkıldı, kaydedildi ya da vazgeçildi: bekleyen öneri artık gösterilmez. `stop` süren isteği de bırakır. */
+  cancelAdvice(form: string, stop: boolean): void;
+  /** `record` seçimin yazıldığı çalışma ya da görevdir. Elle seçilen iş için `id` null olur, yalnız tercih öğrenilir. */
+  settleAdvice(id: Id | null, end: AdviceEnd, record: Id | null): void;
+  checkDraft(id: Id): Promise<DraftCheck>;
+  /** Yerel arama. Boş metin son kullanılanları verir. `look` verilirse ve bilgi eskiyse tek sayfalık okuma yapılır. */
+  findIssues(text: string, look: boolean): Promise<FoundIssues>;
+  /** Bağlı projenin yeni iş formunu tarayıcıda açar. `sure` değilse ve bu arada uyan bir iş geldiyse açmaz, onu döndürür. */
+  openIssueForm(title: string, advice: Id | null, sure: boolean): Promise<DraftCheck & { opened: boolean }>;
+  copyLabels(labels: string[]): Promise<void>;
+  aiLog(): AiLog;
+  clearAiLog(): void;
+  /** Bu hesap ve projede kabul edilen tercihler. */
+  aiMemory(): Pref[];
+  pinMemory(id: Id, pinned: boolean): Pref[];
+  forgetMemory(id: Id): Pref[];
+  clearMemory(): Pref[];
+  aiContext(): AiContext;
+  /** Bekleyen incelemeleri ve bellekteki önerileri bırakır. Tercihler, geçmiş ve kayıtlar durur. */
+  clearAiContext(): AiContext;
+  /** Kaydedilmemiş yönergeyi örnek metinle dener. Kayıt, tercih ya da iş oluşturmaz. */
+  tryPrompt(id: PromptId, prompt: string, sample: string): Promise<Trial>;
   /** Markdown kopyasının yazılacağı klasörü seçtirir. Vazgeçilirse hiçbir şey değişmez. */
   pickMirror(): Promise<void>;
 

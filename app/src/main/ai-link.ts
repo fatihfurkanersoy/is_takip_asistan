@@ -1,6 +1,9 @@
 // Kullanıcının yazdığı model sunucusuna bağlanır: bu bilgisayar (Ollama, LM Studio), yerel ağ ya da şirketin sunucusu.
 // Yalnız kayıtları okur; ürettiği cümle ve öneriler çekirdekteki kurallardan geçmeden yazılmaz.
 import { aiRoots } from '../core/ai-address.ts';
+import type { AiEnd, AiPlace } from '../core/ai-log.ts';
+import type { PromptId } from '../core/ai-prompts.ts';
+import { guessTokens } from '../core/assist.ts';
 import { dayAt } from '../core/dates.ts';
 import { parseAnswer, questions, tidy, type Question } from '../core/brief.ts';
 import { Refusal } from '../core/commands.ts';
@@ -8,42 +11,34 @@ import { newId } from '../core/ids.ts';
 import type { Id } from '../core/model.ts';
 import { noteQuestions, type NoteTask } from '../core/notes.ts';
 import { noLink, type LinkStatus } from '../core/protocol.ts';
-import { BAD_CERTIFICATE, failure, isToken, NOT_KEPT, ServerKey, type Fetch, type Vault } from './outside.ts';
+import { AiBook } from './ai-book.ts';
+import { AiError, BAD_KEY, callAi, chatAnswer, chatBodies, NO_SERVER, type Prompt, type Server } from './ai-client.ts';
+import { isToken, NOT_KEPT, ServerKey, type Fetch, type Vault } from './outside.ts';
 import type { Records } from './records.ts';
 
-interface Options { records: Records; vault: Vault; now: () => number; fetch?: Fetch; onStatus?: () => void; log?: (where: string, error: unknown) => void }
+interface Options {
+  records: Records; vault: Vault; now: () => number; fetch?: Fetch; onStatus?: () => void; log?: (where: string, error: unknown) => void;
+  /** İşlem geçmişi ve sunucunun öğrenilen özellikleri. */
+  book?: AiBook;
+  /** Sunucuya yeniden bağlanıldı ya da bağlantı kesildi: bekleyen öneriler geçersizdir. */
+  onConnect?: () => void;
+}
 interface Memory { at: number | null; keys: Record<string, string> }
-interface Server { url: string; key: string | null }
 
 const MINUTE = 60_000;
 /** Kullanıcı işini bitirsin diye beklenen süre ve iki çalışma arasındaki en kısa ara. */
 const QUIET = 3 * MINUTE, BETWEEN = 30 * MINUTE;
 /** Sohbet için kullanılmayan modeller. */
 const NOT_CHAT = /embed|rerank|whisper|minilm|diffusion|guard|\b(bge|e5|tts|clip)\b/i;
-const REDIRECTS = 'Bu adres başka yere yönlendiriyor. Sunucunun API adresini yapıştır.';
-const NEEDS_KEY = 'Bu sunucu erişim anahtarı istiyor.', BAD_KEY = 'Erişim anahtarı geçersiz ya da süresi dolmuş.';
-const NO_SERVER = 'Bu adreste bir model sunucusu bulunamadı.';
-
-/** Kullanıcıya gösterilecek tek cümle. Sunucu hiç yanıt vermediyse `status` sıfırdır. */
-class AiError extends Refusal {
-  readonly status: number;
-  constructor(message: string, status: number) {
-    super(message);
-    this.status = status;
-  }
-  get aboutKey() {
-    return this.status === 401 || this.status === 403;
-  }
-  /** Denenen yollardan hangisinin hatası kullanıcıya daha çok yol gösterir? */
-  get weight() {
-    return this.aboutKey ? 3 : this.status >= 500 || this.status === 429 ? 2 : this.status === 302 ? 1 : 0;
-  }
-}
+type Listed = { id: string } & Record<string, unknown>;
+/** Bazı sunucular bağlam sınırını listede yazar. Standart bir alan değildir, yazmıyorsa null kalır. */
+const sizeIn = (m: Listed) => ['max_model_len', 'context_length', 'context_window', 'max_context_length'].map((k) => m[k]).find((n): n is number => Number.isInteger(n) && (n as number) >= 1024) ?? null;
 
 export class AiLink {
   status = noLink;
   #o: Options;
   #key: ServerKey;
+  #book: AiBook;
   #work: Promise<void> | null = null;
   #changed = 0;
   #ran = -Infinity;
@@ -51,6 +46,7 @@ export class AiLink {
   constructor(options: Options) {
     this.#o = options;
     this.#key = new ServerKey(options.vault);
+    this.#book = options.book ?? new AiBook(options.records, options.now);
     options.records.own.onChange(() => (this.#changed = options.now()));
     this.apply();
   }
@@ -64,6 +60,11 @@ export class AiLink {
   /** Anahtar sunucunun kendisine bağlıdır, yolu değişse de geçerli kalır. */
   async #server(url: string): Promise<Server> {
     return { url, key: await this.#key.for(new URL(url).origin) };
+  }
+  /** Öneriler de aynı sunucuya ve anahtara gider. Bağlantı kapalıysa null. */
+  async access(): Promise<Server | null> {
+    const { on, url, model } = this.#settings;
+    return on && model ? this.#server(url) : null;
   }
 
   // Ayarlar
@@ -91,6 +92,7 @@ export class AiLink {
     this.#o.records.saveSettings({ ai: { on: true, url, model: named || (models.includes(model) ? model : models[0]!) } });
     this.#report({ problem: null, note: kept ? null : NOT_KEPT });
     this.apply();
+    this.#o.onConnect?.();
     return models;
   }
   /** Seçilebilecek modeller. Sunucu liste vermiyorsa boştur. */
@@ -104,8 +106,10 @@ export class AiLink {
   }
   async leave() {
     await this.#key.clear();
+    this.#book.forgetServer();
     this.#o.records.saveSettings({ ai: { on: false } });
     this.apply();
+    this.#o.onConnect?.();
   }
   /** Ayar değişince: kapatılan bölümlerin yazdıklarını siler. */
   apply() {
@@ -132,7 +136,9 @@ export class AiLink {
   async #list(server: Server): Promise<string[]> {
     const { data } = (await this.#call(server, 'models')) as { data?: unknown };
     if (!Array.isArray(data)) throw new AiError(NO_SERVER, 404);
-    return data.map((m: { id?: unknown } | null) => m?.id).filter((id): id is string => typeof id === 'string' && !NOT_CHAT.test(id));
+    const models = data.filter((m): m is Listed => typeof m?.id === 'string' && !NOT_CHAT.test(m.id));
+    this.#book.setSizes(server.url, Object.fromEntries(models.map((m) => [m.id, sizeIn(m)] as const).filter((x): x is [string, number] => x[1] !== null)));
+    return models.map((m) => m.id);
   }
   /** Modele tek sözcük yazdırır. Yanıt geliyorsa adres, anahtar ve model doğrudur. */
   async #probe(server: Server, model: string): Promise<string> {
@@ -173,7 +179,7 @@ export class AiLink {
         return this.#report({ busy: false, at: this.#memory.at, problem: null, note: 'Model yanıt veriyor, özetlenecek yeni bir şey yok' });
       }
       for (const q of pending) {
-        const answer = parseAnswer(await this.#ask(server, model, q)), at = this.#o.now();
+        const answer = parseAnswer(await this.#ask(server, model, q, 'plan')), at = this.#o.now();
         // Cevap beklenirken ayar değiştiyse sonuç atılır.
         const { on, url: place, model: current, ...allowed } = this.#settings;
         if (!on || current !== model || place !== url) break;
@@ -195,49 +201,34 @@ export class AiLink {
     if (!on || !model) throw new Refusal('Önce Ayarlar’dan yapay zekâyı bağla.');
     if (!note) throw new Refusal('Bu not artık yok.');
     const server = await this.#server(url), found: NoteTask[] = [];
-    for (const q of noteQuestions(state, note)) {
-      const tasks = q.read(parseAnswer(await this.#ask(server, model, q)));
+    for (const q of noteQuestions(state, note, this.#settings.prompts)) {
+      const tasks = q.read(parseAnswer(await this.#ask(server, model, { ...q, job: 'notes' }, 'notes')));
       if (!tasks) throw new Refusal('Model beklenen biçimde yanıt vermedi. Yeniden dene ya da satırlardan seç.');
       found.push(...tasks);
     }
     return found;
   }
 
-  async #ask(server: Server, model: string, { system, user, schema }: Pick<Question, 'system' | 'user' | 'schema'>): Promise<string> {
-    const plain = { model, messages: [{ role: 'system', content: system }, { role: 'user', content: user }], temperature: 0.2, max_tokens: 2000, stream: false };
-    const shaped = { ...plain, reasoning_effort: 'none', response_format: { type: 'json_schema', json_schema: { name: 'yanit', strict: true, schema } } };
-    const reply = (await this.#call(server, 'chat/completions', shaped, plain)) as { choices?: { message?: { content?: unknown } }[] };
-    const content = reply.choices?.[0]?.message?.content;
-    return typeof content === 'string' ? content : '';
+  /** Her soru işlem geçmişine kısa bir satır bırakır. Sorunun ve yanıtın metni yazılmaz. */
+  async #ask(server: Server, model: string, q: Prompt & { job: PromptId; records: number }, place: AiPlace): Promise<string> {
+    const { now } = this.#o, at = now(), started = performance.now(), { shaped, plain } = chatBodies(model, q, 2000), { prompts } = this.#settings;
+    const write = (end: AiEnd, tokens = null as ReturnType<typeof chatAnswer>['tokens']) => this.#book.add({
+      at, job: q.job, place, end, ms: Math.round(performance.now() - started), parts: [q.job], scanned: 0, sent: 0, labels: 0, prefs: 0, records: q.records, shortened: false, tokens, iid: null,
+    }, prompts);
+    let shape: 'schema' | 'plain' = 'schema';
+    try {
+      const { text, tokens } = chatAnswer(await this.#call(server, 'chat/completions', shaped, plain, () => (shape = 'plain')));
+      // Öneriler isteği yinelemez, hangi biçimin çalıştığını buradan bilir.
+      this.#book.setShape(server.url, model, shape);
+      write(text ? 'ready' : 'broken', tokens ?? { input: guessTokens(q.system + q.user), output: guessTokens(text), guessed: true });
+      return text;
+    } catch (error) {
+      write(error instanceof AiError && error.late ? 'timeout' : 'error');
+      throw error;
+    }
   }
   /** `simpler`, sunucu ilk isteğin seçeneklerini tanımazsa gönderilir. */
-  async #call(server: Server, path: string, body?: object, simpler?: object): Promise<unknown> {
-    let reply: Response;
-    try {
-      reply = await (this.#o.fetch ?? globalThis.fetch)(`${server.url}/${path}`, {
-        method: body ? 'POST' : 'GET',
-        headers: { accept: 'application/json', ...(body && { 'content-type': 'application/json' }), ...(server.key && { authorization: `Bearer ${server.key}` }) },
-        // Yönlendirme izlenmez, kayıtlar yalnız kullanıcının yazdığı sunucuya gider.
-        ...(body && { body: JSON.stringify(body) }), redirect: 'manual', credentials: 'omit', cache: 'no-store',
-        // Büyük bir modelin belleğe yüklenmesi dakikalar sürebilir.
-        signal: AbortSignal.timeout(body ? 5 * MINUTE : 10_000),
-      });
-    } catch (error) {
-      const cause = failure(error);
-      if (cause === 'redirect') throw new AiError(REDIRECTS, 302);
-      throw new AiError(cause === 'certificate' ? BAD_CERTIFICATE : cause === 'timeout' ? 'Model zamanında yanıt vermedi.' : 'Yapay zekâ sunucusuna ulaşılamadı. Açık mı?', 0);
-    }
-    const { status, type } = reply;
-    if (simpler && [400, 422, 500, 501].includes(status)) return this.#call(server, path, simpler);
-    if (status === 401 || status === 403) throw new AiError(server.key ? BAD_KEY : NEEDS_KEY, status);
-    if (type === 'opaqueredirect' || (status >= 300 && status < 400)) throw new AiError(REDIRECTS, 302);
-    if (status === 404 || status === 405) throw new AiError(NO_SERVER, 404);
-    if (!reply.ok) throw new AiError(`Model yanıt vermedi (${status}).`, status);
-    try {
-      const data: unknown = JSON.parse(await reply.text());
-      return typeof data === 'object' && data !== null ? data : {};
-    } catch {
-      throw new AiError(NO_SERVER, 404);
-    }
+  #call(server: Server, path: string, body?: object, simpler?: object, onSimpler?: () => void): Promise<unknown> {
+    return callAi(this.#o.fetch ?? globalThis.fetch, server, path, { ...(body && { body }), ...(simpler && { simpler }), ...(onSimpler && { onSimpler }) });
   }
 }

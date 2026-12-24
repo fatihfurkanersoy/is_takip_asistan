@@ -110,6 +110,8 @@ export type Command =
       type: 'work.edit'; id: Id; day?: Day; title?: string; minutes?: number | null; projectId?: Id | null; taskId?: Id | null; link?: WorkLink | null; note?: string;
       marked?: boolean; merge?: Merge;
     }
+  /** Seçilen kayıtların GitLab işi. Birkaç günün kaydı tek işlemde bağlanır; tarihleri, süreleri ve kutuları değişmez. */
+  | { type: 'work.link'; ids: Id[]; link: WorkLink | null }
   /** “Bu çalışmayı GitLab’a girdim” kutusu. O andaki süre de saklanır. */
   | { type: 'work.mark'; id: Id; done: boolean }
   | { type: 'work.remove'; id: Id }
@@ -761,6 +763,12 @@ const handlers: Handlers = {
     if (moved) return { text: `${fmtFar(next.day, ctx.today)} gününe taşındı.`, about: next.title, created: e.id };
     const text = next.minutes === e.minutes ? 'Çalışma kaydı düzeltildi' : `Çalışma süresi ${spanOr(e.minutes)} → ${spanOr(next.minutes)}`;
     return { text, about: next.title, quiet: true, created: e.id };
+  },
+  'work.link'(d, c, ctx) {
+    const all = [...new Set(c.ids)].map((id) => need(d, 'workEntries', id)), link = bare(c.link);
+    if (!all.length) throw new Refusal('Önce bir kayıt seç.');
+    for (const e of all) if (!same(e.link, link)) d.patch('workEntries', e.id, { link, updatedAt: ctx.now });
+    return { text: link ? `#${link.iid} ${all.length > 1 ? `${all.length} kayda ` : ''}bağlandı` : 'GitLab bağlantısı kaldırıldı', about: all[0]!.title, quiet: true, created: all[0]!.id };
   },
   'work.mark'(d, c, ctx) {
     const e = need(d, 'workEntries', c.id);

@@ -121,6 +121,11 @@ export class GitLab {
     return this.#me;
   }
 
+  /** Bu oturumda öğrenilmiş kullanıcı. İstek göndermez. */
+  get known(): RawPerson | null {
+    return this.#me;
+  }
+
   /** Wiki sayfalarının adları. İçerikleri istenmez. */
   async wiki(place: WikiPlace): Promise<WikiPage[]> {
     try {
@@ -181,6 +186,15 @@ export class GitLab {
       this.#paths.set(id, path);
     }
     return path;
+  }
+
+  // Günlükteki çalışmaya uyan işi aramak için (issue-pool.ts). Sonucu kişisel kayıtlara verilmez.
+
+  /** En son değişen işler, kapalılar da içinde: tek istek, tek sayfa. Projenin tam listesi değildir. */
+  async recent(project: string, count: number): Promise<RawTeamIssue[]> {
+    const { data } = await this.#get(`projects/${encodeURIComponent(project)}/issues`, { scope: 'all', order_by: 'updated_at', sort: 'desc', per_page: count, page: 1 });
+    if (!Array.isArray(data)) throw new GitLabError(NOT_GITLAB);
+    return data.filter(isRow).map(toTeamIssue).filter((i) => i !== null);
   }
 
   // Ekip okuması. Yalnız GitLab sekmesi içindir, sonucu kişisel kayıtlara hiç verilmez.

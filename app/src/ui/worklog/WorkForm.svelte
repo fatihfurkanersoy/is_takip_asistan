@@ -3,12 +3,17 @@
   import { onMount, tick, untrack } from 'svelte';
   import { FIRST_DAY, type Merge } from '../../core/commands.ts';
   import { addDays, dayAt, fmtDay, fmtFar, isDay, type Day } from '../../core/dates.ts';
+  import { isAskable, normalText, type PoolIssue } from '../../core/match.ts';
   import { activeProjects, byPos, type Id, type Task, type WorkEntry, type WorkLink } from '../../core/model.ts';
   import { markNote, markOf, readSpan, shortSpan } from '../../core/work.ts';
+  import { Adviser, aiOn, hasProject, hush, isHushed, openBlankForm, settle } from '../lib/advice.svelte.ts';
   import { a, nameOf } from '../lib/app.svelte.ts';
   import { ISSUE_HELP, issueName, issueOptions, readIssue } from '../lib/options.ts';
   import Icon from '../parts/Icon.svelte';
+  import IssueSearch from '../parts/IssueSearch.svelte';
+  import Draft from './Draft.svelte';
   import MarkBox from './MarkBox.svelte';
+  import Tip from './Tip.svelte';
   let { day, entry, onclose }: { day: Day; entry?: WorkEntry; onclose: () => void } = $props();
 
   const id = $props.id();
@@ -26,7 +31,7 @@
   let warned = $state(false);
   let busy = false;
   let titleInput = $state<HTMLInputElement>(), spanInput = $state<HTMLInputElement>();
-  let issueInput = $state<HTMLInputElement>(), dateInput = $state<HTMLInputElement>(), extra = $state<HTMLElement>();
+  let issueInput = $state<HTMLInputElement>(), dateInput = $state<HTMLInputElement>(), extra = $state<HTMLElement>(), search = $state<IssueSearch>();
 
   const set = (change: Partial<typeof f>) => (f = { ...f, ...change });
   const valueOf = (event: Event) => (event.currentTarget as HTMLInputElement | HTMLSelectElement).value;
@@ -34,10 +39,13 @@
   /** Alana dokunulmadıysa satırın kendi işi durur. */
   const link = $derived(f.issue === null ? f.link : f.issue.trim() ? readIssue(f.issue) : null);
   const dayProblem = $derived(!isDay(f.day) || f.day < FIRST_DAY ? 'Geçerli bir tarih seç.' : f.day > a.today ? 'Gelecek bir güne çalışma yazılamaz.' : null);
-  const problem = $derived(!f.title.trim() ? 'Yapılan işi yaz.' : (span.problem ?? dayProblem ?? (f.issue?.trim() && !link ? ISSUE_HELP : null)));
+  const problem = $derived(!f.title.trim() ? 'Yapılan işi yaz.' : (span.problem ?? dayProblem ?? (f.issue?.trim() && !link ? (first ? ISSUE_HELP : 'Listeden bir iş seç ya da numarasını yaz, örneğin #31.') : null)));
   /** Bir görevin bir günde tek satırı olur. Varsa ne yapılacağını kullanıcı seçer. */
   const twin = $derived(f.taskId ? Object.values(a.state.workEntries).find((e) => e.taskId === f.taskId && e.day === f.day && e.id !== first?.id) : undefined);
   const reading = $derived(warned && problem ? problem : span.minutes !== null && f.span.trim() !== shortSpan(span.minutes) ? `Süre: ${shortSpan(span.minutes)}` : '');
+  /** Yanlış süre, yazarken değil alandan çıkınca söylenir. */
+  let left = $state(false);
+  const askew = $derived(!!span.problem && (left || warned));
 
   const projects = $derived.by(() => {
     const list = activeProjects(a.state), own = a.project(f.projectId);
@@ -65,15 +73,92 @@
   async function reveal(what: keyof typeof more) {
     more[what] = true;
     await tick();
-    extra?.querySelector<HTMLElement>(`[data-field=${what}]`)?.focus();
+    if (what === 'issue') search?.focus();
+    else extra?.querySelector<HTMLElement>(`[data-field=${what}]`)?.focus();
   }
+  /** Alanı açar, boşsa kapatır. Dolu alan kapanmaz: içindeki de kaydedilecektir. */
+  function toggle(what: keyof typeof more) {
+    const filled = { task: !!f.taskId, issue: !!f.issue, note: !!f.note.trim() }[what];
+    if (more[what] && !filled) more[what] = false;
+    else void reveal(what);
+  }
+
+  // Yeni çalışmanın önerisi. Yalnız yazılan metin değişince sorulur: süre, proje, görev seçimi ve odak istek başlatmaz.
+  const adviser = new Adviser();
+  const live = $derived(!first && aiOn() && a.settings.ai.typing);
+  /** Son değerlendirilen metin. Aynısına dönmeden yinelenen giriş yeniden sorulmaz. */
+  let asked = '';
+  /** “İncele” ile açılan yeni iş taslağı ve elle aramada gösterilecek yakın işler. */
+  let drafting = $state(false), near = $state.raw<PoolIssue[]>([]);
+  /** Bağın nereden geldiği: önerinin kimliği, elle seçildiyse null. Görevden geldiyse boştur. */
+  let origin: { id: Id | null } | null = null;
+  let fix: Id | null = null;
+
+  /** `composing`: harf birleştirme bitmedi, metin henüz kullanıcının yazdığı değildir. */
+  function write(title: string, composing = false) {
+    set({ title });
+    if (composing) {
+      asked = '';
+      return adviser.drop();
+    }
+    const now = normalText(title);
+    if (now === asked) return;
+    asked = now;
+    drafting = false;
+    near = [];
+    if (live && !link && isAskable(title) && !isHushed(title)) void adviser.ask({ place: 'add', text: title, projectId: f.projectId, want: 'issue', asked: false });
+    else adviser.drop();
+  }
+  /** İş taslakta seçilir, kayda “Ekle” ile geçer. */
+  function choose(to: WorkLink) {
+    const { advice } = adviser, offered = advice && [...(advice.issue ? [advice.issue] : []), ...advice.near].some((i) => i.link.url === to.url);
+    origin = { id: offered ? advice.id : null };
+    set({ link: to, issue: null });
+    more.issue = drafting = false;
+    adviser.drop(true);
+    titleInput!.focus({ preventScroll: true });
+  }
+  function linkTyped() {
+    if (link && f.issue) return choose(link);
+    warned = !!f.issue;
+    search?.focus();
+  }
+  /** Kaldırılan ya da kapatılan öneri aynı metinde yeniden gelmez. */
+  function quiet() {
+    if (adviser.advice) settle(adviser.advice.id, 'skipped');
+    hush(f.title);
+    set({ link: null });
+    origin = null;
+    drafting = false;
+    adviser.drop(true);
+    titleInput!.focus({ preventScroll: true });
+  }
+  function applyFix(title: string) {
+    fix = adviser.advice!.id;
+    asked = normalText(title);
+    set({ title });
+    adviser.drop();
+    titleInput!.focus({ preventScroll: true });
+  }
+  function review() {
+    const found = adviser.advice!.near;
+    if (!found.length) return void (drafting = !drafting);
+    if (more.issue && near === found && !f.issue) return void (more.issue = false);
+    near = found;
+    void reveal('issue');
+  }
+  // Yapay zekâ kapanınca, bağlantı ya da proje değişince ve form kapanınca bekleyen de ekrandaki de düşer.
+  $effect(() => {
+    void adviser.ground;
+    return () => { asked = ''; adviser.drop(true); };
+  });
 
   async function save(event: SubmitEvent | null, merge?: Merge) {
     event?.preventDefault();
     if (busy) return;
     if (problem) {
       warned = true;
-      return (!f.title.trim() ? titleInput : span.problem ? spanInput : dayProblem ? dateInput : issueInput)?.focus();
+      return (!f.title.trim() ? titleInput : span.problem ? spanInput : dayProblem ? dateInput : (issueInput ?? search))?.focus();
     }
     if (twin && !merge) return;
     busy = true;
@@ -89,10 +174,15 @@
     busy = false;
     if (!r) return;
     if (first) return onclose();
-    // Sıradaki iş için açık kalır.
+    const by = f.issue ? { id: null } : origin;
+    if (link && by) settle(by.id, 'linked', r.created);
+    if (fix) settle(fix, 'applied', r.created);
+    // Sıradaki iş için açık kalır. Gelmemiş yanıt yeni satıra taşınmaz.
+    adviser.drop();
     f = blank();
-    warned = false;
+    warned = left = drafting = false;
     more = { task: false, issue: false, note: false };
+    [asked, origin, fix, near] = ['', null, null, []];
     await tick();
     // Kaydedilirken Esc’e basıldıysa form kapanmıştır.
     spanInput?.focus();
@@ -102,7 +192,7 @@
   function skip(event: InputEvent) {
     if (f.span || f.title || !/^\s*\p{L}/u.test(event.data ?? '')) return;
     event.preventDefault();
-    set({ title: event.data! });
+    write(event.data!);
     titleInput!.focus();
   }
   const remove = async () => void ((await a.run({ type: 'work.remove', id: first!.id })) && onclose());
@@ -171,7 +261,8 @@
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 <form
   class={first ? 'inlay workform' : 'workadd'} novalidate aria-label={first ? `Çalışmayı düzenle, ${first.title}` : `Çalışma ekle, ${fmtDay(onDay)}`} onsubmit={(e) => save(e)}
-  onkeydown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); onclose(); } }}>
+  onkeydown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); onclose(); } }}
+  onfocusout={(e) => { if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget as Node)) adviser.cancel(false); }}>
   {#if first}
     <div class="pair"><h3>Çalışmayı düzenle</h3><button type="button" class="icon" aria-label="Kapat" onclick={onclose}><Icon name="x" /></button></div>
     <div class="formrow">
@@ -197,24 +288,39 @@
   {:else}
     <div class="addrow">
       <input
-        bind:this={spanInput} class="field" autocomplete="off" maxlength="24" aria-label="Süre" placeholder="Süre" title="2, 2,5, 1:25, 45 dk ya da 3 sa 15 dk"
-        value={f.span} oninput={(e) => set({ span: valueOf(e) })} onbeforeinput={skip}>
-      <input bind:this={titleInput} class="field" maxlength="200" autocomplete="off" aria-label="Yapılan iş" placeholder="Ne yaptın?" value={f.title} oninput={(e) => set({ title: valueOf(e) })}>
+        bind:this={spanInput} class="field addspan" autocomplete="off" maxlength="24" aria-label="Süre" placeholder="Süre" title="2, 2,5, 1:25, 45 dk ya da 3 sa 15 dk"
+        aria-invalid={askew} value={f.span} oninput={(e) => { left = false; set({ span: valueOf(e) }); }} onblur={() => (left = true)} onbeforeinput={skip}>
+      <input
+        bind:this={titleInput} class="field" maxlength="200" autocomplete="off" aria-label="Yapılan iş" placeholder="Ne yaptın?" value={f.title}
+        oninput={(e) => write(valueOf(e), (e as unknown as InputEvent).isComposing)} oncompositionend={(e) => write(valueOf(e))}>
       <div class="row">
         {@render project()}
         <button type="submit" class="solid" disabled={!!twin}>Ekle</button>
         <button type="button" class="icon" aria-label="Vazgeç" title="Vazgeç" onclick={onclose}><Icon name="x" /></button>
       </div>
     </div>
-    {#if more.task || more.issue || more.note}
-      <div class="formrow" bind:this={extra}>{#if more.task}{@render task()}{/if}{#if more.issue}{@render issue()}{/if}{#if more.note}{@render note()}{/if}</div>
-    {/if}
-    {#if twin}{@render conflict(twin)}{/if}
-    <div class="row wrap addmore">
-      {#if !more.task}<button type="button" class="link" onclick={() => reveal('task')}><Icon name="target" />Görevden seç</button>{/if}
-      {#if !more.issue}<button type="button" class="link" onclick={() => reveal('issue')}><Icon name="git" />GitLab işi</button>{/if}
-      {#if !more.note}<button type="button" class="link" onclick={() => reveal('note')}><Icon name="list" />Not</button>{/if}
-      <span class={['small reading', { warn: warned && problem }]} role="status">{reading}</span>
+    <div class={['addband', { live }]}>
+      <span class={['spanread', { warn: askew }]} role="status" title={askew ? span.problem : undefined}>{askew ? 'Süreyi kontrol et' : span.minutes === null ? '' : shortSpan(span.minutes)}</span>
+      <Tip
+        problem={warned ? problem : null} link={f.issue ? null : f.link} advice={link ? null : adviser.advice} opened={drafting || (more.issue && near.length > 0)}
+        onlink={(i) => choose(i.link)} onunlink={quiet} onfix={applyFix} onreview={review} onhush={quiet} />
+      <div class="row bandlinks">
+        <button type="button" class="link" aria-expanded={more.task} onclick={() => toggle('task')}><Icon name="target" />Görevden seç</button>
+        <button type="button" class="link" aria-expanded={more.issue} onclick={() => { near = []; toggle('issue'); }}><Icon name="git" />GitLab işi</button>
+        <button type="button" class="link" aria-expanded={more.note} onclick={() => toggle('note')}><Icon name="list" />Not</button>
+      </div>
     </div>
+    {#if drafting && adviser.advice?.draft}
+      <Draft {adviser} place="add" text={f.title} projectId={f.projectId} onlink={(i) => choose(i.link)} onclose={() => { drafting = false; titleInput?.focus({ preventScroll: true }); }} />
+    {/if}
+    {#if more.issue}
+      <div class="issuerow">
+        <IssueSearch bind:this={search} bind:text={() => f.issue ?? '', (v) => set({ issue: v.trim() ? v : null })} label="GitLab işi" placeholder="GitLab işi · #142 veya bağlantı" floating {near} onpick={(i) => choose(i.link)} />
+        <button type="button" class="ghost" onclick={linkTyped}>Bağla</button>
+        {#if hasProject()}<button type="button" class="link" onclick={openBlankForm}>Yeni issue aç<Icon name="out" /></button>{/if}
+      </div>
+    {/if}
+    {#if more.task || more.note}<div class="formrow" bind:this={extra}>{#if more.task}{@render task()}{/if}{#if more.note}{@render note()}{/if}</div>{/if}
+    {#if twin}{@render conflict(twin)}{/if}
   {/if}
 </form>

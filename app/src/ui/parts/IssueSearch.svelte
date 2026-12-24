@@ -1,0 +1,101 @@
+<script lang="ts">
+  // GitLab işini elle bulmak: numarası, bağlantısı ya da adından bir parça yazılır.
+  // Bilinen işlerin içinde arar, yapay zekâ ve ağ olmadan da çalışır.
+  import { tick, untrack } from 'svelte';
+  import { LIMITS } from '../../core/assist-limits.ts';
+  import { issueIn, type PoolIssue } from '../../core/match.ts';
+  import { titleOf, whoOf } from '../lib/advice.svelte.ts';
+  import { a } from '../lib/app.svelte.ts';
+  import { api } from '../lib/bridge.ts';
+  import Icon from './Icon.svelte';
+  let { text = $bindable(), label, placeholder, floating = false, recent = true, near = [], onpick }: {
+    text: string; label: string; placeholder: string;
+    /** Liste, alandayken sayfanın üstünde açılır. Değilse altında durur. */
+    floating?: boolean;
+    /** Alan boşken son kullanılanlar da görünsün mü? */
+    recent?: boolean;
+    /** Alan boşken son kullanılanların yerine gösterilecek yakın işler. */
+    near?: PoolIssue[];
+    onpick: (issue: PoolIssue) => void;
+  } = $props();
+
+  const id = $props.id();
+  let input: HTMLInputElement, list = $state<HTMLElement>();
+  let open = $state(false), active = $state(-1);
+  let found = $state.raw<{ of: string | null; issues: PoolIssue[]; more: number }>({ of: null, issues: [], more: 0 });
+  const typed = $derived(text.trim());
+  const issues = $derived(!typed && near.length ? near : found.of === null || !typed === !!found.of ? [] : found.issues);
+  const empty = $derived(!!typed && found.of === typed && !found.issues.length);
+  const shown = $derived((floating ? open : !!typed || recent || near.length > 0) && (issues.length > 0 || empty));
+
+  let turn = 0;
+  async function look(deep: boolean) {
+    const now = ++turn, of = typed, r = await api.findIssues(of, deep).catch(() => null);
+    if (!r || now !== turn) return;
+    // Sonuç tazelenirken klavyeyle gelinen iş kalıyorsa seçili kalır.
+    const kept = issues[active]?.link.url;
+    found = { ...r, of };
+    active = kept ? r.issues.findIndex((i) => i.link.url === kept) : -1;
+  }
+  $effect(() => {
+    const now = typed;
+    if (floating && !open) return;
+    untrack(() => void look(false));
+    // Numara ve bağlantı yerelde çözülür. Adla aranırken bilgi eskiyse yazma durunca bir kez tazelenir.
+    if (now.length < 3 || /^#?\d+$/.test(now) || issueIn(now)) return;
+    const timer = setTimeout(() => void look(true), LIMITS.quiet);
+    return () => clearTimeout(timer);
+  });
+
+  function pick(issue: PoolIssue) {
+    open = false;
+    active = -1;
+    onpick(issue);
+  }
+  async function key(event: KeyboardEvent) {
+    const step = { ArrowDown: 1, ArrowUp: -1 }[event.key], chosen = shown ? issues[active] : undefined;
+    if (step) {
+      open = true;
+      if (issues.length) active = active < 0 && step < 0 ? issues.length - 1 : (active + step + issues.length) % issues.length;
+    } else if (event.key === 'Enter' && chosen) pick(chosen);
+    // Formun içindeyken seçim yapılmadan basılan Enter formu kaydeder.
+    else if (event.key === 'Enter' && !floating) {
+      if (typed && found.of === typed && issues[0]) pick(issues[0]);
+    } else if (event.key === 'Escape' && (floating ? shown : !!text)) {
+      if (floating) open = false;
+      else text = '';
+    } else return;
+    event.preventDefault();
+    event.stopPropagation();
+    await tick();
+    list?.querySelector('[aria-selected=true]')?.scrollIntoView({ block: 'nearest' });
+  }
+  /** Başka projenin işinde projesi, bitmiş işte durumu yazar. */
+  const aside = (i: PoolIssue) => (i.link.project !== a.settings.gitlab.project && i.title ? i.link.project : i.done ? 'Bitti' : whoOf(i));
+  export const focus = () => input.focus();
+</script>
+
+<div class={['issuesearch', { floating }]}>
+  <span class="field iconfield">
+    {#if !floating}<Icon name="search" />{/if}
+    <input
+      bind:this={input} bind:value={text} role="combobox" aria-label={label} aria-autocomplete="list" aria-expanded={shown} aria-controls="{id}-liste" aria-activedescendant={shown && active >= 0 ? `${id}-${active}` : undefined}
+      {placeholder} autocomplete="off" spellcheck="false" maxlength="300" oninput={() => { open = true; active = -1; }} onfocus={() => (open = true)} onblur={() => { open = false; active = -1; }} onkeydown={key}>
+    {#if text}<button type="button" class="icon" aria-label="Aramayı temizle" onclick={() => { text = ''; input.focus(); }}><Icon name="x" /></button>{/if}
+  </span>
+  {#if shown}
+    <div class="finds">
+      {#if !typed}<p class="findhead">{near.length ? 'Yakın işler' : 'Son kullanılanlar ve senin işlerin'}</p>{/if}
+      <div id="{id}-liste" role="listbox" aria-label={typed ? 'Bulunan işler' : near.length ? 'Yakın işler' : 'Son kullanılanlar ve senin işlerin'} bind:this={list}>
+        {#each issues as issue, i (issue.link.url)}
+          <!-- Basınca odak alandan çıkmasın, yoksa liste tıklamadan önce kapanır. -->
+          <button
+            type="button" id="{id}-{i}" class={['find', { active: i === active, done: issue.done }]} role="option" aria-selected={i === active} tabindex="-1" title={titleOf(issue)}
+            onpointerdown={(e) => e.preventDefault()} onpointermove={() => (active = i)} onclick={() => pick(issue)}><b>#{issue.iid}</b><span class="findname">{titleOf(issue)}</span>{#if aside(issue)}<span class="findside">{aside(issue)}</span>{/if}</button>
+        {/each}
+      </div>
+      {#if empty}<p class="findnote">Bilinen işler arasında bulunamadı. Numarasını ya da bağlantısını yazabilirsin.</p>
+      {:else if typed && found.more}<p class="findnote">{found.more} iş daha var, aramayı daralt.</p>{/if}
+    </div>
+  {/if}
+</div>

@@ -149,6 +149,19 @@ await dene('süre işin solundadır, yeni iş de soldan başlayarak yazılır', 
 await dene('soluk saatler kayıt değildir, mesai tahmin edilmez', async ({ p }) => {
   const CUMARTESI = '2026-12-19', form = p.getByRole('form', { name: 'Mesai, 19 Aralık' });
   const alan = (ad: string) => form.getByLabel(ad, { exact: true });
+  // Boş günün dar başlığında da örnek saatler durur. İzinli ve tatil gününde durmaz, hiçbirinde hesaba girmez.
+  const ipucu = (gun: string) => kart(p, gun).getByText('06.00 – 17.00', { exact: true });
+  await komut(p, { type: 'work.day', day: '2026-12-18', kind: 'leave' });
+  await komut(p, { type: 'work.day', day: '2026-12-17', kind: 'holiday' });
+  await komut(p, { type: 'work.add', day: '2026-12-16', title: 'Saatsiz günün işi', minutes: 60 });
+  await is(p, '2026-12-16', 'Saatsiz günün işi').waitFor();
+  assert.deepEqual(await Promise.all([CUMARTESI, '2026-12-18', '2026-12-17', '2026-12-16'].map((gun) => ipucu(gun).count())), [1, 0, 0, 1]);
+  assert.deepEqual(await kart(p, CUMARTESI).locator('.state').count(), 0, 'eksik süre çıkmaz');
+  assert.equal(await kart(p, '2026-12-16').locator('.state').textContent(), 'Mesai girilmedi');
+  await dugme(p, 'Dışa aktar').click();
+  assert.doesNotMatch((await p.locator('.mdview').textContent())!, /06|17[.:]00|19 Aralık/);
+  await dugme(p, 'Dışa aktar').click();
+  for (const day of ['2026-12-18', '2026-12-17']) await komut(p, { type: 'work.day', day, kind: null });
   await kart(p, CUMARTESI).getByRole('button', { name: 'Mesai gir', exact: true }).click();
   assert.deepEqual([await alan('Giriş').inputValue(), await alan('Giriş').getAttribute('placeholder'), await alan('Çıkış').inputValue(), await alan('Çıkış').getAttribute('placeholder'), await alan('Mola (dk)').inputValue()], ['', '06:00', '', '17:00', '60']);
   await form.getByRole('button', { name: 'Giriş 08:30' }).click();

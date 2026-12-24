@@ -2,7 +2,7 @@
 // Önerilere giden tek yol buradaki okumadır. Ekip okuması (team-link.ts) yalnız istemciyi paylaşır.
 import { Refusal } from '../core/commands.ts';
 import { addDays, dayAt, diffDays } from '../core/dates.ts';
-import { absorb, forget, linkedIssues, parseAddress } from '../core/gitlab.ts';
+import { absorb, forget, linkedIssues, parseAddress, type RawIssue } from '../core/gitlab.ts';
 import { newId } from '../core/ids.ts';
 import { noLink, type LinkStatus } from '../core/protocol.ts';
 import { wikiPlace, type WikiPage } from '../core/wiki.ts';
@@ -15,6 +15,12 @@ interface Options {
   /** Bağlantı kuruldu ya da kesildi: önceki hesaptan kalan her şey bırakılmalı. */
   onAccount?: () => void;
 }
+/** Bu açılıştaki son kişisel okuma. Yalnız bellekte durur, yeni istek göndermeden günlükteki aramaya da yarar. */
+export interface Personal {
+  url: string; project: string; at: number; me: number | null;
+  /** Bana atanmış açık işler ile görevlerime bağlı olanlar. */
+  issues: RawIssue[]; linked: RawIssue[];
+}
 /** Kayıtlarda duran son okuma. `user` okuyan hesaptır, sunucu söylemediyse yoktur. */
 interface LastRead { at: number; user?: number }
 
@@ -24,6 +30,9 @@ const LOOK_BACK = [14, 90] as const;
 
 export class GitLabLink {
   status = noLink;
+  personal: Personal | null = null;
+  /** Sunucu beklettiyse bu ana kadar hiçbir okuma istenmez. */
+  wait = 0;
   #o: Options;
   #key: ServerKey;
   #client: { url: string; git: GitLab } | null = null;
@@ -71,6 +80,8 @@ export class GitLabLink {
       if (user && before && user !== before) records.own.external(forget(records.own.state, 'gitlab'));
     }
     records.saveSettings({ gitlab: { on: true, url, project } });
+    this.personal = null;
+    this.wait = 0;
     this.#o.onAccount?.();
     // Önceki bağlantının süren okuması beklenir, sonucu `#read` içinde atılır.
     await this.#work;
@@ -80,6 +91,7 @@ export class GitLabLink {
     await this.#work;
     await this.#key.clear();
     this.#client = null;
+    this.personal = null;
     const { own } = this.#o.records;
     this.#o.records.saveSettings({ gitlab: { on: false } });
     own.setMeta('gitlab', undefined);
@@ -118,12 +130,15 @@ export class GitLabLink {
       const { on, url: server, project: place } = this.#settings;
       if (!on || server !== url || place !== project || this.#client?.git !== git) return this.#report({ busy: false });
       const at = now();
+      this.personal = { url, project, at, me: me?.id ?? null, issues: reading.issues, linked: reading.linked };
       records.own.external(absorb(records.own.state, reading, { now: at, today, id: () => newId(at) }));
       records.own.setMeta('gitlab', { at, ...(me && { user: me.id }) } satisfies LastRead);
       this.#report({ busy: false, at, problem: null, ...(limited && { note: 'Gönderimlerin de görünmesi için anahtara read_user izni ekle.' }) });
     } catch (error) {
-      if (error instanceof GitLabError) this.#next = Math.max(this.#next, now() + error.wait);
-      else this.#o.log?.('gitlab', error);
+      if (error instanceof GitLabError) {
+        this.wait = now() + error.wait;
+        this.#next = Math.max(this.#next, this.wait);
+      } else this.#o.log?.('gitlab', error);
       this.#report({ busy: false, problem: error instanceof Refusal ? error.message : 'GitLab’dan beklenmeyen bir yanıt geldi.' });
     }
   }

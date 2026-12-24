@@ -1,10 +1,13 @@
+<script module lang="ts">
+  /** Bağlantı kapalıyken de eskiden kalan tercihlere ve işlem geçmişine bakılır, temizlenir. Oradan dönünce düğmesi hemen yerindedir. */
+  let kept = $state(false);
+</script>
+
 <script lang="ts">
   import { untrack } from 'svelte';
   import { aiPlace, aiRoots, isLocalAddress } from '../../core/ai-address.ts';
-  import type { Settings } from '../../core/settings.ts';
-  import { a, attempt, clockOf } from '../lib/app.svelte.ts';
+  import { a, clockOf } from '../lib/app.svelte.ts';
   import { api } from '../lib/bridge.ts';
-  import Switch from '../parts/Switch.svelte';
   import Row from './Row.svelte';
 
   const s = $derived(a.settings.ai), status = $derived(a.status.ai);
@@ -14,15 +17,12 @@
   let name = $state('');
   /** Sunucu model listesi vermedi, adı kullanıcı yazar. */
   let unlisted = $state(false);
-  let models = $state.raw<string[]>([]);
   let busy = $state(false);
   let trouble = $state('');
-  const typed = $derived(aiRoots(address)[0]);
-  // Sunucu kapalıysa seçili model yine listede görünür.
-  const shown = $derived(models.includes(s.model) ? models : [s.model, ...models]);
   $effect(() => {
-    if (untrack(() => a.settings.ai.on)) void api.aiModels().then((all) => (models = all), () => {});
+    if (!connected) void Promise.all([api.aiMemory(), api.aiLog()]).then(([prefs, log]) => (kept = prefs.length + log.rows.length > 0), () => {});
   });
+  const typed = $derived(aiRoots(address)[0]);
 
   async function connect(event: SubmitEvent) {
     event.preventDefault();
@@ -31,42 +31,25 @@
     try {
       const found = await api.connectAi(address, token, unlisted ? name : '');
       unlisted = !found;
-      if (found) {
-        models = found;
-        token = name = '';
-      } else trouble = 'Bu sunucuda model listesi bulunamadı. Adres doğruysa modelin adını yaz.';
+      // Bağlanınca neyin açık olduğu ve modeli kendi sayfasında görünür.
+      if (found) a.aiPage = 'home';
+      else trouble = 'Bu sunucuda model listesi bulunamadı. Adres doğruysa modelin adını yaz.';
     } catch (error) {
       trouble = (error as Error).message;
     }
     busy = false;
   }
-  const leave = () => attempt(async () => {
-    await api.leaveAi();
-    a.say('Yapay zekâ kapatıldı, yazdığı özetler silindi.');
-  });
-  const set = (patch: Partial<Settings['ai']>) => a.set({ ai: patch });
 </script>
-
-{#snippet flag(name: 'status' | 'day' | 'tasks', label: string)}<Switch on={s[name]} {label} onchange={(on) => set({ [name]: on })} />{/snippet}
 
 <div class="panel spaced">
   <div class="pair"><h2>Yapay zekâ</h2>{#if connected}<span class="count ell" title={s.url}>{aiPlace(s.url)}</span>{/if}</div>
   {#if connected}
     <div>
       <Row
-        title="Model" warn={!!status.problem}
-        hint={status.busy ? 'Çalışıyor…' : (status.problem ?? status.note ?? (status.at ? `Son çalışma ${clockOf(status.at)}` : 'Yeni bir şey oldukça çalışır'))}>
-        <select class="field" aria-label="Model" value={s.model} onchange={(e) => set({ model: e.currentTarget.value })}>
-          {#each shown as m (m)}<option value={m}>{m}</option>{/each}
-        </select>
+        title={s.model} warn={!!status.problem}
+        hint={status.busy ? 'Çalışıyor…' : (status.problem ?? (status.at ? `Son çalışma ${clockOf(status.at)}` : 'Öneriler, özetler ve gelişmiş ayarlar'))}>
+        <button type="button" class="ghost" data-opens="ai" onclick={() => (a.aiPage = 'home')}>Ayarları aç</button>
       </Row>
-      <Row title="Projede son durum" hint="Not yazmadığında tek cümleyle hatırlatır">{@render flag('status', 'Projede son durum')}</Row>
-      <Row title="Günün özeti" hint="Dün neler yaptığını Planım’da gösterir">{@render flag('day', 'Günün özeti')}</Row>
-      <Row title="İş öner" hint="Notlarında geçen işleri önerir, eklemek sana kalır">{@render flag('tasks', 'İş öner')}</Row>
-      <div class="row foot">
-        <button type="button" class="ghost" disabled={status.busy} onclick={() => attempt(() => api.runAi())}>Şimdi çalıştır</button>
-        <button type="button" class="ghost" onclick={leave}>Bağlantıyı kes</button>
-      </div>
     </div>
   {:else}
     <form class="fields" onsubmit={connect}>
@@ -88,9 +71,10 @@
         {#if typed && aiPlace(typed) === 'Bu bilgisayarda'}
           Ollama ya da LM Studio. Kayıtların bu bilgisayardan çıkmaz.
         {:else}
-          Özet için işlerin ve notların yalnız bu sunucuya gönderilir. İş eklemez, bir şey değiştirmez.
+          Özet ve öneri için işlerin, notların ve yazdığın çalışma yalnız bu sunucuya gönderilir. Sen onaylamadan iş eklemez, bir şey değiştirmez.
         {/if}
       </p>
+      {#if kept}<div class="row"><button type="button" class="link" data-opens="ai" onclick={() => (a.aiPage = 'memory')}>Hafıza ve işlem geçmişi</button></div>{/if}
     </form>
   {/if}
 </div>
