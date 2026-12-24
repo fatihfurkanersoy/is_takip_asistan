@@ -1,6 +1,6 @@
 # Asistan
 
-Kişisel, çevrimdışı proje ve görev takibi · Sürüm 1.6.2 · 24 Aralık 2026
+Kişisel, çevrimdışı proje ve görev takibi · Sürüm 1.6.2 · 25 Aralık 2026
 
 **[Kararlar](Kararlar.md)** · [Akışlar](Akislar.md) · [Tasarım](Tasarim/README.md) · [Kod](../app/README.md)
 
@@ -69,7 +69,15 @@ Klavyede `5` ile açılır. Bütün eylemler [akışlarda](Akislar.md#gitlab-sek
 | Neden Electron ve Svelte? | [Teknoloji kaydı](Teknoloji.md) |
 | Kodu nasıl çalıştırır, dener ve paketlerim? | [Kodla çalışmak](../app/README.md) |
 
-**Son durum.** 1.6.2 çalışıyor ve Windows 11’de denendi. Takvim ayla açılıyor, gelecek ayın teslimleri de görünüyor. Günlükte kutu başa geçti, mola saatle yazılıyor, cumartesinin normali 5 saat. Ekipte yalnız açık işi olanlar listeleniyor, yarım kalan iş başlığı öneri gibi sunulmuyor ([A04, A19, A21, A27, A34, K29](Kararlar.md)). 1.6.1 not kaybı, yanlış güne bağlanan toplantı kaydı ve karışan GitLab önerileri gibi hataları giderdi ([A18, A22, A24, A26](Kararlar.md)). Çalışma Günlüğü’ne yapay zekâ desteği 1.6.0’da geldi ([K40–K45](Kararlar.md)). Ekip planı 1.5.1’de sıklaştı ve fareyle yakınlaşır oldu ([A28, A30, A31](Kararlar.md)). GitLab sekmesi 1.5.0’da geldi ([K30–K34](Kararlar.md)), günü geçen işler 1.4.1’de Gecikenler’e ayrıldı ([K28](Kararlar.md)), Çalışma Günlüğü 1.4.0’da geldi ([K24–K27](Kararlar.md)). Kullanıcı 1.1.0’ı şirketin GitLab’ına bağladı. GitLab sekmesi, 1.3.0’ın GitLab işlerini projeye ve başlığa bağlaması, yapay zekâ ve Rocket.Chat yalnız sahte sunucularla denendi. Sırada şirketin sunucularıyla denemek var ([B01, B02, B04, B07–B09](Kararlar.md)).
+**Son durum.** 1.6.2 çalışıyor ve Windows 11’de denendi. Takvim ayla açılıyor, gelecek ayın teslimleri de görünüyor. Günlükte kutu başa geçti, mola saatle yazılıyor, cumartesinin normali 5 saat. Ekipte yalnız açık işi olanlar listeleniyor, yarım kalan iş başlığı öneri gibi sunulmuyor ([A04, A19, A21, A27, A34, K29](Kararlar.md)). 1.6.1 not kaybı, yanlış güne bağlanan toplantı kaydı ve karışan GitLab önerileri gibi hataları giderdi ([A18, A22, A24, A26](Kararlar.md)). Çalışma Günlüğü’ne yapay zekâ desteği 1.6.0’da geldi ([K40–K45](Kararlar.md)). Ekip planı 1.5.1’de sıklaştı ve fareyle yakınlaşır oldu ([A28, A30, A31](Kararlar.md)). GitLab sekmesi 1.5.0’da geldi ([K30–K34](Kararlar.md)), günü geçen işler 1.4.1’de Gecikenler’e ayrıldı ([K28](Kararlar.md)), Çalışma Günlüğü 1.4.0’da geldi ([K24–K27](Kararlar.md)). Kullanıcı 1.1.0’ı şirketin GitLab’ına bağladı. GitLab sekmesi, 1.3.0’ın GitLab işlerini projeye ve başlığa bağlaması, yapay zekâ ve Rocket.Chat yalnız sahte sunucularla denendi. Sırada şirketin sunucularıyla denemek var ([B01, B02, B04, B07–B11](Kararlar.md)).
+
+**Yayımlanmayı bekleyen.** 1.6.2’den sonra koda eklendi, indirilen sürümde henüz yok:
+
+- Uyan GitLab işi yapay zekâ kapalıyken de bulunuyor ([K48](Kararlar.md)).
+- Hızlı ekle işi, projeyi ve son günü kendisi dolduruyor, tarih tek tuşla kalkıyor ([K50, K51](Kararlar.md)).
+- İlk açılışta GitLab, lokal yapay zekâ ve projeler adım adım soruluyor. S3 etiketleri projeye dönüşüyor, GitLab’a yazılmış son iki ayın süreleri günlüğe alınıyor ([K52, K53](Kararlar.md)).
+- Modele giden yönergelerin tamamı görülüyor ve düzenleniyor ([K49](Kararlar.md)).
+- Ekipte kişi sırası seçiliyor, etiketlenenler kapatılıyor ([K47](Kararlar.md)).
 
 **Kaynakların önceliği.** Son kullanıcı kararları ve [karar kaydı](Kararlar.md) ürün davranışını, [onaylanan taslak](Tasarim/Asistan.html) görünümü tarif eder. `arsiv/referans/` ilk görsel fikri, `arsiv/reports/` ve `arsiv/research_notes/` önceki araştırmaları saklar. Eski adlar, tek odaklı açılış ve araştırmadaki teknoloji önerisi tarihsel bağlamdır.
 

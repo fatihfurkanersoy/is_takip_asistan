@@ -26,11 +26,11 @@ Node.js 24 ya da yenisi gerekir, 26.15 ile denendi. Komutlar bu klasörde çalı
 
 | Klasör | Sorumluluk |
 |---|---|
-| `src/core` | Ürünün kuralları. Ekran, dosya ve ağ bilmez. Bütün değişiklikler `commands.ts` üzerinden geçer. Ekibin işleri `team.ts` ve `team-plan.ts` içindedir: ilki kimin hangi işi gördüğüne, ikincisi çubukların yerine karar verir. Günlükteki öneride `pool.ts` bilinen işleri birleştirir, `match.ts` uyanı yerelde arar, `assist.ts` modelin sorusunu yazar ve yanıtını denetler. |
-| `src/main` | Dosya, tepsi, hatırlatma ve ağ. Kayıtları yalnız `store.ts` yazar. `gitlab-link.ts` kişisel işleri, `team-link.ts` ekibi okur. Günlükteki önerinin sırası ve sınırları `assist-link.ts`, GitLab’dan ek okuması `issue-pool.ts` içindedir. |
+| `src/core` | Ürünün kuralları. Ekran, dosya ve ağ bilmez. Bütün değişiklikler `commands.ts` üzerinden geçer. Ekibin işleri `team.ts` ve `team-plan.ts` içindedir: ilki kimin hangi işi gördüğüne, ikincisi çubukların yerine karar verir. İş aramasında `pool.ts` bilinen işleri birleştirir, `match.ts` uyanı yerelde bulur, `assist.ts` modelin sorusunu kurar ve yanıtını tartar. Modele giden bütün yönergeler `ai-prompts.ts` içindedir. `label-projects.ts` S3 etiketlerini projeye, `timelogs.ts` GitLab’daki süreleri günlük satırına çevirir. |
+| `src/main` | Dosya, tepsi, hatırlatma ve ağ. Kayıtları yalnız `store.ts` yazar. `gitlab-link.ts` kişisel işleri, `team-link.ts` ekibi okur. Önerinin ne zaman sorulacağı `assist-link.ts`, isteklerin sırası ve sınırları `assist-queue.ts`, iş araması için GitLab okuması `issue-pool.ts`, geçmiş süreler `past-times.ts` içindedir. |
 | `src/preload` | Arayüzle ana süreç arasındaki tek kapı |
-| `src/ui` | Svelte ekranları. `design/tasarim.css` üretilir, elle düzenlenmez. Uygulamaya özgü ekler `app.css` içindedir. GitLab sekmesi `gitlab/` klasöründedir, stili de oradadır. |
-| `test` | `core` ve `main` doğrudan, `e2e` gerçek pencerede. `sahte-gitlab.ts`, `sahte-rocket.ts` ve `sahte-model.ts` sunucuların yerini tutar. `ekip-ornek.ts` ekip planının dört kişilik örnek projesi, `oneri-ornek.ts` günlükteki önerilerin örnek işleridir. `main/saat.ts` beklemeleri gerçek saniyeleri harcamadan denetir, `ag.ts` yoldaki istekler yanıtlanmadan saati ilerletmez. `bekle.ts` bir olayı bekler, gelmezse adını yazıp denemeyi düşürür. |
+| `src/ui` | Svelte ekranları. `design/tasarim.css` üretilir, elle düzenlenmez. Uygulamaya özgü ekler `app.css` içindedir. GitLab sekmesi `gitlab/` klasöründedir, stili de oradadır. İlk kurulum `setup/` içindedir, Ayarlar aynı parçaları kullanır. |
+| `test` | `core` ve `main` doğrudan, `e2e` gerçek pencerede. `sahte-gitlab.ts`, `sahte-rocket.ts` ve `sahte-model.ts` sunucuların yerini tutar. `ekip-ornek.ts` ekip planının dört kişilik örnek projesi, `oneri-ornek.ts` günlükteki önerilerin örnek işleri, `eslesme-ornek.ts` eşleştirmenin ölçüldüğü metinlerdir. `main/saat.ts` beklemeleri gerçek saniyeleri harcamadan denetir, `ag.ts` yoldaki istekler yanıtlanmadan saati ilerletmez. `bekle.ts` bir olayı bekler, gelmezse adını yazıp denemeyi düşürür. |
 
 ## Bir değişiklik nasıl ilerler?
 
@@ -39,7 +39,7 @@ Node.js 24 ya da yenisi gerekir, 26.15 ile denendi. Komutlar bu klasörde çalı
 3. `Store` değişikliği ve geçmiş satırını aynı işlemde diske yazar. Geri alma ve geçmişe dönme bu satırları kullanır.
 4. Yeni hâl bütün pencerelere aynı anda gider. Bu adımdaki bir hata yazılmış kaydı başarısız göstermez, haberi kaçıran pencere sonrakinde kayıtları baştan okur.
 
-GitLab, Rocket.Chat ve yapay zekâdan gelen bilgi `Store.external` ile yazılır ve geçmişe girmez. Bu yol görev eklemez, görev bitirmez. İkisi de her zaman kullanıcının komutudur. GitLab sekmesinin okuduğu ekip bilgisi `Store`’a hiç uğramaz, ana süreçten doğrudan ekrana gider. Günlükteki öneri de öyledir, kayda ancak kullanıcının komutuyla geçer.
+GitLab, Rocket.Chat ve yapay zekâdan gelen bilgi `Store.external` ile yazılır ve geçmişe girmez. Bu yol görev eklemez, görev bitirmez. İkisi de her zaman kullanıcının komutudur. GitLab sekmesinin okuduğu ekip bilgisi `Store`’a hiç uğramaz, ana süreçten doğrudan ekrana gider. Günlükteki ve Hızlı ekle’deki öneri de öyledir, kayda ancak kullanıcının komutuyla geçer.
 
 ## Değiştirirken
 
@@ -48,13 +48,16 @@ GitLab, Rocket.Chat ve yapay zekâdan gelen bilgi `Store.external` ile yazılır
 - Boş süre `null` olarak kalır, sıfıra çevrilmez ([A17](../Docs/Kararlar.md)). Toplamlar `core/work.ts` içinden alınır. Günlük, istatistik ve Obsidian metni aynı işlevleri kullanır.
 - `task.done` görevi yalnız bitirir. Süreyle birlikte bitiren `work.finish` ayrı komuttur.
 - Kaybolmaması gereken her bilgi kayıt dosyasına yazılır (`setMeta`). `sistem/` klasörü her güncellemede boşalır, orada yalnız anahtarlar kalır ([A14](../Docs/Kararlar.md)).
-- `src/main/gitlab.ts` ve `src/main/rocket-link.ts` yalnız GET bilir. Yazan bir istek eklenmez ([K08](../Docs/Kararlar.md)).
+- `src/main/gitlab.ts` ve `src/main/rocket-link.ts` yalnız GET bilir, geçmiş sürelerin GraphQL sorusu da öyle gider. Yazan bir istek eklenmez ([K08](../Docs/Kararlar.md)).
 - Öneriler yalnız `GitLab.read` okumasından doğar, sorgusu `assigned_to_me` olarak kalır. Kime ait olduğu anlaşılamayan iş `unsure` ile gelir: yeni öneri olmaz, eskisini de düşürmez. Ekip `GitLab.team` ile okunur, sonucu `absorb`’a verilmez, `team-link.ts` kayıtlara erişmez ([K31, A24](../Docs/Kararlar.md)). Bunu [ekip.test.ts](test/main/ekip.test.ts) ve [ekip-ayrilik.test.ts](test/e2e/ekip-ayrilik.test.ts) dener.
 - Dışarıdan gelen satırlar kaynağı bırakıldığı için siliniyorsa `Store.cut` da çağrılır, yoksa eski bir işlemi geri almak onları geri getirir ([A26](../Docs/Kararlar.md)).
 - Kayıtlardan bir şeyi bellekte tutan ya da yanıt bekleyen her sınıf yedekten dönüldüğünü `records.onRestore` ile öğrenir ve elindekini bırakır. Orada kayda yazılmaz.
-- Günlükteki arama ekip bilgisini de görür ama geri vermez: `pool.ts` ve `issue-pool.ts` içinden `absorb`’a, kayıtlara ya da ekibin önbelleğine bir şey yazılmaz ([K43](../Docs/Kararlar.md)). `look` hiç istek göndermez, `fresh` yalnız kullanıcı bir işi arayınca, inceleyince ya da taslak açınca çağrılır.
+- İş araması ekip bilgisini de görür ama geri vermez: `pool.ts` ve `issue-pool.ts` içinden `absorb`’a, kayıtlara ya da ekibin önbelleğine bir şey yazılmaz ([K43](../Docs/Kararlar.md)). `look` hiç istek göndermez. `tick` açık işleri arka planda, `fresh` son değişenleri kullanıcı bir işi arayınca, `search` eski işleri özellikle istenince okur. Yazmak hiçbirini başlatmaz.
 - Öneri isteği yinelenmez. `callAi`’nin `simpler` seçeneği yalnız özetler içindir. Bütün süreler ve sınırlar `assist-limits.ts` içindedir ([K44](../Docs/Kararlar.md)).
-- Kullanıcının değiştirebildiği yönergeler `ai-prompts.ts`, değişmeyen kurallar `assist.ts` içindedir. Değişmeyen bir kural değişirse `ai-prompts.ts` içindeki `RULES` artırılır, işlem geçmişindeki sürüm de değişir.
+- Modele giden her cümle `ai-prompts.ts` içindedir ve Ayarlar’da görünür. Başka yerde cümle eklenmez, yeni bir model çağrısı kendi yönergesini `PROMPT_IDS` listesine ekler ([K49](../Docs/Kararlar.md)). İş numarasını, yanıtın biçimini ve onayı kod denetler. Metnin kuruluş düzeni değişirse `RULES` artırılır, eski öneriler geçersiz olur.
+- Kendiliğinden bağlanabilecek işe `match.ts` içindeki `clearMatch` ile `assist.ts` içindeki `judge` karar verir. İkisinden biri değişince `node scripts/derle.ts && node test/e2e/olcum.ts` çalıştırılır: doğru ve yanlış eşleşmeleri, son tuştan ekrana süreyi yarım dakikada yazar. `MODEL_MS=300-600` başka bir model hızını dener.
+- Yeni görevin son gününü yalnız `plan.ts` içindeki `slotOf` hesaplar. Son gün Asistan’da konunca ya da kaldırılınca `dueSetAt` yazılır, GitLab okuması o görevin tarihine dokunmaz ([A43, A48](../Docs/Kararlar.md)).
+- GitLab’dan alınan süre `work.import` ile yazılır. `source` içindeki kayıt numaraları aynı sürenin ikinci kez alınmasını önler ([A47](../Docs/Kararlar.md)).
 - İşlem geçmişine (`ai-log.ts`) günlük metni, istek ya da yanıt yazılmaz ([K45](../Docs/Kararlar.md)).
 - Ana pencere tepside beklerken yok olabilir ([A15](../Docs/Kararlar.md)). Ekranın hatırlaması gereken yeni bir alan `app.svelte.ts` içindeki `KEPT` listesine eklenir. Yeniden kurulamayan yarım iş varsa `#rest` pencereyi bıraktırmaz.
 - Deneme bayrakları: `--ornek` örnek veri, `--tepsi` pencere açmadan başlangıç, `--hizli` yalnız hızlı ekleme.
