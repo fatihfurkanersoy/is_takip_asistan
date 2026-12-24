@@ -2,13 +2,14 @@
 import assert from 'node:assert/strict';
 import type { Locator, Page } from 'playwright-core';
 import { dugme, grup, kayitlar, otur } from './yardim.ts';
-import { uyeler, type OrnekKisi } from '../ekip-ornek.ts';
+import { ahmet, deniz, eda, ornekIs, osman, uyeler, type OrnekKisi } from '../ekip-ornek.ts';
 import { ekipIsi } from '../sahte-gitlab.ts';
-import { ayrinti, baglan, cek, cizelge, cubuk, dene, git, herkes, kisiler, kutu, liste, sayilar, sec, sekme, yenile } from './ekip-yardim.ts';
+import { ayrinti, baglan, cek, cizelge, cubuk, dene, git, herkes, kisiler, kutu, liste, sayilar, sec, sekme, yenile, yeniden } from './ekip-yardim.ts';
 
+// Kendiliğinden gelen sıra: en çok işi olan önce, eşitlikte ada göre.
 const EKIP = [
   ['Deniz Yılmaz Kara', '6 iş, 1 geciken', '#47 #38@ #52 #2@ #1 #56@'], ['Ahmet', '3 iş, 1 geciken', '#47@ #49 #2@'],
-  ['Osman', '3 iş', '#2@ #1@ #42'], ['Eda', '3 iş, 1 geciken', '#71 #52@ #56'], ['Atanmamış', '1 iş', '#75'],
+  ['Eda', '3 iş, 1 geciken', '#71 #52@ #56'], ['Osman', '3 iş', '#2@ #1@ #42'], ['Atanmamış', '1 iş', '#75'],
 ];
 const aralik = (p: Page) => p.locator('.gl-when b').innerText();
 const etiket = async (p: Page, ad: RegExp) => (await dugme(p, ad).innerText()).trim();
@@ -90,7 +91,7 @@ await dene('iki görünüm aynı işleri doğru sırada, sayıda ve kişide gös
   assert.deepEqual([await liste(p), await sayilar(p)], ['#47 #71 #38 #52 #49 #2 #75 #1 #56 #42 #61 #67', '12 iş 2 geciken']);
   assert.deepEqual((await satir(67)).slice(-2), ['Son tarih yok', '—']);
   await dugme(p, 'Ekip planı').click();
-  assert.deepEqual((await cizelge(p)).map((x) => x[2]), ['#47 #38@ #52 #2@ #1 #56@ #61@', '#47@ #49 #2@ #61@', '#2@ #1@ #42 #67', '#71 #52@ #56', '#75']);
+  assert.deepEqual((await cizelge(p)).map((x) => x[2]), ['#47 #38@ #52 #2@ #1 #56@ #61@', '#47@ #49 #2@ #61@', '#2@ #1@ #42 #67', '#71 #52@ #56', '#75'], 'tarihsiz iş de sayılınca Osman öne geçer');
   assert.equal((await cubuk(p, 67).innerText()).replace(/\s+/g, ' '), '#67 Deneme planı Son tarih yok');
   assert.equal(await cubuk(p, 67).locator('.gl-fill').count(), 0, 'uydurma çubuk çizilmez');
   await p.getByLabel('Tarihsizleri göster').uncheck();
@@ -298,7 +299,7 @@ await dene('Kişiler ve Filtreler menüleri hemen uygulanır, açık kalır, iki
   await sekme(p);
   const menu = kisiler(p), isaretli = () => menu.locator('input:checked').count();
   await dugme(p, /^Kişiler/).click();
-  assert.deepEqual(await menu.locator('.gl-pick .gl-about').allInnerTexts(), ['Deniz Yılmaz Kara\n@deniz', 'Ahmet\n@ahmet', 'Osman\n@osman', 'Eda\n@eda', 'Atanmamış']);
+  assert.deepEqual(await menu.locator('.gl-pick .gl-about').allInnerTexts(), ['Deniz Yılmaz Kara\n@deniz', 'Ahmet\n@ahmet', 'Eda\n@eda', 'Osman\n@osman', 'Atanmamış']);
   assert.deepEqual([await menu.locator('.gl-me').innerText(), await isaretli()], ['Ben', 1]);
   await menu.getByText('@eda').click();
   assert.deepEqual([await menu.isVisible(), (await cizelge(p)).length, await isaretli()], [true, 2, 2]);
@@ -311,7 +312,7 @@ await dene('Kişiler ve Filtreler menüleri hemen uygulanır, açık kalır, iki
   await p.keyboard.press('Space');
   await p.keyboard.press('ArrowDown');
   await p.keyboard.press('Space');
-  assert.deepEqual((await cizelge(p)).map((x) => x[0]), ['Osman', 'Eda', 'Atanmamış']);
+  assert.deepEqual((await cizelge(p)).map((x) => x[0]), ['Eda', 'Osman', 'Atanmamış']);
   assert.equal(await aralik(p), '14 Ara 2026 – 3 Oca 2027');
   await cek(p, 'ekip-kisiler');
   await p.keyboard.press('Escape');
@@ -328,7 +329,7 @@ await dene('Kişiler ve Filtreler menüleri hemen uygulanır, açık kalır, iki
   const suz = p.getByRole('dialog', { name: 'Filtreler' });
   await dugme(p, 'Filtreler').click();
   await suz.getByLabel('Numara ya da başlık').fill('#47');
-  assert.deepEqual((await cizelge(p)).filter((x) => x[2]), [['Deniz Yılmaz Kara', '1 iş, 1 geciken', '#47'], ['Ahmet', '1 iş, 1 geciken', '#47@']]);
+  assert.deepEqual((await cizelge(p)).filter((x) => x[2]), [['Ahmet', '1 iş, 1 geciken', '#47@'], ['Deniz Yılmaz Kara', '1 iş, 1 geciken', '#47']], 'sıra süzgeçten geçen işlere göredir');
   assert.equal(await sayilar(p), '1 farklı iş 1 geciken');
   // Alana yazılan kısayol harfleri ve oklar ekranı değiştirmez.
   await suz.getByLabel('Numara ya da başlık').fill('');
@@ -357,13 +358,83 @@ await dene('Kişiler ve Filtreler menüleri hemen uygulanır, açık kalır, iki
   assert.match(await p.locator('[data-iid="47"]').innerText(), /Deniz[\s\S]*@ahmet/);
 });
 
+await dene('Kişi sırası ve etiketlenenler Filtreler’dedir, iki görünümde ve sayılarda aynı kurala uyar, yeniden açılınca durur', async (u) => {
+  const suz = () => u.p.getByRole('dialog', { name: 'Filtreler' }), kimler = async () => (await cizelge(u.p)).map((x) => x[0]);
+  const menude = async () => { await dugme(u.p, /^Kişiler/).click(); const l = await kisiler(u.p).locator('.gl-pick .gl-about b').allInnerTexts(); await u.p.keyboard.press('Escape'); return l; };
+  const suzgecte = async (ne: () => Promise<unknown>) => { await dugme(u.p, 'Filtreler').click(); await ne(); await u.p.keyboard.press('Escape'); };
+  // Kullanıcının işi az olsun ki kendiliğinden öne gelmediği görünsün: yalnız bir işe atanmış, birinde anılmıştır.
+  await baglan(u.p);
+  const istek = git.istekler.length;
+  await sekme(u.p);
+  await dugme(u.p, 'Bana özel').click();
+  const COK = ['Ahmet', 'Eda', 'Osman', 'Deniz Yılmaz Kara', 'Atanmamış'];
+  assert.deepEqual([await kimler(), await menude()], [COK, COK]);
+  await dugme(u.p, 'Filtreler').click();
+  assert.deepEqual([await suz().getByLabel('Kişi sırası').locator('option').allInnerTexts(), await suz().getByLabel('Kişi sırası').inputValue(), await suz().getByLabel('@etiketlenenleri dahil et').isChecked()], [['En çok işi olan', 'Ada göre', 'Önce ben'], 'most', true]);
+  await cek(u.p, 'ekip-filtreler');
+  await u.p.keyboard.press('Escape');
+  await suzgecte(() => suz().getByLabel('Kişi sırası').selectOption({ label: 'Ada göre' }));
+  assert.deepEqual([await kimler(), await menude()], [['Ahmet', 'Deniz Yılmaz Kara', 'Eda', 'Osman', 'Atanmamış'], ['Ahmet', 'Deniz Yılmaz Kara', 'Eda', 'Osman', 'Atanmamış']]);
+  await suzgecte(() => suz().getByLabel('Kişi sırası').selectOption({ label: 'Önce ben' }));
+  const BEN = ['Deniz Yılmaz Kara', 'Ahmet', 'Eda', 'Osman', 'Atanmamış'];
+  assert.deepEqual([await kimler(), await menude()], [BEN, BEN]);
+  // Seçim değişince ne menüdeki sıra oynar ne de Önce ben kullanıcıyı seçime ekler.
+  await sec(u.p, 'Osman', 'Ahmet');
+  assert.deepEqual([await kimler(), await menude(), await dugme(u.p, 'Bana özel').getAttribute('aria-pressed')], [['Ahmet', 'Osman'], BEN, 'false']);
+  await dugme(u.p, 'Tüm işler').click();
+  assert.equal(await liste(u.p), '#11 #12 #14 #17', 'liste son tarih sırasında kalır');
+  await dugme(u.p, 'Ekip planı').click();
+  await herkes(u.p);
+
+  // Etiketlenenler kapanınca iş gerçek sahibinde kalır, sahipsiz iş Atanmamış’a geçer. Sayı düğmede görünmez, Temizle ona dokunmaz.
+  assert.deepEqual([await sayilar(u.p), (await cizelge(u.p)).at(0), (await cizelge(u.p)).at(-1)], ['8 farklı iş', ['Deniz Yılmaz Kara', '2 iş', '#16 #17@'], ['Atanmamış', '1 iş', '#18']]);
+  await suzgecte(async () => { await suz().getByLabel('@etiketlenenleri dahil et').uncheck(); assert.ok(await dugme(suz(), 'Temizle').isDisabled()); });
+  assert.deepEqual(await cizelge(u.p), [['Deniz Yılmaz Kara', '1 iş', '#16'], ['Eda', '2 iş', '#13 #15'], ['Ahmet', '1 iş', '#11'], ['Osman', '1 iş', '#12'], ['Atanmamış', '3 iş', '#14 #17 #18']]);
+  assert.deepEqual([await sayilar(u.p), await u.p.locator('.gl-legend li').allInnerTexts()], ['8 farklı iş', ['Devam ediyor', 'Geciken', 'Gecikme süresi', 'Bugün']]);
+  await dugme(u.p, 'Tüm işler').click();
+  await otur(u.p);
+  assert.deepEqual((await u.p.locator('[data-iid="17"]').innerText()).split('\n').filter(Boolean).slice(0, 3), ['#17', 'Ortak iş', 'Atanmamış']);
+  await dugme(u.p, 'Bana özel').click();
+  assert.deepEqual([await liste(u.p), await sayilar(u.p)], ['#16', '1 iş']);
+  // Seçiliyken işi kalmayan kişi menüde durur ve seçimden çıkarılır.
+  await dugme(u.p, 'Ekip planı').click();
+  git.isler.find((i) => i.iid === 16)!.assignees = [];
+  git.isler.find((i) => i.iid === 16)!.updated_at = '2026-12-23T06:48:00Z';
+  await yenile(u.p);
+  assert.deepEqual(await cizelge(u.p), [['Deniz Yılmaz Kara', '0 iş', '']]);
+  await dugme(u.p, 'Tüm işler').click();
+  await u.p.getByText('Sana atanan açık iş bulunmadı.').waitFor();
+  await dugme(u.p, /^Kişiler/).click();
+  await kisiler(u.p).locator('.gl-pick', { hasText: 'Eda' }).click();
+  await kisiler(u.p).locator('.gl-pick', { hasText: 'Deniz' }).click();
+  await u.p.keyboard.press('Escape');
+  await dugme(u.p, 'Ekip planı').click();
+  assert.deepEqual(await kimler(), ['Eda']);
+  assert.ok(git.istekler.slice(istek).every((x) => !/assignee|scope=assigned/.test(x.yol)), 'süzgeç kişisel okumayı başlatmaz');
+
+  // Tercihler programla birlikte kapanmaz; arama gibi geçici süzgeçler kapanır.
+  await yeniden(u);
+  await sekme(u.p);
+  await dugme(u.p, 'Filtreler').click();
+  assert.deepEqual([await suz().getByLabel('Kişi sırası').inputValue(), await suz().getByLabel('@etiketlenenleri dahil et').isChecked()], ['me', false]);
+  await u.p.keyboard.press('Escape');
+  assert.deepEqual(await kimler(), ['Eda']);
+}, {
+  isler: [
+    ornekIs(11, 'Ahmet’in işi', '2026-12-14', '2026-12-24', [ahmet]), ornekIs(12, 'Osman’ın işi', '2026-12-14', '2026-12-25', [osman], '@ahmet bakacak'),
+    ornekIs(13, 'Eda’nın işi', '2026-12-14', '2026-12-26', [eda]), ornekIs(14, 'Sahipsiz ortak iş', '2026-12-14', '2026-12-27', [], '@ahmet ve @osman'),
+    ornekIs(15, 'Eda’nın öbür işi', '2026-12-14', '2026-12-28', [eda]), ornekIs(16, 'Deniz’in işi', '2026-12-14', '2026-12-29', [deniz]),
+    ornekIs(17, 'Ortak iş', '2026-12-14', '2026-12-30', [], '@deniz @ahmet @osman @eda'), ornekIs(18, 'Kimsenin işi', '2026-12-14', '2026-12-31', []),
+  ],
+});
+
 await dene('işi olmayan üye menüde ve çizelgede yoktur, yorumda anılınca gelir, seçilmişse işi bitince de durur', async ({ p }) => {
   git.uyeler = [...uyeler, ...['Selin', 'Can', 'Naz', 'Efe', 'Ada', 'Ege'].map((name, i): OrnekKisi => ({ id: 105 + i, username: name.toLowerCase(), name, avatar_url: null }))];
   await baglan(p);
   await sekme(p);
   await dugme(p, 'Bana özel').click();
   const menu = kisiler(p), adlar = () => menu.locator('.gl-pick .gl-about b').allInnerTexts(), ac = () => dugme(p, /^Kişiler/).click();
-  const DORT = ['Deniz Yılmaz Kara', 'Ahmet', 'Osman', 'Eda', 'Atanmamış'];
+  const DORT = ['Deniz Yılmaz Kara', 'Ahmet', 'Eda', 'Osman', 'Atanmamış'];
   await ac();
   assert.deepEqual([await adlar(), await menu.locator('input:not([type=checkbox])').count(), await cizelge(p)], [DORT, 0, EKIP], 'on üyeden dördünün işi var');
   await p.keyboard.press('Escape');
@@ -373,7 +444,7 @@ await dene('işi olmayan üye menüde ve çizelgede yoktur, yorumda anılınca g
   git.yorumlar[42] = [{ id: 900, system: false, body: '@selin bakabilir misin?' }];
   degistir('06:30', {});
   await yenile(p);
-  assert.deepEqual(await cizelge(p), [...EKIP.slice(0, 4), ['Selin', '1 iş', '#42@'], EKIP[4]]);
+  assert.deepEqual(await cizelge(p), [...EKIP.slice(0, 4), ['Selin', '1 iş', '#42@'], EKIP[4]], 'en az işi olan en sonda');
   await sec(p, 'Eda', 'Selin');
   assert.deepEqual((await cizelge(p)).map((x) => x[0]), ['Eda', 'Selin']);
 

@@ -1,7 +1,7 @@
 // GitLab sekmesinin durumu. Ekip bilgisi yalnız burada durur: kayıtlara, aramaya ve Planım’ın önerilerine geçmez.
 import { noTeam, type Push, type TeamStatus } from '../../core/protocol.ts';
 import { dayOf, DAYS_MAX, DAYS_MIN, fmtSpread, homeOf, pinned, reachOf, SCALES, within, type Track } from '../../core/team-plan.ts';
-import { isMine, keepKnown, labelsOf, START_CHOICE, teamView, toggleMine, togglePerson, type Team, type TeamChoice, type TeamIssue, type Who } from '../../core/team.ts';
+import { inOrder, isMine, keepKnown, labelsOf, START_CHOICE, teamView, toggleMine, togglePerson, visiblePeople, type Team, type TeamChoice, type TeamIssue, type Who } from '../../core/team.ts';
 import { a, attempt, TEAM_START, type TeamPlace } from '../lib/app.svelte.ts';
 import { api } from '../lib/bridge.ts';
 
@@ -28,11 +28,14 @@ class TeamScreen {
   people = $derived(this.team ? keepKnown(this.choice.people, this.team) : this.choice.people);
   mine = $derived(isMine(this.people, this.team?.me ?? null));
   labels = $derived(this.team ? labelsOf(this.team) : []);
-  // Yazı, etiket ve gecikenler ayrı ayrı izlenir: çizelge kayarken işler baştan süzülmez.
+  // Yazı, etiket, gecikenler ve seçimler ayrı ayrı izlenir: çizelge kayarken ve ölçek değişirken işler baştan süzülmez.
   text = $derived(a.gitlab.text);
   label = $derived(this.labels.find((x) => x === a.gitlab.label) ?? null);
   late = $derived(a.gitlab.late);
-  view = $derived(this.team && teamView(this.team, { people: this.people, text: this.text, label: this.label, late: this.late, undated: this.choice.undated }, a.today));
+  undated = $derived(this.choice.undated);
+  order = $derived(this.choice.order);
+  mentions = $derived(this.choice.mentions);
+  view = $derived(this.team && teamView(this.team, { people: this.people, text: this.text, label: this.label, late: this.late, undated: this.undated, order: this.order, mentions: this.mentions }, a.today));
   /** Kişi dışındaki açık süzgeçler. */
   filters = $derived(Number(!!this.text.trim()) + Number(!!this.label) + Number(this.late));
 
@@ -89,7 +92,7 @@ class TeamScreen {
   set(change: Partial<TeamPlace>) {
     a.gitlab = { ...a.gitlab, ...change };
   }
-  /** Görünüm, kişiler, ölçek ve tarihsizler bu ekip için saklanır, sonraki açılışta da böyle gelir. `wait` ile sonuncusu beklenir. */
+  /** Görünüm, kişiler ve sıraları, ölçek, tarihsizler ve etiketlenenler bu ekip için saklanır, sonraki açılışta da böyle gelir. `wait` ile sonuncusu beklenir. */
   choose(change: Partial<TeamChoice>, wait = 0) {
     this.choice = { ...this.choice, ...change };
     clearTimeout(this.#saving);
@@ -101,9 +104,13 @@ class TeamScreen {
     this.choose(toggleMine({ people: this.people, before: this.choice.before }, this.team?.me ?? null));
   }
   toggle(who: Who) {
-    if (this.team) this.choose(togglePerson(this.people, who, this.team));
+    if (this.team) this.choose(togglePerson(this.people, who, this.team, this.mentions));
   }
-  /** Kişi seçimine dokunmadan aramayı, etiketi ve gecikenleri kaldırır. */
+  /** Kişiler menüsündeki adlar, çizelgedeki sırayla. */
+  listed(picked: Who[] | null) {
+    return this.team && this.view ? inOrder(visiblePeople(this.team, picked, this.mentions), this.view.counts, this.order, this.team.me) : [];
+  }
+  /** Aramayı, etiketi ve gecikenleri kaldırır. Kişi seçimine ve hatırlanan tercihlere dokunmaz. */
   clear() {
     this.set({ text: '', label: null, late: false });
   }

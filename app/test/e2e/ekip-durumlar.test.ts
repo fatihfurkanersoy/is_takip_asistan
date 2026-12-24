@@ -50,7 +50,7 @@ await dene('seçimler yeniden açılınca, çizelgenin yeri sekme değişince ve
   await yeniden(u);
   assert.equal(await dugme(u.p, 'Planım').getAttribute('aria-current'), 'page');
   await sekme(u.p);
-  assert.deepEqual([(await cizelge(u.p)).map((x) => x[0]), await aralik(u.p), await u.p.getByLabel('Ölçek').inputValue(), await u.p.getByLabel('Tarihsizleri göster').isChecked(), await kaydi(u.p)], [['Deniz Yılmaz Kara', 'Osman', 'Eda'], '14 Ara 2026 – 10 Oca 2027', '28', true, 0]);
+  assert.deepEqual([(await cizelge(u.p)).map((x) => x[0]), await aralik(u.p), await u.p.getByLabel('Ölçek').inputValue(), await u.p.getByLabel('Tarihsizleri göster').isChecked(), await kaydi(u.p)], [['Deniz Yılmaz Kara', 'Osman', 'Eda'], '14 Ara 2026 – 10 Oca 2027', '28', true, 0], 'tarihsizler sayılınca Osman’ın 4, Eda’nın 3 işi var');
   // Fareyle seçilen ara ölçek de, liste görünümü de saklanır.
   const gunler = (await u.p.locator('.gl-days').boundingBox())!;
   await u.p.mouse.move(gunler.x + 300, gunler.y + 100);

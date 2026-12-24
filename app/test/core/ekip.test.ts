@@ -1,8 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  chosen, deadline, donePercent, initials, isActive, isMine, keepKnown, kindOf, labelsOf, mentionsIn, namesOf, readChoice, roster, shortName, START_CHOICE, teamView, toggleMine, togglePerson, toTeamIssue, visiblePeople,
-  withSaid, type RawPerson, type RawTeamIssue, type Team, type TeamFilter, type TeamReading, type TeamView, type Who,
+  chosen, deadline, donePercent, initials, inOrder, isActive, isMine, keepKnown, kindOf, labelsOf, mentionsIn, namesOf, readChoice, roster, shortName, START_CHOICE, teamView, toggleMine, togglePerson, toTeamIssue, visiblePeople,
+  withSaid, type People, type RawPerson, type RawTeamIssue, type Team, type TeamFilter, type TeamReading, type TeamView, type Who,
 } from '../../src/core/team.ts';
 import { ahmet, BUGUN, deniz, eda, ornekIs, ornekIsler, ornekYorumlar, osman, uyeler, type OrnekIs, type OrnekKisi } from '../ekip-ornek.ts';
 
@@ -18,7 +18,7 @@ function ekip(isler: OrnekIs[], { ben = deniz as OrnekKisi | null, uye = uyeler 
   };
 }
 const ornek = () => ekip(ornekIsler(), { yorumlar: ornekYorumlar() });
-const HEPSI: TeamFilter = { people: null, text: '', label: null, late: false, undated: false };
+const HEPSI: TeamFilter = { people: null, text: '', label: null, late: false, undated: false, order: 'most', mentions: true };
 const bak = (t: Team, f: Partial<TeamFilter> = {}, gun = BUGUN) => teamView(t, { ...HEPSI, ...f }, gun);
 const nolar = (v: TeamView) => v.issues.map((i) => i.iid);
 const satirlar = (v: TeamView) => Object.fromEntries(v.groups.map((g) => [g.person?.username ?? 'atanmamış', g.lines.map((l) => (l.mention ? `@${l.issue.iid}` : `${l.issue.iid}`)).join(' ')]));
@@ -28,7 +28,7 @@ test('ekip: dört kişi ve Atanmamış, on farklı iş on altı çubukta, iki ge
   assert.deepEqual(satirlar(v), { deniz: '47 @38 52 @2 1 @56', ahmet: '@47 49 @2', osman: '@2 @1 42', eda: '71 @52 56', atanmamış: '75' });
   assert.equal(v.groups.reduce((n, g) => n + g.lines.length, 0), 16);
   assert.deepEqual([v.issues.length, v.late, v.undated], [10, 2, 2]);
-  assert.deepEqual(v.groups.map((g) => g.late), [1, 1, 0, 1, 0], '#47 iki satırda da gecikmiş görünür, toplamda bir işdir');
+  assert.deepEqual(v.groups.map((g) => g.late), [1, 1, 1, 0, 0], '#47 iki satırda da gecikmiş görünür, toplamda bir iştir');
 });
 
 test('Bana özel: atananlar ile etiketlenenler, son tarih sırasıyla', () => {
@@ -161,7 +161,8 @@ test('atama etiketten önce gelir, kişi başına tek satır olur', () => {
 });
 
 const uye = (id: number, username: string): OrnekKisi => ({ id, username, name: username, avatar_url: null });
-const gorunen = (t: Team, secili: Who[] | null = null) => visiblePeople(t, secili).map((p) => p.username).join(' ');
+const gorunen = (t: Team, secili: Who[] | null = null, anilan = true) => visiblePeople(t, secili, anilan).map((p) => p.username).join(' ');
+const kutu = (secili: People, kim: Who, t: Team, anilan = true) => togglePerson(secili, kim, t, anilan);
 
 test('menüde ve çizelgede yalnız açık işi olan kişiler vardır, öbür üyeler içeride bilinir', () => {
   const selin = uye(105, 'selin'), can = uye(106, 'can');
@@ -191,13 +192,13 @@ test('seçilmiş kişinin işi bitse de adı durur, Bana özel işsizken de çal
   assert.deepEqual([secim, gorunen(t), gorunen(t, secim)], [[osman.id, eda.id], 'ahmet eda', 'ahmet osman eda']);
   assert.deepEqual(satirlar(bak(t, { people: secim })), { osman: '', eda: '2' });
   // Kutusu boşaltılır, menü açıkken geri de seçilebilir.
-  const kalan = togglePerson(secim, osman.id, t).people;
-  assert.deepEqual([kalan, togglePerson(kalan, osman.id, t).people], [[eda.id], [osman.id, eda.id]]);
+  const kalan = kutu(secim, osman.id, t).people;
+  assert.deepEqual([kalan, kutu(kalan, osman.id, t).people], [[eda.id], [osman.id, eda.id]]);
   assert.deepEqual([satirlar(bak(t, { people: 'me' })), gorunen(t, chosen('me', t.me))], [{ deniz: '' }, 'deniz ahmet eda']);
-  assert.deepEqual(togglePerson('me', ahmet.id, t).people, [deniz.id, ahmet.id]);
+  assert.deepEqual(kutu('me', ahmet.id, t).people, [deniz.id, ahmet.id]);
   // Açık işi olanların hepsi seçilince bütün ekip saklanır, sonradan iş alan da görünür.
-  assert.deepEqual([togglePerson([ahmet.id, eda.id], 'none', t).people, togglePerson([osman.id, ahmet.id, eda.id], 'none', t).people], [null, null]);
-  assert.deepEqual(togglePerson(null, ahmet.id, t).people, [eda.id, 'none']);
+  assert.deepEqual([kutu([ahmet.id, eda.id], 'none', t).people, kutu([osman.id, ahmet.id, eda.id], 'none', t).people], [null, null]);
+  assert.deepEqual(kutu(null, ahmet.id, t).people, [eda.id, 'none']);
 });
 
 test('kimlik doğrulanamazsa kimse “ben” olmaz, Bana özel projeyi göstermez', () => {
@@ -215,14 +216,14 @@ test('üye listesi okunamazsa yalnız ben ve atananlar bilinir, tanınmayan etik
 
 test('Bana özel önceki seçimi saklar, Kişiler menüsüyle aynı kümeyi kullanır', () => {
   const t = ornek(), me = t.me;
-  let s = togglePerson('me', ahmet.id, t);
+  let s = kutu('me', ahmet.id, t);
   assert.deepEqual(s.people, [deniz.id, ahmet.id]);
   assert.equal(isMine(s.people, me), false, 'başkası eklenince vurgu kalkar');
   s = toggleMine(s, me);
   assert.deepEqual([chosen(s.people, me), isMine(s.people, me)], [[deniz.id], true]);
   s = toggleMine(s, me);
   assert.deepEqual(s.people, [deniz.id, ahmet.id], 'iki kişilik seçim geri gelir');
-  s = togglePerson(s.people, ahmet.id, t);
+  s = kutu(s.people, ahmet.id, t);
   assert.ok(isMine(s.people, me), 'menüden yalnız ben seçilince de Bana özel açıktır');
   assert.equal(toggleMine(s, me).people, null, 'saklanan küme yoksa bütün ekip gelir');
   assert.equal(toggleMine({ people: 'me', before: null }, me).people, null);
@@ -236,9 +237,12 @@ test('yorumda anılan ekip sırasına girer, ekipten ayrılanın eski kaydı gö
 });
 
 test('saklanan seçim okunur, bozuk alanın yerine ilk açılıştaki geçer', () => {
-  const secim = { view: 'list', people: [102, 'none'], before: 'me', days: 56, undated: true };
+  const secim = { view: 'list', people: [102, 'none'], before: 'me', days: 56, undated: true, order: 'name', mentions: false };
   assert.deepEqual(readChoice(secim), secim);
-  for (const x of [undefined, null, 'x', 3, [], { view: 'x', people: ['ben'], before: 5, days: '21', undated: 'evet' }]) assert.deepEqual(readChoice(x), START_CHOICE);
+  for (const x of [undefined, null, 'x', 3, [], { view: 'x', people: ['ben'], before: 5, days: '21', undated: 'evet', order: 'geciken', mentions: 'hayır' }]) assert.deepEqual(readChoice(x), START_CHOICE);
+  // 1.6.2’nin sakladığı seçimde sıra ve etiketlenenler yoktur: öbürleri durur, bu ikisi başlangıçtaki gibi gelir.
+  const { order: _, mentions: __, ...eski } = secim;
+  assert.deepEqual(readChoice(eski), { ...secim, order: 'most', mentions: true });
   // Fareyle seçilen ara ölçek de saklanır, uçların dışındaki okunmaz.
   assert.deepEqual([7, 17, 182, 6, 183, 21.5, NaN].map((days) => readChoice({ days }).days), [7, 17, 182, 21, 21, 21, 21]);
   assert.deepEqual(readChoice({ people: null }).people, null, 'bütün ekip de bir seçimdir');
@@ -246,10 +250,10 @@ test('saklanan seçim okunur, bozuk alanın yerine ilk açılıştaki geçer', (
 
 test('kişi kutuları: hepsi seçilince “bütün ekip” saklanır, hiçbiri kalmayabilir', () => {
   const t = ornek();
-  const biri = togglePerson(null, eda.id, t).people;
+  const biri = kutu(null, eda.id, t).people;
   assert.deepEqual(biri, [deniz.id, ahmet.id, osman.id, 'none']);
-  assert.equal(togglePerson(biri, eda.id, t).people, null);
-  assert.deepEqual(togglePerson([eda.id], eda.id, t).people, []);
+  assert.equal(kutu(biri, eda.id, t).people, null);
+  assert.deepEqual(kutu([eda.id], eda.id, t).people, []);
   assert.deepEqual(bak(t, { people: [] }).issues, []);
   assert.deepEqual(satirlar(bak(t, { people: ['none'] })), { atanmamış: '75' });
   assert.deepEqual(keepKnown([999, ahmet.id], t), [ahmet.id]);
@@ -287,4 +291,64 @@ test('arama numarayı ve başlığı bulur, süzgeçler birlikte çalışır', (
   assert.deepEqual(nolar(bak(t, { label: 'Rapor', undated: true })), [47, 61]);
   assert.deepEqual(nolar(bak(t, { late: true, undated: true })), [47, 71]);
   assert.equal(bak(t, { late: true }).undated, 0);
+});
+
+const sira = (v: TeamView) => v.groups.map((g) => g.person?.username ?? 'atanmamış').join(' ');
+
+test('kişi sırası: en çok işi olan önce, eşitlikte Türkçe ada göre; Önce ben yalnız kullanıcıyı öne alır', () => {
+  const [cagla, cem, isik, irem, sule] = [['çağla', 'Çağla'], ['cem', 'Cem'], ['isik', 'Işık'], ['irem', 'İrem'], ['sule', 'Şule']].map(([username, name], i): OrnekKisi => ({ id: 201 + i, username: username!, name: name!, avatar_url: null })) as [OrnekKisi, OrnekKisi, OrnekKisi, OrnekKisi, OrnekKisi];
+  let no = 0;
+  const is = (...kime: OrnekKisi[]) => ornekIs(++no, `İş ${no}`, '2026-12-01', '2026-12-30', kime);
+  // Kullanıcı Şule’dir. Atanmamış iş herkesten çoktur, yine sondadır.
+  const t = ekip([is(isik), is(irem), is(cem), is(cagla), is(sule), is(cem), ...Array.from({ length: 5 }, () => is())], { ben: sule, uye: [sule, irem, isik, cagla, cem] });
+  assert.equal(sira(bak(t)), 'cem çağla isik irem sule atanmamış', 'kullanıcı kendiliğinden öne gelmez');
+  assert.equal(sira(bak(t, { order: 'name' })), 'cem çağla isik irem sule atanmamış');
+  assert.equal(sira(bak(t, { order: 'me' })), 'sule cem çağla isik irem atanmamış');
+  // Kişi seçimi sırayı, sıra da kişi seçimini değiştirmez.
+  const ucu = [irem.id, cem.id, sule.id];
+  assert.deepEqual([sira(bak(t, { people: ucu })), sira(bak(t, { people: ucu, order: 'me' }))], ['cem irem sule', 'sule cem irem']);
+  assert.equal(sira(bak(t, { people: [irem.id, cem.id], order: 'me' })), 'cem irem', 'seçilmemişse Önce ben onu getirmez');
+  assert.equal(sira(bak(ekip([is(cem)], { ben: sule }), { order: 'me' })), 'cem', 'görünür işi yoksa da getirmez');
+  assert.equal(sira(bak(t, { people: 'me', order: 'name' })), 'sule');
+  const kimliksiz = ekip([is(isik), is(cem)], { ben: null, uye: [sule, isik, cem] });
+  assert.equal(sira(bak(kimliksiz, { order: 'me' })), 'cem isik');
+});
+
+test('sıradaki iş sayısı süzgeçlerden geçen farklı işlerdir, Kişiler menüsü de aynı sırayı alır', () => {
+  const t = ornek(), menu = (f: Partial<TeamFilter> = {}) => inOrder(visiblePeople(t, chosen(f.people ?? null, t.me), f.mentions ?? true), bak(t, f).counts, f.order ?? 'most', t.me).map((p) => p.username).join(' ');
+  const hepsi = (f: Partial<TeamFilter>) => { const cizelge = sira(bak(t, f)).replace(/ ?atanmamış/, ''); assert.equal(menu(f), cizelge, JSON.stringify(f)); return cizelge; };
+  assert.equal(hepsi({}), 'deniz ahmet eda osman');
+  assert.deepEqual(Object.fromEntries(bak(t).counts), { 101: 6, 102: 3, 103: 3, 104: 3, none: 1 }, 'atanan ve anılan aynı kişi bir kez sayılır');
+  // Tarihsizler açılınca Deniz 7, Ahmet ve Osman 4, Eda 3.
+  assert.equal(hepsi({ undated: true }), 'deniz ahmet osman eda');
+  assert.equal(hepsi({ text: '#71' }), 'eda ahmet deniz osman');
+  assert.equal(hepsi({ late: true }), 'ahmet deniz eda osman');
+  assert.equal(hepsi({ late: true, order: 'me' }), 'deniz ahmet eda osman');
+  // Menüde seçili olmayanlar da durur; seçim değişince adlar yer değiştirmez.
+  assert.equal(menu({ people: [eda.id, osman.id] }), 'deniz ahmet eda osman');
+  assert.equal(sira(bak(t, { people: [osman.id, eda.id] })), 'eda osman');
+  assert.deepEqual(nolar(bak(t, { order: 'name' })), nolar(bak(t)), 'Tüm işler son tarih sırasında kalır');
+});
+
+test('etiketlenenler kapalıyken iş yalnız atandığı kişidedir, sahipsiz iş Atanmamış’a geçer', () => {
+  const t = ornek(), kapali = (f: Partial<TeamFilter> = {}) => bak(t, { mentions: false, ...f });
+  // #56 Eda’nındır ve onda kalır, yorumunda anılan Deniz’den düşer. #38 ile #2 kimseye atanmamıştır.
+  assert.deepEqual(satirlar(kapali()), { deniz: '47 52 1', ahmet: '49', osman: '42', eda: '71 56', atanmamış: '38 2 75' });
+  assert.equal(sira(kapali()), 'deniz eda ahmet osman atanmamış');
+  assert.deepEqual([nolar(kapali()), kapali().late, kapali().undated], [nolar(bak(t)), 2, 2], 'bütün ekipte hiçbir iş kaybolmaz');
+  // Bana özel, sayılar ve tarihsizler aynı kurala uyar.
+  const benim = kapali({ people: 'me' });
+  assert.deepEqual([nolar(benim), benim.late, benim.undated, benim.groups[0]!.lines.some((l) => l.mention)], [[47, 52, 1], 1, 0, false]);
+  assert.deepEqual(nolar(kapali({ people: [ahmet.id, osman.id], undated: true })), [49, 42, 67]);
+  assert.deepEqual(nolar(kapali({ people: ['none'] })), [38, 2, 75]);
+});
+
+test('etiketlenenler kapanınca seçili kişi menüde kalır ve seçimden çıkarılabilir', () => {
+  const t = ekip([ornekIs(1, 'İş', '2026-12-01', '2026-12-30', [ahmet], '@osman'), ornekIs(2, 'Öbür iş', '2026-12-01', '2026-12-30', [eda])]);
+  assert.deepEqual([gorunen(t), gorunen(t, null, false), gorunen(t, [osman.id, eda.id], false)], ['ahmet osman eda', 'ahmet eda', 'ahmet osman eda']);
+  const secim = [osman.id, eda.id];
+  assert.deepEqual(satirlar(bak(t, { people: secim, mentions: false })), { osman: '', eda: '2' });
+  assert.deepEqual(kutu(secim, osman.id, t, false).people, [eda.id]);
+  // Atananların hepsi seçiliyse bütün ekip saklanır. Etiketlenenler açıkken aynı seçim bütün ekip değildir.
+  assert.deepEqual([kutu([ahmet.id, eda.id], 'none', t, false).people, kutu([ahmet.id, eda.id], 'none', t).people], [null, [ahmet.id, eda.id, 'none']]);
 });

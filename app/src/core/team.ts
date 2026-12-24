@@ -41,7 +41,7 @@ export interface Team {
   project: string;
   /** Oturumdaki kişi. Doğrulanamadıysa null, yerine kimse geçmez. */
   me: number | null;
-  /** Önce ben, sonra GitLab’daki kayıt sırasıyla ekip. İşi olmayanlar da içindedir, metinde anılan kişi buradan tanınır. */
+  /** Önce ben, sonra GitLab’daki kayıt sırasıyla ekip. İşi olmayanlar da içindedir, metinde anılan kişi buradan tanınır. Ekrandaki sırayı `inOrder` kurar. */
   people: Person[];
   issues: TeamIssue[];
   /** Açık işlerin tamamının okunduğu an. */
@@ -244,16 +244,16 @@ export const toggleMine = ({ people, before }: Picked, me: number | null): Picke
   isMine(people, me) ? { people: isMine(before, me) ? null : before, before: null } : { people: 'me', before: people };
 
 /**
- * Kişiler menüsünde ve çizelgede yeri olanlar: açık bir işe atanmış ya da `@` ile anılmış kişiler, işin son tarihi olmasa da.
+ * Kişiler menüsünde ve çizelgede yeri olanlar: açık bir işe atanmış ya da, `mentions` açıksa, `@` ile anılmış kişiler; işin son tarihi olmasa da.
  * Seçilmiş kişinin işi bitse de adı durur, yoksa seçimden çıkarılamazdı.
  */
-export function visiblePeople(team: Pick<Team, 'people' | 'issues'>, picked: Who[] | null): Person[] {
-  const here = new Set<Who>([...team.issues.flatMap(holders), ...(picked ?? [])]);
+export function visiblePeople(team: Pick<Team, 'people' | 'issues'>, picked: Who[] | null, mentions: boolean): Person[] {
+  const here = new Set<Who>([...team.issues.flatMap((i) => holders(i, mentions)), ...(picked ?? [])]);
   return team.people.filter((p) => here.has(p.id));
 }
 /** Kişiler menüsündeki kutu. Açık işi olanların hepsi seçilince liste yerine “bütün ekip” saklanır, sonradan iş alan da görünür. */
-export function togglePerson(people: People, who: Who, team: Pick<Team, 'me' | 'people' | 'issues'>): Picked {
-  const now = chosen(people, team.me), listed = (picked: Who[] | null): Who[] => [...visiblePeople(team, picked).map((p) => p.id), 'none'];
+export function togglePerson(people: People, who: Who, team: Pick<Team, 'me' | 'people' | 'issues'>, mentions: boolean): Picked {
+  const now = chosen(people, team.me), listed = (picked: Who[] | null): Who[] => [...visiblePeople(team, picked, mentions).map((p) => p.id), 'none'];
   const all = listed(now && [...now, who]), next = all.filter((w) => (w === who) !== (now ?? all).includes(w));
   return { people: listed(null).every((w) => next.includes(w)) ? null : next, before: null };
 }
@@ -264,14 +264,21 @@ export function keepKnown(people: People, team: Pick<Team, 'people'>): People {
   return known.length ? known : null;
 }
 
+/** Kişilerin sırası. Yalnız yerlerini belirler, kimin seçili olduğunu değiştirmez. */
+export type PeopleOrder = 'most' | 'name' | 'me';
+export const ORDERS: readonly (readonly [PeopleOrder, string])[] = [['most', 'En çok işi olan'], ['name', 'Ada göre'], ['me', 'Önce ben']];
+
 /** Ekranın hatırlanan seçimleri. Her sunucu, proje ve hesap için ayrı saklanır. */
 export interface TeamChoice extends Picked {
   view: 'plan' | 'list';
   /** Takvimin ölçeği, gün. Hazır ölçeklerden biri olmayabilir. */
   days: number;
   undated: boolean;
+  order: PeopleOrder;
+  /** Kişi, atanmadan yalnız `@` ile anıldığı işlerde de görünür. */
+  mentions: boolean;
 }
-export const START_CHOICE: TeamChoice = { view: 'plan', people: 'me', before: null, days: START_SCALE, undated: false };
+export const START_CHOICE: TeamChoice = { view: 'plan', people: 'me', before: null, days: START_SCALE, undated: false, order: 'most', mentions: true };
 const isPeople = (x: unknown): x is People => x === null || x === 'me' || (Array.isArray(x) && x.length <= 5000 && x.every((w) => w === 'none' || Number.isSafeInteger(w)));
 /** Saklanan seçim. Tanınmayan alanın yerine ilk açılıştaki geçer. */
 export function readChoice(saved: unknown): TeamChoice {
@@ -279,6 +286,7 @@ export function readChoice(saved: unknown): TeamChoice {
   return {
     view: c.view === 'list' ? 'list' : 'plan', people: isPeople(c.people) ? c.people : people, before: isPeople(c.before) ? c.before : before,
     days: Number.isInteger(c.days) && (c.days as number) >= DAYS_MIN && (c.days as number) <= DAYS_MAX ? (c.days as number) : START_SCALE, undated: c.undated === true,
+    order: ORDERS.find(([order]) => order === c.order)?.[0] ?? START_CHOICE.order, mentions: c.mentions !== false,
   };
 }
 
@@ -293,6 +301,8 @@ export interface TeamFilter {
   late: boolean;
   /** Son tarihi olmayanlar da görünür. */
   undated: boolean;
+  order: PeopleOrder;
+  mentions: boolean;
 }
 export interface TeamLine {
   issue: TeamIssue;
@@ -309,9 +319,22 @@ export interface TeamView {
   late: number;
   /** Öbür süzgeçlerden geçen tarihsiz işler. Kutu kapalıyken de sayılır. */
   undated: number;
+  /** Kişi başına, kişi seçimi dışındaki süzgeçlerden geçen farklı işler. Sıra buna göredir, kimin seçili olduğu sırayı oynatmaz. */
+  counts: ReadonlyMap<Who, number>;
 }
-/** İşle ilgili herkes: önce atananlar. Kimse yoksa “Atanmamış”; bu karar kişi süzgecinden önce, bütün işe göre verilir. */
-export const holders = (i: TeamIssue): Who[] => (i.assigned.length + i.mentioned.length ? [...i.assigned, ...i.mentioned] : ['none']);
+/**
+ * İşin kimde göründüğü: önce atananlar, `mentions` açıksa sonra anılanlar. Kapalıyken anılan kişinin işi yalnız atandığı kişidedir.
+ * Kimse yoksa “Atanmamış”; bu karar kişi süzgecinden önce, bütün işe göre verilir.
+ */
+export const holders = (i: TeamIssue, mentions: boolean): Who[] => {
+  const all = mentions ? [...i.assigned, ...i.mentioned] : i.assigned;
+  return all.length ? all : ['none'];
+};
+/** Kişilerin ekrandaki sırası. Ekip planı ile Kişiler menüsü aynısını kullanır. Eşit sayıda işi olanlar ada göre durur. */
+export function inOrder(people: Person[], counts: TeamView['counts'], order: PeopleOrder, me: number | null): Person[] {
+  const name = (p: Person) => clean(p.name) || p.username, mine = (p: Person) => Number(order === 'me' && p.id === me), count = (p: Person) => (order === 'name' ? 0 : (counts.get(p.id) ?? 0));
+  return people.toSorted((a, b) => mine(b) - mine(a) || count(b) - count(a) || name(a).localeCompare(name(b), 'tr') || a.id - b.id);
+}
 
 /** “#47” o işi bulur, henüz yazılırken aynı rakamla başlayanları gösterir. Sözcüklerin hepsi başlıkta aranır. */
 function finder(text: string, issues: TeamIssue[]) {
@@ -325,23 +348,25 @@ function finder(text: string, issues: TeamIssue[]) {
 }
 
 export function teamView(team: Team, filter: TeamFilter, today: Day): TeamView {
-  const list = chosen(filter.people, team.me), picked = list && new Set(list), found = finder(filter.text, team.issues);
-  const passing = team.issues.filter((i) => (!filter.label || i.labels.includes(filter.label)) && (!filter.late || isLate(i, today)) && found(i)
-    && (!picked || holders(i).some((w) => picked.has(w))));
-  const issues = passing.filter((i) => i.due || filter.undated).sort(byDue);
+  const list = chosen(filter.people, team.me), picked = list && new Set(list), found = finder(filter.text, team.issues), of = (i: TeamIssue) => holders(i, filter.mentions);
+  const all = team.issues.filter((i) => (!filter.label || i.labels.includes(filter.label)) && (!filter.late || isLate(i, today)) && found(i)), dated = (i: TeamIssue) => !!i.due || filter.undated;
+  const counts = new Map<Who, number>();
+  for (const who of all.filter(dated).flatMap(of)) counts.set(who, (counts.get(who) ?? 0) + 1);
+  const passing = picked ? all.filter((i) => of(i).some((w) => picked.has(w))) : all, issues = passing.filter(dated).sort(byDue);
   const lines = new Map<Who, TeamLine[]>();
-  for (const issue of issues) for (const who of holders(issue)) {
+  for (const issue of issues) for (const who of of(issue)) {
     const own = lines.get(who) ?? [];
     own.push({ issue, mention: who !== 'none' && !issue.assigned.includes(who) });
     lines.set(who, own);
   }
-  const everyone: { who: Who; person: Person | null }[] = [...visiblePeople(team, list).map((person) => ({ who: person.id, person })), ...(lines.has('none') ? [{ who: 'none' as const, person: null }] : [])];
+  const people = inOrder(visiblePeople(team, list, filter.mentions), counts, filter.order, team.me);
+  const everyone: { who: Who; person: Person | null }[] = [...people.map((person) => ({ who: person.id, person })), ...(lines.has('none') ? [{ who: 'none' as const, person: null }] : [])];
   return {
     groups: everyone.filter((g) => !picked || picked.has(g.who)).map((g) => {
       const own = lines.get(g.who) ?? [];
       return { ...g, lines: own, late: own.filter((l) => isLate(l.issue, today)).length };
     }),
-    issues, late: issues.filter((i) => isLate(i, today)).length, undated: passing.filter((i) => !i.due).length,
+    issues, late: issues.filter((i) => isLate(i, today)).length, undated: passing.filter((i) => !i.due).length, counts,
   };
 }
 /** Görünen işlerdeki GitLab etiketleri, alfabe sırasıyla. */

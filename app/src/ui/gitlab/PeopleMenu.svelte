@@ -1,6 +1,6 @@
 <script lang="ts">
   // Kişiler: her tıklama hemen uygulanır, menü açık kalır. Dışarı basınca ya da Esc ile kapanır.
-  import { chosen, visiblePeople, type Person, type Who } from '../../core/team.ts';
+  import { chosen, type Person, type Who } from '../../core/team.ts';
   import { fold } from '../../core/text.ts';
   import Icon from '../parts/Icon.svelte';
   import Avatar from './Avatar.svelte';
@@ -11,7 +11,7 @@
   const picked = $derived(chosen(team.people, team.team?.me ?? null));
   /** Açılırken seçili olanlar. İşi olmayanın kutusu boşaltılınca adı kaybolup satırları oynatmasın, geri seçilebilsin. */
   let held = $state.raw<Who[]>([]);
-  const people = $derived(team.team ? visiblePeople(team.team, picked && [...picked, ...held]) : []);
+  const people = $derived(team.listed(picked && [...picked, ...held]));
   const found = $derived(people.filter((p) => fold(`${p.name} @${p.username}`).includes(fold(query.trim()))));
   const has = (who: Who) => !picked || picked.includes(who);
 

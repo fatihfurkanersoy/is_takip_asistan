@@ -32,7 +32,7 @@
         <button type="button" class="gl-open" aria-haspopup="dialog" onclick={(e) => team.show(issue, e)}><span>#{issue.iid}</span><b>{issue.title}</b></button>
       </div>
       <div role="cell" class="gl-folk">
-        {#each holders(issue) as who (who)}
+        {#each holders(issue, team.mentions) as who (who)}
           {const person = $derived(personOf(who))}
           <span class="gl-one"><Avatar {person} />{!person ? 'Atanmamış' : issue.assigned.includes(person.id) ? shortName(person, people) : `@${person.username}`}</span>
         {/each}

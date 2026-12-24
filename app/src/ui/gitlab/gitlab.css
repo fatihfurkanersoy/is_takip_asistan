@@ -245,6 +245,8 @@
 .iz .gl-filters:popover-open{display:grid;gap:10px;padding:8px 14px 12px}
 .iz .gl-filters label:not(.gl-check){color:var(--gl-sub)}
 .iz .gl .gl-filters .gl-check{margin:0}
+/* Buradan aşağısı süzgeç değil, hatırlanan tercihtir. Temizle bunlara dokunmaz. */
+.iz .gl-filters .gl-kept{padding-top:10px;border-top:1px solid var(--gl-line)}
 .iz .gl .field{background:#0c1524;border-color:var(--gl-side-line)}
 
 /* İşin ayrıntısı basılan işin altında, sığmazsa üstünde, ikisine de sığmazsa pencerenin altında açılır. */

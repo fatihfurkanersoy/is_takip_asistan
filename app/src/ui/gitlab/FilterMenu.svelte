@@ -1,5 +1,6 @@
 <script lang="ts">
-  // Arama, GitLab etiketi ve yalnız gecikenler. İki görünümde de geçerlidir.
+  // Arama, GitLab etiketi ve yalnız gecikenler; altında hatırlanan iki tercih: kişilerin sırası ve etiketlenenler. İki görünümde de geçerlidir.
+  import { ORDERS, type PeopleOrder } from '../../core/team.ts';
   import { a } from '../lib/app.svelte.ts';
   import Icon from '../parts/Icon.svelte';
   import { team } from './team.svelte.ts';
@@ -36,5 +37,14 @@
       </label>
     {/if}
     <label class="gl-check"><input type="checkbox" checked={a.gitlab.late} onchange={(e) => team.set({ late: e.currentTarget.checked })}>Yalnız gecikenler</label>
+    <label class="gl-kept">
+      Kişi sırası
+      <select class="field" value={team.order} onchange={(e) => team.choose({ order: e.currentTarget.value as PeopleOrder })}>
+        {#each ORDERS as [order, name] (order)}<option value={order}>{name}</option>{/each}
+      </select>
+    </label>
+    <label class="gl-check" title="Kapalıyken iş yalnız atandığı kişide görünür">
+      <input type="checkbox" checked={team.mentions} onchange={(e) => team.choose({ mentions: e.currentTarget.checked })}>@etiketlenenleri dahil et
+    </label>
   {/if}
 </div>

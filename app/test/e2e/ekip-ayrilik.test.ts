@@ -70,6 +70,11 @@ await dene('ekipte gezinmek önerileri, geçilenleri, görev bağlarını ve say
   assert.equal(await liste(p), '#47 #71 #38 #52 #49 #2 #75 #1 #56 #42 #90 #91 #92 #61 #67');
   for (const iid of BASKASININ) await p.locator(`[data-iid="${iid}"]`).waitFor();
   await cek(p, 'ekip-liste');
+  // Görünümün tercihleri de kişisel yerlere dokunmaz.
+  await dugme(p, 'Filtreler').click();
+  await p.getByLabel('Kişi sırası').selectOption('name');
+  await p.getByLabel('@etiketlenenleri dahil et').uncheck();
+  await p.keyboard.press('Escape');
 
   const sonra = await kisisel(p);
   assert.deepEqual({ ...sonra, gunlukte: once.gunlukte }, once, 'kayıtlar ve ekranlar aynı');
@@ -119,7 +124,7 @@ await dene('başkasına geçen iş önerilerden ve Bana özel’den düşer, eki
   await sekme(p);
   await herkes(p);
   assert.deepEqual((await cizelge(p)).map(([ad, , isler]) => [ad, isler]), [
-    ['Deniz Yılmaz Kara', '#38@ #52 #2@ #56@'], ['Ahmet', '#47 #49 #2@'], ['Osman', '#2@ #1 #42'], ['Eda', '#71 #52@ #56'], ['Atanmamış', '#75'],
+    ['Deniz Yılmaz Kara', '#38@ #52 #2@ #56@'], ['Ahmet', '#47 #49 #2@'], ['Eda', '#71 #52@ #56'], ['Osman', '#2@ #1 #42'], ['Atanmamış', '#75'],
   ]);
 });
 

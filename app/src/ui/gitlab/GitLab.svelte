@@ -28,6 +28,9 @@
     held.gaps.members && 'Projenin üye listesi okunamadı. Yalnız sen ve iş atananlar biliniyor, etiketlenenler eksik olabilir.',
     !status.reading && held.gaps.notes && `${held.gaps.notes} işin yorumları okunamadı. O işlerde etiketlenenler eksik olabilir.`,
   ].filter((x) => x));
+  /** Seçili kişilerin görünen işi yoksa nedeni. */
+  const none = $derived(view?.undated ? `${view.undated} işin son tarihi yok, o yüzden görünmüyor.`
+    : `${team.mine ? 'Sana atanan' : 'Seçili kişilere atanan'}${!team.mentions ? '' : team.mine ? ' ya da açıklamasında, yorumunda seni etiketleyen' : ' ya da onları etiketleyen'} açık iş ${team.mine ? 'bulunmadı' : 'yok'}.`);
   const connect = () => {
     a.go('settings');
     a.light('gitlab');
@@ -110,7 +113,7 @@
         </div>
       {:else}<h2>Açık işler</h2>{/if}
       <div class="gl-pickers">
-        <button type="button" class="gl-btn mine" aria-pressed={team.mine} title="Bana atanan ve beni etiketleyen işler" onclick={() => team.toggleMine()}><Icon name="person" />Bana özel</button>
+        <button type="button" class="gl-btn mine" aria-pressed={team.mine} title={team.mentions ? 'Bana atanan ve beni etiketleyen işler' : 'Bana atanan işler'} onclick={() => team.toggleMine()}><Icon name="person" />Bana özel</button>
         <PeopleMenu />
         <label class="gl-check"><input type="checkbox" checked={team.choice.undated} onchange={(e) => team.choose({ undated: e.currentTarget.checked })}>Tarihsizleri göster ({view.undated})</label>
         <FilterMenu />
@@ -124,7 +127,7 @@
     {#if !held.issues.length}
       <Blank icon="check" title="Bu projede açık iş yok" text="Yeni bir iş açılınca burada görünür." />
     {:else if !view.issues.length && team.filters}
-      <Blank icon="search" title="Filtrelere uyan iş yok" text={team.people ? 'Seçili kişilerin işlerinde arandı.' : 'Projenin bütün açık işlerinde arandı.'}>
+      <Blank icon="search" title="Filtrelere uyan iş yok" text={!team.people ? 'Projenin bütün açık işlerinde arandı.' : `Seçili kişilerin işlerinde arandı.${team.mentions ? '' : ' Yalnız etiketlendikleri işler bunlara dahil değil.'}`}>
         <button type="button" class="solid" onclick={() => team.clear()}>Filtreleri temizle</button>
         {#if team.people}<button type="button" class="ghost" onclick={() => team.choose({ people: null, before: null })}>Bütün ekipte ara</button>{/if}
       </Blank>
@@ -137,8 +140,9 @@
         <button type="button" class="solid" onclick={() => team.choose({ people: null, before: null })}>Tümünü seç</button>
       </Blank>
     {:else}
-      <Blank icon="check" title={team.mine ? 'Sana ait açık iş yok' : 'Görünen iş yok'} text={view.undated ? `${view.undated} işin son tarihi yok, o yüzden görünmüyor.` : team.mine ? 'Sana atanan ya da açıklamasında, yorumunda seni etiketleyen açık iş bulunmadı.' : 'Seçili kişilere atanan ya da onları etiketleyen açık iş yok.'}>
-        {#if view.undated}<button type="button" class="solid" onclick={() => team.choose({ undated: true })}>Tarihsizleri göster</button>{/if}
+      <Blank icon="check" title={team.mine ? 'Sana ait açık iş yok' : 'Görünen iş yok'} text={none}>
+        {#if view.undated}<button type="button" class="solid" onclick={() => team.choose({ undated: true })}>Tarihsizleri göster</button>
+        {:else if !team.mentions}<button type="button" class="solid" onclick={() => team.choose({ mentions: true })}>Etiketlenenleri dahil et</button>{/if}
         <button type="button" class="ghost" onclick={() => team.choose({ people: null, before: null })}>Bütün ekibi göster</button>
       </Blank>
     {/if}

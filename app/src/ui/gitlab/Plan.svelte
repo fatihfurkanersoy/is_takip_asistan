@@ -155,7 +155,7 @@
     <li><i class="gl-key late"></i>Geciken</li>
     <li><i class="gl-key late lag"></i>Gecikme süresi</li>
     <li><i class="gl-key now"></i>Bugün</li>
-    <li><b>@</b>Etiketlendi</li>
+    {#if team.mentions}<li><b>@</b>Etiketlendi</li>{/if}
   </ul>
   <span class="gl-hint">Tekerlek yakınlaştırır, Shift ile ya da tutup çekince çizelge kayar</span>
   <span>{fmtDay(a.today)} {yearOf(a.today)} · {dayName(a.today)}</span>
