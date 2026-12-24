@@ -18,7 +18,7 @@
 
 - Haftanın açık görevleri üç gruba ayrılır. En üstte, varsa, günü geçen işler **Gecikenler**’de durur ve kaç gün geciktikleri yazar. Altında seçili güne atanmış işler, onun altında haftanın diğer günlerine atanmış ve günü henüz belirlenmemiş işler vardır. Bir iş yalnız bir grupta yer alır.
 - Aynı proje başlığının görevleri tek blokta, başlığın adı altında durur. Başlık satırı tutulunca hepsi birlikte taşınır. Blokta tek görev varsa başlığın adı görevin altında yazar.
-- Seçili günün toplantıları görevlerin üstünde “toplantıya katılım” olarak bekler. Halkaya basınca katılınmış sayılır ve tamamlananlara geçer. **Not al** toplantının notunu açar, saat simgesi süresini günlüğe yazar. Sağdaki akışın altında **Haftanın diğer toplantıları** durur, yarın her zaman görünür.
+- Seçili günün toplantıları görevlerin üstünde “toplantıya katılım” olarak bekler. Halkaya basınca katılınmış sayılır ve tamamlananlara geçer. **Not al** toplantının notunu açar, saat simgesi süresini günlüğe yazar. Sağdaki akışta, günün en çok iki toplantısı varken **Toplantı ekle** düğmesi durur ve seçili güne ekler. Altında **Haftanın diğer toplantıları** vardır, yarın her zaman görünür.
 - Liste uzayınca kendi içinde kayar, Kaldığın yer kartları ekranda kalır. Kaç işin görüneceği Ayarlar’da değiştirilir.
 - Tarih seçimi planı, toplantıları ve sağdaki akışı birlikte değiştirir. Bir günün seçilmesi hiçbir görev kaydını kendiliğinden değiştirmez.
 - **Bugüne al** ya da seçili güne taşıma oku, mevcut görevin plan gününü değiştirir. **Günü kaldır** görevi aynı hafta içinde esnek bırakır, planlanan günden sayılan gecikme de kalkar. İş sürüklenerek de sıralanır, sağdaki bir güne ya da hafta oklarına bırakılır. Klavyede `Alt` ile yukarı ve aşağı ok sıralar. Sağ tık öteki seçenekleri açar.
@@ -54,13 +54,13 @@ Proje kartı son durumu ve sıradaki işi gösterir. Ayrıntı projenin renginde
 
 Rocket.Chat mesajının bağlantısı proje sayfasında `Ctrl V` ile yapıştırılınca mesaj saklanır, metni kendiliğinden gelir ([nasıl bağlanır](Veri-ve-entegrasyonlar.md#rocketchat)).
 
-Takvimde boş bir zaman hücresinden veya **Toplantı ekle** düğmesinden giriş yapılır. Hafta 08:00–21:00 arasını iki saatlik çizgilerle, gerçek saat ölçeğinde gösterir. Kısa toplantı boş yere doğru büyür, gerçek süresi solundaki çizgidedir. Toplantı sürüklenince günü ve saati, alt kenarından çekilince süresi değişir. Ay görünümü ayrı bir düğmededir. Teslimler altta ayrı görünür.
+Takvim **Ay** görünümünde açılır. Bir güne basınca o günün haftasına geçilir, **Hafta** ve **Ay** düğmeleri de görünümü değiştirir. Boş bir zaman hücresinden, aydaki günün artısından veya **Toplantı ekle** düğmesinden giriş yapılır. Hafta 08:00–21:00 arasını iki saatlik çizgilerle, gerçek saat ölçeğinde gösterir. Kısa toplantı boş yere doğru büyür, gerçek süresi solundaki çizgidedir. Toplantı sürüklenince günü ve saati, alt kenarından çekilince süresi değişir. Teslimler altta ayrı görünür. Ayda onların altında, seçili aydan sonraki ayın açık görevleri **Gelecek ayın teslimleri** diye yazar.
 
 ### Çalışma Günlüğü
 
 ![Çalışma Günlüğü’nde gün kartları, işlerin süreleri, GitLab kutuları ve sağda günlerin durumu](Uygulama/gunluk.png)
 
-**Planım’dan.** Görevin [halkasına](Uygulama/planim-sure.png) basınca çalışma tarihi ve süre sorulur, kaydedince iş o günün altında görünür. O gün için kayıt varsa süresi hazır gelir ve kaydedince yenisi geçerli olur. Çalışma tarihi görevin planını, son gününü ve odağı değiştirmez. Bildirimdeki **Günlükte gör** satırı gösterir. Aynı form odakta ve proje sayfasında da vardır.
+**Planım’dan.** Görevin [halkasına](Uygulama/planim-sure.png) basınca çalışma tarihi ve süre sorulur, kaydedince iş o günün altında görünür. O gün için kayıt varsa süresi hazır gelir ve kaydedince yenisi geçerli olur. Tarih listesinde pazarlar soluk durur ama seçilir. Çalışma tarihi görevin planını, son gününü ve odağı değiştirmez. Bildirimdeki **Günlükte gör** satırı gösterir. Aynı form odakta ve proje sayfasında da vardır.
 
 **Günlükte.** En yeni gün üsttedir. 10 gün, hafta ya da ay görünür, **Önceki günleri göster** aşağıya devam eder. Oklar ve klavyede `←` `→` dönemi kaydırır, tarihe basınca istenen güne gidilir.
 
@@ -69,10 +69,10 @@ Takvimde boş bir zaman hücresinden veya **Toplantı ekle** düğmesinden giri�
 | **Çalışma ekle**, süreyi yaz, `Tab`, adı yaz, `Enter` | Satır eklenir, sıradaki iş için form açık kalır. Yalnız ad zorunludur, süreyi hatırlamıyorsan doğrudan adı yaz. Proje, görev, GitLab işi ve not da eklenebilir. Görev ya da GitLab işi oluşmaz. |
 | Süreye bas, klavyede seçiliyken rakam yaz | Yerinde değişir. `Enter` kaydeder, `Esc` vazgeçer. Okunamayan süre kaydedilmez, nedeni yazar. |
 | İşin adına bas | Ad, süre, gün, proje, görev, GitLab işi ve not düzeltilir. Görevin kendi adı değişmez. Görevin o gün başka kaydı varsa süreler toplanır ya da yenisi yazılır, iki not da kalır. Birlikte sığmayan notlar **Notları birlikte düzenle** ile kısaltılır. |
-| Saatlere bas | Giriş, çıkış ve mola yazılır, gün izinli ya da tatil yapılır. Net mesai ile yazılan işlerin farkı “3 sa eksik” gibi görünür. |
-| Kutuyu işaretle | “GitLab’a girdim” demektir. Görevi, GitLab’daki işi ve sunucuyu değiştirmez. Süre sonradan değişirse satır eskisini, yenisini ve farkı yazar, GitLab’ı kontrol etmeni ister. |
+| Saatlere bas | Giriş, çıkış ve mola yazılır, gün izinli ya da tatil yapılır. Mola için saat, istenirse yanına dakika girilir: `1` bir saattir, `45 dk` da okunur. Pazar, bir şey yazılmadıkça tatil görünür. Net mesai ile yazılan işlerin farkı “3 sa eksik” gibi görünür. |
+| Satırın başındaki kutuyu işaretle | “GitLab’a girdim” demektir, işin adı çizilir. Görevi, GitLab’daki işi ve sunucuyu değiştirmez. Süre sonradan değişirse çizgi kalkar, satır eskisini, yenisini ve farkı yazar, GitLab’ı kontrol etmeni ister. |
 | **GitLab’a girilecekler** | Yalnız işaretlenmemiş ve süresi değişmiş satırlar kalır. Günlerin toplamı değişmez. |
-| **Dışa aktar** | Hafta, ay, seçilen aralık ya da bütün kayıtlar düz Markdown olur ([örnek](../app/test/core/calisma-ornek.md)). Pano ve dosya, önizleme kısaltılmış olsa da dönemin tamamını alır. Obsidian’daki nota kendiliğinden dokunulmaz. |
+| **Dışa aktar** | Hafta, ay, seçilen aralık ya da bütün kayıtlar düz Markdown olur ([örnek](../app/test/core/calisma-ornek.md)). Günün saatleri, net süresi ve molası tarihiyle aynı satırdadır. Pano ve dosya, önizleme kısaltılmış olsa da dönemin tamamını alır. Obsidian’daki nota kendiliğinden dokunulmaz. |
 | **İstatistikler** | Kayıtlı süre ile net mesai, projeler, en çok zaman alan işler, GitLab’a girilecekler ve yılın yoğunluğu. Kayıtlara dönünce aynı gün ve kaydırma yeri gelir. |
 
 ### Günlükte yapay zekâ
@@ -94,6 +94,8 @@ Ayarlar’da yapay zekâ bağlıysa çalışır ([K40–K45](Kararlar.md)). Bağ
 |---|---|
 | `×` | Öneri kapanır, aynı metinde yeniden gelmez. |
 | **GitLab işi** | İş; numarası, adresi ya da adından bir parçayla elle bulunur. Yapay zekâ kapalıyken de çalışır. Elle seçilen işi öneri değiştirmez. |
+| Taslakta başlığı düzelt | Başlığın tamamı görünür, uzunsa alt satıra geçer. Panelde “Başlık önerilemedi” yazıyorsa alanda en çok ürünün adı durur, yapılan işi kullanıcı yazar. |
+| Taslakta **Yeniden öner** | Başka bir başlık gelir. Başlık elle yazıldıysa yerinde kalır, yeni öneri altında **Bunu kullan** ile bekler. |
 | Taslakta **GitLab’da aç** | Projenin yeni iş formu tarayıcıda, yalnız başlığı yazılı olarak açılır. **Etiketleri kopyala** S1, S2 ve S3’ü panoya alır. Formu kullanıcı gönderir. Dönünce hiçbir kayıt değişmez, yeni iş aramadan seçilir. |
 | **Yeni issue aç** | Aynı formu boş açar. Yapay zekâ kapalıyken de çalışır. |
 | **AI ile incele** | [İnceleme paneli](Uygulama/gunluk-inceleme.png) özetin yerinde açılır ve seçili kayda bakar. **Sonraki** öbür kayda geçer. Listede bir satıra basınca o kayıt seçilir, seçili satıra basınca düzenleme açılır. |
@@ -109,12 +111,12 @@ Ayarlar’da yapay zekâ bağlıysa çalışır ([K40–K45](Kararlar.md)). Bağ
 
 Bağlı projenin açık ve tamamlanmamış işlerini gösterir, yalnız okur. Klavyede `5` ile açılır. İlk girişte **Ekip planı** ve **Bana özel** seçilidir. Buradaki hiçbir eylem Planım’ı, önerileri ve görevleri değiştirmez (K31).
 
-**Ekip planı** kişileri alt alta dizer. Çubuk, işin açıldığı günden son gününe uzanır; yanında son tarih ve kalan gün yazar. Adı çubuğa sığmayan işin yanında S3 etiketi de görünür. Geciken iş kırmızıdır, son gününden bugüne kadarki kısmı taralıdır. Adın yanındaki `@`, kişinin atanmadığını, yalnız etiketlendiğini söyler. **Tüm işler** her işi tek satırda, ilgili herkesle birlikte listeler.
+**Ekip planı** açık işi olan kişileri alt alta dizer. Çubuk, işin açıldığı günden son gününe uzanır; yanında son tarih ve kalan gün yazar. Adı çubuğa sığmayan işin yanında S3 etiketi de görünür. Geciken iş kırmızıdır, son gününden bugüne kadarki kısmı taralıdır. Adın yanındaki `@`, kişinin atanmadığını, yalnız etiketlendiğini söyler. **Tüm işler** her işi tek satırda, ilgili herkesle birlikte listeler.
 
 | Eylem | Sonuç |
 |---|---|
 | **Bana özel** | Yalnız kullanıcıya atanan ve onu etiketleyen işler kalır. Yeniden basınca önceki kişiler geri gelir. |
-| **Kişiler** | Birden çok kişi seçilir, menü açık kalır. Seçilenlerden en az biriyle ilgili işler iki görünümde de kalır. |
+| **Kişiler** | Açık bir işe atanan ya da onda etiketlenen kişiler listelenir. Birden çok kişi seçilir, menü açık kalır. Seçilenlerden en az biriyle ilgili işler iki görünümde de kalır. |
 | **Tarihsizleri göster** | Son tarihi olmayan işler kişinin altında “Son tarih yok” diye, listede en sonda görünür. Çubukları olmaz. Sayıları düğmede yazar. |
 | **Filtreler** | Başlıkta ya da `#47` gibi numarada arama, GitLab etiketi ve yalnız gecikenler |
 | Fare tekerleği, **−** ve **+** | Günlerin üstünde çizelge bir haftadan yarım yıla kadar yakınlaşır ve uzaklaşır, imlecin altındaki gün yerinde kalır. Kişilerin üstünde tekerlek sayfayı kaydırır. |
@@ -150,7 +152,7 @@ Uygulamada **Örnek verilerle gez** dört projeli bir haftayı bugünün tarihiy
 | S06 | Not kaydet, rapora geç, başka bir güne tıkla ve teste dön | Kaydedilen not ve 3/6 durumu görünür. |
 | S07 | Hafta planına dön, odak kartını aç ve odağı bırak | Listeye ilk dönüşte odak durur. Bırakıldıktan sonra görev açık, odak boş kalır. |
 | S08 | Çarşamba için bir görev ekle, haftayı değiştir | Yeni görev çarşambaya aittir. Sonraki haftada görünmez. |
-| S09 | Toplantı ekle, ilgili proje ve gün akışını kontrol et | Aynı toplantı takvimde ve seçili günün akışında doğru saatte görünür. |
+| S09 | Toplantı ekle, ilgili proje ve gün akışını kontrol et | Aynı toplantı takvimde ve seçili günün akışında doğru saatte görünür. Günün üç toplantısı olunca Planım’daki **Toplantı ekle** kalkar. |
 | S10 | 1024, 736 ve 375 px genişliklerde planı kontrol et | Görev, gün, takvim ve proje özetleri erişilebilir kalır. Dar görünümde simgelerin erişilebilir adları korunur. |
 | S11 | Motor ECU, Sensör Kartı ve Batarya işlerine sırayla geç, sonra odağı bırak | Odak mercan, camgöbeği ve altın sarısı olur. Menü, Hızlı ekle, seçili gün ve öbür kartlar değişmez. Bırakınca odak kartı kalkar. |
 | S24 | Günü ya da son günü geçmiş işlerle Planım’ı aç, birini bugüne al, birinin gününü kaldır | Hepsi Bugün’ün üstünde, kaç gün geciktiğiyle durur. İkisi de gecikenlerden çıkar. Geri alınca iş eski yerine döner. |
@@ -166,11 +168,11 @@ Uygulamada **Örnek verilerle gez** dört projeli bir haftayı bugünün tarihiy
 | S14 | Bir görevi **Sadece bitir** ile, başka birini süresiz bitir | İlki günlüğe yazılmaz, ikincisi süresini bekleyen bir satır olur. |
 | S15 | Açık göreve aynı gün iki kez, ertesi gün bir kez süre yaz | İki satır olur, aynı günün süresi güncellenir. Görev açık kalır. |
 | S16 | Geçmiş günleri topluca doldur, programı kapatıp aç | İşin adı yeter, görev ya da GitLab işi oluşmaz. Yazılanlar durur. |
-| S17 | Mesaisiz, izinli, tatil ve uzun mesaili günler | İpucu saatler boş günün başlığında da görünür, izinli ve tatil gününde görünmez, toplama girmez. İzinli ve tatil günü eksik çıkarmaz. Mola netten düşer. |
-| S18 | İşaretlenen satırın süresini artır, **GitLab’a girilecekler**’i süz | Satır farkı yazar ve yeniden bakılmasını ister, bekleyen süreye katılmaz. |
+| S17 | Mesaisiz, izinli, tatil ve uzun mesaili günler | İpucu saatler boş günün başlığında da görünür, izinli ve tatil gününde görünmez, toplama girmez. İzinli ve tatil günü eksik çıkarmaz. Mola netten düşer. Cumartesinin ipucu 08.30 – 13.30’dur. Kaydı olmayan pazar tatil görünür, günlüğe bir şey yazılmaz. |
+| S18 | İşaretlenen satırın süresini artır, **GitLab’a girilecekler**’i süz | Adın üstündeki çizgi kalkar. Satır farkı yazar ve yeniden bakılmasını ister, bekleyen süreye katılmaz. |
 | S19 | Aynı GitLab işine iki gün süre yaz | Her günün süresi ve işareti kendisinindir. |
 | S20 | On günü panoya ve dosyaya aktar | İkisi de [beklenen metinle](../app/test/core/calisma-ornek.md) aynıdır. |
-| S21 | On günün istatistiklerine bak | Toplamlar günlüktekilerle aynıdır. Mesaisi bilinmeyen gün net mesaiyle karşılaştırılmaz. |
+| S21 | On günün istatistiklerine bak | Toplamlar günlüktekilerle aynıdır. Mesaisi bilinmeyen gün net mesaiyle karşılaştırılmaz. Normal süre yazılıysa 5 saatlik cumartesi fazla mesai vermez, 6 saatlik 1 saat verir. |
 | S22 | Yılbaşını içeren haftayı, ayı ve tek günü aktar, sonra kaydetmekten vazgeç | Gün eksilmez, satır yinelenmez, Türkçe harfler durur. Vazgeçince dosya oluşmaz. |
 | S23 | Görevi yeniden aç ve sil, geçmişte bir ana dön, yedeği yükle, 1.2.0 ve 1.3.0’ın veritabanını yükselt | Yazılmış süreler durur. Eski görevlerden kayıt üretilmez. |
 
@@ -180,7 +182,7 @@ Uygulamada **Örnek verilerle gez** dört projeli bir haftayı bugünün tarihiy
 
 | No | Deneme | Beklenen sonuç |
 |---|---|---|
-| S25 | Sekmeyi ilk kez aç, sonra **Bana özel**’i kapat | Önce 6 iş ve 1 geciken. Sonra dört kişi ile Atanmamış, 10 farklı iş, 16 çubuk ve 2 geciken. |
+| S25 | Sekmeyi ilk kez aç, sonra **Bana özel**’i kapat | Önce 6 iş ve 1 geciken. Sonra dört kişi ile Atanmamış, 10 farklı iş, 16 çubuk ve 2 geciken. Açık işi olmayan üye menüde de çizelgede de yoktur. |
 | S26 | İki kişi seç, **Bana özel**’i açıp kapat, **Tüm işler**’e geç | 7 farklı iş, 9 çubuk. Aynı iki kişi geri gelir ve listede de seçili kalır. |
 | S27 | Kapalı, tamamlanmış ve tarihsiz işlere bak | İlk ikisi hiçbir filtreyle görünmez. Tarihsizler istenince, listede en sonda görünür. |
 | S28 | Başkalarının işlerinde gezin, birini aç, yenile, programı yeniden aç ve Planım’a dön | Öneriler, geçilenler, sayılar, görevler ve iş seçiciler öncekiyle aynıdır. Aynı adlı yerel görev başkasının işine bağlanmaz. |
@@ -209,6 +211,7 @@ Uygulamada **Örnek verilerle gez** dört projeli bir haftayı bugünün tarihiy
 | S44 | Yapay zekâyı kapat, GitLab’ı erişilemez yap | Yapay zekâ düğmeleri ve yerleri kalkar. Kayıt, görev bitirme, dışa aktarma, elle bağlama ve form çalışır. |
 | S45 | Yönergeyi değiştir, 100 tercihi sabitle, hesabı değiştir, geçici bağlamı temizle | Eski yanıt kullanılmaz, tercihler başka hesaba geçmez. Sabitlenenler, görevler ve günlük durur. |
 | S46 | Öneriyi ve paneli dar pencerede, açık renklerle ve yalnız klavyeyle kullan | Satır kaymaz, imleç yazılan yerde kalır. Düğmelerin adı, seçimi ve kapatması klavyeyle erişilir. |
+| S47 | Modelden uzun bir başlık, sonra yalnız “KTR \|” al, başlığı elle yaz ve yeniden öneri iste | Uzun başlık eksiksiz okunur ve forma harfi harfine gider. Yarım başlığın eksik olduğu yazar. Elle yazılan durur. |
 
 ## Uygulamada ayrıca doğrulananlar
 
