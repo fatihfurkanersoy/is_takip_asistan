@@ -115,6 +115,7 @@ await dene('gece yarısı geçince gecikme, bugün çizgisi ve sayılar kendili�
   assert.deepEqual([await durum(47), await durum(38), await durum(52), await sayilar(p)], ['20 Ara · 4 gün gecikti', '23 Ara · 1 gün gecikti', '25 Ara · 1 gün kaldı', '6 iş 2 geciken']);
   assert.equal((await p.locator('.gl-cell.now').innerText()).replace(/\s+/g, ' '), '24 Aralık 2026 Bugün 24');
   await dugme(p, 'Tüm işler').click();
+  await otur(p);
   assert.match(await p.locator('[data-iid="38"]').innerText(), /1 gün gecikti/);
 }, { saat: '2026-12-23T23:59:48' });
 

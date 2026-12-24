@@ -74,7 +74,8 @@ await dene('iki görünüm aynı işleri doğru sırada, sayıda ve kişide gös
   assert.deepEqual([await liste(p), await sayilar(p)], ['#47 #71 #38 #52 #49 #2 #75 #1 #56 #42', '10 iş 2 geciken']);
   assert.deepEqual(await p.locator('.gl-line.heads span').allInnerTexts(), ['Issue', 'Kişiler', 'Son tarih ↑', 'Kalan süre']);
   assert.equal(await p.locator('.gl-when').count(), 0, 'listede tarih gezintisi yoktur');
-  const satir = async (iid: number) => (await p.locator(`[data-iid="${iid}"]`).innerText()).split('\n').filter(Boolean);
+  // Satırın içi, ekrana geldikten bir kare sonra çizilir. Ondan önce yazısı boş okunur.
+  const satir = async (iid: number) => { await otur(p); return (await p.locator(`[data-iid="${iid}"]`).innerText()).split('\n').filter(Boolean); };
   assert.deepEqual(await satir(47), ['#47', 'Ölçüm raporu', 'DK', 'Deniz', 'A', '@ahmet', '20 Ara 2026', '3 gün gecikti']);
   assert.deepEqual(await satir(71), ['#71', 'Akım sınırı', 'E', 'Eda', '22 Ara 2026', '1 gün gecikti']);
   assert.deepEqual(await satir(38), ['#38', 'Mesaj kontrolü', 'DK', '@deniz', '23 Ara 2026', 'Bugün']);
@@ -350,6 +351,7 @@ await dene('Kişiler ve Filtreler menüleri hemen uygulanır, açık kalır, iki
   await dugme(suz, 'Temizle').click();
   await p.keyboard.press('Escape');
   assert.deepEqual([await liste(p), await etiket(p, /^Kişiler/)], ['#47 #49 #2 #1 #42', 'Kişiler (2)'], 'kişi seçimine dokunmaz, öbür ilgili kişiler de okunur');
+  await otur(p);
   assert.match(await p.locator('[data-iid="47"]').innerText(), /Deniz[\s\S]*@ahmet/);
 });
 

@@ -20,8 +20,9 @@ const bekle = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const komut = (p: Page, c: object) => p.evaluate((x) => (window as any).asistan.call('run', x), c);
 const acik = (u: Uygulama) => u.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().map((w) => w.webContents.getURL().split('/').pop()!));
 const kapat = (u: Uygulama) => u.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().endsWith('index.html'))!.close());
+/** Hatırlatma açılıştan on saniye sonra gelir. Sayarak beklenmez: 50 ms’lik bekleme bilgisayara göre 62 ms sürebilir. */
 async function pencere(u: Uygulama, sayfa: string) {
-  for (let i = 0; i < 160; i++) {
+  for (const son = Date.now() + 15_000; Date.now() < son;) {
     const p = u.app.windows().find((w) => w.url().endsWith(sayfa));
     if (p) {
       p.setDefaultTimeout(4000);
