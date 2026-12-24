@@ -14,14 +14,19 @@ export class ReminderWatch {
   /** Kullanıcının henüz kapatmadığı uyarılar. */
   open: Reminder[] = [];
   #o: Options;
-  #sent: Set<string>;
-  #later: Map<string, number>;
+  #sent!: Set<string>;
+  #later!: Map<string, number>;
 
   constructor(options: Options) {
     this.#o = options;
-    const memory = options.load();
+    this.reload();
+  }
+  /** Açılışta ve yedekten dönünce: gösterilen ve ertelenen uyarılar kayıtlardakilerdir. Daha kapatılmamış uyarı, orada ertelenmediyse ekranda kalır. */
+  reload() {
+    const memory = this.#o.load();
     this.#sent = new Set(memory?.sent);
     this.#later = new Map(memory?.later);
+    this.open = this.open.filter((r) => !this.#later.has(r.key));
   }
 
   /** Dakikada bir ve kayıtlar değişince çağrılır. Yeni çıkan uyarıları döndürür. */

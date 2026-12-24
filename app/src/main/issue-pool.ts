@@ -20,7 +20,7 @@ export class IssuePool {
   #asked = new Map<string, number>();
   #wait = 0;
   #built: { from: unknown[]; pool: FullPool } | null = null;
-  /** Hesap ya da proje değişince artar, süren okumanın sonucu atılır. */
+  /** Hesap ya da proje değişince ve yedekten dönünce artar, süren okumanın sonucu atılır. */
   #epoch = 0;
   /** Yeni iş formundan dönüş işareti, bir kez kullanılır. */
   #mark: { until: number; left: boolean } | null = null;
@@ -29,6 +29,7 @@ export class IssuePool {
 
   constructor(options: Options) {
     this.#o = options;
+    options.records.onRestore(() => this.#forget());
   }
   /** Bağlı proje. Örnek veriler gezilirken gerçek işler karışmaz. */
   get #home() {
@@ -129,9 +130,13 @@ export class IssuePool {
 
   /** Bağlantı kuruldu, kesildi ya da başka hesaba geçildi: eskisinden hiçbir şey kalmaz. */
   reset() {
+    this.#forget();
+    this.#wait = 0;
+  }
+  /** Bilinenler ve süren okuma bırakılır. Sunucunun istediği bekleme sürer. */
+  #forget() {
     this.#epoch++;
     this.#returning?.();
     this.#returning = this.#mark = this.#recent = this.#built = null;
-    this.#wait = 0;
   }
 }

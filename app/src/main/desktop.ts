@@ -57,6 +57,7 @@ export class Desktop {
       state: () => records.own.state, now, lead: () => records.settings.lead,
       load: () => records.own.getMeta('reminders'), save: (memory) => records.own.setMeta('reminders', memory),
     });
+    records.onRestore(() => this.#watch.reload());
   }
   get #settings(): Settings {
     return this.#records.settings;

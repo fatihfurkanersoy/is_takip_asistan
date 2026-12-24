@@ -79,13 +79,14 @@ export class Assist {
   #rest = { until: 0, count: 0 };
   /** Sunucu anahtarı kabul etmedi. Ayar değişene ya da kullanıcı kendisi deneyene kadar yazarken sorulmaz. */
   #barred = false;
-  /** Ayar, hesap ya da bağlam değişince artar; eskisinden kalan yanıt kullanılmaz. */
+  /** Ayar, hesap, bağlam ya da kayıtların kendisi değişince artar; eskisinden kalan yanıt kullanılmaz. */
   #epoch = 0;
   #signature = '';
 
   constructor(options: Options) {
     this.#o = options;
     this.#signature = this.#sign();
+    options.records.onRestore(() => this.clear());
   }
   get #ai() {
     return this.#o.records.settings.ai;

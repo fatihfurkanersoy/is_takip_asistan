@@ -1,7 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import type { Command } from '../../src/core/commands.ts';
 import { emptyState, type State } from '../../src/core/model.ts';
+import { Records } from '../../src/main/records.ts';
 import { ReminderWatch, type ReminderMemory } from '../../src/main/reminder.ts';
 import { an, baglam, gun, PZT, yap } from '../core/yardim.ts';
 
@@ -81,6 +85,35 @@ test('uygulama yeniden açılınca gösterilen uyarı tekrarlanmaz, ertelenen un
   sonra.d.state = ilk.d.state;
   assert.deepEqual(sonra.saat('09:52'), []);
   assert.deepEqual(sonra.saat('09:55'), [['İki', 5]]);
+});
+
+test('yedekten dönünce gösterilen ve ertelenen uyarılar yedekteki gibidir', () => {
+  const klasor = fs.mkdtempSync(path.join(os.tmpdir(), 'asistan-uyari-'));
+  let now = an(PZT, '09:40');
+  const records = new Records(klasor, () => now), { own } = records, yedek = (ad: string) => path.join(klasor, `${ad}.db`);
+  const w = new ReminderWatch({ state: () => own.state, now: () => now, lead: () => 10, load: () => own.getMeta('reminders'), save: (m) => own.setMeta('reminders', m) });
+  records.onRestore(() => w.reload());
+  const bak = (s: string) => { now = an(PZT, s); return w.check().map((r) => r.title); };
+  try {
+    own.run({ type: 'meeting.add', title: 'Batarya', projectId: null, day: PZT, start: 600, duration: 60 });
+    own.backupTo(yedek('önce'));
+    assert.deepEqual(bak('09:50'), ['Batarya']);
+    own.backupTo(yedek('gösterilmiş'));
+    w.snooze(w.open[0]!.key);
+    own.backupTo(yedek('ertelenmiş'));
+    records.restore(yedek('önce'));
+    assert.deepEqual([w.open.length, bak('09:51')], [0, ['Batarya']], 'o kayıtlarda henüz gösterilmemişti');
+    records.restore(yedek('gösterilmiş'));
+    assert.deepEqual([bak('09:52'), bak('09:56')], [[], []], 'ikinci kez gösterilmez');
+    records.restore(yedek('ertelenmiş'));
+    assert.deepEqual([bak('09:54'), bak('09:55'), bak('09:56')], [[], ['Batarya'], []], 'ertelenen, vaktinde bir kez çıkar');
+    fs.writeFileSync(yedek('bozuk'), 'merhaba');
+    assert.throws(() => records.restore(yedek('bozuk')));
+    assert.deepEqual([w.open.length, bak('09:57')], [1, []], 'dönüş başarısızsa açık uyarı da durur');
+  } finally {
+    records.close();
+    fs.rmSync(klasor, { recursive: true, force: true });
+  }
 });
 
 test('hatırlatma belleği eski günleri taşımaz', () => {

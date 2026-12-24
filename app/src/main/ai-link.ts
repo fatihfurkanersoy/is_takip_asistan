@@ -42,12 +42,15 @@ export class AiLink {
   #work: Promise<void> | null = null;
   #changed = 0;
   #ran = -Infinity;
+  /** Yedekten dönünce artar, önceki kayıtlar için sorulanların yanıtı yazılmaz. */
+  #epoch = 0;
 
   constructor(options: Options) {
     this.#o = options;
     this.#key = new ServerKey(options.vault);
     this.#book = options.book ?? new AiBook(options.records, options.now);
     options.records.own.onChange(() => (this.#changed = options.now()));
+    options.records.onRestore(() => (this.#epoch++));
     this.apply();
   }
   get #settings() {
@@ -168,7 +171,7 @@ export class AiLink {
     return (this.#work ??= this.#run(check).finally(() => (this.#work = null)));
   }
   async #run(check: boolean) {
-    const { own } = this.#o.records, pending = this.#pending(), { on, url, model } = this.#settings;
+    const { own } = this.#o.records, pending = this.#pending(), { on, url, model } = this.#settings, epoch = this.#epoch;
     this.#ran = this.#o.now();
     if (!pending.length && !(check && on && model)) return;
     this.#report({ busy: true, note: null });
@@ -181,9 +184,9 @@ export class AiLink {
       }
       for (const q of pending) {
         const answer = parseAnswer(await this.#ask(server, model, q, 'plan')), at = this.#o.now();
-        // Cevap beklenirken ayar değiştiyse sonuç atılır.
+        // Cevap beklenirken ayar değiştiyse ya da yedekten dönüldüyse sonuç atılır.
         const { on, url: place, model: current, ...allowed } = this.#settings;
-        if (!on || current !== model || place !== url) break;
+        if (epoch !== this.#epoch || !on || current !== model || place !== url) break;
         own.external(q.accept(own.state, answer, { now: at, today: dayAt(at), id: () => newId(at) }));
         own.external(tidy(own.state, allowed));
         own.setMeta('ai', { at, keys: { ...this.#memory.keys, [q.id]: q.key } } satisfies Memory);

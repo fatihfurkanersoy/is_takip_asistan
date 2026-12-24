@@ -47,10 +47,17 @@ export class GitLabLink {
   #client: { url: string; git: GitLab } | null = null;
   #next = 0;
   #work: Promise<void> | null = null;
+  /** Yedekten dönünce artar. Neyin okunacağına önceki kayıtlara bakıp karar vermiş okumanın sonucu atılır. */
+  #epoch = 0;
 
   constructor(options: Options) {
     this.#o = options;
     this.#key = new ServerKey(options.vault);
+    options.records.onRestore(() => {
+      this.#epoch++;
+      this.personal = null;
+      this.#next = this.wait;
+    });
     this.apply();
   }
   get #settings() {
@@ -58,7 +65,9 @@ export class GitLabLink {
   }
   /** Bağlantı kapalıyken eski bir işlemi geri almak onun önerilerini getirmez. */
   apply() {
-    if (!this.#settings.on) this.#o.records.own.cut(ROWS);
+    if (this.#settings.on) return;
+    this.#o.records.own.cut(ROWS);
+    if (this.status !== noLink) this.#report(noLink);
   }
   /** Bırakılan hesabın önerileri, geçtikleri ve hareketleri silinir, geri alınınca da gelmez. */
   #drop() {
@@ -67,7 +76,7 @@ export class GitLabLink {
     own.cut(ROWS);
   }
   #report(patch: Partial<LinkStatus>) {
-    this.status = { ...this.status, ...patch };
+    this.status = patch === noLink ? noLink : { ...this.status, ...patch };
     this.#o.onStatus?.();
   }
 
@@ -140,7 +149,7 @@ export class GitLabLink {
     return (this.#work ??= this.#read().finally(() => (this.#work = null)));
   }
   async #read() {
-    const { records, now } = this.#o, { on, url, project } = this.#settings;
+    const { records, now } = this.#o, { on, url, project } = this.#settings, epoch = this.#epoch;
     if (!on) return;
     this.#next = now() + EVERY;
     const git = await this.#open(url);
@@ -152,9 +161,9 @@ export class GitLabLink {
       const { reading, me, whole, unclear, limited } = await git.read(
         project, linkedIssues(state, url), offeredIssues(state, url, project), addDays(today, -Math.min(LOOK_BACK[1], Math.max(LOOK_BACK[0], back))),
       );
-      // Okurken bağlantı kapatıldıysa ya da başka proje ve hesaba geçildiyse sonuç atılır.
+      // Okurken bağlantı kapatıldıysa, başka proje ve hesaba geçildiyse ya da yedekten dönüldüyse sonuç atılır.
       const { on, url: server, project: place } = this.#settings;
-      if (!on || server !== url || place !== project || this.#client?.git !== git) return this.#report({ busy: false });
+      if (epoch !== this.#epoch || !on || server !== url || place !== project || this.#client?.git !== git) return this.#report({ busy: false });
       // Başka hesaptayken alınmış bir yedeğe dönüldüyse ya da bağlanırken kimlik okunamadıysa öncekinin satırları burada kalkar.
       if (me && last?.user && me.id !== last.user) this.#drop();
       const at = now();
@@ -168,7 +177,7 @@ export class GitLabLink {
         this.wait = now() + error.wait;
         this.#next = Math.max(this.#next, this.wait);
       } else this.#o.log?.('gitlab', error);
-      this.#report({ busy: false, problem: error instanceof Refusal ? error.message : 'GitLab’dan beklenmeyen bir yanıt geldi.' });
+      this.#report({ busy: false, ...(epoch === this.#epoch && { problem: error instanceof Refusal ? error.message : 'GitLab’dan beklenmeyen bir yanıt geldi.' }) });
     }
   }
 }

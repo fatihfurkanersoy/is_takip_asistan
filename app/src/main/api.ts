@@ -108,7 +108,8 @@ export function serveApi(records: Records, desktop: Desktop, links: Links) {
       const before = records.settings;
       records.restore(picked);
       picked = null;
-      follow(() => desktop.apply(before), () => links.apply());
+      // Dönülen kayıtların işleri ve mesajları dakika başı beklenmeden okunur.
+      follow(() => desktop.apply(before), () => links.apply(), () => links.tick());
       broadcast({ type: 'reload' });
     },
     async openFolder() {

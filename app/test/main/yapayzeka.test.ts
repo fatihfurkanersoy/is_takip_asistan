@@ -261,6 +261,28 @@ function notluKur() {
   return { ...kurulu, own, not: own.run({ type: 'note.add', projectId: p.id, day: PZT, text }).created! };
 }
 
+test('özet beklenirken yedekten dönülürse gelen cümle dönülen kayıtlara yazılmaz', async () => {
+  const { records, yz, adim, klasor } = kur(), dosya = path.join(klasor, 'elle.db'), geldi = Promise.withResolvers<() => void>();
+  await yz.connect(m.url);
+  yalnizDurum(records);
+  records.own.backupTo(dosya);
+  adim(0); adim(1);
+  m.araya = (govde, yanit) => {
+    geldi.resolve(() => yanit.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ choices: [{ message: { content: '{"cumle":"Sınır doğrulandı."}' } }] })));
+    return !!govde;
+  };
+  const calisma = yz.run(), birak = await geldi.promise;
+  records.restore(dosya);
+  birak();
+  await calisma;
+  assert.deepEqual([cumleler(records), yz.status.busy, yz.status.problem], [[], false, null]);
+  // Dönülen kayıtlarda yeni bir hareket olunca yine sorulur.
+  m.araya = null;
+  adim(0); adim(1);
+  await yz.run();
+  assert.deepEqual(cumleler(records), ['Sınır doğrulandı.']);
+});
+
 test('kapatılan bölümün yazdığı, silinen projeyle birlikte geri gelmez; açık bölümünki gelir', async () => {
   const { records, yz, adim } = kur(), { own } = records;
   await yz.connect(m.url);

@@ -1,4 +1,4 @@
-import { after, beforeEach, test } from 'node:test';
+import { after, beforeEach, mock, test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import type { ServerResponse } from 'node:http';
@@ -707,4 +707,90 @@ test('Örnekle dene: her yönerge denenir; kayıt, tercih, iş ve öneri oluşma
   assert.deepEqual([records.own.state, defter.prefs(havuz.look().scope), new Set(defter.log.rows.map((r) => r.place)), records.settings.ai.prompts.match], [once, [], new Set(['settings']), '']);
   m.cevap = () => 'bozuk';
   await assert.rejects(oneri.tryPrompt('text', 'Kısa yaz.', YAKIN), (e) => e instanceof Refusal && e.message === 'Model beklenen biçimde yanıt vermedi.');
+});
+
+// Yedekten dönüş
+
+/** Aynı bağlantının farklı kayıtlı iki yedeği: ilkinde #12 geçilmiş, sonuncusunda #31 bir göreve bağlı. Açık olan sonuncusudur. */
+async function ikiYedek() {
+  const k = await kur(), { records, klasor, kos, havuz } = k, { own } = records, yol = (ad: string) => path.join(klasor, `${ad}.db`);
+  kos({ type: 'suggestion.skip', id: 'gl:is:ekip/isler#12' });
+  own.backupTo(yol('ilk'));
+  kos({ type: 'suggestion.back', id: 'gl:is:ekip/isler#12' });
+  kos({ type: 'task.add', title: 'Sensörü ölç', projectId: k.proje(), link: { project: 'ekip/isler', iid: 31, url: `${g.url}/ekip/isler/-/issues/31`, state: 'opened', due: null, spent: 0, estimate: 0 } });
+  own.backupTo(yol('son'));
+  /** #12 önerisinin hâli ve #31’in kullanıcıyla ilgisi. */
+  const hal = () => [own.state.suggestions['gl:is:ekip/isler#12']?.state, havuz.look().issues.find((i) => i.iid === 31)!.tie];
+  return { ...k, hal, don: (ad: string) => records.restore(yol(ad)) };
+}
+const ILK = ['skipped', 'team'], SON = ['open', 'linked'];
+
+test('yedekten dönünce iş araması ve öneriler dönülen kayıtlara bakar', async () => {
+  const { hal, don, git, iste } = await ikiYedek();
+  m.cevap = () => yanit(TASLAK);
+  await iste(YENI);
+  assert.deepEqual([hal(), (await iste(YENI))!.draft!.title, sorular().length], [SON, TASLAK.baslik, 1], 'aynı kayıtta aynı soru yinelenmez');
+  for (const [ad, beklenen] of [['ilk', ILK], ['son', SON], ['ilk', ILK]] as const) {
+    don(ad);
+    assert.deepEqual(hal(), beklenen, 'dönülür dönülmez');
+    await git.read();
+    assert.deepEqual(hal(), beklenen, 'dönüşten sonraki okumayla da');
+  }
+  await iste(YENI);
+  assert.equal(sorular().length, 2, 'önceki kayıtlara göre verilen yanıt kullanılmaz');
+});
+
+test('yedekten dönünce önceki kayıtlar için yolda olan yanıtlar bırakılır, işler yeniden okunur', async () => {
+  const { hal, don, git, havuz, iste, durul, saat } = await ikiYedek(), birakModel = asili(yanit(TASLAK));
+  let birakGit = () => {};
+  // Eski okuma #12’siz bir liste getirir. Dönülen kayıtlara işlenseydi geçilen öneri unutulurdu.
+  g.araya = (yol, y) => {
+    if (!yol.includes('scope=assigned_to_me')) return false;
+    birakGit = () => y.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify(g.isler.filter((i) => i.iid === 18)));
+    return true;
+  };
+  const okuma = git.read(), inceleme = iste(YENI);
+  await durul();
+  don('ilk');
+  g.araya = null;
+  g.istekler = [];
+  birakGit();
+  birakModel();
+  assert.deepEqual([await inceleme, await okuma, hal()], [null, undefined, ILK]);
+  await git.read();
+  assert.deepEqual([hal(), g.istekler.some((x) => x.yol.includes('assigned_to_me')), git.status.busy, git.status.problem], [ILK, true, false, null]);
+  // Tek sayfalık ek okumanın geç gelen sonucu da havuza girmez.
+  saat.simdi += 20 * DK;
+  let birakSayfa = () => {};
+  g.araya = (yol, y) => {
+    if (!yol.includes('per_page=50')) return false;
+    birakSayfa = () => y.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify([{ ...g.isler[0], iid: 90, title: 'KTR | Eski oturumun işi' }]));
+    return true;
+  };
+  const tazele = havuz.fresh();
+  await durul();
+  don('son');
+  g.araya = null;
+  birakSayfa();
+  await tazele;
+  await git.read();
+  assert.deepEqual([hal(), havuz.look().issues.some((i) => i.iid === 90)], [SON, false]);
+});
+
+test('dönüş başarısızsa kayıtlar, süren inceleme ve havuz olduğu gibi kalır', async () => {
+  const { hal, records, klasor, havuz, iste, kos, durul } = await ikiYedek(), { own } = records, bozuk = path.join(klasor, 'bozuk.db');
+  fs.writeFileSync(bozuk, 'merhaba');
+  const once = [havuz.look(), own.rev, own.state] as const, birak = asili(yanit(TASLAK)), inceleme = iste(YENI);
+  await durul();
+  assert.throws(() => records.restore(bozuk), Refusal);
+  assert.ok(havuz.look() === once[0] && own.rev === once[1] && own.state === once[2]);
+  birak();
+  assert.equal((await inceleme)!.draft!.title, TASLAK.baslik);
+  // Sağlam yedek yerine konamazsa da eski kayıtlarla sürer.
+  const asil = fs.renameSync, engel = mock.method(fs, 'renameSync', (a: string, b: string) => { if (path.basename(b) === 'asistan.db') throw Error('EBUSY'); asil(a, b); });
+  assert.throws(() => records.restore(path.join(klasor, 'ilk.db')), /EBUSY/);
+  engel.mock.restore();
+  assert.deepEqual([hal(), own.rev, own.state], [SON, once[1], once[2]]);
+  kos({ type: 'task.add', title: 'Sürüyor', projectId: null });
+  assert.equal(own.rev, once[1] + 1);
 });

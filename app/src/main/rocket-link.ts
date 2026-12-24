@@ -38,6 +38,10 @@ export class RocketLink {
     this.#o = options;
     this.#key = new ServerKey(options.vault);
     options.records.own.onChange(() => void this.#start());
+    options.records.onRestore(() => {
+      this.#later.clear();
+      this.#report(noLink);
+    });
   }
   get #settings() {
     return this.#o.records.settings.rocket;

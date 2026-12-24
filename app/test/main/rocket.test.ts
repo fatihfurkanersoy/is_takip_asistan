@@ -187,6 +187,25 @@ test('okurken eklenen mesaj da okunur, bağlantı kesilirse gelen yanıt atılı
   assert.deepEqual([own.state.messages[son]!.text, rc.status.ready], ['', false]);
 });
 
+test('yedekten dönünce okunamamış mesaj yeniden sorulur, önceki bağlantının durumu kalmaz', async () => {
+  const { records, rc, own, sakla, klasor } = kur(), yol = (ad: string) => path.join(klasor, `${ad}.db`);
+  own.backupTo(yol('bağsız'));
+  await rc.connect(r.url, KULLANICI, JETON);
+  const id = sakla(r.bag('mesaj9'));
+  await rc.tick();
+  own.backupTo(yol('bağlı'));
+  assert.match(rc.status.note!, /1 mesaj okunamadı/);
+  r.mesajlar.mesaj9 = sahteMesaj('mesaj9', 'Artık okunuyor');
+  await rc.tick();
+  assert.equal(own.state.messages[id]!.text, '', 'kendiliğinden yeniden sorulmaz');
+  records.restore(yol('bağlı'));
+  await rc.tick();
+  assert.deepEqual([own.state.messages[id]!.text, rc.status.ready, rc.status.note], ['Artık okunuyor', true, null]);
+  records.restore(yol('bağsız'));
+  await rc.tick();
+  assert.deepEqual([own.state.messages[id], rc.status.ready], [undefined, false]);
+});
+
 test('anahtar saklanamazsa söylenir', async () => {
   const kasa = { ...bellek(), save: async () => false }, { rc } = kur({ kasa });
   await rc.connect(r.url, KULLANICI, JETON);

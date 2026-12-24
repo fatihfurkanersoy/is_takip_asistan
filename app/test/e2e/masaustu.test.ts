@@ -147,6 +147,29 @@ await test('Windows’un gösteremediği bildirimin yerine çıkan kart gerçek 
   }
 });
 
+await dene('yedekten dönünce uyarılar yedekteki kayıtlara göre çıkar, düğmeleri de çalışır', { ornek: false, saat: '2026-12-21T09:40:00' }, async (u) => {
+  const { p } = u, dosya = path.join(u.klasor, 'elle.db');
+  await u.app.evaluate(({ dialog }, f) => {
+    dialog.showSaveDialog = (async () => ({ canceled: false, filePath: f })) as never;
+    dialog.showOpenDialog = (async () => ({ canceled: false, filePaths: [f] })) as never;
+  }, dosya);
+  await toplanti(p, 'Şema incelemesi', 600);
+  await cagir(p, 'backup');
+  await ileri(u, 12);
+  await baksin(u);
+  await dugme(await pencere(u, 'reminder.html'), 'Tamam').click();
+  assert.ok(await kapandi(u, 'reminder.html'));
+  // Yedekte bu uyarı henüz gösterilmemiştir, toplantı da sürmektedir.
+  await cagir(p, 'pickBackup');
+  await cagir(p, 'restore');
+  const kart = await pencere(u, 'reminder.html');
+  await kart.getByText('Şema incelemesi').click();
+  await p.getByRole('heading', { name: 'Şema incelemesi' }).waitFor();
+  assert.ok(await kapandi(u, 'reminder.html'));
+  await baksin(u);
+  assert.equal(u.app.windows().length, 1);
+});
+
 await dene('pencere kapanınca uygulama tepside kalır, bunu bir kez söyler', { ornek: false }, async (u) => {
   const kapat = () => u.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().endsWith('index.html'))!.close());
   await kapat();

@@ -24,7 +24,7 @@ export interface StoreOptions { now?: () => number; updating?: boolean; log?: (w
 /** Kayıtların tek sahibi: her işlem, geçmiş satırıyla birlikte tek hamlede diske yazılır. */
 export class Store {
   state!: State;
-  /** Her değişiklikte bir artar. Pencereler sırayı bununla izler. */
+  /** Her değişiklikte ve yedeğe dönünce bir artar. Pencereler sırayı bununla izler. */
   rev = 0;
   /** Bozuk dosya yedekten döndürüldüyse kullanıcıya gösterilecek açıklama. */
   recovered: string | null = null;
@@ -340,6 +340,7 @@ export class Store {
       // Dosya yerine konamazsa eski kayıtlarla devam edilir.
       this.#connect();
     }
+    this.rev++;
   }
 }
 

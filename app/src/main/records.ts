@@ -12,6 +12,7 @@ export class Records {
   onChange: (changes: Change[]) => void = () => {};
   onSettings: (settings: Settings) => void = () => {};
   #demo: Store | null = null;
+  #restored: (() => void)[] = [];
   #now: () => number;
   #log: StoreOptions['log'];
 
@@ -44,12 +45,26 @@ export class Records {
     this.onSettings(this.settings);
     return this.settings;
   }
+  /**
+   * Yedeğe dönülür dönülmez çağrılır. Dinleyen, önceki kayıtlardan bellekte kalanı bırakır, onlar için yolda olan yanıtı da
+   * kullanmaz. Kayda bir şey yazmaz: öbür dinleyenler daha sırasını beklerken eski bilgi yeni kayıtlara karışırdı.
+   */
+  onRestore(listener: () => void) {
+    this.#restored.push(listener);
+  }
   /** Yedekteki kayıtlara ve ayarlara döner. Şimdiki hâl önce ayrıca yedeklenir. */
   restore(file: string) {
     // Dönüş reddedilirse örnek veriler açık kalır, ekrandaki işlem kullanıcının kayıtlarına yazılmaz.
     this.own.restoreFrom(file);
     this.setDemo(false);
     this.settings = readSettings(this.own.getMeta('settings'));
+    for (const listener of this.#restored) {
+      try {
+        listener();
+      } catch (error) {
+        this.#log?.('yedekten dönüş', error);
+      }
+    }
   }
   close() {
     this.setDemo(false);
