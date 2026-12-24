@@ -14,6 +14,7 @@
   import Board from './projects/Board.svelte';
   import ProjectView from './projects/ProjectView.svelte';
   import Settings from './settings/Settings.svelte';
+  import Setup from './setup/Setup.svelte';
   import WorkLog from './worklog/WorkLog.svelte';
   const project = $derived(a.nav === 'projects' ? a.project(a.projectId) : undefined);
   let scroller = $state<HTMLElement>();
@@ -45,12 +46,12 @@
       if (step && a.nav === 'worklog') return a.log.exporting ? false : a.shiftLog(step as -1 | 1);
       // Ekip çizelgesi kendi haftasını değiştirir, Planım’ın seçili günü yerinde kalır.
       if (step && a.nav === 'gitlab') return team.shift(step);
-      return step && a.nav !== 'projects' ? a.shiftDay(step) : false;
+      return step && a.nav !== 'projects' && !(a.setup && a.nav === 'today') ? a.shiftDay(step) : false;
     };
     if (run() !== false) event.preventDefault();
   }
   $effect(() => {
-    void [a.projectId, a.zoom, a.aiPage];
+    void [a.projectId, a.zoom, a.aiPage, a.setup];
     // GitLab sekmesi kaldığı yerden sürer, yerini kendisi bulur.
     if (a.nav !== 'gitlab') scroller?.scrollTo(0, 0);
   });
@@ -77,6 +78,7 @@
           {:else if a.nav === 'settings'}<Settings />
           {:else if project}{#key project.id}<ProjectView {project} />{/key}
           {:else if a.nav === 'projects'}<Board />
+          {:else if a.setup}<Setup step={a.setup} />
           {:else}<Today />{/if}
         </div>
       </main>

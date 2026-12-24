@@ -849,6 +849,15 @@ body{overflow:hidden;user-select:none;-webkit-user-select:none}
   .iz .airow{grid-template-columns:44px minmax(0,1fr) auto}
   .iz .airow>:nth-child(3){display:none}
 }
+/* İlk kurulum */
+.iz .setuphead .small{margin-top:5px;color:var(--sub)}
+.iz .setupnav button{gap:11px}
+.iz .stepno{flex:none;display:grid;place-items:center;width:21px;height:21px;border:1px solid var(--stroke);border-radius:50%;font-size:11.5px;color:var(--sub);--sz:12px}
+.iz [aria-current] .stepno{border-color:var(--hi);color:var(--hi)}
+.iz .stepno[data-done]{border-color:transparent;background:color-mix(in srgb,var(--fine) 20%,transparent);color:var(--fine)}
+.iz .setupbody h2{outline:none}
+.iz .setupbody>.fields{max-width:640px}
+.iz .setupfoot{padding-top:15px;border-top:1px solid var(--line)}
 .iz .past{display:flex;align-items:center;gap:14px;min-height:39px;font-size:13.5px}
 .iz .past+.past{border-top:1px solid var(--hair)}
 .iz .past .mini{opacity:0;flex:none}

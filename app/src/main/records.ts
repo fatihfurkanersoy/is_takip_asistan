@@ -3,8 +3,12 @@ import { dayAt } from '../core/dates.ts';
 import { demoState } from '../core/demo.ts';
 import { newId } from '../core/ids.ts';
 import { diffStates, type Change } from '../core/model.ts';
+import { SETUP_STEPS, type SetupStep } from '../core/protocol.ts';
 import { patchSettings, readSettings, storedSettings, type Settings, type SettingsPatch } from '../core/settings.ts';
 import { MEMORY, Store, type StoreOptions } from './store.ts';
+
+/** İlk kurulumda kalınan adım. Yalnız kayıt dosyası ilk kez oluşunca yazılır, bitince silinir. */
+const SETUP = 'setup';
 
 export class Records {
   readonly own: Store;
@@ -22,6 +26,7 @@ export class Records {
     this.own = Store.open(folder, { now, updating, log });
     this.own.onChange((changes) => this.store === this.own && this.onChange(changes));
     this.settings = readSettings(this.own.getMeta('settings'));
+    if (this.own.fresh) this.keepSetup(SETUP_STEPS[0]);
   }
   get store() {
     return this.#demo ?? this.own;
@@ -38,6 +43,14 @@ export class Records {
     store.external(diffStates(store.state, demoState({ now, today: dayAt(now), id: () => newId(now) })));
     store.onChange((changes) => this.onChange(changes));
     this.#demo = store;
+  }
+  /** Örnek veriler gezilirken kurulum görünmez, kendi kayıtlarına dönünce kaldığı adımdan sürer. */
+  get setup(): SetupStep | null {
+    const step = this.demo ? null : this.own.getMeta(SETUP);
+    return SETUP_STEPS.find((x) => x === step) ?? null;
+  }
+  keepSetup(step: SetupStep | null) {
+    this.own.setMeta(SETUP, SETUP_STEPS.find((x) => x === step));
   }
   saveSettings(patch: SettingsPatch) {
     this.settings = patchSettings(this.settings, patch);
@@ -56,6 +69,8 @@ export class Records {
   restore(file: string) {
     // Dönüş reddedilirse örnek veriler açık kalır, ekrandaki işlem kullanıcının kayıtlarına yazılmaz.
     this.own.restoreFrom(file);
+    // Yedeğe dönen ilk kez kurmuyor, yedek kurulum sürerken alınmış olsa da.
+    this.keepSetup(null);
     this.setDemo(false);
     this.settings = readSettings(this.own.getMeta('settings'));
     for (const listener of this.#restored) {

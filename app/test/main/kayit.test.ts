@@ -566,3 +566,64 @@ test('eski sürümün yeşili çelik mavisine döner, kullanıcının sonradan s
   assert.equal(son.settings.accent, '#71ebc4');
   son.close();
 });
+
+test('ilk kurulum yalnız kayıt dosyası ilk kez oluşunca başlar, kaldığı adımı hatırlar ve bitince bir daha açılmaz', () => {
+  const dir = klasor(), ac = () => new Records(dir, () => an(PZT)), birak = (r: Records) => (r.close(), r);
+  const r = ac();
+  assert.equal(r.setup, 'gitlab');
+  r.setDemo(true);
+  assert.equal(r.setup, null, 'örnek veriler gezilirken kurulum görünmez');
+  r.setDemo(false);
+  assert.equal(r.setup, 'gitlab', 'kendi kayıtlarına dönünce sürer');
+  r.keepSetup('projects');
+  birak(r);
+  const yarim = ac();
+  assert.equal(yarim.setup, 'projects', 'yarıda kalan kurulum yeniden açılınca aynı adımdadır');
+  yarim.keepSetup(null);
+  // Kullanıcı bütün projelerini silse de kayıt boş kalsa da kurulum dönmez.
+  const p = yarim.store.run({ type: 'project.add', name: 'Pompa', color: '#6de9c0', icon: 'chip' }).created!;
+  yarim.store.run({ type: 'project.remove', id: p });
+  assert.equal(yarim.setup, null);
+  birak(yarim);
+  assert.equal(birak(ac()).own.fresh, false);
+  const son = ac();
+  assert.equal(son.setup, null);
+  birak(son);
+});
+
+test('boş duran eski kayıt, yedekten dönüş, silinen ve bozulan kayıt dosyası ilk kurulum sayılmaz', () => {
+  const kurulum = (dir: string) => {
+    const r = new Records(dir, () => an(PZT));
+    try {
+      return r.setup;
+    } finally {
+      r.close();
+    }
+  };
+  // Eski sürümün hiç kayıt girilmemiş dosyası: işareti yoktur.
+  const bos = klasor();
+  Store.open(bos).close();
+  assert.equal(kurulum(bos), null);
+
+  // Dosya silinmiş ama yedekler duruyor.
+  const silinen = klasor();
+  fs.mkdirSync(path.join(silinen, 'yedekler'));
+  assert.equal(kurulum(silinen), null);
+
+  const bozulan = klasor();
+  fs.writeFileSync(path.join(bozulan, 'asistan.db'), 'çöp '.repeat(2000));
+  assert.equal(kurulum(bozulan), null);
+
+  // Yedek kurulum sürerken alındıysa içinde işareti de vardır.
+  const dir = klasor(), r = new Records(dir, () => an(PZT)), yedek = path.join(dir, 'elle.db');
+  r.own.backupTo(yedek);
+  r.keepSetup(null);
+  r.restore(yedek);
+  assert.equal(r.setup, null);
+  // Bilinmeyen bir adım saklanmaz, okunmaz.
+  r.keepSetup('baska' as 'ai');
+  assert.equal(r.setup, null);
+  r.own.setMeta('setup', 'baska');
+  assert.equal(r.setup, null);
+  r.close();
+});

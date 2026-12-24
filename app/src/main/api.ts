@@ -62,7 +62,7 @@ export function serveApi(records: Records, desktop: Desktop, links: Links) {
       updated = false;
       return {
         rev: store.rev, state: store.state, undo: store.undoInfo, settings, status: desktop.status, ...desktop.takePlace(win),
-        shift, demo, version: app.getVersion(), folder, ...once,
+        shift, demo, version: app.getVersion(), folder, setup: records.setup, ...once,
       };
     },
     run: (command) => records.store.run(command),
@@ -80,6 +80,7 @@ export function serveApi(records: Records, desktop: Desktop, links: Links) {
       follow(() => assist.apply());
       broadcast({ type: 'reload' });
     },
+    keepSetup: (step) => records.keepSetup(step),
     openLink(url) {
       const target = URL.parse(url);
       if (!target || !['https:', 'http:', 'obsidian:'].includes(target.protocol)) throw new Refusal('Bu bağlantı açılamıyor.');

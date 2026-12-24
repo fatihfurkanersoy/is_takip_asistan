@@ -30,6 +30,8 @@ export class Store {
   recovered: string | null = null;
   /** Yeni bir sürüm eskisinin kayıtlarını yedekleyip açtıysa true. */
   updated = false;
+  /** Kayıt dosyası ilk kez bu açılışta oluştuysa true. Boş duran eski kayıt, dosyası silinip yedekleri kalan klasör ve bozulan kayıt ilk açılış sayılmaz. */
+  readonly fresh: boolean;
   readonly folder: string;
   readonly file: string;
   #db!: DatabaseSync;
@@ -48,12 +50,14 @@ export class Store {
     this.#now = now;
     this.#log = log;
     if (folder !== MEMORY) fs.mkdirSync(folder, { recursive: true });
+    const first = folder !== MEMORY && !fs.existsSync(this.file) && !fs.existsSync(path.join(folder, BACKUPS));
     try {
       this.#connect(updating);
     } catch (error) {
       if (!isDamaged(error)) throw error;
       this.#recover();
     }
+    this.fresh = first && !this.recovered;
   }
 
   #connect(updating = false) {

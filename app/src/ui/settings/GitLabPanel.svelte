@@ -1,22 +1,17 @@
 <script lang="ts">
   import { untrack } from 'svelte';
-  import { knownIssues, parseAddress, unplaced } from '../../core/gitlab.ts';
+  import { knownIssues, unplaced } from '../../core/gitlab.ts';
   import { byPos } from '../../core/model.ts';
   import { aiOn } from '../lib/advice.svelte.ts';
   import { a, attempt, clockOf } from '../lib/app.svelte.ts';
   import { api } from '../lib/bridge.ts';
   import { flash } from '../lib/flash.ts';
-  import { openLink } from '../lib/menus.ts';
   import Switch from '../parts/Switch.svelte';
+  import GitLabForm from './GitLabForm.svelte';
   import Row from './Row.svelte';
 
   const s = $derived(a.settings.gitlab), status = $derived(a.status.gitlab);
   const connected = $derived(s.on && status.ready);
-  let address = $state(untrack(() => (a.settings.gitlab.url ? `${a.settings.gitlab.url}/${a.settings.gitlab.project}` : '')));
-  let token = $state('');
-  let busy = $state(false);
-  let trouble = $state('');
-  const place = $derived(parseAddress(address));
   const problem = $derived(status.problem ?? status.note);
   const projects = $derived(Object.values(a.state.projects).filter((p) => !p.archivedAt).sort(byPos));
   /** Projesi bulunamayan işler: başlığının önünde tanınmayan bir ad olanlar ve hiç adı olmayanlar. */
@@ -25,19 +20,6 @@
   // Daha hiçbir iş bağlanmadıysa anlatım açık gelir.
   const fresh = untrack(() => !linked);
 
-  async function connect(event: SubmitEvent) {
-    event.preventDefault();
-    busy = true;
-    trouble = '';
-    try {
-      await api.connectGitLab(address, token);
-      token = '';
-      a.say('GitLab bağlandı. Sana atanan işler Planım’da öneri olarak çıkar.');
-    } catch (error) {
-      trouble = (error as Error).message;
-    }
-    busy = false;
-  }
   const leave = () => attempt(async () => {
     await api.leaveGitLab();
     a.say('Bağlantı kesildi, anahtar silindi. Görevlerin duruyor.');
@@ -86,46 +68,7 @@
       <p class="small muted">Bu projede sana atanmış açık iş yok. İşlerin başka bir GitLab projesinde duruyorsa bağlantıyı kesip onun adresiyle bağlan.</p>
     {/if}
   {:else}
-    <form class="fields" onsubmit={connect}>
-      <ol class="steps">
-        <li>
-          <label class="stacked">
-            İş listesinin adresi
-            <input class="field" bind:value={address} placeholder="https://gitlab.sirket.com/ekip/isler" autocomplete="off" spellcheck="false" required>
-          </label>
-          <p class={['small', place && !place.project ? 'warn' : 'muted']}>
-            {#if place?.project}
-              {place.project} projesindeki işlerin okunacak.
-            {:else if place}
-              Bu adreste proje görünmüyor. İşlerin durduğu projeyi açıp onun adresini yapıştır.
-            {:else}
-              GitLab’da işlerin durduğu projeyi aç, soldan Issues sayfasına gir ve adres çubuğundakini yapıştır.
-            {/if}
-          </p>
-        </li>
-        <li>
-          <div class="stacked">
-            Erişim anahtarı oluştur
-            <div class="row">
-              <button
-                type="button" class="ghost" disabled={!place}
-                onclick={() => openLink(`${place!.url}/-/user_settings/personal_access_tokens?name=Asistan&scopes=read_api,read_user`)}>Anahtar sayfasını aç</button>
-            </div>
-          </div>
-          <p class="small muted">Adı ve izinleri seçili gelir: read_api işlerini, read_user gönderimlerini okur. Bitiş tarihini seçip oluştur. Sayfa açılmazsa profil resmin → Edit profile → Access Tokens.</p>
-        </li>
-        <li>
-          <label class="stacked">
-            Erişim anahtarı
-            <input class="field" type="password" bind:value={token} autocomplete="off" required={!s.url || place?.url !== s.url || !!status.problem}>
-          </label>
-          <p class="small muted">GitLab anahtarı yalnız bir kez gösterir, kopyalayıp buraya yapıştır. Bu bilgisayarda şifreli durur.</p>
-        </li>
-      </ol>
-      {#if place?.url.startsWith('http:')}<p class="small warn">Bu adres şifresiz, anahtarın ağda açık gider.</p>{/if}
-      {#if trouble || (s.on && status.problem)}<p class="small warn" role="alert">{trouble || status.problem}</p>{/if}
-      <div class="row"><button class="solid" type="submit" disabled={busy}>{busy ? 'Bağlanıyor…' : 'Bağlan'}</button></div>
-    </form>
+    <GitLabForm onconnect={() => a.say('GitLab bağlandı. Sana atanan işler Planım’da öneri olarak çıkar.')} />
   {/if}
   <details class="guide" open={fresh}>
     <summary>İşlerimi nasıl bağlarım?</summary>

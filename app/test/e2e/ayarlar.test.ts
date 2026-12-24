@@ -136,9 +136,10 @@ await dene('yedek alınır, yedeğe dönülür', { ornek: false }, async (u) => 
   }
 });
 
-await dene('ilk gün eklenen kayıtlar yeniden başlatmayı beklemeden yedeklenir', { ornek: false, saat: '2026-12-21T09:49:55' }, async (u) => {
+await dene('ilk gün eklenen kayıtlar yeniden başlatmayı beklemeden yedeklenir', { ornek: false, ilk: true, saat: '2026-12-21T09:49:55' }, async (u) => {
   const { p } = u, klasor = path.join(u.klasor, 'yedekler');
   assert.ok(!fs.existsSync(klasor), 'boşken yedek yok');
+  await dugme(p, 'Kurulumu geç').click();
   await p.keyboard.press('Control+n');
   await p.keyboard.type('İlk iş');
   await p.keyboard.press('Enter');

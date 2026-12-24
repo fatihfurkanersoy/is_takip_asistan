@@ -17,6 +17,8 @@ fs.mkdirSync(cikti, { recursive: true });
 export interface Acilis {
   ornek?: boolean; saat?: string; klasor?: string; en?: number; boy?: number; arguman?: string[]; ortam?: Record<string, string>;
   program?: string;
+  /** İlk kurulum açılsın. Verilmezse klasör daha önce kullanılmış gibi açılır ve Planım gelir. */
+  ilk?: boolean;
 }
 export interface Uygulama { app: ElectronApplication; p: Page; klasor: string; hatalar: string[]; kapat(): Promise<void> }
 
@@ -36,6 +38,7 @@ async function anaPencere(app: ElectronApplication) {
 export async function ac(a: Acilis = {}): Promise<Uygulama> {
   const klasor = a.klasor ?? fs.mkdtempSync(path.join(os.tmpdir(), 'asistan-e2e-'));
   const program = a.program ?? PROGRAM;
+  if (!a.ilk) fs.mkdirSync(path.join(klasor, 'yedekler'), { recursive: true });
   const app = await _electron.launch({
     executablePath: program ?? (electronYolu as unknown as string),
     args: [...(program ? [] : [kok]), ...(a.ornek === false ? [] : ['--ornek']), ...(a.arguman ?? [])],

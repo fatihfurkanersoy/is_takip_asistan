@@ -152,6 +152,10 @@ export interface Status {
   textSize: number;
   gitlab: LinkStatus; rocket: LinkStatus; ai: LinkStatus; mirror: LinkStatus;
 }
+/** İlk açılıştaki kurulumun adımları, sırasıyla. Her biri ayrı atlanır. */
+export const SETUP_STEPS = ['gitlab', 'ai', 'projects', 'times'] as const;
+export type SetupStep = (typeof SETUP_STEPS)[number];
+
 export interface BackupInfo { name: string; projects: number; tasks: number; meetings: number }
 
 /** Sağ altta açılan küçük kart: yaklaşan toplantı ya da tek seferlik açıklama. */
@@ -168,6 +172,8 @@ export interface Boot {
   /** Deneme sırasında saate eklenen fark. Normalde sıfırdır. */
   shift: number;
   demo: boolean; version: string; folder: string;
+  /** İlk kurulumda kalınan adım. Kayıt dosyası ilk kez bu bilgisayarda oluşunca başlar, bitirilince ya da geçilince null olur. */
+  setup: SetupStep | null;
   /** Açılışta bir kez gösterilecek açıklama, örneğin yedekten kurtarma. */
   message: string | null;
   /** Güncellemeden sonraki ilk açılışta bir kez true. */
@@ -185,6 +191,8 @@ export interface Api {
   history(query: { before?: number; until?: number; limit?: number }): HistoryEntry[];
   settings(patch: SettingsPatch): Settings;
   demo(on: boolean): void;
+  /** İlk kurulumun adımını saklar, program yeniden açılınca oradan sürer. Null kurulumu bitirir, bir daha açılmaz. */
+  keepSetup(step: SetupStep | null): void;
   openLink(url: string): void;
 
   /** Yedeği kullanıcının seçtiği yere yazar. Vazgeçilirse boş döner. */

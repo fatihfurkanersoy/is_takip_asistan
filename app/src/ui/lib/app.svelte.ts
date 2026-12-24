@@ -4,7 +4,7 @@ import { Refusal, type Command } from '../../core/commands.ts';
 import { addDays, clock, dateOf, dayAt, daysInMonth, diffDays, fmtShort, makeDay, minutesAt, monthOf, weekOf, yearOf, type Day } from '../../core/dates.ts';
 import { applyChanges, emptyState, type Change, type Id, type NotePage, type ProjectIcon, type State, type Suggestion, type Task } from '../../core/model.ts';
 import { attendedIn, focused, offers, planned, planView, toAttend } from '../../core/plan.ts';
-import { noLink, type Place, type Push, type RunResult, type Status, type UndoInfo } from '../../core/protocol.ts';
+import { noLink, type Place, type Push, type RunResult, type SetupStep, type Status, type UndoInfo } from '../../core/protocol.ts';
 import { defaultSettings, type Settings, type SettingsPatch } from '../../core/settings.ts';
 import type { Who } from '../../core/team.ts';
 import { NEAR, periodOf, shiftPeriod, type Period, type Span } from '../../core/work-period.ts';
@@ -129,6 +129,8 @@ class Asistan {
   gitlab = $state.raw<TeamPlace>(TEAM_START);
   /** Ayarlar’da açık olan yapay zekâ sayfası. Boşsa ayarların kendisi görünür. */
   aiPage = $state<AiPage | null>(null);
+  /** İlk kurulumda kalınan adım. Doluyken Planım’ın yerinde kurulum durur. */
+  setup = $state<SetupStep | null>(null);
   /** Açık süre formu. Aynı anda tek form açıktır. */
   logging = $state<Logging | null>(null);
 
@@ -175,6 +177,7 @@ class Asistan {
     this.demo = boot.demo;
     this.info = { version: boot.version, folder: boot.folder };
     this.status = boot.status;
+    this.setup = boot.setup;
     this.touch();
     const view = boot.view as View | null;
     if (view) for (const key of KEPT) (this[key] as unknown) = view[key];
@@ -298,6 +301,16 @@ class Asistan {
       if (nav === 'worklog') this.leaveLog();
     });
   }
+  /** İlk kurulumun adımına geçer. Null kurulumu bitirir, Planım görünür. */
+  toSetup(step: SetupStep | null) {
+    this.#move(() => (this.setup = step));
+    void attempt(() => api.keepSetup(step));
+  }
+  /** Bir işe gidilince kurulum bitmiş sayılır, yoksa iş onun altında kalırdı. */
+  #endSetup() {
+    if (this.setup) void attempt(() => api.keepSetup(null));
+    this.setup = null;
+  }
   pick(day: Day) {
     this.picked = day === this.today ? null : day;
   }
@@ -313,6 +326,7 @@ class Asistan {
     if (this.focus?.id !== taskId && !(await this.run({ type: 'focus.set', id: taskId }))) return;
     this.#move(() => {
       this.dialog = this.entry = this.projectId = this.logging = null;
+      this.#endSetup();
       this.nav = 'today';
       this.tab = 'tasks';
       this.zoom = true;
@@ -322,6 +336,7 @@ class Asistan {
   reveal(kind: 'task' | 'wait' | 'message', id: Id) {
     const s = this.state, row = kind === 'task' ? s.tasks[id] : kind === 'wait' ? s.waits[id] : s.messages[id];
     if (!row) return;
+    if (!row.projectId || (kind === 'wait' && this.settings.waits)) this.#endSetup();
     if (kind === 'wait' && this.settings.waits) {
       this.go('today');
       this.tab = 'waits';

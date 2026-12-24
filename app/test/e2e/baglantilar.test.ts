@@ -325,7 +325,7 @@ await dene('yönlendiren ve yanlış anahtar isteyen sunucuda kısa bir açıkla
     assert.deepEqual(oteki.istekler, [], 'anahtar öteki sunucuya gitmez');
     git.araya = null;
     await p.getByLabel('Erişim anahtarı', { exact: true }).fill('yanlis');
-    await dugme(p, 'Bağlan').first().click();
+    await dugme(p, 'Yeniden dene').click();
     await p.getByText('Erişim anahtarı geçersiz').waitFor();
     assert.equal(await p.getByText('Son okuma').count(), 0);
   } finally {
