@@ -1,5 +1,5 @@
 // Çalışma günlüğünün hesapları. Süreler tam dakikadır. Boş süre “bilinmiyor” demektir, hiçbir yerde sıfır sayılmaz.
-import { addDays, diffDays, type Day } from './dates.ts';
+import { addDays, diffDays, SATURDAY, SUNDAY, weekday, type Day } from './dates.ts';
 import { normalText } from './match.ts';
 import { byPos, type State, type WorkDay, type WorkEntry } from './model.ts';
 import { clean, fold } from './text.ts';
@@ -32,8 +32,9 @@ export function spanProblem(minutes: number | null): string | null {
   if (!minutes) return 'Sıfır yazılmaz. Bilmediğin süreyi boş bırak.';
   return minutes > DAY_MINUTES ? 'Bir güne 24 saatten uzun süre yazılamaz.' : null;
 }
-const checked = (minutes: number) => {
-  const problem = spanProblem(minutes);
+/** `zero` açıkken sıfır da geçerlidir: mola verilmedi demektir. */
+const checked = (minutes: number, zero: boolean) => {
+  const problem = zero && minutes === 0 ? null : spanProblem(minutes);
   return problem ? wrong(problem) : read(minutes);
 };
 
@@ -42,13 +43,13 @@ const NAMED = new RegExp(`^(?:(\\d+) ?${HOURS})? ?(?:(\\d+) ?${MINUTES})?$`), HA
 const DECIMAL = new RegExp(`^(\\d+)([.,])(\\d+)(?: ?${HOURS})?$`);
 
 /** “2”, “2,5”, “1:25”, “45 dk” ve “3 sa 15 dk” okunur. Virgül ondalık saattir, iki nokta saat ile dakikayı ayırır. */
-export function readSpan(typed: string): SpanReading {
+export function readSpan(typed: string, zero = false): SpanReading {
   const text = typed.trim().toLocaleLowerCase('tr-TR').replace(/\s+/g, ' ');
   if (!text) return read(null);
   if (/^[-−–]/.test(text)) return wrong('Süre eksi olamaz.');
-  const clocked = (h: number, m: number) => (m > 59 ? wrong('Dakika 0 ile 59 arasında olmalı.') : checked(h * 60 + m));
+  const clocked = (h: number, m: number) => (m > 59 ? wrong('Dakika 0 ile 59 arasında olmalı.') : checked(h * 60 + m, zero));
 
-  if (/^\d+$/.test(text)) return Number(text) > 24 ? wrong(`“${text}” saat sayılır. Dakikaysa “${text} dk” yaz.`) : checked(Number(text) * 60);
+  if (/^\d+$/.test(text)) return Number(text) > 24 ? wrong(`“${text}” saat sayılır. Dakikaysa “${text} dk” yaz.`) : checked(Number(text) * 60, zero);
   const colon = /^(\d+):(\d+)$/.exec(text);
   if (colon) return colon[2]!.length === 2 ? clocked(Number(colon[1]), Number(colon[2])) : wrong(`Dakikayı iki haneyle yaz, örneğin ${colon[1]}:05.`);
   const decimal = DECIMAL.exec(text);
@@ -56,23 +57,28 @@ export function readSpan(typed: string): SpanReading {
     const [, h, mark, part] = decimal as unknown as [string, string, string, string];
     // “2.30” kimine göre 2 saat 30 dakika, kimine göre 2,3 saattir. Tahmin edilmez.
     if (mark === '.' && part.length > 1) return wrong(`“${h}.${part}” iki türlü okunuyor. “${h}:${part}” ya da “${h},${part}” yaz.`);
-    return checked(Math.round(Number(`${h}.${part}`) * 60));
+    return checked(Math.round(Number(`${h}.${part}`) * 60), zero);
   }
   const [, h, m] = HALF_NAMED.exec(text) ?? NAMED.exec(text) ?? [];
   if (h !== undefined) return clocked(Number(h), Number(m ?? 0));
-  return m !== undefined ? checked(Number(m)) : wrong('Süreyi 2, 2,5, 1:25, 45 dk ya da 3 sa 15 dk gibi yaz.');
+  return m !== undefined ? checked(Number(m), zero) : wrong('Süreyi 2, 2,5, 1:25, 45 dk ya da 3 sa 15 dk gibi yaz.');
 }
 
 /** Saat ve dakika ayrı yazılır. Saat alanına “2,5” ya da “1:25” yazan da anlaşılır. */
-export function readFields(hours: string, minutes: string): SpanReading {
+export function readFields(hours: string, minutes: string, zero = false): SpanReading {
   const h = hours.trim(), m = minutes.trim();
-  if (!m && !/^\d*$/.test(h)) return readSpan(h);
+  if (!m && !/^\d*$/.test(h)) return readSpan(h, zero);
   if (/^[-−–]/.test(h) || /^[-−–]/.test(m)) return wrong('Süre eksi olamaz.');
   if (!h && !m) return read(null);
   if (!/^\d*$/.test(h)) return wrong('Saat alanına yalnız saati yaz.');
   if (!/^\d*$/.test(m) || Number(m) > 59) return wrong('Dakika 0 ile 59 arasında olmalı.');
-  return checked(Number(h) * 60 + Number(m));
+  return checked(Number(h) * 60 + Number(m), zero);
 }
+/** Sürenin saat ve dakika alanlarındaki yazılışı. */
+export const spanFields = (minutes: number | null) =>
+  (minutes === null ? { hours: '', minutes: '' } : { hours: String(Math.floor(minutes / 60)), minutes: String(minutes % 60).padStart(2, '0') });
+/** Mola da böyle yazılır, sıfır mola verilmedi demektir. Yalnız saat alanı doluysa “1 sa”, “1:30” ve “45 dk” da okunur. */
+export const readRest = (hours: string, minutes: string): SpanReading => (minutes.trim() ? readFields(hours, minutes, true) : readSpan(hours, true));
 
 // Mesai
 
@@ -90,12 +96,18 @@ export const netOf = (h: Pick<WorkDay, 'start' | 'end' | 'rest'>) =>
 export function hoursProblem({ start, end, rest }: Pick<WorkDay, 'start' | 'end' | 'rest'>): string | null {
   const minute = (n: number | null) => n === null || (Number.isInteger(n) && n >= 0 && n < DAY_MINUTES);
   if (!minute(start) || !minute(end)) return 'Saati 08:30 gibi yaz.';
-  if (!minute(rest)) return 'Molayı dakika olarak yaz, örneğin 60.';
+  if (!minute(rest)) return 'Molayı 1 sa ya da 1 sa 15 dk gibi yaz.';
   if (start === null || end === null) return null;
   if (end === start) return 'Giriş ile çıkış aynı saat olamaz.';
   if (end < start) return 'Çıkış girişten önce görünüyor. Mesai gece yarısını geçtiyse kalanını ertesi güne yaz.';
-  if (rest === null) return 'Molayı dakika olarak yaz. Mola vermediysen 0 yaz.';
+  if (rest === null) return 'Molayı da yaz. Mola vermediysen 0 yaz.';
   return rest > end - start ? 'Mola, giriş ile çıkış arasındaki süreden uzun.' : null;
+}
+
+/** Kaydı olmayan güne önerilen saatler ve mola. Yalnız ipucu ve hızlı seçimdir, kullanıcı kaydetmedikçe hiçbir hesaba girmez. */
+export function usualOf(day: Day): { hint: [start: number, end: number]; quick: [start: number, end: number]; rest: number } {
+  if (weekday(day) === SATURDAY) return { hint: [510, 810], quick: [510, 810], rest: 0 };
+  return { hint: [360, 1020], quick: [510, 1110], rest: 60 };
 }
 
 // Gün
@@ -145,7 +157,9 @@ export function dayStatus(w: DayWork): { state: DayState; text: string } {
     if (hours && hours.start !== null) return { state: 'open', text: 'Çıkış girilmedi' };
     if (hours && hours.end !== null) return { state: 'open', text: 'Giriş girilmedi' };
     if (w.entries.length) return { state: 'hours', text: 'Mesai girilmedi' };
-    return hours ? { state: 'blank', text: 'Boş' } : { state: 'none', text: 'Kayıt yok' };
+    if (hours) return { state: 'blank', text: 'Boş' };
+    // Pazar varsayılan tatildir. Kayıt oluşmaz, çalışma ya da mesai yazılınca öbür günler gibi sayılır.
+    return weekday(w.day) === SUNDAY ? { state: 'holiday', text: 'Tatil' } : { state: 'none', text: 'Kayıt yok' };
   }
   if (left > 0) return { state: 'short', text: `${shortSpan(left)} eksik` };
   if (left < 0) return { state: 'over', text: `${shortSpan(-left)} fazla` };

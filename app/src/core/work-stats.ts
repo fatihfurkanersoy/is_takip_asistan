@@ -1,11 +1,16 @@
 // Çalışma günlüğünün istatistikleri. Mesaisi bilinmeyen günün işleri toplamda durur, net mesaiyle karşılaştırılmaz.
-import { addDays, weekday, weekOf, type Day } from './dates.ts';
+import { addDays, SATURDAY, weekday, weekOf, type Day } from './dates.ts';
 import type { Id, State, WorkEntry } from './model.ts';
 import { fold } from './text.ts';
 import { sumOf, unknownIn, waitingOf, workProject, type DayWork, type Waiting } from './work.ts';
 
-/** Kullanıcının normal çalışma düzeni. Süre sıfırken belirlenmemiştir. Günler pazartesiden başlayan sıra numaralarıdır: “01234”. */
-export interface Norm { minutes: number; days: string }
+/** Kullanıcının normal çalışma düzeni. Günler pazartesiden başlayan sıra numaralarıdır: “01234”. */
+export interface Norm {
+  /** Bir günün normal süresi. Sıfırken düzen belirlenmemiştir. */
+  minutes: number; days: string;
+  /** Cumartesinin kendi süresi. Cumartesi `days` içindeyse kullanılır. */
+  saturday: number;
+}
 
 export interface ProjectShare {
   /** Projesiz işlerde ikisi de boştur. Silinmiş projenin yalnız adı kalır. */
@@ -66,10 +71,11 @@ export function workStats(s: State, days: readonly DayWork[]): WorkStats {
   };
 }
 
+const normalOf = (day: Day, { minutes, days, saturday }: Norm) => (!days.includes(String(weekday(day))) ? 0 : weekday(day) === SATURDAY ? saturday : minutes);
 /** Normal düzeni aşan net mesai. Çalışma günü sayılmayan günün mesaisinin tamamı fazladır. Düzen belirlenmediyse hesaplanmaz. */
 export function overtime(days: readonly DayWork[], norm: Norm): number | null {
   if (!norm.minutes) return null;
-  return days.reduce((sum, w) => sum + (w.net === null ? 0 : Math.max(0, w.net - (norm.days.includes(String(weekday(w.day))) ? norm.minutes : 0))), 0);
+  return days.reduce((sum, w) => sum + (w.net === null ? 0 : Math.max(0, w.net - normalOf(w.day, norm))), 0);
 }
 
 export type Unit = 'day' | 'week' | 'month';

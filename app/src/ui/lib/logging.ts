@@ -2,16 +2,12 @@
 import type { Occurrence } from '../../core/calendar.ts';
 import type { Day } from '../../core/dates.ts';
 import type { Id, WorkEntry } from '../../core/model.ts';
-import { workOf } from '../../core/work.ts';
+import { spanFields as fields, workOf } from '../../core/work.ts';
 import { a, type Logging } from './app.svelte.ts';
 
 /** Kaydın üzerine yazılacak satır: görevin o günkü, toplantının o tekrardaki kaydı. */
 export const recordOf = ({ id, from, day }: Pick<Logging, 'id' | 'from' | 'day'>): WorkEntry | undefined =>
   from ? Object.values(a.state.workEntries).find((e) => e.meetingId === id && e.meetingDay === from) : workOf(a.state, id, day);
-
-const EMPTY = { hours: '', minutes: '' };
-const fields = (minutes: number | null) =>
-  (minutes === null ? EMPTY : { hours: String(Math.floor(minutes / 60)), minutes: String(minutes % 60).padStart(2, '0') });
 
 let opener: HTMLElement | null = null;
 /** Formu kapatır ve odağı onu açan düğmeye geri verir. */

@@ -2,7 +2,7 @@
   // Satırın altında açılan süre formu: görevi bitirirken ya da yalnız süresini yazarken. Planım, Odak ve proje satırları paylaşır.
   import { onMount, tick, untrack } from 'svelte';
   import { FIRST_DAY } from '../../core/commands.ts';
-  import { addDays, dayName, fmtFar, isDay, weekday, type Day } from '../../core/dates.ts';
+  import { addDays, dayName, fmtFar, isDay, SUNDAY, weekday, type Day } from '../../core/dates.ts';
   import { readFields, shortSpan } from '../../core/work.ts';
   import { a } from '../lib/app.svelte.ts';
   import { changeDay, closeLogging, recordOf } from '../lib/logging.ts';
@@ -30,7 +30,7 @@
     const list = Array.from({ length: LISTED }, (_, i) => addDays(a.today, -i));
     return list.includes(log.day) ? list : [...list, log.day];
   });
-  const sunday = (day: Day) => weekday(day) === 6;
+  const sunday = (day: Day) => weekday(day) === SUNDAY;
   /** Pazar yanlışlıkla seçilmesin: bugün ya da dün olsa da adı yazar. */
   const called = (day: Day) => {
     const near = day === a.today ? 'Bugün' : day === addDays(a.today, -1) ? 'Dün' : '';

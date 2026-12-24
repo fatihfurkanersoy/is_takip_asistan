@@ -5,7 +5,8 @@ import { addDays, type Day } from '../../src/core/dates.ts';
 import { applyChanges, emptyState, heal, revert, type State, type WorkEntry } from '../../src/core/model.ts';
 import { byPos } from '../../src/core/model.ts';
 import {
-  dayStatus, dayWork, entriesByDay, hoursProblem, markNote, markOf, readClock, readFields, readSpan, recordedDays, sameWorks, shortSpan, signedSpan, waitingOf, withWork, worksBetween,
+  dayStatus, dayWork, entriesByDay, hoursProblem, markNote, markOf, readClock, readFields, readRest, readSpan, recordedDays, sameWorks, shortSpan, signedSpan, spanFields, usualOf, waitingOf, withWork,
+  worksBetween,
 } from '../../src/core/work.ts';
 import { bul, ornek, projeId, PZT, sirala as pztSirala, yap as pztYap } from './yardim.ts';
 import { bag, cagi, CARSAMBA, onGun, projesi, satir } from './calisma-ornek.ts';
@@ -63,6 +64,29 @@ test('saat ve dakika alanları birlikte okunur', () => {
   assert.match(oku('1', '-5').problem!, /eksi/);
 });
 
+test('mola saat ve isteğe bağlı dakikayla okunur, sıfır mola verilmedi demektir', () => {
+  for (const [h, m, dakika] of [
+    ['1', '', 60], ['1', '15', 75], ['1', '00', 60], ['', '45', 45], ['0', '45', 45], ['0', '', 0], ['0', '0', 0], ['', '0', 0], ['2', '', 120], ['', '', null],
+    ['1 sa', '', 60], ['1:30', '', 90], ['45 dk', '', 45], ['60 dk', '', 60], ['1 sa 15 dk', '', 75], ['1,5', '', 90], ['0 dk', '', 0], ['0:00', '', 0],
+  ] as const) assert.deepEqual(readRest(h, m), { minutes: dakika, problem: null }, `${h} | ${m}`);
+  // Alan eskiden dakikaydı: “60” yazana ne yazacağı söylenir, 60 saat sayılmaz.
+  assert.equal(readRest('60', '').problem, '“60” saat sayılır. Dakikaysa “60 dk” yaz.');
+  for (const [h, m, neden] of [['1', '75', /0 ile 59/], ['-1', '', /eksi/], ['1:30', '15', /yalnız saati/], ['1.30', '', /iki türlü/], ['bir', '', /gibi yaz/]] as const) assert.match(readRest(h, m).problem!, neden, `${h} | ${m}`);
+  // Görevin süresinde sıfır yine yazılmaz.
+  assert.match(readSpan('0').problem!, /Sıfır/);
+  assert.match(readFields('0', '').problem!, /Sıfır/);
+});
+
+test('kayıtlı dakika alanlara ayrılıp geri okununca değişmez', () => {
+  for (let dakika = 0; dakika < 1440; dakika++) {
+    const { hours, minutes } = spanFields(dakika);
+    assert.equal(readRest(hours, minutes).minutes, dakika);
+    // Tam saatte dakika alanı boş durur.
+    if (dakika % 60 === 0) assert.equal(readRest(hours, '').minutes, dakika);
+  }
+  assert.deepEqual([spanFields(60), spanFields(75), spanFields(5), spanFields(null)], [{ hours: '1', minutes: '00' }, { hours: '1', minutes: '15' }, { hours: '0', minutes: '05' }, { hours: '', minutes: '' }]);
+});
+
 test('giriş ve çıkış saati birkaç türlü yazılabilir, yanlış saat düzeltilmez', () => {
   for (const [metin, dakika] of [['08:30', 510], ['8:30', 510], ['8.30', 510], ['0830', 510], ['830', 510], ['8', 480], ['00:00', 0], ['23:59', 1439], ['', null], ['  ', null]] as const) {
     assert.deepEqual(readClock(metin), { minutes: dakika, problem: null }, metin);
@@ -94,9 +118,31 @@ test('mesaisi eksik günde bilinen süre görünür, net ve fark hesaplanmaz', (
   assert.deepEqual([w.known, w.net, w.left, dayStatus(w).text], [430, null, null, 'Mesai girilmedi']);
   const yarim = sirala(s, { type: 'work.day', day: PZT, kind: 'work', start: 510, end: null, rest: 60 });
   assert.deepEqual([gunluk(yarim, PZT).net, dayStatus(gunluk(yarim, PZT)).text], [null, 'Çıkış girilmedi']);
-  assert.equal(dayStatus(gunluk(s, '2026-12-13')).text, 'Kayıt yok');
+  assert.equal(dayStatus(gunluk(s, '2026-12-11')).text, 'Kayıt yok');
   const bos = sirala(s, { type: 'work.day', day: '2026-12-13', kind: 'work' });
   assert.equal(dayStatus(gunluk(bos, '2026-12-13')).text, 'Boş', 'kullanıcının açıkça boş bıraktığı gün');
+});
+
+test('pazar kayıtsızken tatil görünür ama kayıt oluşmaz, elle yazılan pazar olduğu gibi kalır', () => {
+  const PAZAR = '2026-12-13', s0 = onGun(), durum = (s: State) => dayStatus(gunluk(s, PAZAR));
+  assert.deepEqual(durum(s0), { state: 'holiday', text: 'Tatil' });
+  assert.deepEqual([gunluk(s0, PAZAR).hours, recordedDays(s0).includes(PAZAR), dayStatus(gunluk(s0, '2026-12-12')).text], [null, false, 'Kayıt yok'], 'varsayılandan kayıt üretilmez, cumartesi tatil değildir');
+  // Pazar çalışan iş de mesai de yazabilir. O andan sonra öbür günler gibi sayılır.
+  const isli = sirala(s0, { type: 'work.add', day: PAZAR, title: 'Saha testi', minutes: 180 });
+  assert.deepEqual([durum(isli).text, gunluk(isli, PAZAR).known], ['Mesai girilmedi', 180]);
+  const calisilan = sirala(isli, { type: 'work.day', day: PAZAR, kind: 'work', start: 540, end: 720, rest: 0 });
+  assert.deepEqual([durum(calisilan).text, gunluk(calisilan, PAZAR).net], ['Tamam', 180]);
+  // Açıkça kaydedilen tür varsayılanın önündedir. Mesaisi silinince varsayılana döner.
+  assert.equal(durum(sirala(s0, { type: 'work.day', day: PAZAR, kind: 'work' })).text, 'Boş');
+  assert.equal(durum(sirala(s0, { type: 'work.day', day: PAZAR, kind: 'leave' })).text, 'İzinli');
+  assert.equal(durum(sirala(s0, { type: 'work.day', day: PAZAR, kind: 'work', start: 540, end: 720, rest: 0 }, { type: 'work.day', day: PAZAR, kind: null })).text, 'Tatil');
+});
+
+test('cumartesiye 08:30–13:30 ve molasız gün önerilir, hafta içinin önerisi aynıdır', () => {
+  const cumartesi = usualOf('2026-12-19');
+  assert.deepEqual(cumartesi, { hint: [510, 810], quick: [510, 810], rest: 0 });
+  assert.equal(cumartesi.quick[1] - cumartesi.quick[0] - cumartesi.rest, 300, 'net 5 saat');
+  for (let i = 0; i < 5; i++) assert.deepEqual(usualOf(addDays(PZT, i)), { hint: [360, 1020], quick: [510, 1110], rest: 60 });
 });
 
 test('süresiz iş sayıca görünür, toplam nete eşitken de gün tamam sayılmaz', () => {

@@ -197,6 +197,7 @@ body{overflow:hidden;user-select:none;-webkit-user-select:none}
 .iz .hoursline .net{margin-left:4px}
 .iz .hinting>:not(.call),.iz .setday .hint{opacity:.6}
 .iz .hoursline .call{color:var(--hi);font-weight:560}
+.iz .hoursline .ic+.call:before{content:none}
 .iz .setday .hint{font-weight:440;font-variant-numeric:tabular-nums}
 .iz .setday .hint:after{content:"·";margin-left:7px}
 .iz .workrows{border-bottom:1px solid var(--line)}
@@ -239,6 +240,7 @@ body{overflow:hidden;user-select:none;-webkit-user-select:none}
 .iz .hoursrow{display:flex;flex-wrap:wrap;align-items:flex-end;gap:10px 12px}
 .iz .hoursrow label{flex:0 1 112px}
 .iz .hoursrow .field{font-variant-numeric:tabular-nums}
+.iz .hoursrow .spanfield input{height:35px}
 .iz .hoursform .pair .field{width:auto;padding-block:7px}
 .iz :is(.inlay,.workadd) ::placeholder{color:var(--soft);opacity:.62}
 .iz .hoursform .warn{color:var(--warn)}

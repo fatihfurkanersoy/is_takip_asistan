@@ -1,8 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { Command } from '../../src/core/commands.ts';
+import type { Day } from '../../src/core/dates.ts';
 import { emptyState, type State } from '../../src/core/model.ts';
-import { defaultSettings, patchSettings, readSettings } from '../../src/core/settings.ts';
+import { defaultSettings, patchSettings, readSettings, storedSettings } from '../../src/core/settings.ts';
 import { worksBetween } from '../../src/core/work.ts';
 import { axisOf, buckets, levelOf, overtime, workStats, yearGrid } from '../../src/core/work-stats.ts';
 import { yap as uygula } from './yardim.ts';
@@ -61,10 +62,22 @@ test('görevi ve adı ayrı satırlarda eşleşen iş birleşince hiçbir süre 
 test('fazla mesai yalnız düzen belirlenince, günün kendi düzenine göre hesaplanır', () => {
   const g = gunler(onGun());
   assert.equal(overtime(g, defaultSettings.norm), null);
-  // Cuma 11 sa 30 dk, cumartesi 9 sa. Hafta içi 9 saatlik düzende cumartesinin tamamı fazladır.
-  assert.equal(overtime(g, { minutes: 540, days: '01234' }), 150 + 540);
-  assert.equal(overtime(g, { minutes: 540, days: '012345' }), 150);
-  assert.equal(overtime(g, { minutes: 480, days: '012345' }), 210 + 6 * 60, 'kısa düzende her günün fazlası ayrı toplanır');
+  // Cuma 11 sa 30 dk, cumartesi 9 sa. Hafta içi 9 saatlik düzende, normal güne alınmayan cumartesinin tamamı fazladır.
+  assert.equal(overtime(g, { minutes: 540, days: '01234', saturday: 300 }), 150 + 540);
+  assert.equal(overtime(g, { minutes: 540, days: '012345', saturday: 300 }), 150 + 240, 'cumartesi kendi 5 saatiyle sayılır');
+  assert.equal(overtime(g, { minutes: 540, days: '012345', saturday: 540 }), 150);
+  assert.equal(overtime(g, { minutes: 480, days: '012345', saturday: 480 }), 210 + 6 * 60, 'kısa düzende her günün fazlası ayrı toplanır');
+});
+
+test('5 saat çalışılan cumartesi fazla mesai değildir, 6 saatte 1 saat fazladır, pazarın tamamı fazladır', () => {
+  const calis = (day: Day, saat: number) => gunler(sirala(emptyState(), { type: 'work.day', day, kind: 'work', start: 510, end: 510 + saat * 60, rest: 0 }));
+  const duzen = { ...defaultSettings.norm, minutes: 540 }, CUMARTESI = '2026-12-19', PAZAR = '2026-12-20';
+  assert.deepEqual([4, 5, 6].map((saat) => overtime(calis(CUMARTESI, saat), duzen)), [0, 0, 60]);
+  assert.deepEqual([9, 10].map((saat) => overtime(calis('2026-12-18', saat), duzen)), [0, 60], 'hafta içi kendi süresiyle sayılır');
+  assert.equal(overtime(calis(PAZAR, 3), duzen), 180);
+  assert.equal(overtime(calis(CUMARTESI, 6), defaultSettings.norm), null, 'normal süre yazılmadıysa hesap kapalıdır');
+  // Kayıtsız günlerden mesai de fazla mesai de çıkmaz.
+  assert.equal(overtime(gunler(emptyState()), duzen), 0);
 });
 
 test('günler haftaya ve aya toplanır, sınırlar takvime uyar', () => {
@@ -94,7 +107,19 @@ test('grafiğin çizgileri yuvarlak saatlerdedir ve en uzun sütunu içine alır
 
 test('normal çalışma düzeni ayarlarda saklanır, bozuk değer eskisini değiştirmez', () => {
   const s = patchSettings(defaultSettings, { norm: { minutes: 540 } });
-  assert.deepEqual(s.norm, { minutes: 540, days: '01234' });
-  assert.deepEqual(patchSettings(s, { norm: { minutes: 5000, days: '789' } }).norm, s.norm);
-  assert.deepEqual(readSettings({ format: 2, norm: { days: '012345' } }).norm, { minutes: 0, days: '012345' });
+  assert.deepEqual(s.norm, { minutes: 540, days: '012345', saturday: 300 });
+  assert.deepEqual(patchSettings(s, { norm: { minutes: 5000, days: '789', saturday: 0 } }).norm, s.norm);
+  assert.deepEqual(patchSettings(s, { norm: { saturday: 360 } }).norm, { minutes: 540, days: '012345', saturday: 360 });
+});
+
+test('eski ayarda cumartesinin süresi yoktur: 5 saat önerilir, seçilmiş günler ve süre durur', () => {
+  const oku = (norm: object) => readSettings({ format: 2, norm }).norm;
+  // Günlerine dokunulmamış düzene cumartesi de katılır.
+  assert.deepEqual(oku({ minutes: 540, days: '01234' }), { minutes: 540, days: '012345', saturday: 300 });
+  assert.deepEqual(oku({ minutes: 0, days: '01234' }), { minutes: 0, days: '012345', saturday: 300 });
+  // Kullanıcının seçtiği günler olduğu gibi kalır.
+  for (const days of ['012345', '0123', '0123456', '']) assert.deepEqual(oku({ minutes: 480, days }), { minutes: 480, days, saturday: 300 });
+  // Bu sürümde cumartesiyi çıkaranın seçimi, ayar yeniden okununca da durur.
+  const secilen = patchSettings(defaultSettings, { norm: { minutes: 540, days: '01234' } });
+  assert.deepEqual(readSettings(JSON.parse(JSON.stringify(storedSettings(secilen)))).norm, { minutes: 540, days: '01234', saturday: 300 });
 });

@@ -1,7 +1,7 @@
 <script lang="ts">
   // İstatistikler. Yalnız günlükten açılır, dönemi günlüğünkinden ayrıdır.
   import { FIRST_DAY } from '../../core/commands.ts';
-  import { dateOf, dayName, DAYS_SHORT, diffDays, fmtDay, fmtShort, isDay, monthName, yearOf, type Day } from '../../core/dates.ts';
+  import { dateOf, dayName, DAYS_SHORT, diffDays, fmtDay, fmtShort, isDay, monthName, SATURDAY, yearOf, type Day } from '../../core/dates.ts';
   import { dayStatus, shortSpan, worksBetween } from '../../core/work.ts';
   import { buckets, overtime, workStats, type Bucket, type Unit } from '../../core/work-stats.ts';
   import { periodName, type Span } from '../../core/work-period.ts';
@@ -41,7 +41,7 @@
   }
   const unknownOf = (b: Bucket) => b.days.reduce((n, w) => n + w.unknown, 0);
   const columns = $derived(list.map((b): Column => {
-    const w = b.days[0]!, unknown = unknownOf(b), off = unit === 'day' && w.hours && w.hours.kind !== 'work';
+    const w = b.days[0]!, unknown = unknownOf(b), off = unit === 'day' && ['leave', 'holiday'].includes(dayStatus(w).state);
     return {
       key: b.key, known: b.known, net: b.net, loose: unit === 'day' ? 0 : b.loose, name: nameOf(b),
       label: unit === 'day' ? [fmtShort(b.key), String(dateOf(b.key))] : unit === 'week' ? [periodName(b).replace(/ \d{4}$/, ''), fmtShort(b.from)] : [monthName(b.key), monthName(b.key).slice(0, 3)],
@@ -66,7 +66,12 @@
     const log = { waiting: true, stats: null }, at = period.to < a.today ? period.to : null;
     a.setLog(stats.span === 'week' || stats.span === 'month' ? { ...log, span: stats.span, at, more: 0 } : stats.span === 'year' ? { ...log, span: 'month', at, more: 11 } : { ...log, span: 'days', at, more: Math.ceil(length / 10) - 1 });
   }
-  const normDays = $derived(DAYS_SHORT.filter((_, i) => a.settings.norm.days.includes(String(i))).join(' '));
+  /** “Pzt Sal Çar Per Cum, günde 9 sa · Cmt 5 sa” */
+  const normal = $derived.by(() => {
+    const { minutes, days, saturday } = a.settings.norm, on = (i: number) => days.includes(String(i));
+    const names = DAYS_SHORT.filter((_, i) => i !== SATURDAY && on(i)).join(' ');
+    return `${names || 'boş'}, günde ${shortSpan(minutes)}${on(SATURDAY) ? ` · ${DAYS_SHORT[SATURDAY]} ${shortSpan(saturday)}` : ''}`;
+  });
 </script>
 
 <div class="stats">
@@ -170,7 +175,7 @@
       <div class="statspart">
         <h3>Fazla mesai{#if over !== null}<b>{over ? shortSpan(over) : 'Yok'}</b>{/if}</h3>
         <p class="small muted">
-          {#if over === null}Hesaplamak için normal çalışma süreni belirle.{:else}Normal düzenin {normDays || 'boş'}, günde {shortSpan(a.settings.norm.minutes)}.{#if sum.noHours}&nbsp;Mesaisi girilmemiş {sum.noHours} gün hesaba girmedi.{/if}{/if}
+          {#if over === null}Hesaplamak için normal çalışma süreni belirle.{:else}Normal düzenin {normal}.{#if sum.noHours}&nbsp;Mesaisi girilmemiş {sum.noHours} gün hesaba girmedi.{/if}{/if}
         </p>
         {#if setting}<Norm />{/if}
         <button type="button" class="link" aria-expanded={setting} onclick={() => (setting = !setting)}>{setting ? 'Tamam' : over === null ? 'Çalışma düzenini ayarla' : 'Düzeni değiştir'}{#if !setting}<Icon name="arrow" />{/if}</button>

@@ -26,7 +26,9 @@ export const dateOf = (day: Day) => Number(day.slice(8, 10));
 
 export const addDays = (day: Day, n: number): Day => fromUtc(utc(day) + n * DAY_MS);
 export const diffDays = (from: Day, to: Day) => Math.round((utc(to) - utc(from)) / DAY_MS);
+/** Pazartesi sıfırdır. */
 export const weekday = (day: Day) => (new Date(utc(day)).getUTCDay() + 6) % 7;
+export const SATURDAY = 5, SUNDAY = 6;
 export const weekOf = (day: Day): Day => addDays(day, -weekday(day));
 export const weekDays = (day: Day): Day[] => DAYS.map((_, i) => addDays(weekOf(day), i));
 export const daysInMonth = (year: number, month: number) => new Date(Date.UTC(year, month, 0)).getUTCDate();

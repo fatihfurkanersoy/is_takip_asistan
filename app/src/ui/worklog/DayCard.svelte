@@ -1,8 +1,8 @@
 <script lang="ts">
   import { tick, untrack } from 'svelte';
-  import { clock, dayName, fmtDay, fmtFar } from '../../core/dates.ts';
+  import { clock, dayName, fmtDay, fmtFar, SUNDAY, weekday } from '../../core/dates.ts';
   import type { DayKind, Id } from '../../core/model.ts';
-  import { dayStatus, markOf, shortSpan, type DayWork } from '../../core/work.ts';
+  import { dayStatus, markOf, shortSpan, usualOf, type DayWork } from '../../core/work.ts';
   import { a } from '../lib/app.svelte.ts';
   import { flash } from '../lib/flash.ts';
   import Icon from '../parts/Icon.svelte';
@@ -22,7 +22,9 @@
   const off = $derived(!!hours && hours.kind !== 'work');
   const start = $derived(hours?.start ?? null), end = $derived(hours?.end ?? null);
   /** Saat girilmemiş. Yerinde yalnız soluk bir ipucu durur, kaydedilmedikçe hiçbir hesaba girmez. */
-  const hinting = $derived(start === null && end === null), HINT = '06.00 – 17.00';
+  const hinting = $derived(start === null && end === null);
+  /** Pazar varsayılan tatildir, örnek saati yoktur. Çalışıldıysa mesai yine buradan girilir. */
+  const sunday = $derived(weekday(day) === SUNDAY), hint = $derived(sunday ? '' : usualOf(day).hint.map((n) => clock(n).replace(':', '.')).join(' – '));
   let timing = $state(false), adding = $state(false);
   let editing = $state<Id | null>(null);
   /** Yazılacak bir şeyi olmayan gün tek satırdır. */
@@ -59,10 +61,10 @@
       {#if work.unknown && status.state !== 'unknown'}<span class="muted">{work.unknown} süresiz</span>{/if}
       {#if status.state !== 'none'}<b class="state" data-state={status.state}>{status.text}</b>{/if}
       {#if slim && !hours}
-        <button type="button" class="link setday" title="Örnek saatler, kaydedilmedi" onclick={() => (timing = true)}><Icon name="clock" /><span class="hint" aria-hidden="true">{HINT}</span>Mesai gir</button>
+        <button type="button" class="link setday" title={hint ? 'Örnek saatler, kaydedilmedi' : undefined} onclick={() => (timing = true)}><Icon name="clock" />{#if hint}<span class="hint" aria-hidden="true">{hint}</span>{/if}Mesai gir</button>
         <button type="button" class="link addwork" aria-label="Çalışma ekle, {name}" onclick={() => (adding = true)}><Icon name="plus" />Çalışma ekle</button>
         <button type="button" class="link" aria-label="{name} izinli" onclick={() => setKind('leave')}>İzinli</button>
-        <button type="button" class="link" aria-label="{name} tatil" onclick={() => setKind('holiday')}>Tatil</button>
+        {#if !sunday}<button type="button" class="link" aria-label="{name} tatil" onclick={() => setKind('holiday')}>Tatil</button>{/if}
       {:else if off && !timing}
         <button type="button" class="icon setday" aria-label="Günün türünü değiştir, {name}" title="Günün türünü değiştir" onclick={() => (timing = true)}><Icon name="edit" /></button>
       {/if}
@@ -71,10 +73,10 @@
   {#if !slim}
     {#if !off && !timing}
       <button
-        type="button" class={['hoursline', { hinting }]} title={hinting ? 'Örnek saatler, kaydedilmedi' : 'Mesaiyi değiştir'}
+        type="button" class={['hoursline', { hinting }]} title={!hinting ? 'Mesaiyi değiştir' : hint ? 'Örnek saatler, kaydedilmedi' : undefined}
         aria-label="{hinting ? 'Mesai gir' : 'Mesaiyi değiştir'}, {name}" onclick={() => (timing = true)}>
         <Icon name="clock" />
-        {#if hinting}<span>{HINT}</span><span class="call">Mesai gir</span>
+        {#if hinting}{#if hint}<span>{hint}</span>{/if}<span class="call">Mesai gir</span>
         {:else}
           <span>{start === null ? '…' : clock(start)} – {end === null ? '…' : clock(end)}</span>
           <Icon name="cup" /><span>{hours?.rest === 0 ? 'Mola yok' : shortSpan(hours?.rest ?? 60)}</span>

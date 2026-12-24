@@ -268,16 +268,30 @@ await dene('fazla mesai yalnız normal düzen yazılınca hesaplanır', async ({
   await sure.press('Tab');
   await sure.fill('9');
   await sure.press('Tab');
-  // Cuma 2 sa 30 dk uzun, cumartesinin 9 saati bütünüyle normal günlerin dışında.
-  await kutu.locator('h3 b').getByText('11 sa 30 dk').waitFor();
+  // Cuma 2 sa 30 dk uzun. Cumartesi 9 saat çalışılmış, normali 5 saat.
+  await kutu.locator('h3 b').getByText('6 sa 30 dk').waitFor();
+  await kutu.getByText('Normal düzenin Pzt Sal Çar Per Cum, günde 9 sa · Cmt 5 sa.').waitFor();
   await kutu.getByText('Mesaisi girilmemiş 1 gün hesaba girmedi.').waitFor();
+  const cumartesi = p.getByLabel('Cumartesinin normal süresi');
+  assert.equal(await cumartesi.inputValue(), '5 sa');
+  await cumartesi.fill('6');
+  await cumartesi.press('Tab');
+  await kutu.locator('h3 b').getByText('5 sa 30 dk').waitFor();
+  // Boş bırakılınca önerilen süreye döner, normal günlerden çıkınca tamamı fazladır.
+  await cumartesi.fill('');
+  await cumartesi.press('Tab');
+  await kutu.locator('h3 b').getByText('6 sa 30 dk').waitFor();
+  assert.equal(await cumartesi.inputValue(), '5 sa');
   await dugme(p, 'Cumartesi').click();
-  await kutu.locator('h3 b').getByText('2 sa 30 dk').waitFor();
+  await kutu.locator('h3 b').getByText('11 sa 30 dk').waitFor();
+  assert.equal(await cumartesi.count(), 0);
+  await dugme(p, 'Cumartesi').click();
+  await kutu.locator('h3 b').getByText('6 sa 30 dk').waitFor();
   await dugme(p, 'Tamam').click();
   // Aynı düzen Ayarlar’da da durur.
   await dugme(p, 'Ayarlar').click();
   assert.equal(await p.getByLabel('Bir günün normal süresi').inputValue(), '9 sa');
-  assert.equal(await dugme(p, 'Cumartesi').getAttribute('aria-pressed'), 'true');
+  assert.deepEqual([await dugme(p, 'Cumartesi').getAttribute('aria-pressed'), await dugme(p, 'Pazar').getAttribute('aria-pressed'), await p.getByLabel('Cumartesinin normal süresi').inputValue()], ['true', 'false', '5 sa']);
 });
 
 await dene('projesiz ve silinmiş projenin işi istatistikte kaybolmaz', async ({ p }) => {

@@ -75,7 +75,7 @@ export const nextTextSize = (now: number, step: 1 | -1): number =>
 
 export const defaultSettings: Settings = {
   textSize: 0, accent: ACCENTS[0], drawing: true, recent: true, rows: 0,
-  waits: true, chat: true, meetings: true, offers: true, daylog: true, norm: { minutes: 0, days: '01234' },
+  waits: true, chat: true, meetings: true, offers: true, daylog: true, norm: { minutes: 0, days: '012345', saturday: 300 },
   lead: 10, remind: 'card', sound: true, tray: true, autostart: false, hotkey: HOTKEYS[0],
   gitlab: { on: false, url: '', project: '' },
   rocket: { on: false, url: '', name: '' },
@@ -98,7 +98,7 @@ const between = (from: number, to: number) => (v: number) => Number.isInteger(v)
 export const CAPACITY = { least: 2048, most: 10_000_000 } as const;
 /** İç içe bölümlerin kuralları. */
 const INNER: Record<string, Record<string, (v: never) => boolean>> = {
-  norm: { minutes: between(0, 1440), days: (v: string) => /^[0-6]{0,7}$/.test(v) },
+  norm: { minutes: between(0, 1440), days: (v: string) => /^[0-6]{0,7}$/.test(v), saturday: between(1, 1440) },
   ai: { examples: between(0, LIMITS.examples), forget: between(0, 365), capacity: (v: number) => v === 0 || between(CAPACITY.least, CAPACITY.most)(v), shortenAt: between(50, 95) },
   prompts: Object.fromEntries(Object.keys(noPrompts()).map((id) => [id, (v: string) => v.length <= PROMPT_MAX])),
 };
@@ -115,9 +115,14 @@ function merge<T extends object>(base: T, saved: unknown, rules: Record<string, 
 }
 /** 1.0.0’ın varsayılan yeşili. O sürüm bütün ayarları birlikte yazdığı için seçilmemişken de kayıtta durur. */
 const OLD_ACCENT = '#71ebc4';
+/** 1.6.1’e kadar cumartesinin kendi süresi yoktu, varsayılan düzen hafta içiydi. Buna dokunmamış olana cumartesi de eklenir, günlerini seçmiş olanınki durur. */
+const OLD_DAYS = '01234';
 export function readSettings(saved: unknown): Settings {
   const s = merge(defaultSettings, saved, RULES);
-  return isObject(saved) && !saved.format && s.accent === OLD_ACCENT ? { ...s, accent: defaultSettings.accent } : s;
+  if (!isObject(saved)) return s;
+  if (!saved.format && s.accent === OLD_ACCENT) s.accent = defaultSettings.accent;
+  if (isObject(saved.norm) && !('saturday' in saved.norm) && s.norm.days === OLD_DAYS) s.norm.days = defaultSettings.norm.days;
+  return s;
 }
 /** Kayda yazılan hâl. Biçim numarası, bundan sonra seçilen yeşili 1.0.0’dan kalandan ayırır. */
 export const storedSettings = (settings: Settings) => ({ format: 2, ...settings });
