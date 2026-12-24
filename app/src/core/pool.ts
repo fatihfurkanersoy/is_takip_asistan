@@ -10,9 +10,9 @@ export interface Sources {
   state: State;
   /** Bağlı GitLab projesi. Bağlantı kapalıysa null. */
   home: { url: string; project: string } | null;
-  /** Kayıtlardaki önerilerin okunduğu an ve okuyan hesap. */
-  at: number | null; me: number | null;
-  /** Bana atanmış açık işlerin tamamı ile görevlerime bağlı olanlar. */
+  /** Kayıtlardaki önerilerin okunduğu an ve okuyan hesap. `whole`, o okumanın bana atanmış işlerin tamamını gördüğünü söyler. */
+  at: number | null; me: number | null; whole: boolean;
+  /** Aynı okumanın gördüğü işler: bana atanmış olanlar ile görevlerime bağlı olanlar. */
   personal: { at: number; issues: RawIssue[]; linked: RawIssue[] } | null;
   /** Projenin bütün açık işleri. */
   team: Team | null;
@@ -30,7 +30,7 @@ type Found = PoolIssue & { mine: boolean; named: boolean; linked: boolean };
 const timeOf = (iso: string | null) => Date.parse(iso ?? '') || 0;
 const isOpen = (i: Pick<RawTeamIssue, 'state' | 'description'>) => isActive(i as RawTeamIssue);
 
-export function buildPool({ state, home, at, me, personal, team, recent }: Sources): FullPool {
+export function buildPool({ state, home, at, me, whole, personal, team, recent }: Sources): FullPool {
   const found = new Map<string, Found>(), projects = Object.values(state.projects), site = home && `${home.url}/${home.project}`;
   const placeOf = (title: string, labels: string[]) => projectOfIssue(projects, title, labels)?.id ?? null;
   const here = (iid: number): WorkLink => ({ project: home!.project, iid, url: `${site}/-/issues/${iid}` });
@@ -41,8 +41,8 @@ export function buildPool({ state, home, at, me, personal, team, recent }: Sourc
     const blank = { title: '', labels: [], tie: 'team' as Tie, people: [], done: false, at: 0, projectId: null, mine: false, named: false, linked: false }, old = get(link);
     found.set(linkKey(link), { ...(old ?? blank), ...news, iid: link.iid, link: old?.link ?? { project: link.project, iid: link.iid, url: link.url } });
   };
-  /** Kişisel okuma bana atanmış açık işlerin tamamını verir: önceden benim olup artık gelmeyen iş kapanmış ya da başkasına geçmiştir. */
-  const settleMine = (still: (i: Found) => boolean) => { for (const i of found.values()) if (i.mine && isHere(i) && !still(i)) Object.assign(i, { mine: false, done: true }); };
+  /** Kişisel okuma tamsa, önceden benim olup artık gelmeyen iş kapanmış ya da başkasına geçmiştir. Yarım okumada gelmemesi bir şey söylemez. */
+  const settleMine = (still: (i: Found) => boolean) => { if (whole) for (const i of found.values()) if (i.mine && isHere(i) && !still(i)) Object.assign(i, { mine: false, done: true }); };
 
   // Okumalar eskiden yeniye işlenir. Kayıtlar da son kişisel okumanın sonucudur, daha yeni bir ekip okumasını ezmez.
   const readings: { at: number; apply: () => void }[] = [{ at: at ?? 0, apply() {

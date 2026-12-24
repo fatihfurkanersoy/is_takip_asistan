@@ -7,7 +7,7 @@ import { Refusal } from '../../src/core/commands.ts';
 import { GitLab } from '../../src/main/gitlab.ts';
 import { GitLabLink } from '../../src/main/gitlab-link.ts';
 import { Records } from '../../src/main/records.ts';
-import { deniz } from '../ekip-ornek.ts';
+import { ahmet, deniz } from '../ekip-ornek.ts';
 import { ANAHTAR, sahteGitLab, sahteIs } from '../sahte-gitlab.ts';
 import { an, gun, PZT } from '../core/yardim.ts';
 import { bellek } from './kasa.ts';
@@ -18,7 +18,7 @@ after(async () => {
   temizlik.forEach((is) => is());
   await s.kapat();
 });
-const oku = (git: GitLab, bagli = new Map<string, number[]>()) => git.read('ekip/isler', bagli, gun(-14));
+const oku = (git: GitLab, bagli = new Map<string, number[]>(), onerilen: number[] = []) => git.read('ekip/isler', bagli, onerilen, gun(-14));
 const itiraz = (parca: RegExp) => (e: unknown) => e instanceof Refusal && parca.test(e.message);
 
 test('yalnız GET gönderilir, anahtar başlıkta gider, adreste görünmez', async () => {
@@ -84,7 +84,7 @@ test('yönlendirme izlenmez, anahtar başka sunucuya gitmez', async () => {
 });
 
 test('beklenmeyen biçimdeki yanıt uygulamayı bozmaz', async () => {
-  s.isler = [{ project_id: 7, iid: 3, state: 'opened' }, { project_id: 7, iid: 'x' }, null as never];
+  s.isler = [{ project_id: 7, iid: 3, state: 'opened', assignees: [deniz, null, { id: 'x' }] }, { project_id: 7, iid: 'x', assignees: [deniz] }, null as never];
   const { reading } = await oku(new GitLab({ url: s.url, token: ANAHTAR }));
   assert.deepEqual(reading.issues.map((i) => [i.iid, i.title, i.labels, i.description, i.updated_at]), [[3, '', [], null, null]]);
 });
@@ -256,9 +256,8 @@ test('başka sunucuya geçilince kullanıcı numarası aynı olsa da öncekinin 
   const oteki = await sahteGitLab();
   try {
     // İki sunucuda aynı yol, aynı iş numaraları ve aynı kullanıcı numarası.
-    for (const x of [s, oteki]) x.hesaplar = { [ANAHTAR]: deniz };
-    s.isler = [sahteIs(s, 1, 'Geçilen'), sahteIs(s, 2, 'Alınan'), sahteIs(s, 3, 'Bekleyen')].map((i) => ({ ...i, assignees: [deniz] }));
-    oteki.isler = [sahteIs(oteki, 1, 'Öteki bir'), sahteIs(oteki, 2, 'Öteki iki', { due_date: gun(5) })].map((i) => ({ ...i, assignees: [deniz] }));
+    s.isler = [sahteIs(s, 1, 'Geçilen'), sahteIs(s, 2, 'Alınan'), sahteIs(s, 3, 'Bekleyen')];
+    oteki.isler = [sahteIs(oteki, 1, 'Öteki bir'), sahteIs(oteki, 2, 'Öteki iki', { due_date: gun(5) })];
     const { records, git, saat } = kur(), { own } = records;
     await git.connect(`${s.url}/ekip/isler`, ANAHTAR);
     own.run({ type: 'suggestion.skip', id: 'gl:is:ekip/isler#1' });
@@ -273,7 +272,94 @@ test('başka sunucuya geçilince kullanıcı numarası aynı olsa da öncekinin 
     assert.deepEqual([oneriler(records).sort(), own.state.tasks[gorev]!.link, own.state.tasks[gorev]!.due], [['Öteki bir', 'Öteki iki'], bag, null]);
     assert.ok(!oteki.istekler.some((x) => x.yol.includes('iids')), 'eski sunucunun numaraları yenisine sorulmaz');
   } finally {
-    s.hesaplar = { [ANAHTAR]: null };
     await oteki.kapat();
   }
+});
+
+// Yarım okuma
+
+/** Son değişenden eskiye `n` iş: #1 listenin başında, #n sonundadır. */
+const cok = (n: number, ilk = 1) => Array.from({ length: n }, (_, i) => sahteIs(s, ilk + i, `İş ${ilk + i}`, { updated_at: new Date(Date.UTC(2026, 11, 20) - i * 60_000).toISOString() }));
+const enYeni = (iid: number, dakika = 1) => Object.assign(s.isler.find((i) => i.iid === iid)!, { updated_at: new Date(Date.UTC(2026, 11, 20) + dakika * 60_000).toISOString() });
+const hali = (r: Records, iid: number) => r.own.state.suggestions[`gl:is:ekip/isler#${iid}`]?.state;
+const gec = (r: Records, iid: number) => r.own.run({ type: 'suggestion.skip', id: `gl:is:ekip/isler#${iid}` });
+const sayfalar = () => s.istekler.map((x) => new URL(x.yol, s.url)).filter((u) => u.pathname.endsWith('/issues')).map((u) => [u.searchParams.get('page'), u.searchParams.getAll('iids[]').length]);
+
+test('beş yüz işten sonrası okunmaz: listede görünmeyen geçilmiş iş unutulmaz, gerçekten kapanan ve devredilen düşer', async () => {
+  s.isler = cok(500);
+  const { records, git } = kur();
+  await git.connect(`${s.url}/ekip/isler`, ANAHTAR);
+  gec(records, 500);
+  s.istekler = [];
+  await git.read();
+  assert.deepEqual([hali(records, 500), sayfalar().length], ['skipped', 5], 'beş yüz iş tamdır, ek istek gitmez');
+  // Bir iş daha gelince son sıradaki listenin dışında kalır. Numarasıyla sorulur.
+  s.isler.push(sahteIs(s, 501, 'Yeni iş'));
+  enYeni(501);
+  s.istekler = [];
+  await git.read();
+  assert.deepEqual([hali(records, 500), hali(records, 501), oneriler(records).length], ['skipped', 'open', 500]);
+  assert.deepEqual(sayfalar(), [['1', 0], ['2', 0], ['3', 0], ['4', 0], ['5', 0], ['1', 1]]);
+  // Güncellenip ilk sayfaya gelince de geçilmiş durur.
+  enYeni(500, 2);
+  await git.read();
+  assert.deepEqual([hali(records, 500), hali(records, 499)], ['skipped', 'open']);
+  // Listenin dışındaki biri başkasına geçer, biri kapanır.
+  s.isler.push(sahteIs(s, 502, 'Daha yeni'));
+  enYeni(502, 3);
+  Object.assign(s.isler.find((i) => i.iid === 499)!, { assignees: [ahmet] });
+  Object.assign(s.isler.find((i) => i.iid === 498)!, { state: 'closed' });
+  await git.read();
+  assert.deepEqual([499, 498, 497, 500, 502].map((n) => hali(records, n)), [undefined, undefined, 'open', 'skipped', 'open']);
+});
+
+test('sayfa bilgisi gelmezse dolu sayfanın ardına bakılır, hep aynı sayfayı veren sunucuda eskiler durur', async () => {
+  const json = { 'content-type': 'application/json' }, { records, git } = kur();
+  s.isler = cok(150);
+  const sayfa = (yol: string) => { const q = new URL(yol, s.url).searchParams; return { no: Number(q.get('page')), numarali: q.has('iids[]') }; };
+  s.araya = (yol, yanit) => yol.includes('/issues?') && !sayfa(yol).numarali && !!yanit.writeHead(200, json).end(JSON.stringify(s.isler.slice((sayfa(yol).no - 1) * 100, sayfa(yol).no * 100)));
+  await git.connect(`${s.url}/ekip/isler`, ANAHTAR);
+  assert.equal(oneriler(records).length, 150);
+  gec(records, 150);
+  await git.read();
+  assert.equal(hali(records, 150), 'skipped');
+  // Sayfa numarasını tanımayan sunucu.
+  s.araya = (yol, yanit) => yol.includes('/issues?') && !sayfa(yol).numarali && !!yanit.writeHead(200, json).end(JSON.stringify(s.isler.slice(0, 100)));
+  s.istekler = [];
+  await git.read();
+  assert.deepEqual([hali(records, 150), hali(records, 149), oneriler(records).length], ['skipped', 'open', 149]);
+  assert.deepEqual(sayfalar(), [['1', 0], ['2', 0], ['1', 50]], 'aynı sayfa yeniden istenmez');
+});
+
+test('okurken bir iş kapanınca sayfa sınırından kayan iş silinmiş sayılmaz', async () => {
+  s.isler = cok(120);
+  const { records, git } = kur();
+  await git.connect(`${s.url}/ekip/isler`, ANAHTAR);
+  gec(records, 101);
+  s.araya = (yol) => {
+    // İkinci sayfa istenirken ilk sayfadan biri kapanır, 101. iş ilk sayfaya kayar ve hiç görünmez.
+    if (/scope=assigned_to_me.*[?&]page=2/.test(yol)) s.isler.find((i) => i.iid === 7)!.state = 'closed';
+    return false;
+  };
+  await git.read();
+  assert.deepEqual([hali(records, 101), oneriler(records).length], ['skipped', 119]);
+  s.araya = null;
+  await git.read();
+  assert.deepEqual([hali(records, 101), hali(records, 7), oneriler(records).length], ['skipped', undefined, 118]);
+});
+
+test('numarasıyla sorulan işlerin sayısı sınırlıdır, sığmayana sonraki okumada sıra gelir', async () => {
+  s.isler = cok(500);
+  const { records, git } = kur();
+  await git.connect(`${s.url}/ekip/isler`, ANAHTAR);
+  // Üç yüz işin hepsi başkasına geçti, yerlerine daha yenileri geldi.
+  for (const i of s.isler.slice(200)) i.assignees = [ahmet];
+  s.isler.push(...cok(320, 601));
+  const kalan = () => Object.values(records.own.state.suggestions).filter((x) => x.link!.iid > 200 && x.link!.iid <= 500).length;
+  s.istekler = [];
+  await git.read();
+  assert.deepEqual([kalan(), sayfalar().slice(5)], [100, Array(4).fill(['1', 50])]);
+  s.istekler = [];
+  await git.read();
+  assert.deepEqual([kalan(), hali(records, 200), hali(records, 880), sayfalar().slice(5)], [0, 'open', 'open', [['1', 50], ['1', 50]]]);
 });

@@ -33,7 +33,7 @@ export interface Sahte {
 export async function sahteGitLab(): Promise<Sahte> {
   const s: Sahte = {
     url: '', istekler: [], isler: [], birlesenler: [], olaylar: [], projeler: { 7: 'ekip/isler', 8: 'gomulu/ecu' }, wikiler: {},
-    hesaplar: { [ANAHTAR]: null }, uyeler: [], yorumlar: {}, fotograflar: {}, enCok: 0, gecikme: 0, araya: null,
+    hesaplar: { [ANAHTAR]: deniz }, uyeler: [], yorumlar: {}, fotograflar: {}, enCok: 0, gecikme: 0, araya: null,
     kapat: () => new Promise((r) => { sunucu.closeAllConnections(); sunucu.close(() => r()); }),
   };
   let acik = 0;
@@ -89,9 +89,9 @@ export async function sahteGitLab(): Promise<Sahte> {
   return s;
 }
 
-/** GitLab’ın döndürdüğü biçimde bir iş. */
+/** GitLab’ın döndürdüğü biçimde bir iş. Anahtarın sahibine atanmıştır. */
 export const sahteIs = (s: Sahte, iid: number, title: string, ek: Kayit = {}): Kayit => ({
-  id: 1000 + iid, iid, project_id: 7, title, description: null, state: 'opened', labels: [], milestone: null, due_date: null, closed_at: null,
+  id: 1000 + iid, iid, project_id: 7, title, description: null, state: 'opened', labels: [], milestone: null, due_date: null, closed_at: null, assignees: [deniz],
   created_at: '2026-12-10T09:00:00.000Z', updated_at: '2026-12-20T09:00:00.000Z',
   web_url: `${s.url}/ekip/isler/-/issues/${iid}`, references: { short: `#${iid}`, relative: `#${iid}`, full: `ekip/isler#${iid}` },
   time_stats: { time_estimate: 0, total_time_spent: 0, human_time_estimate: null, human_total_time_spent: null }, ...ek,

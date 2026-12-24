@@ -152,6 +152,68 @@ test('süzgeci uygulamayan sunucu başkasının işini önerilere sokamaz', asyn
   assert.deepEqual(knownIssues(records.own.state).map((x) => x.link!.iid).sort((a, b) => a - b), [1, 47, 52]);
 });
 
+/** Kişisel istek de bütün açık işleri döndürür. `kim` 403 ise kimlik de okunamaz. */
+function bozukSunucu(bicim: (i: Record<string, unknown>) => unknown = (i) => i, kim = 200) {
+  const json = { 'content-type': 'application/json' };
+  s.araya = (yol, yanit) => {
+    if (kim === 403 && yol.endsWith('/user')) return !!yanit.writeHead(403, json).end('{"error":"insufficient_scope"}');
+    return yol.includes('scope=assigned_to_me') && !!yanit.writeHead(200, json).end(JSON.stringify(s.isler.filter((i) => i.state === 'opened').map(bicim)));
+  };
+}
+
+test('süzgeç de kimlik de şaşarsa yeni öneri ve kendiliğinden bağ oluşmaz, eski öneriler olduğu gibi durur', async () => {
+  const { records, bagla, kasa, saat } = kur(), { own } = records;
+  await bagla();
+  own.run({ type: 'suggestion.skip', id: 'gl:is:ekip/isler#52' });
+  // #49 Ahmet’in işi. Aynı adlı yerel görev ona bağlanmamalı.
+  const gorev = own.run({ type: 'task.add', title: 'Besleme kontrolü', projectId: null }).created!, once = structuredClone(own.state);
+  s.isler.push(ekipIsi(s, ornekIs(90, 'Yeni gelen', '2026-12-22', null, [deniz])));
+  bozukSunucu(undefined, 403);
+  // Yeniden açılış: kimlik bellekte değildir.
+  const git = new GitLabLink({ records, vault: kasa, now: () => saat.simdi });
+  await git.read();
+  assert.deepEqual(own.state, once);
+  assert.deepEqual([git.status.problem, git.status.note], [null, 'Bazı işlerin sana atandığı doğrulanamadı, önerilere eklenmedi.']);
+  // Kimlik öğrenilince süzgeç bozuk olsa da doğrusu gelir ve uyarı kalkar.
+  bozukSunucu();
+  await git.read();
+  assert.deepEqual(knownIssues(own.state).map((x) => [x.link!.iid, x.state]).sort((a, b) => Number(a[0]) - Number(b[0])), [[1, 'open'], [47, 'open'], [52, 'skipped'], [90, 'open']]);
+  assert.deepEqual([own.state.tasks[gorev]!.link, git.status.note], [null, null]);
+});
+
+test('ilk bağlantıda kimlik okunamazsa süzgeci bozuk sunucudan öneri gelmez', async () => {
+  bozukSunucu(undefined, 403);
+  const { records, bagla, git } = kur();
+  await bagla();
+  assert.deepEqual([Object.keys(records.own.state.suggestions), git.status.ready, git.status.note], [[], true, 'Bazı işlerin sana atandığı doğrulanamadı, önerilere eklenmedi.']);
+});
+
+test('atananları yazmayan yanıt kanıt değildir: yeni öneri olmaz, eskisi silinmez; tek kişilik alan yeter', async () => {
+  const { records, bagla, git } = kur(), { own } = records;
+  await bagla();
+  const once = structuredClone(own.state.suggestions);
+  s.isler.push(ekipIsi(s, ornekIs(90, 'Yeni gelen', '2026-12-22', null, [deniz])), ekipIsi(s, ornekIs(91, 'Osman’ın işi', '2026-12-22', null, [osman])));
+  bozukSunucu(({ assignees: _, ...i }) => i);
+  await git.read();
+  assert.deepEqual(own.state.suggestions, once);
+  // Eski sunucu tek kişiyi `assignee` ile yazar.
+  bozukSunucu(({ assignees, ...i }) => ({ ...i, assignee: (assignees as OrnekKisi[])[0] ?? null }));
+  await git.read();
+  assert.deepEqual([knownIssues(own.state).map((x) => x.link!.iid).sort((a, b) => a - b), git.status.note], [[1, 47, 52, 90], null]);
+});
+
+test('doğrulanamayan okumada görevin bağlı olduğu iş yine yenilenir', async () => {
+  const { records, bagla, git } = kur(), { own } = records;
+  await bagla();
+  const gorev = own.run({ type: 'suggestion.take', id: 'gl:is:ekip/isler#1' }).created!;
+  Object.assign(s.isler.find((i) => i.iid === 1)!, { due_date: '2027-01-15' });
+  bozukSunucu(({ assignees: _, ...i }) => i);
+  s.istekler = [];
+  await git.read();
+  assert.equal(own.state.tasks[gorev]!.due, '2027-01-15');
+  assert.ok(!s.istekler.some((x) => x.yol.includes('iids')), 'listede gelen iş ikinci kez istenmez');
+});
+
 test('bütün sayfalar okunur: işler, üyeler ve yorumlar', async () => {
   ekibiKur(s, Array.from({ length: 230 }, (_, i) => ornekIs(i + 1, `İş ${i + 1}`, '2026-12-01', null, [])));
   s.uyeler = Array.from({ length: 140 }, (_, i): OrnekKisi => ({ id: 200 + i, username: `kisi${i}`, name: `Kişi ${i}`, avatar_url: null })).concat(deniz);

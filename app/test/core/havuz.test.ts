@@ -20,8 +20,8 @@ function ekip(at: number, isler = oneriIsleri()): Team {
   return { key: 'k', project: 'ekip/isler', me: deniz.id, at, gaps: { members: false, notes: 0 }, people, issues: raw.issues.filter(isActive).map((i) => toTeamIssue(i, `https://git.test/ekip/isler/-/issues/${i.iid}`, names)) };
 }
 const projeli = yap(emptyState(), { type: 'project.add', name: 'KTR', color: '#ff7b61', icon: 'chip' }).state;
-const oku = (s: State, issues: RawIssue[], linked: RawIssue[] = []) => applyChanges(s, absorb(s, { server: EV.url, issues, linked, merges: [], pushes: [] }, baglam(BUGUN)));
-const kur = (ek: Partial<Sources>): FullPool => buildPool({ state: projeli, home: EV, at: null, me: null, personal: null, team: null, recent: null, ...ek });
+const oku = (s: State, issues: RawIssue[], linked: RawIssue[] = []) => applyChanges(s, absorb(s, { server: EV.url, project: EV.project, issues, linked, unsure: [], merges: [], pushes: [] }, baglam(BUGUN)));
+const kur = (ek: Partial<Sources>): FullPool => buildPool({ state: projeli, home: EV, at: null, me: null, whole: true, personal: null, team: null, recent: null, ...ek });
 const bul = (p: FullPool, iid: number) => p.issues.find((i) => i.iid === iid);
 const acik = (p: FullPool) => p.issues.filter((i) => !i.done).map((i) => i.iid).sort((a, b) => a - b);
 const kisiselOkuma = (at: number, isler = oneriIsleri(), linked: RawIssue[] = []) => ({ at, issues: benim(isler), linked });
@@ -57,6 +57,13 @@ test('eski ekip önbelleği yeni kişisel okumayı ezmez, yenisi kapananı düş
   // Ekip okunduktan sonra kapanan işim, kişisel okumada gelmediği için düşer.
   const kapandi = kur({ state: oku(projeli, benim(eski)), at: OGLE, team: ekip(OGLE - 60 * DK) });
   assert.deepEqual([bul(kapandi, 18)!.done, bul(kapandi, 18)!.tie, bul(kapandi, 31)!.done], [true, 'team', false]);
+});
+
+test('yarım kişisel okumada gelmeyen iş kapanmış sayılmaz', () => {
+  // #18 bana atanmış, ama okunan sayfalara sığmadı. Ekip onu daha önce görmüştü.
+  const gorulen = oneriIsleri().filter((i) => i.iid !== 18), s = oku(projeli, benim(gorulen)), kaynak = { state: s, at: OGLE, team: ekip(OGLE - DK) };
+  const on8 = (ek: Partial<Sources>) => { const i = bul(kur({ ...kaynak, ...ek }), 18)!; return [i.done, i.tie]; };
+  for (const personal of [kisiselOkuma(OGLE, gorulen), null]) assert.deepEqual([on8({ personal }), on8({ personal, whole: false })], [[true, 'team'], [false, 'assigned']]);
 });
 
 test('önerinin kısalmış adı, bilinen tam başlığın yerine geçmez', () => {

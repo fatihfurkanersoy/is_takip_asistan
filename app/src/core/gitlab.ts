@@ -22,10 +22,14 @@ export interface RawPush {
 export interface Reading {
   /** Okunan sunucunun, kullanıcının yazdığı adresi. */
   server: string;
-  /** Bana atanmış açık işler, en son değişen önce. */
+  /** Bağlı projenin yolu. Öneriler yalnız ondan gelir. */
+  project: string;
+  /** Bana atandığı doğrulanan açık işler, en son değişen önce. */
   issues: RawIssue[];
-  /** Yerelde bir göreve bağlı olup açık listede görünmeyenler. */
+  /** Yerelde bir göreve ya da başlığa bağlı olup yukarıda olmayanlar. */
   linked: RawIssue[];
+  /** Projenin, bu okumada hâlâ benim ve açık olup olmadığı anlaşılamayan işleri. Yeni öneriye dönüşmez, varsa eski önerisi olduğu gibi durur. */
+  unsure: number[];
   merges: RawMerge[]; pushes: RawPush[];
 }
 
@@ -49,6 +53,9 @@ function rootOf({ url, project }: Pick<WorkLink, 'url' | 'project'>): string | n
 const rootsOf = (server: string, read: Pick<WorkLink, 'url' | 'project'>[]) => [...new Set([siteOf(server), ...read.map(rootOf)])].filter((x) => x !== null);
 /** Bağlı sunucunun adresleri. Öneriler yalnız ondan gelir. */
 const homeRoots = (s: State, server: string) => rootsOf(server, Object.values(s.suggestions).map((x) => (x.source === 'gitlab' ? x.link : null)).filter((l) => l !== null));
+const sitesOf = (roots: string[], project: string) => roots.map((root) => `${root}/${norm(project)}`);
+/** Atanan işten çıkan öneri mi? “Bitti mi?” soruları değildir. */
+const isOffer = (x: Suggestion): x is Suggestion & { link: IssueLink } => x.id.startsWith('gl:is:') && !!x.link;
 const dayOrNull = (value: string | null | undefined): Day | null => (isDay(value) ? value : null);
 const timeOf = (value: string | null) => Date.parse(value ?? '') || 0;
 const dueOf = (i: RawIssue) => dayOrNull(i.due_date) ?? dayOrNull(i.milestone?.due_date);
@@ -138,6 +145,12 @@ export function linkedIssues(s: State, server: string): Map<string, number[]> {
   return out;
 }
 
+/** Bu projeden daha önce önerilmiş işlerin numaraları; alınanlar ve geçilenler de içinde. */
+export function offeredIssues(s: State, server: string, project: string): number[] {
+  const sites = sitesOf(homeRoots(s, server), project);
+  return Object.values(s.suggestions).filter(isOffer).filter((x) => sites.includes(siteOf(x.link.url))).map((x) => x.link.iid).sort((a, b) => a - b);
+}
+
 /** GitLab’dan okunan, henüz göreve dönüşmemiş işler: geçilenler de içinde, en son değişen önce. */
 export const knownIssues = (s: State) =>
   Object.values(s.suggestions).filter((x) => x.source === 'gitlab' && x.kind === 'task' && x.link && x.state !== 'taken')
@@ -170,7 +183,7 @@ export function parseIssue(text: string, s: State, home: { url: string; project:
   const make = (server: string, project: string, iid: number): IssueLink | null => {
     if (iid < 1) return null;
     const link: IssueLink = { project, iid, url: `${server}/${project}/-/issues/${iid}`, state: 'opened', due: null, spent: 0, estimate: 0 };
-    const sites = (server === home?.url ? homeRoots(s, server) : [siteOf(server)]).map((root) => `${root}/${norm(project)}`);
+    const sites = sitesOf(server === home?.url ? homeRoots(s, server) : [siteOf(server)], project);
     return known.find((l) => l.iid === iid && sites.includes(siteOf(l.url))) ?? link;
   };
   const u = /\/-\/(?:issues|work_items)\/\d/.test(typed) && !/\s/.test(typed) ? URL.parse(/^https?:\/\//i.test(typed) ? typed : `https://${typed}`) : null;
@@ -192,7 +205,7 @@ export function parseIssue(text: string, s: State, home: { url: string; project:
 export function absorb(s: State, r: Reading, ctx: Context): Change[] {
   const d = new Draft(s);
   const roots = rootsOf(r.server, [...r.issues, ...r.linked, ...r.merges].map((x) => ({ url: x.web_url, project: pathOf(x) })));
-  const keysOf = (i: RawIssue) => roots.map((root) => `${root}/${norm(pathOf(i))}#${i.iid}`);
+  const keysOf = (i: RawIssue) => sitesOf(roots, pathOf(i)).map((site) => `${site}#${i.iid}`);
   const opened = new Map(r.issues.map((i) => [`${pathOf(i)}#${i.iid}`, i]));
   const known = new Map([...r.linked, ...r.issues].flatMap((i) => keysOf(i).map((key) => [key, i])));
   const linked = Object.values(s.tasks).filter((t): t is Task & { link: IssueLink } => !!t.link);
@@ -236,7 +249,11 @@ export function absorb(s: State, r: Reading, ctx: Context): Change[] {
     if (twin) d.remove('suggestions', id);
     else d.put('suggestions', offer);
   }
-  for (const x of Object.values(s.suggestions)) if (x.id.startsWith('gl:is:') && !opened.has(x.id.slice(6))) d.remove('suggestions', x.id);
+  // Kapanan, başkasına geçen ve öteki projeden kalan öneri düşer. Ne olduğu anlaşılamayan durur, geçildiyse geçilmiş kalır.
+  const here = sitesOf(homeRoots(s, r.server), r.project), unsure = new Set(r.unsure);
+  for (const x of Object.values(s.suggestions)) {
+    if (isOffer(x) && !opened.has(x.id.slice(6)) && !(unsure.has(x.link.iid) && here.includes(siteOf(x.link.url)))) d.remove('suggestions', x.id);
+  }
 
   recordMoves(s, d, r);
   return d.changes();

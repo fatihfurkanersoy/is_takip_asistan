@@ -2,7 +2,7 @@
 // Önerilere giden tek yol buradaki okumadır. Ekip okuması (team-link.ts) yalnız istemciyi paylaşır.
 import { Refusal } from '../core/commands.ts';
 import { addDays, dayAt, diffDays } from '../core/dates.ts';
-import { absorb, forget, linkedIssues, parseAddress, siteOf, type RawIssue } from '../core/gitlab.ts';
+import { absorb, forget, linkedIssues, offeredIssues, parseAddress, siteOf, type RawIssue } from '../core/gitlab.ts';
 import { newId } from '../core/ids.ts';
 import { noLink, type LinkStatus } from '../core/protocol.ts';
 import { wikiPlace, type WikiPage } from '../core/wiki.ts';
@@ -21,9 +21,14 @@ export interface Personal {
   /** Bana atanmış açık işler ile görevlerime bağlı olanlar. */
   issues: RawIssue[]; linked: RawIssue[];
 }
-/** Kayıtlarda duran son okuma. `user` okuyan hesaptır, sunucu söylemediyse yoktur. */
-interface LastRead { at: number; user?: number }
+/**
+ * Kayıtlarda duran son okuma. `user` okuyan hesaptır, sunucu hiç söylemediyse yoktur.
+ * `partial`, bana atanmış işlerin tamamının görülemediğini söyler.
+ */
+export interface LastRead { at: number; user?: number; partial?: true }
 
+const UNCLEAR = 'Bazı işlerin sana atandığı doğrulanamadı, önerilere eklenmedi.';
+const NO_PUSHES = 'Gönderimlerin de görünmesi için anahtara read_user izni ekle.';
 const EVERY = 15 * 60_000;
 /** Uzun aradan sonra da en çok bu kadar geriye bakılır. */
 const LOOK_BACK = [14, 90] as const;
@@ -33,6 +38,8 @@ export class GitLabLink {
   personal: Personal | null = null;
   /** Sunucu beklettiyse bu ana kadar hiçbir okuma istenmez. */
   wait = 0;
+  /** Anahtar saklanabildi mi? Saklanamadıysa Ayarlar’da yazar. */
+  #kept = true;
   #o: Options;
   #key: ServerKey;
   #client: { url: string; git: GitLab } | null = null;
@@ -72,10 +79,11 @@ export class GitLabLink {
     if (!git) throw new Refusal('Bu sunucunun erişim anahtarını yaz.');
     const project = await git.project(place.project), { records } = this.#o;
     if (typed) {
-      const kept = await this.#key.keep(url, typed), user = (await git.me().catch(() => null))?.id;
+      this.#kept = await this.#key.keep(url, typed);
+      const user = (await git.me().catch(() => null))?.id;
       const before = records.own.getMeta<LastRead>('gitlab')?.user, moved = siteOf(this.#settings.url) !== siteOf(url);
       this.#client = { url, git };
-      this.#report({ note: kept ? null : NOT_KEPT });
+      this.#report({ note: this.#kept ? null : NOT_KEPT });
       // Başka sunucuya ya da hesaba geçildiyse öncekinin önerileri, geçtikleri ve son okuması yenisine kalmaz.
       if (moved || (user && before && user !== before)) {
         records.own.external(forget(records.own.state, 'gitlab'));
@@ -124,19 +132,22 @@ export class GitLabLink {
     this.#next = now() + EVERY;
     const git = await this.#open(url);
     if (!git) return this.#report({ ready: false, problem: 'Erişim anahtarını yeniden yaz.' });
-    const last = records.own.getMeta<LastRead>('gitlab')?.at ?? null;
-    this.#report({ ready: true, busy: true, at: last });
+    const last = records.own.getMeta<LastRead>('gitlab');
+    this.#report({ ready: true, busy: true, at: last?.at ?? null });
     try {
-      const today = dayAt(now()), back = last ? diffDays(dayAt(last), today) + 1 : 0;
-      const { reading, limited, me } = await git.read(project, linkedIssues(records.own.state, url), addDays(today, -Math.min(LOOK_BACK[1], Math.max(LOOK_BACK[0], back))));
+      const today = dayAt(now()), back = last ? diffDays(dayAt(last.at), today) + 1 : 0, { state } = records.own;
+      const { reading, me, whole, unclear, limited } = await git.read(
+        project, linkedIssues(state, url), offeredIssues(state, url, project), addDays(today, -Math.min(LOOK_BACK[1], Math.max(LOOK_BACK[0], back))),
+      );
       // Okurken bağlantı kapatıldıysa ya da başka proje ve hesaba geçildiyse sonuç atılır.
       const { on, url: server, project: place } = this.#settings;
       if (!on || server !== url || place !== project || this.#client?.git !== git) return this.#report({ busy: false });
       const at = now();
       this.personal = { url, project, at, me: me?.id ?? null, issues: reading.issues, linked: reading.linked };
       records.own.external(absorb(records.own.state, reading, { now: at, today, id: () => newId(at) }));
-      records.own.setMeta('gitlab', { at, ...(me && { user: me.id }) } satisfies LastRead);
-      this.#report({ busy: false, at, problem: null, ...(limited && { note: 'Gönderimlerin de görünmesi için anahtara read_user izni ekle.' }) });
+      const user = me?.id ?? last?.user;
+      records.own.setMeta('gitlab', { at, ...(user && { user }), ...(!whole && { partial: true }) } satisfies LastRead);
+      this.#report({ busy: false, at, problem: null, note: unclear ? UNCLEAR : limited ? NO_PUSHES : this.#kept ? null : NOT_KEPT });
     } catch (error) {
       if (error instanceof GitLabError) {
         this.wait = now() + error.wait;

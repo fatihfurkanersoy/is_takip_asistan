@@ -5,7 +5,7 @@ import { LIMITS } from '../core/assist-limits.ts';
 import { buildPool, type FullPool, type Sources } from '../core/pool.ts';
 import type { Clock } from './clock.ts';
 import { GitLabError, type GitLab } from './gitlab.ts';
-import type { GitLabLink } from './gitlab-link.ts';
+import type { GitLabLink, LastRead } from './gitlab-link.ts';
 import type { Records } from './records.ts';
 import type { TeamLink } from './team-link.ts';
 
@@ -43,8 +43,8 @@ export class IssuePool {
     const recent = home && this.#recent?.url === home.url && this.#recent.project === home.project ? this.#recent : null;
     const from = [store, store.rev, home?.url, home?.project, personal, known, recent];
     if (this.#built?.from.every((x, i) => x === from[i])) return this.#built.pool;
-    const last = home ? records.own.getMeta<{ at: number; user?: number }>('gitlab') : undefined;
-    const pool = buildPool({ state: store.state, home, at: last?.at ?? null, me: personal?.me ?? last?.user ?? null, personal, team: known, recent });
+    const last = home ? records.own.getMeta<LastRead>('gitlab') : undefined;
+    const pool = buildPool({ state: store.state, home, at: last?.at ?? null, me: personal?.me ?? last?.user ?? null, whole: !last?.partial, personal, team: known, recent });
     this.#built = { from, pool };
     return pool;
   }

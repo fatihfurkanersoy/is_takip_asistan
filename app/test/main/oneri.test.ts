@@ -8,6 +8,7 @@ import { setTimeout as bekle } from 'node:timers/promises';
 import { Refusal, type Command } from '../../src/core/commands.ts';
 import { knownIssues } from '../../src/core/gitlab.ts';
 import type { Advice, Ask } from '../../src/core/protocol.ts';
+import { START_CHOICE, teamView } from '../../src/core/team.ts';
 import { AiBook } from '../../src/main/ai-book.ts';
 import { AiLink } from '../../src/main/ai-link.ts';
 import { Assist } from '../../src/main/assist-link.ts';
@@ -353,6 +354,22 @@ test('modele en çok on beş iş, tek istekte gider; ekipten ancak güçlü kan�
   await yaz(YAKIN);
   assert.deepEqual([sorular().length, veri().isler!.length, veri().isler!.some((i) => [31, 33, 40].includes(i.no)), defter.log.rows[0]!.scanned, defter.log.rows[0]!.sent], [1, 15, false, 30, 15]);
   assert.ok(!veri().isler!.some((i) => [51, 53].includes(i.no)), 'kapalı ve tamamlanmış iş gitmez');
+});
+
+test('kişisel okuma doğrulanamasa da günlük güçlü eşleşen ekip işini önerir; Planım’a girmez, Bana özel’i değiştirmez', async () => {
+  // Süzgeç bütün işleri döndürür, kimlik okunamaz.
+  const json = { 'content-type': 'application/json' };
+  const bozuk = (kim: number) => { g.araya = (yol, y) => (yol.endsWith('/user') && kim === 403 ? !!y.writeHead(403, json).end('{}')
+    : yol.includes('scope=assigned_to_me') && !!y.writeHead(200, json).end(JSON.stringify(g.isler.filter((i) => i.state === 'opened')))); };
+  bozuk(403);
+  const { yaz, records, git, ekip } = await kur();
+  const planim = () => knownIssues(records.own.state).map((x) => x.link!.iid).sort((a, b) => a - b);
+  const banaOzel = async () => teamView((await ekip.open()).team!, { ...START_CHOICE, people: 'me', undated: true, text: '', label: null, late: false }, BUGUN).issues.map((i) => i.iid).sort((a, b) => a - b);
+  assert.deepEqual([planim(), await banaOzel(), no(await yaz(EKIP))], [[], [], 31], 'kimse “ben” değilken de Ahmet’in işi günlükte bulunur');
+  // Kimlik öğrenilince üç yer kendi kuralıyla dolar: atanan, atanan ya da etiketlenen, güçlü eşleşen.
+  bozuk(200);
+  await Promise.all([git.read(), ekip.read(true)]);
+  assert.deepEqual([planim(), await banaOzel(), no(await yaz(EKIP)), no(await yaz(KENDI))], [[12, 18, 53], [12, 18, 25], 31, 12]);
 });
 
 test('modelin güçlü dediği ekip işi kanıt yoksa önerilmez, uyan kişisel iş önerilir', async () => {

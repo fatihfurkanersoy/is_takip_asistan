@@ -24,11 +24,25 @@ const BAD_TOKEN = 'Erişim anahtarı geçersiz ya da süresi dolmuş.';
 const REDIRECTS = 'Bu adres başka yere yönlendiriyor. Tarayıcıda açılan son adresi yapıştır.';
 const NO_REPLY = 'GitLab’a ulaşılamadı.', NOT_GITLAB = 'Bu adreste GitLab bulunamadı.', CUT = 'GitLab listenin tamamını göndermedi.';
 const TIMEOUT = 20_000, PAGE = 100, CHUNK = 50;
+/** Bana atanmış işlerden en çok bu kadar sayfa okunur. Listede görünmeyen önerilerden bir okumada en çok bu kadarı numarasıyla sorulur. */
+const MINE_PAGES = 5, RECHECK = 4 * CHUNK;
 /** GitLab’ın kendi sayfalama sınırı elli bin kayıttır. Ötesi, sonu gelmeyen bir listedir. */
 const LAST_PAGE = 500;
 /** GitLab yüklenen fotoğrafı 200 KB ile sınırlar. Ekranda en çok 60 piksel görünür, büyük ekranda net kalsın diye 192 istenir. */
 const PICTURE = 200 * 1024, PICTURE_WIDTH = 192;
 const isForbidden = (error: unknown) => error instanceof GitLabError && [400, 403, 404].includes(error.status);
+
+export interface PersonalReading {
+  reading: Reading;
+  /** Oturumdaki kullanıcı. Sunucu söylemediyse null. */
+  me: RawPerson | null;
+  /** Bana atanmış açık işlerin tamamı görüldü. Değilse gelmeyen işin kapandığı ya da devredildiği söylenemez. */
+  whole: boolean;
+  /** Bana atandığı doğrulanamayan iş geldi: yanıtta atananlar ya da ben yokum. */
+  unclear: boolean;
+  /** Anahtar gönderimleri okumaya yetmiyor. */
+  limited: boolean;
+}
 
 export class GitLab {
   #access: Access;
@@ -36,6 +50,8 @@ export class GitLab {
   /** Depo numarası → yolu. */
   #paths = new Map<number, string>();
   #me: RawPerson | null = null;
+  /** Bir okumaya sığmayan önerilerde sıra kimde? */
+  #turn = 0;
   /** Şimdiye kadar gönderilen istek. Yenileme sıklığı buna göre seçilir. */
   asked = 0;
 
@@ -78,15 +94,22 @@ export class GitLab {
     const link = /[?&]page=(\d+)[^>]*>;\s*rel="next"/.exec(links ?? '')?.[1];
     return { data, next: next === null && links === null ? null : Number(next || link || 0) };
   }
-  async #list<T>(path: string, query: Query, parse: (row: Row) => T, pages: number): Promise<T[]> {
-    const out: T[] = [];
-    for (let page = 1; page && pages > 0; pages--) {
+  /** En çok `pages` sayfa. `whole`, listenin sonuna gelindiğini söyler. */
+  async #list<T>(path: string, query: Query, parse: (row: Row) => T, pages: number): Promise<{ items: T[]; whole: boolean }> {
+    const items: T[] = [];
+    let page = 1, before = '';
+    while (page && pages-- > 0) {
       const { data, next } = await this.#get(path, { ...query, per_page: PAGE, page });
       if (!Array.isArray(data)) throw new GitLabError(NOT_GITLAB);
-      out.push(...data.filter(isRow).map(parse));
-      page = next ?? 0;
+      const mark = JSON.stringify(data);
+      // Sayfa numarasını tanımayan sunucu hep aynı kayıtları gönderir.
+      if (mark === before) break;
+      before = mark;
+      items.push(...data.filter(isRow).map(parse));
+      // Aradaki bir sunucu sayfa bilgisini sildiyse, dolu sayfanın ardına da bakılır. Sayfadan uzun liste zaten tamdır.
+      page = next ?? (data.length === PAGE ? page + 1 : 0);
     }
-    return out;
+    return { items, whole: page === 0 };
   }
   /**
    * Listenin bütün sayfaları, aynı kayıt bir kez. Bir sayfa okunamazsa, yinelenirse ya da liste bitmezse hata verir:
@@ -129,7 +152,7 @@ export class GitLab {
   /** Wiki sayfalarının adları. İçerikleri istenmez. */
   async wiki(place: WikiPlace): Promise<WikiPage[]> {
     try {
-      return wikiPages(await this.#list(`${place.scope}/${encodeURIComponent(place.path)}/wikis`, {}, toPage, 5), place, this.#access.url);
+      return wikiPages((await this.#list(`${place.scope}/${encodeURIComponent(place.path)}/wikis`, {}, toPage, 5)).items, place, this.#access.url);
     } catch (error) {
       if (isForbidden(error)) throw new GitLabError('Bu wiki okunamadı. Adresi ya da anahtarın iznini kontrol et.');
       throw error;
@@ -138,36 +161,57 @@ export class GitLab {
 
   // Kişisel okuma
 
-  /** Kişisel önerilerin tek kaynağı: bana atanmış açık işler. `limited`, anahtarın gönderimleri okumaya yetmediğini söyler. */
-  async read(project: string, linked: Map<string, number[]>, since: Day): Promise<{ reading: Reading; limited: boolean; me: RawPerson | null }> {
-    // En son değişen önce istenir: iş çoksa okunmayan sayfalarda yalnız eskiler kalır.
-    const query = { scope: 'assigned_to_me', state: 'opened', order_by: 'updated_at', sort: 'desc' };
-    const found = await this.#list(`projects/${encodeURIComponent(project)}/issues`, query, (x) => ({ issue: toIssue(x), owners: ownersOf(x) }), 5);
-    // Süzgeç sunucudadır, sonucu burada da denetlenir: atananları yazıp beni yazmayan iş öneriye hiç ulaşmaz.
-    const me = found.some((x) => x.owners) ? await this.me() : null;
-    const issues = found.filter(({ owners }) => !me || !owners || owners.some((p) => p.id === me.id)).map((x) => x.issue);
-    const seen = new Set(issues.map((i) => i.iid));
-    const others: RawIssue[] = [];
+  /**
+   * Kişisel önerilerin tek kaynağı: bana atanmış açık işler. `linked` bir göreve ya da başlığa bağlı işlerin,
+   * `offered` daha önce önerilmiş işlerin numaralarıdır; alınanlar ve geçilenler de içindedir.
+   */
+  async read(project: string, linked: Map<string, number[]>, offered: number[], since: Day): Promise<PersonalReading> {
+    const { found, me, whole, unasked } = await this.#mine(project, offered);
+    // Süzgeç sunucudadır, sonucu burada da denetlenir. Atananları ya da beni yazmayan yanıt kanıt sayılmaz.
+    const isMine = ({ owners }: (typeof found)[number]) => (me && owners ? owners.some((p) => p.id === me.id) : null);
+    const issues = found.filter(isMine).map((x) => x.issue), vague = found.filter((x) => isMine(x) === null).map((x) => x.issue.iid);
+    const listed = new Set(found.map((x) => x.issue.iid)), tied = new Set(linked.get(project));
+    const others = found.filter((x) => !isMine(x) && tied.has(x.issue.iid)).map((x) => x.issue);
     for (const [path, all] of linked) {
-      const missing = path === project ? all.filter((iid) => !seen.has(iid)) : all;
+      const missing = path === project ? all.filter((iid) => !listed.has(iid)) : all;
       for (let i = 0; i < missing.length; i += CHUNK) {
         try {
-          others.push(...(await this.#list(`projects/${encodeURIComponent(path)}/issues`, { 'iids[]': missing.slice(i, i + CHUNK) }, toIssue, 1)));
+          others.push(...(await this.#list(issuesOf(path), { 'iids[]': missing.slice(i, i + CHUNK) }, toIssue, 1)).items.filter(isReal));
         } catch (error) {
           // Erişimi kalkan tek proje, okumanın kalanını durdurmaz.
           if (!isForbidden(error)) throw error;
         }
       }
     }
-    const merges = await this.#list('merge_requests', { state: 'merged', scope: 'created_by_me', updated_after: `${since}T00:00:00Z` }, toMerge, 2);
-    const { pushes, limited } = await this.#pushes(since);
-    return { reading: { server: this.#access.url, issues: issues.filter(isReal), linked: others.filter(isReal), merges, pushes }, limited, me };
+    const { items: merges } = await this.#list('merge_requests', { state: 'merged', scope: 'created_by_me', updated_after: `${since}T00:00:00Z` }, toMerge, 2);
+    const { pushes, limited } = await this.#pushes(since), unclear = vague.length > 0;
+    return {
+      reading: { server: this.#access.url, project, issues, linked: others, unsure: [...vague, ...unasked], merges, pushes },
+      me, whole: whole && !unclear, unclear, limited,
+    };
+  }
+  /** Sunucunun “bana atanmış” dediği açık işler, atananlarıyla. `unasked`, bu okumada sıra gelmeyen önerilerdir. */
+  async #mine(project: string, offered: number[]) {
+    // En son değişen önce istenir: iş çoksa okunmayan sayfalarda yalnız eskiler kalır.
+    const path = issuesOf(project), query = { scope: 'assigned_to_me', state: 'opened', order_by: 'updated_at', sort: 'desc' };
+    const parse = (x: Row) => ({ issue: toIssue(x), owners: ownersOf(x) }), { items, whole } = await this.#list(path, query, parse, MINE_PAGES);
+    const found = items.filter((x) => isReal(x.issue));
+    let unasked: number[] = [];
+    // Liste yarım kaldıysa ya da okunurken satırlar sayfa sınırından kaydıysa, görünmeyen öneri düşmeden önce numarasıyla sorulur.
+    if (!whole || found.length > PAGE) {
+      const seen = new Set(found.map((x) => x.issue.iid)), missing = offered.filter((iid) => !seen.has(iid)), from = this.#turn % (missing.length || 1);
+      const inTurn = [...missing.slice(from), ...missing.slice(0, from)], asked = inTurn.slice(0, RECHECK);
+      unasked = inTurn.slice(RECHECK);
+      this.#turn = unasked.length ? from + asked.length : 0;
+      for (let i = 0; i < asked.length; i += CHUNK) found.push(...(await this.#list(path, { ...query, 'iids[]': asked.slice(i, i + CHUNK) }, parse, 1)).items);
+    }
+    return { found, whole, unasked, me: found.length ? await this.me() : null };
   }
 
   async #pushes(since: Day): Promise<{ pushes: RawPush[]; limited: boolean }> {
     try {
       // Bu uçta gün sınırı, verilen günü saymaz.
-      const events = await this.#list('events', { action: 'pushed', after: addDays(since, -1) }, toPush, 2);
+      const { items: events } = await this.#list('events', { action: 'pushed', after: addDays(since, -1) }, toPush, 2);
       const pushes: RawPush[] = [];
       for (const { id, ...push } of events) {
         const path = push.push_data.commit_count && push.created_at ? await this.#pathOf(id) : '';
@@ -278,6 +322,7 @@ const number = (x: unknown) => (typeof x === 'number' && Number.isFinite(x) ? x 
 const row = (x: unknown): Row => (isRow(x) ? x : {});
 const webUrl = (x: unknown) => (/^https?:\/\//i.test(text(x)) ? text(x) : '');
 const isReal = (i: RawIssue) => Number.isInteger(i.iid) && i.iid > 0;
+const issuesOf = (project: string) => `projects/${encodeURIComponent(project)}/issues`;
 
 const toIssue = (x: Row): RawIssue => ({
   project_id: number(x.project_id), iid: number(x.iid), title: text(x.title), description: textOrNull(x.description),

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { absorb, forget, knownIssues, linkedIssues, parseAddress, parseIssue, splitTitle, stepsFrom, unplaced, workIssues, type RawIssue, type RawMerge, type RawPush, type Reading } from '../../src/core/gitlab.ts';
+import { absorb, forget, knownIssues, linkedIssues, offeredIssues, parseAddress, parseIssue, splitTitle, stepsFrom, unplaced, workIssues, type RawIssue, type RawMerge, type RawPush, type Reading } from '../../src/core/gitlab.ts';
 import { applyChanges, type State } from '../../src/core/model.ts';
 import { offers } from '../../src/core/plan.ts';
 import { projectStatus } from '../../src/core/status.ts';
@@ -22,7 +22,7 @@ const birlesen = (id: number, title: string, path: string, ek: Partial<RawMerge>
 const gonderim = (path: string, commit_title: string, ek: Partial<RawPush> = {}): RawPush => ({
   path, created_at: iso(PZT, '09:45'), push_data: { commit_count: 1, ref: 'main', ref_type: 'branch', commit_title }, ...ek,
 });
-const bos: Reading = { server: SUNUCU, issues: [], linked: [], merges: [], pushes: [] };
+const bos: Reading = { server: SUNUCU, project: 'ekip/isler', issues: [], linked: [], unsure: [], merges: [], pushes: [] };
 const oku = (s: State, r: Partial<Reading>, saat = '09:50') => applyChanges(s, absorb(s, { ...bos, ...r }, baglam(PZT, saat)));
 const oneriler = (s: State) => Object.values(s.suggestions).filter((x) => x.state === 'open');
 
@@ -43,6 +43,21 @@ test('zaten bağlı olan iş yeniden önerilmez, GitLab bilgisi güncellenir', (
   const s = oku(s0, { issues: [isKaydi(142, 'Motor ECU — Rapor', { time_stats: { time_estimate: 28800, total_time_spent: 7200 } })] });
   assert.deepEqual(oneriler(s), []);
   assert.deepEqual([s.tasks[rapor.id]!.link!.spent, s.tasks[rapor.id]!.link!.estimate, s.tasks[rapor.id]!.title], [7200, 28800, rapor.title]);
+});
+
+test('hakkında karar verilemeyen işin önerisi olduğu gibi durur, göreve de bağlanmaz', () => {
+  const isler = [isKaydi(1, 'Açık öneri'), isKaydi(2, 'Geçilen'), isKaydi(3, 'Alınan'), isKaydi(4, 'Kapanan')], s0 = oku(ornek(), { issues: isler });
+  const [, gecilen, alinan] = isler.map((i) => `gl:is:ekip/isler#${i.iid}`);
+  const s = sirala(s0, { type: 'suggestion.skip', id: gecilen! }, { type: 'suggestion.take', id: alinan! }, { type: 'task.add', title: 'Açık öneri', projectId: null });
+  assert.deepEqual(offeredIssues(s, SUNUCU, 'Ekip/Isler'), [1, 2, 3, 4]);
+  const sonra = oku(s, { unsure: [1, 2, 3, 77] });
+  assert.deepEqual(Object.values(sonra.suggestions).map((x) => [x.link!.iid, x.state]), [[1, 'open'], [2, 'skipped'], [3, 'taken']], 'yalnız gerçekten görünmeyen düşer, bilinmeyen iş öneriye dönüşmez');
+  assert.deepEqual([sonra.suggestions['gl:is:ekip/isler#1'], sonra.tasks], [s.suggestions['gl:is:ekip/isler#1'], s.tasks]);
+  // Sunucu kendini başka adla yazıyor olabilir. Öneriler onun verdiği adı taşır.
+  const ad = { server: 'http://10.0.0.5', unsure: [1, 2, 3] };
+  assert.deepEqual([offeredIssues(s, ad.server, 'ekip/isler'), Object.keys(oku(s, ad).suggestions).length], [[1, 2, 3, 4], 3]);
+  // Başka projeye geçildiyse aynı numara öncekini korumaz.
+  assert.deepEqual([offeredIssues(s, SUNUCU, 'ekip/baska'), Object.keys(oku(s, { project: 'ekip/baska', unsure: [1, 2, 3] }).suggestions)], [[], []]);
 });
 
 test('proje; ayarlı etiket, depo adı ya da başlığın önündeki addan bulunur', () => {
