@@ -2,7 +2,7 @@
 
 [Başlangıç](README.md) · [Kararlar](Kararlar.md) · [Teknoloji kaydı](Teknoloji.md)
 
-Bu sayfa 1.6.0 sürümünü anlatır.
+Bu sayfa 1.6.1 sürümünü anlatır.
 
 ## Bilgiler arasındaki ilişkiler
 
@@ -42,7 +42,7 @@ Kullanıcının ekip yapısında iş planlama ve geliştirme farklı depolarda y
 | X, Y ve Z kod depoları | Dal, gönderim, commit ve birleştirme hareketleri | Bir gönderim tek başına belirli bir işin bittiği anlamına gelmez. |
 | Proje wiki’si | Sayfaların adı ve adresi | İçeriği okunmaz, tarayıcıda açılır. Kişisel notlar oraya yazılmaz. |
 
-**Ne okunur?** Ayarlar’da K projesinin adresi ve bir erişim anahtarı girilir (`read_api`, `read_user`). Uygulama 15 dakikada bir şunları okur: kullanıcıya atanmış açık işler, yerelde bir göreve ya da başlığa bağlı işler, kullanıcının gönderimleri ve birleştirilen istekleri. En son değişen işler önce istenir. Öneriler yalnız bu okumadan doğar, atananlar gelen cevapta bir kez daha denetlenir ([A24](Kararlar.md)).
+**Ne okunur?** Ayarlar’da K projesinin adresi ve bir erişim anahtarı girilir (`read_api`, `read_user`). Uygulama 15 dakikada bir şunları okur: kullanıcıya atanmış açık işler, yerelde bir göreve ya da başlığa bağlı işler, kullanıcının gönderimleri ve birleştirilen istekleri. En son değişen işler önce istenir. Öneriler yalnız bu okumadan doğar, atananlar gelen cevapta bir kez daha denetlenir ([A24](Kararlar.md)). Anahtarın kime ait olduğu program açılınca bir kez sorulur. Atanmış iş yüzü geçerse, listede görünmeyen eski öneriler düşmeden önce numaralarıyla sorulur: bir okumada en çok 200 iş, dört istek.
 
 **GitLab sekmesi ne okur?** Aynı bağlantıyla ama ayrı isteklerle projenin bütün açık işlerini, üyelerini, bu işlere kullanıcıların yazdığı yorumları ve üyelerin fotoğraflarını okur. Okuma, sekme ilk açılınca başlar ([A25](Kararlar.md)). Bu bilgi kayıt dosyasına, geçmişe ve yedeklere girmez; öneri, görev ya da bağlantı oluşturmaz, var olanı kaldırmaz.
 
@@ -67,7 +67,7 @@ Kullanıcının ekip yapısında iş planlama ve geliştirme farklı depolarda y
 
 **Eşleştirme.** İş, başlığının önündeki ada göre projeye bağlanır: “X — Termokapül okuma” X projesinin işidir. Önünde ad yoksa ya da ad tanınmıyorsa işin GitLab etiketlerine bakılır. Tanınmayan adlar Ayarlar’da “X hangi proje?” diye listelenir, bir kez seçilince bekleyen ve sonradan gelen bütün işler yerini bulur. Aynı seçim öneride **Proje seç** ile ya da Projeyi düzenle ekranında da yapılır. Birden çok proje uyarsa seçim kullanıcıya kalır.
 
-**Bir iş nasıl bağlanır?** Adresi ya da `#31` gibi numarası yeter.
+**Bir iş nasıl bağlanır?** Adresi ya da `#31` gibi numarası yeter. Aynı proje yolu ve numara, başka sunucuda başka bir iştir.
 
 | Nereye? | Nasıl? |
 |---|---|
@@ -168,7 +168,7 @@ Modelin bağlam kapasitesi sunucu bildiriyorsa oradan alınır. Bildirmiyorsa �
 | Ne | Nerede | Not |
 |---|---|---|
 | Kayıtlar ve ayarlar | `%APPDATA%\Asistan\asistan.db` | Taşınabilir sürümde programın yanındaki `veri` klasörü |
-| Günlük yedekler | aynı klasörde `yedekler/` | İlk kayıttan sonra aynı gün başlar, son 30’u saklanır. Ayarlar’dan başka yere de yedek alınır ve yedeğe dönülür. Dönmeden önce o anki kayıtlar da yedeklenir. |
+| Günlük yedekler | aynı klasörde `yedekler/` | İlk kayıttan sonra aynı gün başlar, son 30’u saklanır. Ayarlar’dan başka yere de yedek alınır ve yedeğe dönülür. Dönmeden önce o anki kayıtlar da yedeklenir ([A07](Kararlar.md)). |
 | Güncelleme öncesi yedek | `yedekler/guncelleme-oncesi-…` | Yeni sürüm kayıtlara dokunmadan önce alınır, son 10’u saklanır. Yedeğe dönerken seçilebilir. |
 | Geçmiş | kayıt dosyasının içinde | Son bir yıldaki her işlem. Herhangi bir ana dönülür, dönüş de geri alınabilir. |
 | Örnek veriler | yalnız bellekte | Klasöre yazılmaz, kendi kayıtlarına dönünce ya da uygulama kapanınca silinir. |
@@ -180,4 +180,4 @@ Modelin bağlam kapasitesi sunucu bildiriyorsa oradan alınır. Bildirmiyorsa �
 | Çalışma Günlüğü’nün çıktısı | pano ya da kullanıcının seçtiği `.md` dosyası | Yalnız istenince yazılır, sonradan kendiliğinden güncellenmez. İş numaraları, adresler ve iç kimlikler içinde yoktur. |
 | Markdown kopyası | kullanıcının seçtiği klasörde `Asistan/` | Haftalar, projeler ve notları, Obsidian bağlantılarıyla. Tek yönlüdür, kullanıcının kendi dosyalarına dokunmaz. |
 
-Kayıt dosyası bozulursa uygulama son sağlam yedeğe döner, bozuk dosyayı silmez ve durumu söyler. GitLab’dan, Rocket.Chat’ten ve yapay zekâdan gelen bilgi geçmişe yazılmaz, geri alma yalnız kullanıcının işlemlerini kapsar.
+Kayıt dosyası bozulursa uygulama son sağlam yedeğe döner, bozuk dosyayı silmez ve durumu söyler. GitLab’dan, Rocket.Chat’ten ve yapay zekâdan gelen bilgi geçmişe yazılmaz, geri alma yalnız kullanıcının işlemlerini kapsar. Kesilen bağlantının ve kapatılan bölümün yazdıkları, eski bir işlem geri alınınca da dönmez.

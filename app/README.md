@@ -30,14 +30,14 @@ Node.js 24 ya da yenisi gerekir, 26.15 ile denendi. Komutlar bu klasörde çalı
 | `src/main` | Dosya, tepsi, hatırlatma ve ağ. Kayıtları yalnız `store.ts` yazar. `gitlab-link.ts` kişisel işleri, `team-link.ts` ekibi okur. Günlükteki önerinin sırası ve sınırları `assist-link.ts`, GitLab’dan ek okuması `issue-pool.ts` içindedir. |
 | `src/preload` | Arayüzle ana süreç arasındaki tek kapı |
 | `src/ui` | Svelte ekranları. `design/tasarim.css` üretilir, elle düzenlenmez. Uygulamaya özgü ekler `app.css` içindedir. GitLab sekmesi `gitlab/` klasöründedir, stili de oradadır. |
-| `test` | `core` ve `main` doğrudan, `e2e` gerçek pencerede. `sahte-gitlab.ts`, `sahte-rocket.ts` ve `sahte-model.ts` sunucuların yerini tutar. `ekip-ornek.ts` ekip planının dört kişilik örnek projesi, `oneri-ornek.ts` günlükteki önerilerin örnek işleridir. `main/saat.ts` beklemeleri gerçek saniyeleri harcamadan denetir, `ag.ts` yoldaki istekler yanıtlanmadan saati ilerletmez. |
+| `test` | `core` ve `main` doğrudan, `e2e` gerçek pencerede. `sahte-gitlab.ts`, `sahte-rocket.ts` ve `sahte-model.ts` sunucuların yerini tutar. `ekip-ornek.ts` ekip planının dört kişilik örnek projesi, `oneri-ornek.ts` günlükteki önerilerin örnek işleridir. `main/saat.ts` beklemeleri gerçek saniyeleri harcamadan denetir, `ag.ts` yoldaki istekler yanıtlanmadan saati ilerletmez. `bekle.ts` bir olayı bekler, gelmezse adını yazıp denemeyi düşürür. |
 
 ## Bir değişiklik nasıl ilerler?
 
 1. Arayüz bir komut gönderir: `{ type: 'task.plan', id, day }`.
 2. `execute` komutu satır değişikliklerine çevirir ya da `Refusal` ile kullanıcıya açıklar.
 3. `Store` değişikliği ve geçmiş satırını aynı işlemde diske yazar. Geri alma ve geçmişe dönme bu satırları kullanır.
-4. Yeni hâl bütün pencerelere aynı anda gider.
+4. Yeni hâl bütün pencerelere aynı anda gider. Bu adımdaki bir hata yazılmış kaydı başarısız göstermez, haberi kaçıran pencere sonrakinde kayıtları baştan okur.
 
 GitLab, Rocket.Chat ve yapay zekâdan gelen bilgi `Store.external` ile yazılır ve geçmişe girmez. Bu yol görev eklemez, görev bitirmez. İkisi de her zaman kullanıcının komutudur. GitLab sekmesinin okuduğu ekip bilgisi `Store`’a hiç uğramaz, ana süreçten doğrudan ekrana gider. Günlükteki öneri de öyledir, kayda ancak kullanıcının komutuyla geçer.
 
@@ -49,7 +49,9 @@ GitLab, Rocket.Chat ve yapay zekâdan gelen bilgi `Store.external` ile yazılır
 - `task.done` görevi yalnız bitirir. Süreyle birlikte bitiren `work.finish` ayrı komuttur.
 - Kaybolmaması gereken her bilgi kayıt dosyasına yazılır (`setMeta`). `sistem/` klasörü her güncellemede boşalır, orada yalnız anahtarlar kalır ([A14](../Docs/Kararlar.md)).
 - `src/main/gitlab.ts` ve `src/main/rocket-link.ts` yalnız GET bilir. Yazan bir istek eklenmez ([K08](../Docs/Kararlar.md)).
-- Öneriler yalnız `GitLab.read` okumasından doğar, sorgusu `assigned_to_me` olarak kalır. Ekip `GitLab.team` ile okunur, sonucu `absorb`’a verilmez, `team-link.ts` kayıtlara erişmez ([K31, A24](../Docs/Kararlar.md)). Bunu [ekip.test.ts](test/main/ekip.test.ts) ve [ekip-ayrilik.test.ts](test/e2e/ekip-ayrilik.test.ts) dener.
+- Öneriler yalnız `GitLab.read` okumasından doğar, sorgusu `assigned_to_me` olarak kalır. Kime ait olduğu anlaşılamayan iş `unsure` ile gelir: yeni öneri olmaz, eskisini de düşürmez. Ekip `GitLab.team` ile okunur, sonucu `absorb`’a verilmez, `team-link.ts` kayıtlara erişmez ([K31, A24](../Docs/Kararlar.md)). Bunu [ekip.test.ts](test/main/ekip.test.ts) ve [ekip-ayrilik.test.ts](test/e2e/ekip-ayrilik.test.ts) dener.
+- Dışarıdan gelen satırlar kaynağı bırakıldığı için siliniyorsa `Store.cut` da çağrılır, yoksa eski bir işlemi geri almak onları geri getirir ([A26](../Docs/Kararlar.md)).
+- Kayıtlardan bir şeyi bellekte tutan ya da yanıt bekleyen her sınıf yedekten dönüldüğünü `records.onRestore` ile öğrenir ve elindekini bırakır. Orada kayda yazılmaz.
 - Günlükteki arama ekip bilgisini de görür ama geri vermez: `pool.ts` ve `issue-pool.ts` içinden `absorb`’a, kayıtlara ya da ekibin önbelleğine bir şey yazılmaz ([K43](../Docs/Kararlar.md)). `look` hiç istek göndermez, `fresh` yalnız kullanıcı bir işi arayınca, inceleyince ya da taslak açınca çağrılır.
 - Öneri isteği yinelenmez. `callAi`’nin `simpler` seçeneği yalnız özetler içindir. Bütün süreler ve sınırlar `assist-limits.ts` içindedir ([K44](../Docs/Kararlar.md)).
 - Kullanıcının değiştirebildiği yönergeler `ai-prompts.ts`, değişmeyen kurallar `assist.ts` içindedir. Değişmeyen bir kural değişirse `ai-prompts.ts` içindeki `RULES` artırılır, işlem geçmişindeki sürüm de değişir.

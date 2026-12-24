@@ -1,6 +1,6 @@
 # Asistan
 
-Kişisel, çevrimdışı proje ve görev takibi · Sürüm 1.6.0 · 24 Aralık 2026
+Kişisel, çevrimdışı proje ve görev takibi · Sürüm 1.6.1 · 24 Aralık 2026
 
 **[Kararlar](Kararlar.md)** · [Akışlar](Akislar.md) · [Tasarım](Tasarim/README.md) · [Kod](../app/README.md)
 
@@ -10,7 +10,7 @@ Asistan, birden fazla projeyi aynı hafta yürüten kişinin hangi işe dönece�
 
 ## Kur ve başla
 
-1. [Releases sayfasından](https://github.com/fatihfurkanersoy/is_takip_asistan/releases/latest) `Asistan-Kurulum-1.6.0.exe` dosyasını indir ve çalıştır. Kurulum internet ve yönetici izni istemez. Kurmadan kullanmak için `Asistan-Tasinabilir-1.6.0.zip` dosyasını indirip bir klasöre aç. Program imzasız olduğu için Windows uyarırsa **Ek bilgi**, sonra **Yine de çalıştır** de.
+1. [Releases sayfasından](https://github.com/fatihfurkanersoy/is_takip_asistan/releases/latest) `Asistan-Kurulum-1.6.1.exe` dosyasını indir ve çalıştır. Kurulum internet ve yönetici izni istemez. Kurmadan kullanmak için `Asistan-Tasinabilir-1.6.1.zip` dosyasını indirip bir klasöre aç. Program imzasız olduğu için Windows uyarırsa **Ek bilgi**, sonra **Yine de çalıştır** de.
 2. **Örnek verilerle gez** ile dene. Örnekler kendi kayıtlarınla karışmaz. Sonra ilk projeni ekle.
 3. `Ctrl N` ile aklındakini yaz. Aşağıdaki satırlar alanları kendisi doldurur.
 4. Pencereyi kapatınca Asistan saatin yanında bekler ve toplantıdan 10 dakika önce haber verir. Tamamen kapatmak için simgeye sağ tıkla, **Çıkış** de.
@@ -69,7 +69,7 @@ Klavyede `5` ile açılır. Bütün eylemler [akışlarda](Akislar.md#gitlab-sek
 | Neden Electron ve Svelte? | [Teknoloji kaydı](Teknoloji.md) |
 | Kodu nasıl çalıştırır, dener ve paketlerim? | [Kodla çalışmak](../app/README.md) |
 
-**Son durum.** 1.6.0 çalışıyor ve Windows 11’de denendi. Çalışma Günlüğü’ne yapay zekâ desteği bu sürümde geldi ([K40–K45](Kararlar.md)). Ekip planı 1.5.1’de sıklaştı ve fareyle yakınlaşır oldu ([A28, A30, A31](Kararlar.md)). GitLab sekmesi 1.5.0’da geldi ([K30–K34](Kararlar.md)), günü geçen işler 1.4.1’de Gecikenler’e ayrıldı ([K28](Kararlar.md)), Çalışma Günlüğü 1.4.0’da geldi ([K24–K27](Kararlar.md)). Kullanıcı 1.1.0’ı şirketin GitLab’ına bağladı. GitLab sekmesi, 1.3.0’ın GitLab işlerini projeye ve başlığa bağlaması, yapay zekâ ve Rocket.Chat yalnız sahte sunucularla denendi. Sırada şirketin sunucularıyla denemek var ([B01, B02, B04, B07–B09](Kararlar.md)).
+**Son durum.** 1.6.1 çalışıyor ve Windows 11’de denendi. Yeni özellik getirmedi; not kaybı, yanlış güne bağlanan toplantı kaydı ve karışan GitLab önerileri gibi hataları giderdi ([A18, A22, A24, A26](Kararlar.md)). Çalışma Günlüğü’ne yapay zekâ desteği 1.6.0’da geldi ([K40–K45](Kararlar.md)). Ekip planı 1.5.1’de sıklaştı ve fareyle yakınlaşır oldu ([A28, A30, A31](Kararlar.md)). GitLab sekmesi 1.5.0’da geldi ([K30–K34](Kararlar.md)), günü geçen işler 1.4.1’de Gecikenler’e ayrıldı ([K28](Kararlar.md)), Çalışma Günlüğü 1.4.0’da geldi ([K24–K27](Kararlar.md)). Kullanıcı 1.1.0’ı şirketin GitLab’ına bağladı. GitLab sekmesi, 1.3.0’ın GitLab işlerini projeye ve başlığa bağlaması, yapay zekâ ve Rocket.Chat yalnız sahte sunucularla denendi. Sırada şirketin sunucularıyla denemek var ([B01, B02, B04, B07–B09](Kararlar.md)).
 
 **Kaynakların önceliği.** Son kullanıcı kararları ve [karar kaydı](Kararlar.md) ürün davranışını, [onaylanan taslak](Tasarim/Asistan.html) görünümü tarif eder. `arsiv/referans/` ilk görsel fikri, `arsiv/reports/` ve `arsiv/research_notes/` önceki araştırmaları saklar. Eski adlar, tek odaklı açılış ve araştırmadaki teknoloji önerisi tarihsel bağlamdır.
 

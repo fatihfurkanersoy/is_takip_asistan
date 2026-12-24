@@ -2,7 +2,7 @@
 
 [Başlangıç](README.md) · [Karar K11](Kararlar.md) · [Veri ve entegrasyonlar](Veri-ve-entegrasyonlar.md) · [Kodla çalışmak](../app/README.md)
 
-**Seçim yapıldı.** Kullanıcı 22 Aralık 2026’da teknolojiyi ve geliştirmeyi Claude’a bıraktı. Uygulama aynı gün yazıldı, güncel sürümü 1.6.0. Bu sayfa seçimin nedenini, ölçülen sonuçları ve kabul edilen ödünleri tutar.
+**Seçim yapıldı.** Kullanıcı 22 Aralık 2026’da teknolojiyi ve geliştirmeyi Claude’a bıraktı. Uygulama aynı gün yazıldı, güncel sürümü 1.6.1. Bu sayfa seçimin nedenini, ölçülen sonuçları ve kabul edilen ödünleri tutar.
 
 ## Seçim
 
@@ -51,4 +51,5 @@ Dağıtılan programda üçüncü taraf çalışma zamanı paketi yoktur, arayü
 - Kurulum dosyası ve bellek kullanımı Tauri’ye göre büyüktür.
 - Program imzalı değildir. İnternetten indirilen bir kopyada Windows “bilinmeyen yayımcı” uyarısı gösterebilir.
 - Kendiliğinden güncelleme yoktur. Yeni kurulum dosyası eskisinin üstüne çalıştırılır ([K23](Kararlar.md)). Yayımlamadan önce GitHub bunu bir önceki sürümün üstüne gerçekten kurarak dener, kayıt kaybolursa sürüm çıkmaz.
+- Hızlı ekle penceresi açılırken bütün kayıtları alır. Bir yıllık kayıtla 112 ms’de açıldı, yalnız gerekenler gönderilseydi 85 ms olurdu. Fark, ikinci bir aktarım yolunun bakımına değmedi. **Tüm işler** de bütün satırları kurar: 500 işte 16, 1500 işte 28 ms.
 - macOS ve Linux paketleri tanımlıdır ama hiç denenmedi.
