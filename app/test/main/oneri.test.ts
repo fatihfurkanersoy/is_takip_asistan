@@ -202,6 +202,19 @@ test('sınır dolunca yalnız en yeni metin bekler ve sırası gelince bir kez s
   assert.deepEqual(sorular().map((_, i) => veri(i).calisma), ['KTR birinci düzenek kuruldu', 'KTR üçüncü düzenek kuruldu']);
 });
 
+test('defter yazılamasa da yanıt gelir ve kuyruk sürer, hata kaydına metin girmez', { timeout: 10_000 }, async () => {
+  for (const bozuk of ['add', 'shapeOf', 'setShape'] as const) {
+    const { iste, defter, sorunlar } = await kur(), GIZLI = 'gizli cümle';
+    m.cevap = () => yanit(TASLAK);
+    Object.defineProperty(defter, bozuk, { configurable: true, value: () => { throw Object.assign(Error(GIZLI), { code: 'ERR_SQLITE_ERROR' }); } });
+    const [ilk, sonraki] = await Promise.all([iste(YENI), iste('KTR için kablo tutucu tasarladım', { form: 'öbür' })]);
+    assert.deepEqual([ilk!.problem, ilk!.draft?.title, sonraki!.draft?.title, sorular().length], [null, TASLAK.baslik, TASLAK.baslik, 2], bozuk);
+    assert.ok(sorunlar.length && sorunlar.every((x) => x === 'Error ERR_SQLITE_ERROR'), `${bozuk}: ${sorunlar}`);
+    delete (defter as Partial<AiBook>)[bozuk];
+    assert.equal((await iste('KTR için yeni pil yuvası çizdim'))!.draft?.title, TASLAK.baslik, 'arıza geçince de sorulur');
+  }
+});
+
 test('sıradaki metnin formu kapanırsa istek hiç gönderilmez', async () => {
   const { sor, saat, oneri } = await kur();
   void sor('KTR birinci düzenek kuruldu');

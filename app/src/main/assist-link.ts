@@ -59,6 +59,8 @@ interface Job {
 interface Given { row: Id | null; scope: string; place: AiPlace; text: string; projectId: Id | null; issues: PoolIssue[]; sent: number[]; fix: string | null; words: NewPref[]; scanned: number }
 
 const GIVEN = 60, SHOWN = 8;
+/** Hatanın metni günlükten ya da modelin yanıtından parça taşıyabilir. Hata kaydına yalnız türü gider. */
+const kindOf = (error: unknown) => (error instanceof Error ? [error.name, (error as { code?: unknown }).code].filter(Boolean).join(' ') : 'bilinmeyen hata');
 const CONNECT = 'Önce Ayarlar’dan yapay zekâyı bağla.', NOTHING = { issue: null, near: [], none: false } satisfies Verdict;
 const PROBLEMS = { timeout: 'Yanıt gelmedi.', broken: 'Model beklenen biçimde yanıt vermedi.', shape: 'Model isteğin biçimini kabul etmedi. Yeniden dene.', big: 'Bu istek modelin sınırına sığmıyor.' };
 
@@ -298,13 +300,22 @@ export class Assist {
     if (!asked) this.#latest = null;
     void this.#run(job);
   }
+  /** Yan işin hatası yanıtı düşürmez, kuyruğu durdurmaz. */
+  #guarded<T>(step: () => T): T | null {
+    try {
+      return step();
+    } catch (error) {
+      this.#o.log?.('öneri', kindOf(error));
+      return null;
+    }
+  }
   #settle(job: Job, outcome: Outcome) {
     for (const done of job.seats.values()) done(outcome);
     job.seats.clear();
   }
 
   async #run(job: Job) {
-    const { clock, book, access, log } = this.#o, control = new AbortController(), started = clock.now(), epoch = this.#epoch, { url, model } = this.#ai;
+    const { clock, book, access } = this.#o, control = new AbortController(), started = clock.now(), epoch = this.#epoch, { url, model } = this.#ai;
     let why: 'timeout' | 'cancelled' | null = null;
     job.halt = (reason) => { why ??= reason; control.abort(); };
     const late = () => job.halt('timeout');
@@ -314,7 +325,7 @@ export class Assist {
     if (!job.asked) this.#starts.push(started);
 
     let end: AiEnd = 'error', problem: string | null = null, raw: string | null = null, tokens: Tokens | null = null, sent = false;
-    const known = book.shapeOf(url, model), shape = known ?? 'schema';
+    const known = this.#guarded(() => book.shapeOf(url, model)), shape = known ?? 'schema';
     try {
       const server = await access();
       if (server && !control.signal.aborted) {
@@ -330,7 +341,7 @@ export class Assist {
           this.#cool(0);
         }
         this.#barred = false;
-        if (!known) book.setShape(url, model, shape);
+        if (!known) this.#guarded(() => book.setShape(url, model, shape));
       } else end = 'cancelled';
     } catch (error) {
       if (why === 'cancelled') end = 'cancelled';
@@ -341,11 +352,11 @@ export class Assist {
       } else if (error instanceof AiError) {
         const refused = [400, 422].includes(error.status), learns = !known && shape === 'schema' && (refused || [500, 501].includes(error.status));
         problem = learns && refused ? PROBLEMS.shape : error.message;
-        if (learns) book.setShape(url, model, 'plain');
+        if (learns) this.#guarded(() => book.setShape(url, model, 'plain'));
         if (error.aboutKey) this.#barred = true;
         else if (!(learns && refused)) this.#cool(error.wait);
       } else {
-        log?.('öneri', error);
+        this.#o.log?.('öneri', kindOf(error));
         problem = PROBLEMS.broken;
         this.#cool(0);
       }
@@ -355,8 +366,8 @@ export class Assist {
     if (raw !== null) this.#rest = { until: 0, count: 0 };
 
     const ms = Math.max(0, clock.now() - started), { place, parts, prompts, scanned, sent: issues, labels, prefs, shortened } = job.row;
-    const about = raw === null ? { job: parts[0]!, end, iid: null } : job.row.job(raw);
-    const row = sent ? book.add({ at: started, ms, place, parts, scanned, sent: issues, labels, prefs, records: 1, shortened, tokens, ...about }, prompts) : null;
+    const text: string | null = raw, about = (text === null ? null : this.#guarded(() => job.row.job(text))) ?? { job: parts[0]!, end, iid: null };
+    const row = sent ? this.#guarded(() => book.add({ at: started, ms, place, parts, scanned, sent: issues, labels, prefs, records: 1, shortened, tokens, ...about }, prompts)) : null;
     const outcome: Outcome = { text: raw, problem, row, tokens, ms };
     if (raw !== null && epoch === this.#epoch) {
       this.#cache.set(job.key, { at: clock.now(), outcome });
@@ -418,7 +429,7 @@ export class Assist {
     try {
       await this.#o.open(issueFormUrl(home, title));
     } catch (error) {
-      log?.('tarayıcı', error);
+      log?.('tarayıcı', kindOf(error));
       throw new Refusal('Tarayıcı açılamadı.');
     }
     pool.opened();
