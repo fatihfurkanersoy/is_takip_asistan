@@ -148,10 +148,20 @@ export class AssistQueue {
     this.#queue = this.#queue.filter((j) => j !== job);
     if (this.#running === job && stop) job.halt('cancelled');
   }
+  /** Sunucunun hızına göre yazarken sorma sınırı. Dakikası dolan istekler sayılmaz. */
+  get #pace() {
+    const since = this.#o.clock.now() - LIMITS.window;
+    this.#starts = this.#starts.filter((t) => t > since);
+    return this.#speed !== null && this.#speed <= LIMITS.swift ? LIMITS.pace.fast : LIMITS.pace.slow;
+  }
+  /** Dakikanın hakkı azaldı. */
+  get scarce() {
+    const { most } = this.#pace;
+    return this.#starts.length >= most * LIMITS.sparing;
+  }
   /** Yazarken sorulacak isteğin başlayabileceği ilk an. */
   get #allowed() {
-    const now = this.#o.clock.now(), { gap, most } = this.#speed !== null && this.#speed <= LIMITS.swift ? LIMITS.pace.fast : LIMITS.pace.slow;
-    this.#starts = this.#starts.filter((t) => t > now - LIMITS.window);
+    const now = this.#o.clock.now(), { gap, most } = this.#pace;
     const last = this.#starts.at(-1) ?? -Infinity, first = this.#starts.length >= most ? this.#starts.at(-most)! + LIMITS.window : -Infinity;
     return Math.max(now, last + gap, first, this.#rest.until);
   }

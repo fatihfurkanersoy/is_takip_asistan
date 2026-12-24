@@ -51,8 +51,8 @@ export class Assist {
   /** Ayar, hesap, bağlam ya da kayıtların kendisi değişince artar; eskisinden kalan yanıt kullanılmaz. */
   #epoch = 0;
   #signature = '';
-  /** Yazma temposu: tuşların ortalama aralığı, modele sorulan son metin ve o sözcük bitmeden yazmaya devam edildiyse duraklamanın boyu. */
-  #tempo = { form: '', at: -Infinity, beat: LIMITS.beat as number, sent: '' };
+  /** Yazma temposu: son tuşun anı ve tuşların ortalama aralığı. Kişinindir, form değişince de sürer. */
+  #tempo = { at: -Infinity, beat: LIMITS.beat as number };
 
   constructor(options: Options) {
     this.#o = options;
@@ -111,18 +111,18 @@ export class Assist {
   }
   /**
    * Son tuştan sonra ne kadar beklenecek? Sözcük tamamlanmışsa kısa, yarımsa uzun, yeni sözcüğe geçiliyorsa en uzundur. Anlaşılmıyorsa hızlı yazanda kısa, yavaş yazanda uzundur.
-   * Çok yavaş yazana sözcüğün ortasında bir kez sorulduysa aynı sözcükte daha uzun beklenir. `look`: eldeki bilgiye bakılan an, sözcük bitmişse modele sorulmadan öncedir.
+   * Çok yavaş yazanda sözcüğün ortasında, sorma hakkı azaldıysa her yerde daha uzun beklenir. `look`: eldeki bilgiye bakılan an, sözcük bitmişse modele sorulmadan öncedir.
    */
-  #quiet({ form, text }: Ask): { look: number; quiet: number } {
-    const now = this.#o.clock.now(), old = this.#tempo, same = old.form === form, gap = now - old.at;
-    const beat = !same ? LIMITS.beat : gap < LIMITS.beatMost ? old.beat * 0.8 + gap * 0.2 : old.beat, slow = beat > LIMITS.beatSlow;
-    const inside = same && !!old.sent && text !== old.sent && text.startsWith(old.sent) && !/\s/.test(text.slice(old.sent.length));
-    this.#tempo = { form, at: now, beat, sent: same ? old.sent : '' };
-    const end = endingOf(text, this.#o.pool.look().issues);
-    const { ratio, least, most } = LIMITS.glance, at = (quiet: number, soon = false) => ({ look: soon ? Math.round(Math.min(most, Math.max(least, beat * ratio))) : quiet, quiet });
-    if (end === 'gap') return at(LIMITS.quiet);
-    if (end === 'done' || (end === 'likely' && !slow)) return at(LIMITS.quietLeast, true);
-    return at(Math.round(Math.max(end === 'half' ? LIMITS.quietMost : LIMITS.quietLeast, Math.min(slow && inside ? LIMITS.quiet : LIMITS.quietMost, beat * LIMITS.quietRatio))));
+  #quiet(text: string): { look: number; quiet: number } {
+    const { glance, quiet, quietLeast, quietMost, quietRatio } = LIMITS, now = this.#o.clock.now(), old = this.#tempo, gap = now - old.at;
+    const beat = gap < LIMITS.beatMost ? old.beat * 0.8 + gap * 0.2 : old.beat, slow = beat > LIMITS.beatSlow, { scarce } = this.#queue;
+    this.#tempo = { at: now, beat };
+    const end = endingOf(text, this.#o.pool.look().issues), most = scarce || slow ? quiet : quietMost;
+    const paced = (ratio: number, least: number, to: number) => Math.round(Math.min(to, Math.max(least, beat * ratio)));
+    if (end === 'gap') return { look: quiet, quiet };
+    if (end === 'done' || (end === 'likely' && !slow)) return { look: paced(glance.ratio, glance.least, glance.most), quiet: scarce ? paced(quietRatio, quietLeast, quietMost) : quietLeast };
+    const wait = end === 'half' ? most : paced(quietRatio, quietLeast, most);
+    return { look: wait, quiet: wait };
   }
   /** Süre dolarsa null. Kullanıcı kuyruğu ya da yavaş sunucuyu beklemez, iş arkada sürer. */
   #within<T>(until: number, work: Promise<T>): Promise<{ done: T } | null> {
@@ -155,13 +155,14 @@ export class Assist {
       if (want !== 'text') await pool.fresh(finds ? LIMITS.readShare : LIMITS.readWait);
     } else if (place !== 'finish') {
       // Yazarken son tuştan sonra beklenir. Bitirilen görevin adı ise hazırdır.
-      const wait = finds ? this.#quiet(ask) : { look: LIMITS.quiet, quiet: LIMITS.quiet };
+      const wait = finds ? this.#quiet(ask.text) : { look: LIMITS.quiet, quiet: LIMITS.quiet };
       await pause(wait.look);
       if (gone()) return null;
       if (wait.look < wait.quiet) {
         const soon = plain((seen = look()));
         if (soon !== undefined) return soon;
-        await pause(wait.quiet - wait.look);
+        // İlk bekleyişin geç bitmesi ikincisinden düşülür.
+        await pause(Math.max(0, start + wait.quiet - clock.now()));
       }
     }
     if (gone()) return null;
@@ -187,7 +188,6 @@ export class Assist {
     if (!job) return this.#give(ask, now, { verdict: { ...undecided, none: finds && now.known && !short.length }, took });
 
     if (!asked && this.#queue.resting && !this.#queue.knows(job.key)) return known({ by: 'silent' });
-    if (!asked && finds) this.#tempo.sent = ask.text;
     const until = start + LIMITS.matchWait, hopeless = !asked && !this.#queue.soon(job.key, until), request = this.#queue.request(job, seat, asked);
     free();
     const finish = (outcome: Outcome | null, late: boolean): Advice | null => {

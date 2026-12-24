@@ -1,6 +1,7 @@
 // Var olan işi bulmanın ölçümü. Uygulamayı sınamaz, sayıları yazar; sonuçlar bu bilgisayarın ve sahte sunucuların sayılarıdır.
 //   node scripts/derle.ts && node test/e2e/olcum.ts              → doğruluk ve süreler, yarım dakika kadar
 //   MODEL_MS=300-600 node test/e2e/olcum.ts                      → başka bir model hızıyla
+//   TEK=1 TAKIM=3 node test/e2e/olcum.ts                         → yalnız bir takım, her ölçüm ayrı satırda
 // Doğruluk `eslesme-ornek.ts` listesiyle ölçülür. Liste kurallarla birlikte yazıldığı için bağımsız bir başarı ölçüsü değildir.
 import { execFile } from 'node:child_process';
 import type http from 'node:http';
@@ -94,12 +95,13 @@ async function yazVeOlc(p: Page, metin: string, tempo: number, tane = 14): Promi
     }
     await bekle(15);
   }
-  throw Error(`Öneri gelmedi: ${metin}`);
+  throw Error(`Öneri gelmedi: ${metin}, modele giden ${sorular().length} istek`);
 }
 const sayi = (x: number) => `${Math.round(x)}`.padStart(4);
 function yaz(ne: string, olculer: Olcu[]) {
   const ort = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / xs.length, t = olculer.map((o) => o.toplam), sorulan = olculer.filter((o) => o.model !== null);
   const bol = sorulan.length ? `   son tuştan isteğe ${sayi(ort(sorulan.map((o) => o.once!)))} · model ${sayi(ort(sorulan.map((o) => o.model!)))} · yanıttan ekrana ${sayi(ort(sorulan.map((o) => o.sonra!)))}` : '   modele sorulmadı';
+  if (process.env.TEK) for (const o of olculer) console.log(`    ${[o.toplam, o.once, o.model, o.sonra].map((x) => (x === null ? '   –' : sayi(x))).join(' · ')}`);
   console.log(`  ${ne.padEnd(46)} ${String(olculer.length).padStart(2)} ölçüm   ortalama ${sayi(ort(t))}   en uzun ${sayi(Math.max(...t))} ms${bol}`);
 }
 /** Ekipte adı yakın işler: her metin farklı, hepsi modele sorulacak kadar belirsiz. */
@@ -144,11 +146,12 @@ async function kuyrukVeSinir(p: Page) {
 }
 
 // Takımlar ayrı süreçlerde, her biri yeni bir pencerede koşar: dakikalık istek sınırı insandan hızlı yazan ölçümü durdurmasın. TAKIM=1,3 yalnız o takımları ölçer.
-const takimlar = [yazarken(90, 'hızlı yazan, 90 ms'), yazarken(140, 'olağan yazan, 140 ms'), yazarken(220, 'yavaş yazan, 220 ms', 6), yerelVeBellek, kuyrukVeSinir], secili = process.env.TAKIM?.split(',').map(Number);
+// Yazma hızı iki tuşun arasıdır. Çoğu kişi 200 – 250 ms arayla yazar. Arka arkaya yazılınca dakikalık istek hakkı azalır ve bekleyiş uzar, o ayrı ölçülür.
+const takimlar = [yazarken(90, 'çok hızlı yazan, 90 ms'), yazarken(140, 'hızlı yazan, 140 ms'), yazarken(220, 'olağan yazan, 220 ms', 4), yerelVeBellek, kuyrukVeSinir, yazarken(300, 'yavaş yazan, 300 ms', 3), yazarken(220, 'arka arkaya sekiz kayıt, 220 ms')], secili = process.env.TAKIM?.split(',').map(Number);
 if (!secili) {
   dogruluk();
   console.log(`\nSÜRE · son tuştan önerinin ekrana gelişine · sahte model ${EN_AZ}–${EN_COK} ms`);
-  const ciktilar = await Promise.all(['1', '2', '3', '4,5'].map((t) => promisify(execFile)(process.execPath, [import.meta.filename], { env: { ...process.env, TAKIM: t } })));
+  const ciktilar = await Promise.all(['1', '2', '3', '6', '7', '4,5'].map((t) => promisify(execFile)(process.execPath, [import.meta.filename], { env: { ...process.env, TAKIM: t } })));
   for (const { stdout } of ciktilar) process.stdout.write(stdout);
   process.exit(0);
 }

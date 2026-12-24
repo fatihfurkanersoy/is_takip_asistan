@@ -123,23 +123,32 @@ test('yirmi tuş ve duruş: yazarken istek yok, yazma durunca bir model isteği,
   assert.ok(a!.took.wait >= LIMITS.quietLeast && a!.took.wait < 220, `${a!.took.wait} ms beklendi`);
 });
 
-test('yavaş yazarken her tuşta sorulmaz; sözcüğün ortasında duraklayan için bekleyiş uzar', async () => {
+test('yavaş yazarken her tuşta sorulmaz; sözcüğün ortasında duraklayan için sözcüğün bitmesi beklenir', async () => {
   const { sor, saat } = await kur();
   m.cevap = () => yanit(TASLAK);
-  // Tuşların arası çeyrek saniyeden uzundur.
-  for (let i = 3; i <= YENI.length; i++) {
-    void sor(YENI.slice(0, i));
-    await saat.ilerle(300 + 15 * (i % 4));
-  }
+  // Tuşların arası `beatSlow`dan uzundur. Tempo ilk metinde öğrenilir, başka formda da bilinir.
+  const yazarak = async (metin: string, form: string) => {
+    for (let i = 3; i <= metin.length; i++) {
+      void sor(metin.slice(0, i), { form });
+      await saat.ilerle(LIMITS.beatSlow + 40 + 15 * (i % 4));
+    }
+  };
+  await yazarak('KTR kapağını söktüm', 'ilk');
+  await saat.ilerle(LIMITS.window);
+  m.istekler = [];
+  await yazarak(YENI, 'form');
   assert.ok(sorular().length <= YENI.split(' ').length, `${YENI.length - 2} tuşta ${sorular().length} istek`);
-  // Duraklayarak yazılan tek sözcük: ilk duraklamada sorulur, sonraki harflerde yeniden sorulmaz.
+  // Duraklayarak yazılan tek sözcük: harflerin arasında sorulmaz, yazma durunca bir kez sorulur.
   void sor('');
   m.istekler = [];
   for (const metin of ['KTR konnekt', 'KTR konnekta', 'KTR konnektas', 'KTR konnektasy', 'KTR konnektasyo']) {
     void sor(metin);
-    await saat.ilerle(390);
+    await saat.ilerle(450);
   }
-  assert.equal(sorular().length, 1);
+  assert.equal(sorular().length, 0);
+  await saat.ilerle(LIMITS.quiet - 450 + 20);
+  assert.deepEqual([sorular().length, veri().calisma], [1, 'KTR konnektasyo']);
+  await saat.ilerle(LIMITS.pace.fast.gap);
   // Sözcük bitince beklenmez, boşluktan sonra yeni sözcük beklenir.
   m.istekler = [];
   void sor('KTR kablosunu ölçtüm');
@@ -251,7 +260,7 @@ test('model yavaşken aralıklı yazılsa da aynı anda bir, arada en az beş sa
   assert.equal(saat.bekleyen, 0);
 });
 
-test('model hızlıyken sık sorulabilir, yine de dakikada yirmi isteği aşmaz; ilk istek hızı bilinmeden de bekletilmez', async () => {
+test('model hızlıyken sık sorulabilir, yine de dakikada otuz isteği aşmaz; ilk istek hızı bilinmeden de bekletilmez', async () => {
   const { sor, saat, suren } = await kur(), anlar = () => sorular().length;
   suren(120);
   const ilk = sor('KTR birinci düzenek kuruldu');
@@ -261,7 +270,27 @@ test('model hızlıyken sık sorulabilir, yine de dakikada yirmi isteği aşmaz;
     void sor(`KTR deneme düzeneğinde ${i}. bağlantıyı kurdum`);
     await saat.ilerle(590);
   }
-  assert.ok(anlar() >= 18 && anlar() <= LIMITS.pace.fast.most, `bir dakikada ${anlar()} istek`);
+  assert.ok(anlar() >= LIMITS.pace.fast.most - 2 && anlar() <= LIMITS.pace.fast.most, `bir dakikada ${anlar()} istek`);
+});
+
+test('dakikanın hakkı azalınca biraz daha beklenir, ara metinler hakkı bitirmez ve son metin yine sorulur', async () => {
+  const { sor, saat, suren } = await kur(), anlar = () => sorular().length;
+  suren(120);
+  // Hak boldan azalırken: biten sözcükten sonra önce 200 ms, sonra daha uzun beklenir.
+  const bekle = async (metin: string) => { const once = anlar(), is = sor(metin); let ms = 0; for (; anlar() === once && ms < LIMITS.quiet; ms += 10) await saat.ilerle(10); await saat.ilerle(300); void is; return ms; };
+  const sureler: number[] = [];
+  for (let i = 0; i < 24; i++) sureler.push(await bekle(`KTR ${i}. düzeneği yavaşça kurdum`));
+  const bol = LIMITS.pace.fast.most * LIMITS.sparing;
+  assert.ok(sureler.slice(1, bol).every((ms) => ms <= LIMITS.quietLeast + 10), `${sureler}`);
+  assert.ok(sureler.slice(bol).every((ms) => ms > LIMITS.quietLeast + 20 && ms <= LIMITS.quietMost + 10), `${sureler}`);
+  // İki tuşun arası 240 ms. Boşluksuz yazılan iki uzun metnin sonu da sorulur.
+  for (const metin of ['KTR kartının besleme hattını yeniden çizip dosyaya ekledim', 'KTR kutusunun kapağını söküp içini temizledim']) {
+    for (let i = 4; i < metin.length; i++) { void sor(metin.slice(0, i)); await saat.ilerle(240); }
+    void sor(metin);
+    await saat.ilerle(LIMITS.quietMost + 150);
+    assert.equal(veri().calisma, metin);
+  }
+  assert.ok(anlar() <= LIMITS.pace.fast.most + 10, `${anlar()} istek`);
 });
 
 test('sunucu yavaşsa yalnız en yeni metin bekler ve sırası gelince bir kez sorulur; kullanıcı bu arada yerel sonucu görür', async () => {
