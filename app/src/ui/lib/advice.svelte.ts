@@ -16,6 +16,10 @@ export const hasProject = () => a.settings.gitlab.on && !!a.settings.gitlab.proj
 export class Adviser {
   /** Ekranda duran öneri. */
   advice = $state.raw<Advice | null>(null);
+  /** Taslağın başlığına elle yazılan. Taslak kapanıp açılınca da durur, yeni öneri onun yerine geçmez. */
+  typed = $state<string | null>(null);
+  /** Elle yazılanın yanında duran yeni öneri. */
+  other = $state<string | null>(null);
   /** Kullanıcının istediği inceleme sürüyor. Yazarken sorulan beklenirken ekranda hiçbir şey değişmez. */
   busy = $state(false);
   // Ana pencere ile küçük pencere birbirinin isteğini geçersiz kılmasın.
@@ -39,15 +43,18 @@ export class Adviser {
     return found;
   }
   async ask(question: Omit<Ask, 'form'>) {
-    this.advice = null;
+    this.#clear();
     const found = await this.#send(question);
     if (found !== undefined) this.advice = found;
   }
-  /** Açık taslağın yerine başkası istenir. Gelmezse eskisi kalır ve nedeni döner. */
+  /** Açık taslağın yerine başkası istenir. Gelmezse ya da başlığı eksikse eskisi kalır ve nedeni döner. */
   async again(question: Omit<Ask, 'form'>): Promise<string | null> {
-    const found = await this.#send(question);
+    const before = this.advice?.draft, found = await this.#send(question);
     if (found === undefined) return null;
-    if (!found?.draft || found.problem) return found?.problem ?? 'Başka bir başlık önerilemedi.';
+    if (!found?.draft || found.problem || found.draft.partial) return found?.problem ?? (before?.partial ? 'Yine başlık önerilemedi.' : 'Başka bir başlık önerilemedi.');
+    const { title } = found.draft, typed = this.typed?.trim();
+    if (!typed || typed === before?.title) this.typed = null;
+    this.other = this.typed !== null && typed !== title ? title : null;
     this.advice = found;
     return null;
   }
@@ -60,7 +67,10 @@ export class Adviser {
   /** Bekleyeni de ekrandakini de bırakır. */
   drop(stop = false) {
     this.cancel(stop);
-    this.advice = null;
+    this.#clear();
+  }
+  #clear() {
+    this.advice = this.typed = this.other = null;
   }
 }
 

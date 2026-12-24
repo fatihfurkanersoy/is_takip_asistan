@@ -3,9 +3,10 @@
   // Buradan GitLab’a bir şey yazılmaz, forma geçmek kaydı da değiştirmez.
   import { onMount, untrack } from 'svelte';
   import { TITLE_MAX } from '../../core/issue-form.ts';
-  import { GROUPS, noLabels, type Group, type PoolIssue } from '../../core/match.ts';
+  import { GROUPS, isPartial, noLabels, type Group, type PoolIssue } from '../../core/match.ts';
   import type { Id } from '../../core/model.ts';
   import { titleOf, whoOf, type Adviser } from '../lib/advice.svelte.ts';
+  import { a } from '../lib/app.svelte.ts';
   import { api } from '../lib/bridge.ts';
   import Icon from '../parts/Icon.svelte';
   let { adviser, place, text, projectId, onlink, onclose }: {
@@ -17,9 +18,12 @@
     onclose?: () => void;
   } = $props();
 
-  const wide = $derived(place === 'add');
-  const advice = $derived(adviser.advice), draft = $derived(advice?.draft);
-  let title = $state(untrack(() => draft?.title ?? '')), labels = $state(untrack(() => ({ ...noLabels(), ...draft?.labels })));
+  const id = $props.id(), wide = $derived(place === 'add');
+  const advice = $derived(adviser.advice), draft = $derived(advice?.draft), title = $derived(adviser.typed ?? draft?.title ?? '');
+  /** Başlık önerilemedi ve yapılan iş hâlâ yazılmadı. */
+  const missing = $derived(!!draft?.partial && isPartial(title, a.project(projectId)?.name));
+  const name = $derived(draft?.partial ? 'Yeni issue' : 'Yeni issue önerisi');
+  let labels = $state(untrack(() => ({ ...noLabels(), ...draft?.labels })));
   /** Elle değiştirilen gruplar. Yeni öneri onlara dokunmaz. */
   const own = new Set<Group>();
   /** Taslak hazırlanırken gelen, güçlü biçimde uyan işler. Önce bunlar gösterilir. */
@@ -27,15 +31,12 @@
   /** GitLab’ın son durumuna bakılabildi mi? */
   let fresh = $state(true);
   let note = $state(''), opening = $state(false);
-  let box: HTMLElement, titleInput: HTMLInputElement;
+  let box: HTMLElement, titleInput: HTMLTextAreaElement;
 
   $effect(() => {
     if (!advice?.draft) return;
-    const { id, draft: { title: name, labels: said } } = advice;
-    untrack(() => {
-      title = name;
-      for (const g of GROUPS) if (!own.has(g)) labels[g] = said[g];
-    });
+    const { id, draft: { labels: said } } = advice;
+    untrack(() => { for (const g of GROUPS) if (!own.has(g)) labels[g] = said[g]; });
     let here = true;
     void api.checkDraft(id).then((r) => { if (here) ({ issues: found, fresh } = r); }, () => {});
     return () => { here = false; };
@@ -47,9 +48,19 @@
     note = '';
   }
 
+  /** Uzun başlık alt satıra geçerek görünür ama hep tek satırdır. */
+  function write(field: HTMLTextAreaElement) {
+    const line = field.value.replace(/\s*[\r\n]+\s*/g, ' ');
+    if (line !== field.value) field.value = line;
+    adviser.typed = line;
+    note = '';
+  }
+  const useOther = () => { adviser.typed = adviser.other = null; titleInput.focus({ preventScroll: true }); };
+
   async function again() {
     note = '';
-    note = (await adviser.again({ place, text, projectId, want: 'draft', asked: true, avoid: title })) ?? '';
+    // Beğenilmeyen, modelin yazdığı başlıktır. Yarım başlangıç ve kullanıcının kendi yazdığı öyle sayılmaz.
+    note = (await adviser.again({ place, text, projectId, want: 'draft', asked: true, ...(draft && !draft.partial && { avoid: draft.title }) })) ?? '';
   }
   async function copy() {
     note = await api.copyLabels(GROUPS.flatMap((g) => labels[g] ?? [])).then(() => 'Etiketler kopyalandı.', (error: Error) => error.message);
@@ -71,7 +82,7 @@
   }
   function key(event: KeyboardEvent) {
     // Başlıkta Enter, çalışmayı kaydetmez.
-    if (event.key === 'Enter' && (event.target as HTMLElement).tagName === 'INPUT') event.preventDefault();
+    if (event.key === 'Enter' && event.target === titleInput) event.preventDefault();
     if (event.key !== 'Escape' || !onclose) return;
     event.stopPropagation();
     onclose();
@@ -95,9 +106,9 @@
 {/snippet}
 
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-<div bind:this={box} class={['draftbox', { wide }]} role="group" aria-label="Yeni issue önerisi" onkeydown={key}>
+<div bind:this={box} class={['draftbox', { wide }]} role="group" aria-label={name} onkeydown={key}>
   <div class="pair">
-    <h3>{#if wide}<Icon name="spark" />{/if}Yeni issue önerisi</h3>
+    <h3>{#if wide}<Icon name="spark" />{/if}{name}</h3>
     {#if onclose}<button type="button" class="icon" aria-label="Taslağı kapat" onclick={onclose}><Icon name="x" /></button>{/if}
   </div>
   {#if found.length}
@@ -111,7 +122,11 @@
       {/each}
     </div>
   {:else}<p class="draftwhy">{wide ? 'Mevcut işler arasında güçlü' : 'Güçlü'} bir eşleşme bulunamadı.</p>{/if}
-  <label>Başlık<input bind:this={titleInput} class="field" maxlength={TITLE_MAX} autocomplete="off" placeholder="Ürün | Yapılan iş" bind:value={title}></label>
+  <label>Başlık<textarea
+    bind:this={titleInput} class="field" rows="1" maxlength={TITLE_MAX} autocomplete="off" placeholder="Ürün | Yapılan iş" aria-describedby={missing ? `${id}-eksik` : undefined}
+    value={title} oninput={(e) => write(e.currentTarget)}></textarea></label>
+  {#if missing}<p id="{id}-eksik" class="draftside small warn">Başlık önerilemedi. Yapılan işi sen yaz.</p>{/if}
+  {#if adviser.other}<p class="draftside small" role="status">Yeni öneri: {adviser.other} <button type="button" class="link" onclick={useOther}>Bunu kullan</button></p>{/if}
   <div class="draftlabels">
     {#each GROUPS as g (g)}
       <label>
@@ -132,6 +147,6 @@
   <p class="draftnote small">
     <span role="status">{note}</span>
     {#if !fresh}GitLab’daki son duruma bakılamadı, eldeki bilgiyle hazırlandı.{/if}
-    {wide ? 'Başlık tarayıcıda hazır gelir. Etiketleri ve son onayı GitLab’da sen verirsin.' : 'Başlık hazır gelir. Etiketleri GitLab’da ekleyip issue’yu sen oluşturursun.'}
+    {wide ? 'Başlık tarayıcıda hazır gelir. Etiketleri ve son onayı GitLab’da sen verirsin.' : `${missing ? '' : 'Başlık hazır gelir. '}Etiketleri GitLab’da ekleyip issue’yu sen oluşturursun.`}
   </p>
 </div>

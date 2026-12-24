@@ -189,8 +189,9 @@ export class Assist {
   #give(ask: Ask, pool: FullPool, { row, verdict = NOTHING, answer = null, sent = [] }: { row: Id | null; verdict?: Verdict; answer?: Answer | null; sent?: number[] }): Advice | null {
     const { issue, near, none } = verdict, { state } = this.#o.records.store, project = state.projects[ask.projectId ?? ''] ?? null, before = clean(ask.text);
     const wantsDraft = ask.place !== 'quick' && this.#ai.drafts && !!this.#home && (ask.want === 'draft' || (none && ask.want === 'issue'));
-    const title = answer?.title ?? (ask.asked ? usualLead(pool, project).trimEnd() : '');
-    const draft = wantsDraft && (title || ask.asked) ? { title, labels: answer?.labels ?? { S1: null, S2: null, S3: null }, choices: groupLabels(pool.issues) } : null;
+    const title = answer?.title ?? null;
+    // Başlık gelmediyse yalnız alışılmış başlangıç verilir, eksik olduğu da söylenir. Yazarken yarım taslak çıkmaz.
+    const draft = wantsDraft && (title || ask.asked) ? { title: title ?? usualLead(pool, project).trimEnd(), partial: !title, labels: answer?.labels ?? { S1: null, S2: null, S3: null }, choices: groupLabels(pool.issues) } : null;
     const text = answer?.text ? withEnd(before, answer.text) : null;
     if (!ask.asked && !issue && !near.length && !draft && !text) return null;
     const id = newId(this.#o.clock.now()), place = ask.place === 'quick' ? 'quick' : 'log';

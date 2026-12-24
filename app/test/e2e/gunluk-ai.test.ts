@@ -17,6 +17,10 @@ const yaz = (p: Page, day: string, title: string, minutes: number | null, ek: ob
 const satir = (p: Page, title: string, gun = BUGUN) => kart(p, gun).locator('.workrow', { hasText: title });
 /** Formdaki elle aramanın bulduğu işler. */
 const bulunan = (p: Page) => form(p).getByRole('listbox').getByRole('option');
+/** Taslağın başlığı, tarayıcıya giden başlık ve başlığın ekranda sığmayan yeri var mı? */
+const baslikta = (taslak: Locator) => taslak.getByLabel('Başlık');
+const giden = async (u: Parameters<typeof acilanlar>[0]) => new URL((await acilanlar(u)).at(-1)!).searchParams.get('issue[title]');
+const kesik = (l: Locator) => l.evaluate((e) => e.scrollWidth > e.clientWidth || e.scrollHeight > e.clientHeight);
 /** Klavye odağı kutunun içinde mi? */
 const odakta = (l: Locator) => l.evaluate((e) => e === document.activeElement || e.contains(document.activeElement));
 
@@ -180,6 +184,88 @@ await dene('yeni iş taslağı: etiketler bağımsız, form yalnız başlıkla a
   await p.keyboard.press('Enter');
   await satir(p, YENI).waitFor();
   assert.deepEqual(await defter(p), [[YENI, 90, null, false]]);
+});
+
+await dene('taslağın başlığı: uzunu kesilmeden okunur ve forma eksiksiz gider; elle yazılanın yerine yeni öneri geçmez', async (u) => {
+  const { app, p } = u, YENISI = 'KTR | Pil ölçer kartı tasarımı', ELLE = 'KTR | Kendi yazdığım başlık';
+  const UZUN = 'KTR | Yedek pil ölçer kartı & şarj devresi | İğne uçlu ölçüm noktalarının yerleşimi, ısıl davranışı ve güç çevrimi boyunca doğrulanması';
+  model.cevap = () => yanit({ ...TASLAK, baslik: UZUN });
+  await ekle(p);
+  await ad(p).fill(YENI);
+  await dugme(serit(p), 'İncele, Yeni issue önerisi').click();
+  const taslak = p.getByRole('group', { name: 'Yeni issue önerisi' }), baslik = baslikta(taslak);
+  await baslik.waitFor();
+  // Görünen ile giden ayrı ölçülür: dar pencerede alt satıra geçer, veri hiçbir yerde eksilmez.
+  for (const en of [1551, 700, 400]) {
+    await boyut(app, en, 850);
+    await otur(p);
+    assert.equal(await kesik(baslik), false, `${en}: başlığın tamamı okunur`);
+  }
+  await cek(p, 'ai-baslik-uzun');
+  await boyut(app, 1551, 850);
+  assert.equal(await baslik.inputValue(), UZUN);
+  await dugme(taslak, 'GitLab’da aç').click();
+  await taslak.getByText('Form tarayıcıda açıldı.').waitFor();
+  assert.equal(await giden(u), UZUN);
+
+  // Başlık tek satırdır: Enter kaydetmez, yapıştırılan satır sonu boşluk olur.
+  await baslik.press('Enter');
+  assert.deepEqual([await baslik.inputValue(), await defter(p)], [UZUN, []]);
+  await baslik.fill('KTR | Kendi\n  yazdığım başlık');
+  assert.equal(await baslik.inputValue(), ELLE);
+
+  // Yeni öneri yazılanın yanında durur. Modele beğenilmeyen diye kullanıcının cümlesi değil, kendi başlığı gider.
+  model.cevap = () => yanit({ baslik: YENISI });
+  await dugme(taslak, 'Yeniden öner').click();
+  await taslak.getByText(`Yeni öneri: ${YENISI}`).waitFor();
+  assert.equal(await baslik.inputValue(), ELLE);
+  assert.equal(JSON.parse(sorular().at(-1)!.govde!.messages[1]!.content).begenilmeyen_baslik, UZUN);
+  await cek(p, 'ai-baslik-elle');
+  await dugme(taslak, 'Taslağı kapat').click();
+  await dugme(serit(p), 'İncele, Yeni issue önerisi').click();
+  assert.equal(await baslik.inputValue(), ELLE, 'taslak kapanıp açılınca da durur');
+  await dugme(taslak, 'GitLab’da aç').click();
+  await taslak.getByText('Form tarayıcıda açıldı.').waitFor();
+  assert.equal(await giden(u), ELLE);
+  await dugme(taslak, 'Bunu kullan').click();
+  assert.deepEqual([await baslik.inputValue(), await odakta(baslik), await taslak.getByText('Yeni öneri:').count()], [YENISI, true, 0]);
+
+  // Model yarım başlık yazarsa eldeki tam başlık durur. Dokunulmamış başlığın yerine tam olan geçer.
+  model.cevap = () => yanit({ baslik: 'KTR |' });
+  await dugme(taslak, 'Yeniden öner').click();
+  await taslak.getByText('Başka bir başlık önerilemedi.').waitFor();
+  assert.equal(await baslik.inputValue(), YENISI);
+  await ad(p).fill(`${YENI} ve denedim`);
+  await dugme(serit(p), /^İncele/).waitFor({ state: 'detached' });
+  await bekle(700);
+  assert.equal(await oneri(p), '', 'yazarken yarım taslak çıkmaz');
+});
+
+await dene('başlık önerilemezse “KTR |” öneri gibi sunulmaz: eksik olduğu yazar, kullanıcı tamamlar', async (u) => {
+  const { p, ktr } = u, TAM = 'KTR | Yedek pil ölçer & şarj | güç kartının üç sıcaklıkta doğrulanması';
+  model.cevap = () => yanit({ ...TASLAK, baslik: 'KTR |' });
+  await yaz(p, BUGUN, YENI, 60, { projectId: ktr });
+  await gunluk(p);
+  await dugme(p, 'AI ile incele').click();
+  const taslak = panel(p).getByRole('group', { name: 'Yeni issue', exact: true }), baslik = baslikta(taslak), eksik = taslak.getByText('Başlık önerilemedi. Yapılan işi sen yaz.');
+  await eksik.waitFor();
+  assert.deepEqual([await baslik.inputValue(), await panel(p).getByText('Yeni issue önerisi').count(), await baslik.getAttribute('aria-describedby')], ['KTR |', 0, await eksik.getAttribute('id')]);
+  assert.equal(await taslak.getByLabel('S1 etiketi').inputValue(), 'S1::Donanım', 'gelen etiketler durur');
+  assert.equal(await taslak.getByText('Başlık hazır gelir.').count(), 0);
+  assert.ok((await karsitlik(eksik)) >= 4.5);
+  await cek(p, 'ai-baslik-eksik');
+  await dugme(taslak, 'Yeniden öner').click();
+  await taslak.getByText('Yine başlık önerilemedi.').waitFor();
+  assert.deepEqual([await baslik.inputValue(), await eksik.count(), sorular().length], ['KTR |', 1, 2], 'her basış tek istektir');
+
+  await baslik.fill('KTR | ');
+  assert.equal(await eksik.count(), 1, 'ayraçtan sonrası boşken eksiktir');
+  await baslik.fill(TAM);
+  assert.deepEqual([await eksik.count(), await kesik(baslik), await taslak.getByText('Yine başlık önerilemedi.').count(), await taslak.getByText('Başlık hazır gelir.').count()], [0, false, 0, 1]);
+  await cek(p, 'ai-baslik-tamam');
+  await dugme(taslak, 'GitLab’da aç').click();
+  await taslak.getByText('Form tarayıcıda açıldı.').waitFor();
+  assert.deepEqual([await giden(u), await baslik.inputValue(), await defter(p)], [TAM, TAM, [[YENI, 60, null, false]]]);
 });
 
 await dene('model susarken eklemek, elle bağlamak ve vazgeçmek beklemez; geç yanıt hiçbir yere yazılmaz', async ({ p }) => {

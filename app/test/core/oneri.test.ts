@@ -86,6 +86,22 @@ test('başlık: tek satır, adressiz ve metne dayanır', () => {
   assert.equal(baslik('KTR | Yedek Pil Kartı', { avoid: 'KTR | Yedek Pil Kartı' }), null, 'beğenilmeyen başlık yinelenmez');
 });
 
+test('başlık yolda eksilmez: geçerli olan forma harfi harfine gider, yapılan işi yazmayan önerilmez', () => {
+  const baslik = (b: string | null, ek: Partial<Subject> = {}) => oku({ ...yok, baslik: b }, ek)!.title, yer = { url: 'https://git.test', project: 'ekip/isler' };
+  const uzun = (n: number) => `KTR | Yedek pil kartı ${'ğ'.repeat(n)}`.slice(0, n);
+  for (const tam of [
+    'KTR | Yedek pil kartı tasarımı', 'KTR | Yedek pil & şarj | güç kartı', 'KTR | Çığ, İĞÜŞÖÇ ığüşöç: yedek pil + %10 #3?', '[KTR] Yedek pil kartı', 'Yedek pil kartı', '“Yedek” pil “kartı”', uzun(255),
+  ]) {
+    assert.equal(baslik(tam, { text: 'KTR için 10 yedek pil kartını tasarladım, 3 kez denedim' }), tam);
+    assert.equal(new URL(issueFormUrl(yer, tam)).searchParams.get('issue[title]'), tam);
+  }
+  assert.equal(baslik('KTR | 3*3 tuş takımı', { text: 'KTR 3*3 tuş takımını denedim' }), 'KTR | 3*3 tuş takımı');
+  assert.deepEqual(['**KTR | Yedek pil kartı**', '*KTR | Yedek pil kartı*', '`KTR` | Yedek pil kartı …'].map((b) => baslik(b)), Array(3).fill('KTR | Yedek pil kartı'), 'yalnız biçim işaretleri atılır');
+  assert.equal(baslik(uzun(256)), null, 'sığmayan başlık kesilip önerilmez');
+  for (const yarim of [null, '', '  ', 'KTR', 'KTR |', 'KTR | …', 'KTR | ...', 'KTR|', 'KTR:', 'KTR —', '[KTR]', '[KTR] [Yedek pil]', 'KTR | Yedek pil |', '**KTR |**', '“KTR |”']) assert.equal(baslik(yarim), null, JSON.stringify(yarim));
+  assert.equal(baslik('Pompa sürücüsü', { text: 'Pompa sürücüsünü denedim', project: 'Pompa sürücüsü' }), null, 'projenin adı tek başına başlık değildir');
+});
+
 test('karar: modelin güveni tek başına yetmez, yerelde güçlü iş varken “yok” sayılmaz', () => {
   const sira = (metin: string) => rank(metin, { scope: '', issues: isler, at: 0 }, { projects: [], projectId: null, prefs: [] });
   const karar = (metin: string, match: 'strong' | 'unsure' | 'none', iid: number | null = null) => {

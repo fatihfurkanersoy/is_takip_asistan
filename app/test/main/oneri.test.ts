@@ -499,6 +499,23 @@ test('Yeniden öner eski başlığı bildirir, yalnız taslak ister', async () =
   assert.deepEqual([veri().isler, (veri() as { begenilmeyen_baslik?: string }).begenilmeyen_baslik], [undefined, TASLAK.baslik]);
 });
 
+test('başlık yazılamadıysa yalnız başlangıcı verilir ve eksik olduğu söylenir; yazarken yarım taslak çıkmaz', async () => {
+  const { yaz, iste, oneri, proje, saat } = await kur(), projectId = proje();
+  for (const baslik of [null, '', 'KTR |', '[KTR]', 'KTR | …', 'KTR | Yedek pil ölçer 2027', 'KTR | Yedek pil https://kotu.test', `KTR | Yedek pil ${'ö'.repeat(255)}`]) {
+    m.cevap = () => yanit({ ...TASLAK, baslik });
+    m.istekler = [];
+    oneri.clear();
+    await saat.ilerle(DK);
+    assert.equal(await yaz(YENI, { projectId }), null, `yazarken: ${baslik}`);
+    const { title, partial, labels } = (await iste(YENI, { projectId }))!.draft!;
+    assert.deepEqual([title, partial, labels.S1, sorular().length], ['KTR |', true, 'S1::Donanım', 1], `istenince: ${baslik}`);
+  }
+  assert.deepEqual(((d) => [d.title, d.partial])((await iste(YENI))!.draft!), ['', true], 'projesi seçilmemişse başlangıç da uydurulmaz');
+  m.cevap = () => yanit(TASLAK);
+  oneri.clear();
+  assert.deepEqual(((d) => [d.title, d.partial])((await iste(YENI, { projectId }))!.draft!), [TASLAK.baslik, false]);
+});
+
 // Taslak ve tarayıcı
 
 test('form açılmadan önce son bakış: arada gelen uygun iş önce gösterilir, kullanıcı yine de açabilir', async () => {

@@ -5,7 +5,7 @@ import { promptOf, type PromptId, type Prompts } from './ai-prompts.ts';
 import { LIMITS } from './assist-limits.ts';
 import { grounded, parseAnswer, related } from './brief.ts';
 import { TITLE_MAX } from './issue-form.ts';
-import { GROUPS, isOwn, keywords, noLabels, sameWord, wordsOf, type Group, type Labels, type PoolIssue, type Ranked, type Tie } from './match.ts';
+import { GROUPS, isOwn, isPartial, keywords, noLabels, sameWord, wordsOf, type Group, type Labels, type PoolIssue, type Ranked, type Tie } from './match.ts';
 import { clean, fold } from './text.ts';
 import { safeFix } from './wording.ts';
 
@@ -124,11 +124,12 @@ export function readAnswer(raw: string, parts: readonly Part[], subject: Subject
 }
 /** Etiket uydurulamaz: yalnız projede bulunan, oradaki yazılışıyla. */
 const known = (labels: string[], said: unknown) => (typeof said === 'string' ? (labels.find((l) => l === said.trim()) ?? labels.find((l) => fold(l) === fold(said.trim())) ?? null) : null);
-/** Tek satır, adressiz ve metne dayanan başlık. Metinde ya da işlerde geçmeyen sayı uydurulmuştur. */
+/** Tek satır, adressiz, yapılan işi yazan ve metne dayanan başlık. Metinde ya da işlerde geçmeyen sayı uydurulmuştur. */
 function tidyTitle(said: unknown, { text, project, issues, avoid }: Subject): string | null {
   if (typeof said !== 'string') return null;
-  const title = clean(said.replace(/[*`]/g, '').replace(/^\s*["“«](.*)["”»]\s*$/s, '$1')).replace(/[.…]+$/, '');
-  if (title.length < 4 || title.length > TITLE_MAX || /https?:|www\.|<|>/i.test(title) || title === avoid) return null;
+  // Yalnız başlığı saran işaretler atılır. “3*3” ve başlığın içindeki tırnaklar durur.
+  const title = clean(said.replace(/\*\*|`/g, '').replace(/^\s*["“«*]([^"“”«»*]*)["”»*]\s*$/, '$1')).replace(/[\s.…]+$/, '');
+  if (title.length < 4 || title.length > TITLE_MAX || /https?:|www\.|<|>/i.test(title) || title === avoid || isPartial(title, project ?? '')) return null;
   if (!grounded(title, [text, project ?? '', ...issues.map((i) => i.title)].join(' '))) return null;
   const typed = wordsOf(text);
   return related(title, text) || keywords(title).some((w) => typed.some((t) => sameWord(t, w))) ? title : null;

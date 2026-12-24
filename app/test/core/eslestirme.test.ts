@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { clearMatch, groupLabels, groupOf, isMeaningful, issueIn, keywords, labelName, leadOf, normalText, rank, sameWord, searchIssues, shortlist, usualLead, wordsOf, type Pool, type PoolIssue, type Tie } from '../../src/core/match.ts';
+import { clearMatch, groupLabels, groupOf, isMeaningful, isPartial, issueIn, keywords, labelName, leadOf, normalText, rank, sameWord, searchIssues, shortlist, usualLead, wordsOf, type Pool, type PoolIssue, type Tie } from '../../src/core/match.ts';
 import type { Pref } from '../../src/core/ai-memory.ts';
 import type { Project } from '../../src/core/model.ts';
 import { deniz, type OrnekIs } from '../ekip-ornek.ts';
@@ -116,6 +116,8 @@ test('başlığın başı projenin işlerinden öğrenilir', () => {
   assert.equal(usualLead(p, { id: 'k', name: 'Kontrol kartı' }), 'KTR | ');
   assert.equal(usualLead(p, { id: 'x', name: 'Yeni ürün' }), 'Yeni ürün | ');
   assert.equal(usualLead(p, null), '');
+  for (const lead of ['KTR | ', 'KTR — ', '[KTR] ', 'KTR: ', 'Yeni ürün | ', '']) assert.ok(isPartial(lead) && isPartial(lead.trimEnd()), `“${lead}” tek başına başlık değildir`);
+  assert.deepEqual(['KTR | Kablo', '[KTR] Kablo', 'Kablo çizimi', 'KTR'].map((t) => isPartial(t, 'KTR')), [false, false, false, true]);
 });
 
 test('elle arama: numara, sözcük ve kişi; kapalı iş sonda durur', () => {

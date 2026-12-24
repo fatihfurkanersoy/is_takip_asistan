@@ -65,7 +65,14 @@ export interface Ask {
   /** “Yeniden öner” denen başlık. */
   avoid?: string;
 }
-export interface IssueDraft { title: string; labels: Labels; /** Projede bilinen etiketler. */ choices: Record<Group, string[]> }
+export interface IssueDraft {
+  title: string;
+  /** Başlık önerilemedi. `title` yalnız alışılmış başlangıçtır ya da boştur, yapılan işi kullanıcı yazar. */
+  partial: boolean;
+  labels: Labels;
+  /** Projede bilinen etiketler. */
+  choices: Record<Group, string[]>;
+}
 export interface Advice {
   id: Id;
   /** Önerilen tek iş. */
