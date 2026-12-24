@@ -94,7 +94,7 @@ export function wordsOf(text: string): Word[] {
 
 const STOP = new Set(fold(`ve ile için bir bu şu ama veya gibi daha çok her hem nasıl sonra önce kadar göre ara son ilk tek yeni eski tüm bazı diğer aynı başka üzerinde üzerine altında içinde hakkında
   ilgili olarak olan olanlar var yok bugün dün yarın sabah akşam gün günü hafta ay saat dakika ettim ettik etti edildi aldım aldık alındı verdim verdik verildi oldu yazdım yazdık yazıldı baktım baktık
-  bakıldı geçtim geçtik girdim girdik katıldım katıldık konuştum konuştuk görüştüm görüştük ocak şubat mart nisan mayıs haziran temmuz ağustos eylül ekim kasım aralık the and for with from not`).split(/\s+/));
+  bakıldı geçtim geçtik girdim girdik katıldım katıldık yap bak ver gir geç katıl konuştum konuştuk görüştüm görüştük ocak şubat mart nisan mayıs haziran temmuz ağustos eylül ekim kasım aralık the and for with from not`).split(/\s+/));
 /** İki işin aynı olduğunu göstermeyen sözcüklerin başları. */
 const GENERIC = fold(`toplantı görüşme geliştir çalış kontrol test dene düzelt düzen hata sorun güncel incele iyileş proje görev issue rapor doküman belge yazılım donanım destek analiz araştır hazır tamam
   devam başla bitir bitti eklen ekled yapıl yaptı yapma oluştur uygula sağla kullan değiş takip plan haftalık günlük aylık sürüm versiyon sistem modül genel işler faaliyet`).split(/\s+/);
@@ -108,6 +108,8 @@ const KINDS = [
 const kindOf = ({ key }: Word) => KINDS.findIndex((stems) => stems.some((s) => key.startsWith(s)));
 
 const SUFFIX = /^(?:[yns]?[iuae]|n?[iu]n|n?[dt][ae]n?|y?l[ae]|l[ae]r\w{0,8}|[yns]\w{1,3})?$/;
+/** “ölç” → “ölçümü”, “tasarla” → “tasarımı”: yapılacak iş emir kipiyle, GitLab’daki başlık adıyla yazılır. */
+const NOUN = /^[iu]m(?:[iu]|[iu]n[iu]?|l[ae]r\w{0,8})?$/, VERB = /^l[ae]$/;
 const SOFT: Record<string, string> = { k: 'g', t: 'd', p: 'b' };
 /** Ekleri saymadan aynı sözcük mü? “kaydı” ile “kayıt”, “ayarları” ile “ayarı” aynıdır, “mesai” ile “mesaj” değildir. */
 export function sameWord(a: Word, b: Word): boolean {
@@ -118,9 +120,10 @@ export function sameWord(a: Word, b: Word): boolean {
   if (s.code) return long.startsWith(short) && SUFFIX.test(long.slice(short.length));
   let n = 0;
   while (n < short.length && short[n] === long[n]) n++;
-  if (n === short.length) return n > 4 || SUFFIX.test(long.slice(n));
-  return n > 6 || (n > 5 && n === short.length - 1) || (n > 3 && SUFFIX.test(short.slice(n)) && SUFFIX.test(long.slice(n)))
-    || (n > 2 && n === short.length - 1 && SOFT[short[n]!] === long[n] && SUFFIX.test(long.slice(n + 1))) || dropped(short, long) || dropped(long, short);
+  const tail = short.slice(n), end = long.slice(n), both = (x: RegExp, y: RegExp) => x.test(tail) && y.test(end);
+  if (!tail) return n > 4 || SUFFIX.test(end) || NOUN.test(end);
+  return n > 6 || (n > 5 && tail.length === 1) || (n > 3 && (both(SUFFIX, SUFFIX) || both(VERB, NOUN) || both(NOUN, VERB)))
+    || (n > 2 && tail.length === 1 && SOFT[tail] === end[0] && SUFFIX.test(end.slice(1))) || dropped(short, long) || dropped(long, short);
 }
 /** “kayıt” → “kaydı”, “metin” → “metni”: ek gelince son hecenin ünlüsü düşer. */
 function dropped(plain: string, other: string) {
@@ -214,6 +217,7 @@ function nameWords(name: string): Word[] {
   const words = wordsOf(name).filter((w) => !STOP.has(w.key));
   return words.every(isGeneric) ? [] : words;
 }
+export const isProductName = (name: string) => nameWords(name).length > 0;
 interface Title { whole: Word[]; topic: Word[]; product: Word[]; rest: Word[] }
 /** Başlık bir kez ayrıştırılır: yazarken her aramada yüzlerce iş yeniden okunmaz. */
 const titles = new WeakMap<PoolIssue, Title>();

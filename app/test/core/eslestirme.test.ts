@@ -5,7 +5,7 @@ import { clearMatch, groupLabels, groupOf, isAskable, isMeaningful, isPartial, i
 import type { Pref } from '../../src/core/ai-memory.ts';
 import type { Project } from '../../src/core/model.ts';
 import { deniz, type OrnekIs } from '../ekip-ornek.ts';
-import { isler, kapaliOrnekler, ornekler, projeler } from '../eslesme-ornek.ts';
+import { gorevOrnekleri, isler, kapaliOrnekler, ornekler, projeler, type Ornek } from '../eslesme-ornek.ts';
 import { EKIP, KENDI, oneriIsleri, YAKIN, YENI } from '../oneri-ornek.ts';
 
 const bag = (i: OrnekIs): Tie => (i.assignees.includes(deniz) ? 'assigned' : i.description?.includes('@deniz') ? 'mentioned' : 'team');
@@ -159,9 +159,10 @@ test('açık olmayan iş yalnız günlükte ve durumuyla bulunur; denk iki işte
   assert.deepEqual([clearMatch(iki('team')), guess(iki('team')).near.map((i) => i.iid)], [null, [1, 2]], 'benim kapanan işim ile başkasının açık işi arasında kullanıcı seçer');
 });
 
-test('örnek metinlerde doğru iş modele ulaşır; yerelde ve en yanıltıcı modelle bile yanlış iş kendiliğinden bağlanmaz', () => {
+/** Doğru işin modele ulaştığı, modelsiz bulunduğu ve yanlış işin seçildiği örnek sayısı. */
+function olc(...listeler: [Ornek[], closed: boolean][]) {
   const sayi = { var: 0, ulasan: 0, yerelde: 0, yanlis: 0, yanlisOneri: 0 };
-  for (const [liste, closed] of [[ornekler, false], [kapaliOrnekler, true]] as const) for (const { metin, dogru } of liste) {
+  for (const [liste, closed] of listeler) for (const { metin, dogru } of liste) {
     const r = bak(metin, { closed }), sent = shortlist(r).map((x) => x.issue.iid), tek = guess(r);
     if (dogru) { sayi.var++; sayi.ulasan += Number(sent.includes(dogru)); }
     if (tek.issue) sayi[tek.issue.iid === dogru ? 'yerelde' : 'yanlis']++;
@@ -172,8 +173,14 @@ test('örnek metinlerde doğru iş modele ulaşır; yerelde ve en yanıltıcı m
       if (v.issue) sayi.yanlisOneri++;
     }
   }
-  assert.deepEqual([sayi.var, sayi.ulasan, sayi.yanlis], [35, 35, 0], JSON.stringify(sayi));
-  assert.ok(sayi.yerelde >= 24, `${sayi.yerelde} iş modelsiz bulundu`);
+  return sayi;
+}
+test('örnek metinlerde doğru iş modele ulaşır; yerelde ve en yanıltıcı modelle bile yanlış iş kendiliğinden bağlanmaz', () => {
+  const gunluk = olc([ornekler, false], [kapaliOrnekler, true]), gorev = olc([gorevOrnekleri, false]);
+  assert.deepEqual([gunluk.var, gunluk.ulasan, gunluk.yanlis], [35, 35, 0], JSON.stringify(gunluk));
+  assert.ok(gunluk.yerelde >= 24, `${gunluk.yerelde} iş modelsiz bulundu`);
+  assert.deepEqual([gorev.var, gorev.ulasan, gorev.yanlis], [18, 18, 0], JSON.stringify(gorev));
+  assert.ok(gorev.yerelde >= 16, `${gorev.yerelde} görevin işi modelsiz bulundu`);
 });
 
 test('GitLab’da aranacak sözcükler: en belirleyici iki tanesi, eki olmadan; genel sözcük en sonda', () => {
@@ -182,9 +189,10 @@ test('GitLab’da aranacak sözcükler: en belirleyici iki tanesi, eki olmadan; 
 });
 
 test('sözcük: ekler ayrılır, kısaltma ve rakamlı ad koddur', () => {
-  for (const [a, b] of [['kaydı', 'kayıt'], ['mesajları', 'mesaj'], ['metni', 'metin'], ['kartı', 'kart'], ['devresini', 'devre'], ['ayarları', 'ayarı'], ['ışığı', 'ışık'], ['kalibrasyonunu', 'kalibrasyon'], ['KTR’nin', 'ktr'], ['ktrnin', 'KTR']])
+  for (const [a, b] of [['kaydı', 'kayıt'], ['mesajları', 'mesaj'], ['metni', 'metin'], ['kartı', 'kart'], ['devresini', 'devre'], ['ayarları', 'ayarı'], ['ışığı', 'ışık'], ['kalibrasyonunu', 'kalibrasyon'], ['KTR’nin', 'ktr'], ['ktrnin', 'KTR'],
+    ['ölç', 'ölçümü'], ['çiz', 'çizimleri'], ['tasarla', 'tasarımı'], ['tasarım', 'tasarla']])
     assert.ok(ayni(a!, b!), `${a} ~ ${b}`);
-  for (const [a, b] of [['mesai', 'mesaj'], ['kartal', 'kart'], ['devir', 'devre'], ['ölçek', 'ölçüm'], ['akış', 'akım'], ['CAN', 'canlı'], ['bağlantı', 'bağlam'], ['A12', 'A13']])
+  for (const [a, b] of [['mesai', 'mesaj'], ['kartal', 'kart'], ['devir', 'devre'], ['ölçek', 'ölçüm'], ['akış', 'akım'], ['CAN', 'canlı'], ['bağlantı', 'bağlam'], ['A12', 'A13'], ['kar', 'karton'], ['basla', 'basım']])
     assert.ok(!ayni(a!, b!), `${a} ≠ ${b}`);
   assert.deepEqual(wordsOf('RS-485 hattı, v2.1 KTR’nin').map((w) => [w.raw, w.code]), [['RS485', true], ['hattı', false], ['v21', true], ['KTR', true]]);
   assert.deepEqual(keywords('KTR için toplantıda yeni kablo ve kablolar').map((w) => w.raw), ['KTR', 'kablo']);

@@ -36,6 +36,15 @@ export const ornekler: Ornek[] = [
   { metin: 'XYQ toplantısı', dogru: null, tur: 'yok' }, { metin: 'ABC proje toplantısı', dogru: null, tur: 'yok' }, { metin: 'XYQ güç kartı ısı ölçümü', dogru: null, tur: 'yok' }, { metin: 'Tedarikçiden fiyat aldım', dogru: null, tur: 'yok' }, { metin: 'Yıllık izin planı', dogru: null, tur: 'yok' },
   { metin: 'Ofis taşınması', dogru: null, tur: 'yok' }, { metin: 'Pompa siparişi verdim', dogru: null, tur: 'yok' }, { metin: 'XYK seri port sürücüsü', dogru: null, tur: 'yok' }, { metin: 'Kahve makinesinin bakımı', dogru: null, tur: 'yok' },
 ];
+/** Hızlı ekle’de yazılanlar: yapılacak iş çoğu zaman emir kipiyle yazılır. Yeni görev açık olmayan işe bağlanmaz. */
+const g = (metin: string, dogru: number | null): Ornek => ({ metin, dogru, tur: dogru ? 'açık' : 'yok' });
+export const gorevOrnekleri: Ornek[] = [
+  g('KTR akım ölçüm devresini doğrula', 10), g('KTR kablo demetini çiz', 11), g('Kablo demetini çiz', 11), g('Pompa sürücüsünün basınç sensörünü kalibre et', 18), g('Motor titreşimini ölç', 14), g('XYK güç kartını tasarla', 7),
+  g('XYK güç kartının ısısını ölç', 29), g('Motor ECU kalibrasyon tablolarını doldur', 16), g('KTR kullanım kılavuzunu yaz', 12), g('Pompa sürücüsünün hız sınırını ayarla', 19), g('XYZ saha testini yap', 5),
+  g('XYZ toplantısına katıl', 1), g('Motor ECU arıza kodlarını ekle', 17), g('Laboratuvarı düzenle', 22), g('Derleme sunucusuna bak', 24), g('Kontrol kartının kablo demetini çiz', 11), g('Akım ölçüm devresini doğrula', 10),
+  g('Motor titreşim ölçümünü yap', 14), g('Diş macunu al', null), g('Toplantıya katıl', null), g('Güç kartının ısısını ölç', null), g('KTR konnektörünü seç', null), g('Takım çantasını al', null), g('Motor yağı al', null),
+  g('Pompa siparişi ver', null), g('Akım probunu tak', null), g('Bölüm başkanını ara', null), g('XYQ güç kartını tasarla', null), g('Kart seç', null), g('Rapor yaz', null), g('Motor yap', null), g('XYZ seri portunu seç', null),
+];
 /** Yalnız günlükte: iş artık açık olmasa da çalışma ona aittir. */
 export const kapaliOrnekler: Ornek[] = [
   { metin: 'XYZ seri port sürücüsünü düzelttim', dogru: 25, tur: 'açık' }, { metin: 'XYK besleme filtresi seçimi', dogru: 26, tur: 'açık' }, { metin: 'KTR konnektör seçimini yaptım', dogru: 27, tur: 'açık' },
