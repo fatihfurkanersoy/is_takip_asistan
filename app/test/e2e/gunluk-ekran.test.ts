@@ -109,21 +109,41 @@ test('geçmiş günler doldurulur, plansız iş yalnız adıyla kaydedilir, yeni
   }
 });
 
-await dene('süre işin solundadır, yeni iş de soldan başlayarak yazılır', async ({ app, p }) => {
+await dene('kutu en soldadır, sonra süre ve iş gelir, yeni iş de soldan başlayarak yazılır', async ({ app, p }) => {
   const GUN = '2026-12-22', satiri = is(p, GUN, 'Telemetri gecikme analizi'), form = kart(p, GUN).locator('.addrow');
   const sol = (x: Locator) => x.evaluate((e) => Math.round(e.getBoundingClientRect().left));
-  assert.deepEqual((await kart(p, GUN).locator('.workhead span').allTextContents()).map((x) => x.trim()), ['Süre', 'Yapılan iş', 'Proje', 'GitLab']);
+  assert.deepEqual((await kart(p, GUN).locator('.workhead span').allTextContents()).map((x) => x.trim()), ['GitLab', 'Süre', 'Yapılan iş', 'Proje']);
   await kart(p, GUN).locator('.addwork').click();
   for (const [en, boy] of [[1240, 925], [1024, 784], [375, 812]] as const) {
     await boyut(app, en, boy);
-    const satirda = [await sol(satiri.locator('.spancell')), await sol(satiri.locator('.workcopy')), await sol(satiri.locator('.tag'))];
-    const formda = [await sol(form.getByLabel('Süre', { exact: true })), await sol(form.getByLabel('Yapılan iş')), await sol(form.getByLabel('Proje'))];
-    assert.ok(satirda[0]! < satirda[1]! && satirda[1]! < satirda[2]!, `${en}: ${satirda}`);
+    const satirda = [await sol(satiri.locator('.markbox i')), await sol(satiri.locator('.spancell')), await sol(satiri.locator('.workcopy')), await sol(satiri.locator('.tag'))];
+    const formda = [await sol(form.getByLabel('Süre', { exact: true })), await sol(form.getByLabel('Yapılan iş'))], proje = await sol(form.getByLabel('Proje'));
+    assert.deepEqual(satirda, satirda.toSorted((x, y) => x - y), `${en}: ${satirda}`);
+    assert.equal(satirda[0], await sol(satiri), `${en}: kutu satırın en solundadır`);
+    assert.deepEqual(formda, satirda.slice(1, 3), `${en}: süre ve ad sütunların altındadır`);
     // Dar pencerede proje seçicisi alt satıra geçer.
-    assert.deepEqual(formda, en < 640 ? [satirda[0], satirda[1], satirda[0]] : satirda, `${en}: kutular sütunların altındadır`);
+    if (en < 640) assert.equal(proje, formda[0]);
+    else assert.ok(proje > formda[1]!);
     assert.ok(await kart(p, GUN).evaluate((x) => x.scrollWidth <= x.clientWidth), `${en}: yana taşmaz`);
   }
   await boyut(app, 1240, 925);
+
+  // Klavye de aynı sırayla ilerler: satırda ve düzenleme formunda kutu, süre, ad.
+  const sirayla = async (baslangic: Locator, adet: number) => {
+    await baslangic.focus();
+    const gezilen: string[] = [];
+    for (let i = 0; i < adet; i++) {
+      gezilen.push(await p.evaluate(() => { const e = document.activeElement as HTMLInputElement; return e.ariaLabel ?? e.labels?.[0]?.firstChild?.textContent ?? e.textContent!.trim(); }));
+      await p.keyboard.press('Tab');
+    }
+    return gezilen;
+  };
+  assert.deepEqual(await sirayla(satiri.locator('.markbox'), 3), ['GitLab’a girdim, Telemetri gecikme analizi', 'Süre, Telemetri gecikme analizi, 5 sa', 'Telemetri gecikme analizi']);
+  await satiri.locator('.namebtn').click();
+  const duzelt = p.getByRole('form', { name: 'Çalışmayı düzenle, Telemetri gecikme analizi' });
+  assert.deepEqual(await sirayla(duzelt.locator('.markbox'), 3), ['GitLab’a girdim, Telemetri gecikme analizi', 'Süre', 'Yapılan iş']);
+  await p.keyboard.press('Escape');
+  await duzelt.waitFor({ state: 'detached' });
 
   // Süre, Tab, ad. Harfle başlayan yazı süre olamaz, doğrudan ada gider.
   await form.getByLabel('Süre', { exact: true }).focus();
@@ -211,13 +231,26 @@ await dene('izinli ve tatil günü saatleri ve işleri silmez, geri dönülür',
 
 await dene('GitLab kutusu elle işaretlenir, süre değişince uyarır, başka kayda dokunmaz', async ({ p }) => {
   const GUN = '2026-12-19', AD = 'Saha testi için hazırlık', once = await kayitlar(p);
+  /** Satırda çizili görünen yazılar. */
+  const cizili = (ad: string, gun = GUN) => is(p, gun, ad).evaluate((x) => [...x.querySelectorAll('*')].filter((e) => getComputedStyle(e).textDecorationLine.includes('line-through')).map((e) => e.textContent!.trim()));
+  // GitLab’a girilen satırın yalnız adı çizilir. Süre, iş numarası ve proje çizilmez.
+  assert.deepEqual([await cizili('Telemetri gecikme analizi', '2026-12-22'), await cizili('Sensör kartı lehim kontrolü', '2026-12-22'), await cizili(AD)], [['Telemetri gecikme analizi'], [], []]);
   await sureYaz(p, GUN, AD, '2');
   await kutu(p, GUN, AD).click();
   await kart(p, GUN).locator('[aria-checked=true]').nth(1).waitFor();
   assert.deepEqual([kayit(await kayitlar(p), GUN, AD).link, kayit(await kayitlar(p), GUN, AD).markedMinutes], [null, 120], 'işi bağlı olmayan satır da işaretlenir');
+  assert.deepEqual(await cizili(AD), [AD]);
   await sureYaz(p, GUN, AD, '5');
   await is(p, GUN, AD).getByText('2 sa olarak işaretledin · Şimdi 5 sa · +3 sa · GitLab’ı kontrol et').waitFor();
   assert.equal(await kutu(p, GUN, AD).getAttribute('aria-checked'), 'mixed');
+  assert.deepEqual(await cizili(AD), [], 'yeniden kontrol gerekince çizgi kalkar');
+  // Düzenleme formunda da kutu aynı hâldedir, nedeni altında yazar.
+  await is(p, GUN, AD).locator('.namebtn').click();
+  const duzelt = p.getByRole('form', { name: `Çalışmayı düzenle, ${AD}` });
+  assert.equal(await duzelt.getByRole('checkbox').getAttribute('aria-checked'), 'mixed');
+  await duzelt.getByText('2 sa olarak işaretledin · Şimdi 5 sa · +3 sa · GitLab’ı kontrol et').waitFor();
+  await p.keyboard.press('Escape');
+  await duzelt.waitFor({ state: 'detached' });
   // Değişen kaydın süresi bekleyen toplama katılmaz, ayrı söylenir.
   assert.match((await p.locator('.gitlabcard').textContent())!, /4 kayıt.*7 sa 15 dk.*1 kayıtta süre yok.*1 kaydın süresi değişti/s);
 
@@ -234,8 +267,10 @@ await dene('GitLab kutusu elle işaretlenir, süre değişince uyarır, başka k
   assert.equal(await p.locator('.sieve .count').textContent(), '4');
   await dugme(p, /^GitLab’a girilecekler/).click();
   assert.equal(await kutu(p, GUN, AD).getAttribute('aria-checked'), 'true');
+  assert.deepEqual(await cizili(AD), [AD]);
   await kutu(p, GUN, AD).click();
   await p.waitForFunction((ad) => document.querySelector(`[data-day="2026-12-19"] [aria-label="GitLab’a girdim, ${ad}"]`)!.ariaChecked === 'false', AD);
+  assert.deepEqual(await cizili(AD), [], 'tik kalkınca çizgi de kalkar');
 
   // Aynı işin öbür gündeki işareti bağımsızdır.
   await kutu(p, '2026-12-21', 'Planlayıcı çekirdeğini yazma').click();

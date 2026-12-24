@@ -83,7 +83,7 @@ await dene('bildirimdeki düğme kaydı günlükteki yerinde gösterir', async (
   await p.getByRole('heading', { name: 'Çalışma Günlüğü' }).waitFor();
   const yer = p.locator(`[data-work="${gunun(await kayitlar(p), '2026-12-15').find((e) => e.taskId === id)!.id}"]`);
   await p.waitForFunction((x) => { const r = x!.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; }, await yer.elementHandle());
-  assert.match((await yer.textContent())!, /^1 sa 25 dk\s*Saha testine hazırlık/);
+  assert.match((await yer.textContent())!, /^\s*1 sa 25 dk\s*Saha testine hazırlık/);
   assert.equal(await yer.getAttribute('data-flash'), 'true');
 });
 
@@ -177,6 +177,37 @@ await dene('eski ve yanlış tarihler, okunamayan süre', async ({ p, id }) => {
   await p.locator('.toast').getByText('31 Aralık 2025 günlüğüne 2 sa 30 dk eklendi.').waitFor();
   const s = await kayitlar(p);
   assert.deepEqual([gunun(s, '2025-12-31').map((e) => e.minutes), !!s.tasks[id]!.doneAt], [[150], true]);
+});
+
+test('pazar, tarih listesinde soluk ama okunur durur, bugün ya da dünse adı da yazar, seçilince kaydedilir', async () => {
+  const PAZAR = '2026-12-20';
+  for (const [bugun, yazan] of [[PAZAR, 'Bugün, Pazar · 20 Aralık'], [PAZARTESI, 'Dün, Pazar · 20 Aralık']] as const) {
+    const u = await ac({ ornek: false, saat: `${bugun}T18:00:05` }), { p } = u;
+    try {
+      await komut(p, { type: 'task.add', title: IS, projectId: null, day: bugun });
+      await dugme(p, `Tamamla, ${IS}`).click();
+      const liste = await tarih(p).locator('option').evaluateAll((all) => all.map((x) => ({ gun: (x as HTMLOptionElement).value, ad: x.textContent!, kapali: (x as HTMLOptionElement).disabled, renk: getComputedStyle(x).color })));
+      const pazarlar = liste.filter((x) => x.ad.includes('Pazar ·')), oburleri = liste.filter((x) => !x.ad.includes('Pazar ·'));
+      assert.deepEqual(pazarlar.map((x) => x.ad), [yazan, 'Pazar · 13 Aralık']);
+      // Soluk renk listedeki öbür yazılardan ayrılır, zeminle karşıtlığı okunacak kadardır.
+      const soluk = await p.evaluate(() => { const e = document.createElement('i'); e.style.color = 'var(--soft)'; document.querySelector('.iz')!.append(e); const c = getComputedStyle(e).color; e.remove(); return c; });
+      assert.deepEqual([...new Set(pazarlar.map((x) => x.renk))], [soluk]);
+      assert.ok(oburleri.every((x) => x.renk !== soluk));
+      const isik = (renk: string) => renk.match(/[\d.]+/g)!.slice(0, 3).map((x) => Number(x) / 255).map((x) => (x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4)).reduce((t, x, i) => t + x * [0.2126, 0.7152, 0.0722][i]!, 0);
+      const zemin = await tarih(p).locator('option').first().evaluate((x) => getComputedStyle(x).backgroundColor);
+      assert.ok((isik(soluk) + 0.05) / (isik(zemin) + 0.05) > 4.5, `${soluk} / ${zemin}`);
+      // Seçilebilir, listede gelecek bir gün yoktur.
+      assert.ok(liste.every((x) => !x.kapali && (x.gun <= bugun || x.ad === 'Başka tarih…')));
+      await tarih(p).selectOption(PAZAR);
+      await alan(p, 'Saat').fill('2');
+      await dugme(p, 'Bitir ve kaydet').click();
+      await p.locator('.toast').getByText('20 Aralık günlüğüne 2 sa eklendi.').waitFor();
+      assert.deepEqual(gunun(await kayitlar(p), PAZAR).map((e) => [e.title, e.minutes]), [[IS, 120]]);
+      await temiz(u);
+    } finally {
+      await u.kapat();
+    }
+  }
 });
 
 await dene('odaktan ve proje sayfasından da aynı formla yazılır', async ({ p, id, motor }) => {

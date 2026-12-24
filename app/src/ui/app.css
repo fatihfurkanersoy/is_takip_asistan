@@ -132,6 +132,8 @@ body{overflow:hidden;user-select:none;-webkit-user-select:none}
 .iz .iconfield{display:flex;align-items:center;gap:9px;padding:0 9px 0 11px;color:var(--sub);--sz:16px}
 .iz .iconfield select{flex:1;height:37px;border:0;background:none;color:var(--ink);outline:none}
 .iz .iconfield option{background:var(--surface)}
+/* Pazar soluktur ama seçilir. Soluk yazı tonu her iki temada okunur kalır. */
+.iz .iconfield option.sunday{color:var(--soft)}
 .iz .spanfield{display:flex;align-items:center;gap:3px;width:auto;padding:0 11px 0 6px;color:var(--sub)}
 .iz .spanfield input{width:40px;height:37px;padding:0 3px;border:0;background:none;color:var(--ink);text-align:right;font-variant-numeric:tabular-nums;outline:none}
 .iz .spanfield input+input{margin-left:4px}
@@ -159,7 +161,7 @@ body{overflow:hidden;user-select:none;-webkit-user-select:none}
 .iz .weekview:has(.weekwork)>.stack:has(>.daylog){grid-template-rows:minmax(0,1fr) auto}
 
 /* Çalışma Günlüğü: solda gün kartları, sağda dar özet. Satır ile başlığı aynı sütunları kullanır. */
-.iz .worklog{--wproject:136px;--wspan:106px;--wmark:70px;display:grid;grid-template-columns:minmax(0,1fr) clamp(258px,27cqw,370px);gap:var(--gap);align-items:start}
+.iz .worklog{--wmark:56px;--wspan:106px;--wproject:136px;--wgap:12px;display:grid;grid-template-columns:minmax(0,1fr) clamp(258px,27cqw,370px);gap:var(--gap);align-items:start}
 .iz .logflow{display:grid;grid-template-columns:minmax(0,1fr);gap:clamp(12px,1.35cqw,17px)}
 .iz .logbar{gap:8px 14px}
 .iz .logbar>.row{gap:8px 14px}
@@ -198,31 +200,34 @@ body{overflow:hidden;user-select:none;-webkit-user-select:none}
 .iz .setday .hint{font-weight:440;font-variant-numeric:tabular-nums}
 .iz .setday .hint:after{content:"·";margin-left:7px}
 .iz .workrows{border-bottom:1px solid var(--line)}
-.iz :is(.workhead,.workrow){display:grid;grid-template-columns:var(--wspan) minmax(0,1fr) var(--wproject) var(--wmark);align-items:center;column-gap:12px}
+.iz :is(.workhead,.workrow){display:grid;grid-template-columns:var(--wmark) var(--wspan) minmax(0,1fr) var(--wproject);align-items:center;column-gap:var(--wgap)}
 .iz .workhead{padding-block:4px 8px;color:var(--soft);--sz:12px}
-.iz .workhead span:first-child{padding-left:9px}
-.iz .workhead span:last-child{display:flex;align-items:center;gap:4px;justify-self:center}
+.iz .workhead span:first-child{display:flex;align-items:center;gap:4px}
+.iz .workhead span:nth-child(2){padding-left:9px}
 .iz .workrow{min-height:48px;padding-block:6px;border-top:1px solid var(--line);transition:background-color .3s,box-shadow .3s}
 .iz .workrow[data-flash]{animation:none;background:color-mix(in srgb,var(--steel) 24%,var(--surface));box-shadow:inset 3px 0 var(--hi)}
-.iz .workcopy{grid-column:2;display:flex;align-items:center;justify-content:space-between;gap:12px}
+.iz .workcopy{grid-column:3;display:flex;align-items:center;justify-content:space-between;gap:12px}
 .iz .workrow .namebtn{font-size:14px;font-weight:560;flex-wrap:nowrap}
-.iz .workrow .tag{grid-column:3;justify-self:start;max-width:100%;min-width:0;gap:6px;padding:5px 8px;border-radius:7px;--sz:14px;font-size:12px;font-weight:560;color:var(--pc);background:color-mix(in srgb,var(--pc) 13%,var(--surface))}
+/* GitLab’a girilen işin yalnız adı hafifçe çizilir. Süresi değişince kutuyla birlikte çizgi de kalkar. */
+.iz .workrow.done .namebtn>span:first-child{text-decoration:line-through 1px color-mix(in srgb,currentColor 48%,transparent)}
+.iz .workrow .tag{grid-column:4;justify-self:start;max-width:100%;min-width:0;gap:6px;padding:5px 8px;border-radius:7px;--sz:14px;font-size:12px;font-weight:560;color:var(--pc);background:color-mix(in srgb,var(--pc) 13%,var(--surface))}
 .iz .workrow .tag:not(:disabled):hover{background:color-mix(in srgb,var(--pc) 22%,var(--surface))}
-.iz .spancell{grid-column:1;width:100%;min-height:33px;padding:5px 8px;justify-content:center;text-align:center;border:1px solid var(--stroke);border-radius:8px;background:color-mix(in srgb,var(--ground) 55%,var(--surface));color:var(--ink);font-size:13.5px;font-weight:560;font-variant-numeric:tabular-nums}
+.iz .spancell{grid-column:2;width:100%;min-height:33px;padding:5px 8px;justify-content:center;text-align:center;border:1px solid var(--stroke);border-radius:8px;background:color-mix(in srgb,var(--ground) 55%,var(--surface));color:var(--ink);font-size:13.5px;font-weight:560;font-variant-numeric:tabular-nums}
 .iz button.spancell:hover{border-color:var(--hi)}
 .iz .spancell.unset{color:var(--soft);font-weight:480}
-.iz .spanedit{position:relative;grid-column:1}
+.iz .spanedit{position:relative;grid-column:2}
 .iz input.spancell{display:block;border-color:var(--hi);outline:1px solid var(--hi)}
 .iz .spanhint{position:absolute;top:calc(100% + 5px);left:0;z-index:3;width:max-content;max-width:290px;padding:5px 9px;border-radius:7px;font-size:12px;line-height:1.35;color:var(--sub);background:var(--raised);border:1px solid var(--stroke);box-shadow:0 5px 16px #0007}
 .iz .spanhint:empty{display:none}
-.iz .markbox{grid-column:4;justify-self:center;width:36px;height:34px;flex:none}
+/* Basılan alan görünen kutudan geniştir, kutu yine de sütunun solunda durur. */
+.iz .markbox{grid-column:1;justify-self:start;width:36px;height:34px;margin-left:-9px;flex:none}
 .iz .markbox i{display:grid;place-items:center;width:18px;height:18px;border-radius:4px;border:1.5px solid var(--tick)}
 .iz .markbox:hover i{border-color:var(--hi)}
 .iz .markbox.done i{background:var(--strong);border-color:var(--strong)}
 .iz .markbox.done i:after{content:"";width:10px;height:5px;border:solid var(--on-strong);border-width:0 0 2px 2px;transform:translateY(-1px) rotate(-45deg)}
 .iz .markbox.changed i{background:var(--late);border-color:var(--late)}
 .iz .markbox.changed i:after{content:"";width:9px;height:2px;border-radius:1px;background:var(--ground)}
-.iz .marknote{grid-column:2/-1;display:flex;align-items:baseline;gap:8px;padding:0 0 5px;font-size:12.5px;line-height:1.4;color:var(--late);--sz:12px}
+.iz .marknote{grid-column:3/-1;display:flex;align-items:baseline;gap:8px;padding:0 0 5px;font-size:12.5px;line-height:1.4;color:var(--late);--sz:12px}
 .iz .marknote .ic{transform:translateY(2px)}
 .iz .late{color:var(--late)}
 .iz .addwork{justify-self:start;padding:6px 5px;color:var(--hi);font-size:13.5px;font-weight:560}
@@ -249,18 +254,21 @@ body{overflow:hidden;user-select:none;-webkit-user-select:none}
 .iz .iconfield input{flex:1;height:37px;min-width:0;padding:0;border:0;background:none;color:var(--ink);outline:none}
 .iz .iconfield .icon{width:26px;height:26px;margin-right:-4px;--sz:14px}
 .iz .workfoot{gap:8px 14px}
-.iz .markrow{gap:3px;margin-left:-9px;color:var(--sub)}
+.iz .markcell{display:grid;gap:6px;flex:none;color:var(--sub);font-size:13px}
+.iz .markcell .markbox{height:39px}
+.iz .workfoot .marknote{padding:0}
 .iz .reading{flex:1;color:var(--sub);min-width:0}
 .iz .workadd{display:grid;gap:8px;padding:4px 0 3px}
-/* Kutular, üstlerindeki sütunlarla aynı yerde başlar. */
-.iz .addrow{display:grid;grid-template-columns:var(--wspan) minmax(0,1fr) calc(var(--wproject) + 12px + var(--wmark));align-items:center;gap:8px 12px}
+/* Süre ve ad, üstlerindeki sütunlarla aynı yerde başlar. Yeni işin GitLab kutusu yoktur, yeri boş kalır. */
+.iz .workrows+.workadd{padding-left:calc(var(--wmark) + var(--wgap))}
+.iz .addrow{display:grid;grid-template-columns:var(--wspan) minmax(0,1fr) 218px;align-items:center;gap:8px var(--wgap)}
 .iz .addrow .field{min-height:39px}
 .iz .addrow .solid{min-height:38px}
 .iz .addspan{text-align:center;font-weight:560;font-variant-numeric:tabular-nums}
 .iz .addspan::placeholder{font-weight:400}
 .iz .addrow button{flex:none}
 /* Alt satır: solda okunan süre, ortada en çok bir öneri, sağda alanlar. Önerinin yeri hep ayrılıdır, gelince hiçbir şey kaymaz. */
-.iz .addband{display:flex;flex-wrap:wrap;align-items:center;gap:0 12px}
+.iz .addband{display:flex;flex-wrap:wrap;align-items:center;gap:0 var(--wgap)}
 .iz .spanread{flex:0 0 var(--wspan);text-align:center;font-size:12.5px;color:var(--sub);font-variant-numeric:tabular-nums;white-space:nowrap}
 .iz .spanread.warn{color:var(--warn)}
 .iz .advice{container:oneri / inline-size;flex:1 1 130px;display:flex;align-items:center;gap:6px;height:27px;font-size:13.5px;white-space:nowrap;--sz:15px}
@@ -526,15 +534,15 @@ body{overflow:hidden;user-select:none;-webkit-user-select:none}
   .iz .yeargrid{grid-template-columns:repeat(var(--weeks),minmax(11px,1fr))}
   .iz .yeargrid .tip{display:none}
 }
-/* Dar pencerede projenin yalnız simgesi kalır. */
+/* Dar pencerede projenin ve GitLab’ın yalnız simgesi kalır. */
 @container iz (max-width:640px){
-  .iz .worklog{--wproject:20px;--wspan:92px;--wmark:58px}
-  .iz :is(.workhead,.workrow){column-gap:8px}
-  .iz .workhead span:nth-child(3){visibility:hidden}
+  .iz .worklog{--wmark:22px;--wspan:92px;--wproject:20px;--wgap:8px}
+  .iz .workhead span:first-child{font-size:0}
+  .iz .workhead span:nth-child(4){visibility:hidden}
   .iz .workcopy{flex-wrap:wrap;gap:0 12px}
   .iz .workrow .tag{padding:4px 2px;background:none;--sz:16px}
   .iz .workrow .tag span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
-  .iz .addrow{grid-template-columns:var(--wspan) minmax(0,1fr);column-gap:8px}
+  .iz .addrow{grid-template-columns:var(--wspan) minmax(0,1fr)}
   .iz .addrow .row{grid-column:1/-1}
 }
 

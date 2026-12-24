@@ -2,7 +2,7 @@
   // Satırın altında açılan süre formu: görevi bitirirken ya da yalnız süresini yazarken. Planım, Odak ve proje satırları paylaşır.
   import { onMount, tick, untrack } from 'svelte';
   import { FIRST_DAY } from '../../core/commands.ts';
-  import { addDays, dayName, fmtFar, isDay, type Day } from '../../core/dates.ts';
+  import { addDays, dayName, fmtFar, isDay, weekday, type Day } from '../../core/dates.ts';
   import { readFields, shortSpan } from '../../core/work.ts';
   import { a } from '../lib/app.svelte.ts';
   import { changeDay, closeLogging, recordOf } from '../lib/logging.ts';
@@ -30,7 +30,12 @@
     const list = Array.from({ length: LISTED }, (_, i) => addDays(a.today, -i));
     return list.includes(log.day) ? list : [...list, log.day];
   });
-  const called = (day: Day) => (day === a.today ? 'Bugün' : day === addDays(a.today, -1) ? 'Dün' : dayName(day));
+  const sunday = (day: Day) => weekday(day) === 6;
+  /** Pazar yanlışlıkla seçilmesin: bugün ya da dün olsa da adı yazar. */
+  const called = (day: Day) => {
+    const near = day === a.today ? 'Bugün' : day === addDays(a.today, -1) ? 'Dün' : '';
+    return near && sunday(day) ? `${near}, ${dayName(day)}` : near || dayName(day);
+  };
   const there = $derived(recordOf(log));
   const reading = $derived(readFields(log.hours, log.minutes));
   const dayProblem = $derived(
@@ -122,7 +127,7 @@
       <span class="field iconfield">
         <Icon name="calendar" />
         <select value={typed === null ? log.day : OTHER} onchange={(e) => choose(e.currentTarget.value)}>
-          {#each days as day (day)}<option value={day}>{called(day)} · {fmtFar(day, a.today)}</option>{/each}
+          {#each days as day (day)}<option value={day} class={{ sunday: sunday(day) }}>{called(day)} · {fmtFar(day, a.today)}</option>{/each}
           <option value={OTHER}>Başka tarih…</option>
         </select>
       </span>

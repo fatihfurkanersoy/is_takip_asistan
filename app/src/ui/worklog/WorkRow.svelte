@@ -32,6 +32,7 @@
 <div
   bind:this={row} class={['workrow', mark, { selected }]} aria-current={selected || undefined} data-work={id} data-flash={a.flash === id || undefined} {@attach flash(id)}
   oncontextmenu={(e) => openMenu(e, entry.title, workMenu(entry, onedit))}>
+  <MarkBox {mark} label="GitLab’a girdim, {entry.title}" onclick={toggle} />
   <SpanCell {entry} />
   <div class="workcopy">
     <button type="button" class="namebtn" title={review && !selected ? 'Bu kaydı incele' : entry.note ? `Not: ${entry.note}` : 'Ayrıntısını düzenle'} onclick={press}>
@@ -44,6 +45,5 @@
       <Icon name={iconOf(entry.projectId)} /><span>{project}</span>
     </button>
   {/if}
-  <MarkBox {mark} label="GitLab’a girdim, {entry.title}" onclick={toggle} />
   {#if note}<p class="marknote"><Icon name="repeat" /><span>{note}</span></p>{/if}
 </div>

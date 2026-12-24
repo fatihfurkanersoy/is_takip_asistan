@@ -284,6 +284,10 @@
   {#if first}
     <div class="pair"><h3>Çalışmayı düzenle</h3><button type="button" class="icon" aria-label="Kapat" onclick={onclose}><Icon name="x" /></button></div>
     <div class="formrow">
+      <div class="markcell">
+        <span aria-hidden="true">GitLab</span>
+        <MarkBox mark={box === null ? markOf(first) : box ? 'done' : 'open'} label="GitLab’a girdim, {first.title}" onclick={() => (box = !(box ?? markOf(first) === 'done'))} />
+      </div>
       <label class="short">Süre<input bind:this={spanInput} class="field" autocomplete="off" maxlength="24" placeholder="Süre gir" value={f.span} oninput={(e) => set({ span: valueOf(e) })}></label>
       <label class="wider">Yapılan iş<input bind:this={titleInput} class="field" maxlength="200" autocomplete="off" value={f.title} oninput={(e) => set({ title: valueOf(e) })}></label>
       <label class="short">Çalışma tarihi<input bind:this={dateInput} class="field" type="date" min={FIRST_DAY} max={a.today} value={f.day} oninput={(e) => set({ day: valueOf(e) })}></label>
@@ -292,10 +296,7 @@
     <div class="formrow">{@render note()}</div>
     {#if twin}{@render conflict(twin)}{/if}
     <div class="pair wrap workfoot">
-      <div class="row markrow">
-        <MarkBox mark={box === null ? markOf(first) : box ? 'done' : 'open'} label="GitLab’a girdim, {first.title}" onclick={() => (box = !(box ?? markOf(first) === 'done'))} />
-        <span class="small">{box === null && markNote(first) ? markNote(first) : 'GitLab’a girdim'}</span>
-      </div>
+      {#if box === null && markNote(first)}<p class="marknote"><Icon name="repeat" /><span>{markNote(first)}</span></p>{/if}
       <span class={['small reading', { warn: warned && problem }]} role="status">{reading}</span>
       <div class="row">
         <button type="button" class="icon" aria-label="Kaydı sil, {first.title}" title="Kaydı sil, görev ve GitLab işi durur" onclick={remove}><Icon name="trash" /></button>
