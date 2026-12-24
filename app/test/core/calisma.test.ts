@@ -268,6 +268,26 @@ test('ikisi de girilmiş iki satır birleşince GitLab’a yeniden girilmesi ist
   assert.deepEqual(satirlar(s).map((e) => [e.minutes, markOf(e)]), [[300, 'done']]);
 });
 
+test('birleşen iki satırın notu kesilmez: sığmazsa nedeni söylenir, hiçbir şey değişmez', () => {
+  const { s: s0, id } = gorevli(), a = yap(s0, { type: 'work.log', id, day: SALI, minutes: 180 }), b = yap(a.state, { type: 'work.log', id, day: CARSAMBA, minutes: 120 });
+  const notlu = (ilk: string, ikinci: string) =>
+    sirala(b.state, { type: 'work.edit', id: a.created!, note: ilk, marked: true }, { type: 'work.edit', id: b.created!, note: ikinci, marked: true });
+  const [A, B] = ['a'.repeat(460), 'b'.repeat(37)];
+  for (const merge of ['add', 'replace'] as const) {
+    const tasi = { type: 'work.edit', id: b.created!, day: SALI, merge } as const, ekle = { type: 'work.add', day: SALI, title: 'Devam', minutes: 60, taskId: id, merge } as const;
+    assert.equal(satirlar(sirala(notlu(A, B), tasi))[0]!.note, `${A} · ${B}`, 'tam sınırda ikisi de durur');
+    const tasan = notlu(A, `${B}c`);
+    assert.throws(() => yap(tasan, tasi), (e) => e instanceof Refusal && /birlikte 501 harf/.test(e.message));
+    assert.throws(() => yap(notlu('a'.repeat(500), ''), { ...ekle, note: 'yeni not' }), /birlikte 511 harf/, 'yeni kaydın notu da kaybolmaz');
+    assert.equal(satirlar(sirala(notlu('x'.repeat(500), 'x'.repeat(500)), tasi))[0]!.note.length, 500, 'aynı not bir kez yazılır');
+    // Kullanıcının kısalttığı hâli ikisinin yerine geçer.
+    const kisa = satirlar(sirala(tasan, { ...tasi, mergedNote: `${A} ve kalanı` }));
+    assert.deepEqual(kisa.map((e) => [e.id, e.note]), [[a.created, `${A} ve kalanı`]]);
+    assert.throws(() => yap(tasan, { ...tasi, mergedNote: 'z'.repeat(501) }), /En çok 500 harf/);
+  }
+  assert.throws(() => yap(s0, { type: 'work.add', day: SALI, title: 'Uzun', note: 'n'.repeat(501) }), /En çok 500 harf/, 'tek başına uzun not da sessizce kesilmez');
+});
+
 // GitLab bağı
 
 test('birkaç kayıt aynı işe tek adımda bağlanır: tarih, süre ve GitLab kutusu değişmez', () => {

@@ -118,6 +118,40 @@ test('reddedilen bitirme ne görevi ne günlüğü değiştirir, geçmişe de ya
   assert.deepEqual(ac(dir).s.state, once);
 });
 
+test('notları sığmayan birleştirme reddedilir: satırlar, süreler, GitLab işareti ve geçmiş diskte de aynı kalır', () => {
+  const { s, dir } = ac(), id = gorev(s, 'İş');
+  const [pzt, car] = [[PZT, 'a'], [CARSAMBA, 'b']].map(([day, harf]) => {
+    const e = s.run({ type: 'work.log', id, day: day!, minutes: 60 }).created!;
+    s.run({ type: 'work.edit', id: e, note: harf!.repeat(300), marked: true });
+    return e;
+  });
+  const once = s.state, satir = s.history().length, geri = s.undoInfo;
+  for (const merge of ['add', 'replace'] as const) assert.throws(() => s.run({ type: 'work.edit', id: car!, day: PZT, merge }), /İki not birlikte 603 harf/);
+  assert.deepEqual([s.state === once, s.history().length, s.undoInfo], [true, satir, geri]);
+  assert.deepEqual(ac(dir).s.state, once);
+  s.run({ type: 'work.edit', id: car!, day: PZT, merge: 'add', mergedNote: 'Kısa' });
+  assert.deepEqual(satirlar(s).map((e) => [e.id, e.minutes, e.note, markOf(e)]), [[pzt, 120, 'Kısa', 'done']]);
+  s.undo();
+  assert.deepEqual(s.state, once, 'geri alınca iki uzun not da yerindedir');
+});
+
+test('ay sonundaki seri taşınınca aynı tekrarın süresi diskte de tek satırda kalır, taşıma geri alınır', () => {
+  const { s, dir } = ac(), id = s.run({ type: 'meeting.add', title: 'Aylık değerlendirme', projectId: null, day: '2026-08-31', start: 600, duration: 60, repeat: 'monthly' }).created!;
+  const sure = () => satirlar(s).map((e) => [e.day, e.meetingDay, e.minutes]);
+  s.run({ type: 'work.meet', id, from: '2026-09-30', minutes: 45 });
+  s.run({ type: 'meeting.edit', id, from: '2026-08-31', day: '2026-08-30' });
+  s.run({ type: 'work.meet', id, from: '2026-09-30', minutes: 60 });
+  assert.deepEqual(sure(), [['2026-09-30', '2026-09-30', 60]]);
+  assert.deepEqual(ac(dir).s.state, s.state);
+  const { state } = s;
+  s.undo();
+  s.undo();
+  assert.deepEqual([sure(), s.state.meetings[id]!.day], [[['2026-09-30', '2026-09-30', 45]], '2026-08-31']);
+  s.redo();
+  s.redo();
+  assert.deepEqual(s.state, state);
+});
+
 test('görev, toplantı ve proje silinince süre durur, bağlar diskte de kopmaz', () => {
   const { s, dir } = ac(), projectId = s.run({ type: 'project.add', name: 'Motor ECU', color: '#ff7b61', icon: 'chip' }).created!, id = gorev(s, 'Rapor', projectId);
   const m = s.run({ type: 'meeting.add', title: 'Haftalık', projectId, day: PZT, start: 600, duration: 30, repeat: 'weekly' }).created!;

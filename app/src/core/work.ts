@@ -2,9 +2,13 @@
 import { addDays, diffDays, type Day } from './dates.ts';
 import { normalText } from './match.ts';
 import { byPos, type State, type WorkDay, type WorkEntry } from './model.ts';
-import { fold } from './text.ts';
+import { clean, fold } from './text.ts';
 
 export const DAY_MINUTES = 1440;
+/** Çalışma notuna sığan harf sayısı. */
+export const WORK_NOTE_MAX = 500;
+/** Aynı güne düşen iki satırın notu birleşince: ikisi de durur, aynısı bir kez yazılır. */
+export const joinNotes = (...notes: string[]) => [...new Set(notes.map((n) => clean(n)).filter(Boolean))].join(' · ');
 
 // Süre
 

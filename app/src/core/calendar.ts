@@ -1,22 +1,66 @@
 import { addDays, dateOf, daysInMonth, diffDays, makeDay, monthOf, weekday, weekOf, yearOf, type Day } from './dates.ts';
-import type { Meeting, State } from './model.ts';
+import type { Meeting, Repeat, State } from './model.ts';
 import { fold } from './text.ts';
 
 /** Takvimde görünen tek bir toplantı günü. Tekrarlananlarda aynı kayıttan birden çok üretilir. */
 export type Occurrence = Omit<Meeting, 'day'> & { day: Day };
 
-export function occursOn(m: Meeting, day: Day): boolean {
-  if (day < m.day || (m.until && day > m.until) || m.skips.includes(day)) return false;
-  if (day === m.day) return true;
-  const gap = diffDays(m.day, day);
-  switch (m.repeat) {
+const PERIOD = { weekly: 7, biweekly: 14 } as const;
+/** Gün, `first` gününde başlayan tekrarın düzenine uyuyor mu? Bitişe ve atlanan günlere bakmaz. */
+function fits(repeat: Repeat | null, first: Day, day: Day): boolean {
+  if (day <= first) return day === first;
+  switch (repeat) {
     case 'weekdays': return weekday(day) < 5;
-    case 'weekly': return gap % 7 === 0;
-    case 'biweekly': return gap % 14 === 0;
+    case 'weekly': case 'biweekly': return diffDays(first, day) % PERIOD[repeat] === 0;
     // Ayın 31’i olmayan aylarda son güne düşer.
-    case 'monthly': return dateOf(day) === Math.min(dateOf(m.day), daysInMonth(yearOf(day), monthOf(day)));
+    case 'monthly': return dateOf(day) === Math.min(dateOf(first), daysInMonth(yearOf(day), monthOf(day)));
     default: return false;
   }
+}
+export const occursOn = (m: Meeting, day: Day) => fits(m.repeat, m.day, day) && !(m.until && day > m.until) && !m.skips.includes(day);
+
+const monthsOf = (day: Day) => yearOf(day) * 12 + monthOf(day) - 1;
+function inMonth(months: number, date: number): Day {
+  const year = Math.floor(months / 12), month = (months % 12) + 1;
+  return makeDay(year, month, Math.min(date, daysInMonth(year, month)));
+}
+export interface Moved {
+  day: Day; until: Day | null; skips: Day[];
+  /** Eski günün yeni yeri. Seride karşılığı yoksa gün olduğu gibi kalır, yerine başka bir tekrar geldiyse boş döner. */
+  at(day: Day): Day | null;
+}
+/**
+ * Serinin `from` günü `to` gününe alınınca ya da tekrarı değişince serinin yeni düzeni.
+ * Günlere bağlı kayıtlar aynı tekrarda kalır: ayın 31’inden 30’una alınan seride şubatın kaydı yine şubatın son günündedir.
+ */
+export function moveSeries(m: Meeting, repeat: Repeat | null, from: Day, to: Day): Moved {
+  const shift = diffDays(from, to), same = repeat === m.repeat;
+  if (same && !shift) return { day: m.day, until: m.until, skips: m.skips, at: (day) => day };
+  const base = addDays(m.day, shift), months = monthsOf(to) - monthsOf(from), date = dateOf(to), hidden: Day[] = [];
+  let first = base;
+  if (!repeat || from === m.day) first = to;
+  else if (repeat === 'weekdays') first = addDays(base, weekday(base) > 4 ? 7 - weekday(base) : 0);
+  // Kural değişince düzenlenen gün yeni düzende de yerindedir.
+  else if (repeat !== 'monthly') first = same ? base : addDays(to, -Math.floor(diffDays(base, to) / PERIOD[repeat]) * PERIOD[repeat]);
+  if (repeat === 'monthly') {
+    let month = same ? monthsOf(m.day) + months : monthsOf(base);
+    if (!same && inMonth(month, date) < base) month++;
+    first = inMonth(month, date);
+    // Serinin günü ilk ayında yoksa bir önceki aydan başlar, orada görünmez.
+    if (dateOf(first) < date) hidden.push((first = inMonth(month - 1, date)));
+  }
+  const on = (day: Day) => fits(m.repeat, m.day, day);
+  const at = (day: Day) => {
+    if (!on(day)) return shift && fits(repeat, first, day) ? null : day;
+    if (!same) return day === from && !on(to) ? to : day;
+    return repeat === 'weekdays' ? day : repeat === 'monthly' ? inMonth(monthsOf(day) + months, date) : addDays(day, shift);
+  };
+  // Son tekrar da öbürleri gibi taşınır, bitişin dışında kalmaz.
+  let last = m.until;
+  while (last && last > m.day && !on(last)) last = addDays(last, -1);
+  const end = same && last ? at(last) : null, until = end && m.until && end > m.until ? end : m.until;
+  const skips = m.skips.map(at).filter((day) => day !== null && day !== to) as Day[];
+  return { day: first, until, skips: [...new Set([...skips, ...hidden])], at };
 }
 const inOrder = (a: Occurrence, b: Occurrence) =>
   a.day.localeCompare(b.day) || a.start - b.start || a.duration - b.duration || a.id.localeCompare(b.id);

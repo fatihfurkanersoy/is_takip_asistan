@@ -97,6 +97,13 @@ test('boş aramada projeler listelenir', () => {
   assert.deepEqual(ara('').map(([, t]) => t), ['Motor ECU', 'Batarya', 'Telemetri', 'Sensör Kartı']);
 });
 
+test('ilk günü silinen serinin araması kalan ilk günü açar', () => {
+  const { state, created } = yap(ornek(), { type: 'meeting.add', title: 'Kalibrasyon turu', projectId: null, day: gun(1), start: 600, duration: 30, repeat: 'weekly' });
+  const bulunan = (s: State) => search(s, 'kalibrasyon turu', PZT).map((r) => r.day);
+  assert.deepEqual(bulunan(state), [gun(1)]);
+  assert.deepEqual(bulunan(sirala(state, { type: 'meeting.remove', id: created!, from: gun(1), only: true })), [gun(8)]);
+});
+
 test('aramada saklanan mesajlar kayıtlardan sonra gelir', () => {
   const turler = ara('test').map(([tur]) => tur);
   assert.ok(turler.indexOf('message') > turler.lastIndexOf('task'), turler.join());

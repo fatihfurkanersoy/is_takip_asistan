@@ -1,15 +1,15 @@
-import { addDays, dayName, diffDays, fmtFar, fmtRange, instant, isDay, weekOf, type Day } from './dates.ts';
+import { addDays, dayName, fmtFar, fmtRange, instant, isDay, weekOf, type Day } from './dates.ts';
 import {
   allSteps, byPos, COLORS, Draft, ICONS, same,
   type Change, type DayKind, type Id, type IssueLink, type ProjectIcon, type Repeat, type State, type StepGroup, type TableName, type Tables, type Task, type WorkEntry, type WorkLink,
 } from './model.ts';
-import { occursOn } from './calendar.ts';
+import { moveSeries, occursOn } from './calendar.ts';
 import { placeOffers, sameIssue, sameName, splitTitle } from './gitlab.ts';
 import { planned } from './plan.ts';
 import { MESSAGE_MAX, messageLink, messageName } from './rocket.ts';
 import { capitalize, clean, cleanLines, fold } from './text.ts';
 import { wikiAddress } from './wiki.ts';
-import { hoursProblem, markOf, shortSpan, spanProblem } from './work.ts';
+import { hoursProblem, joinNotes, markOf, shortSpan, spanProblem, WORK_NOTE_MAX } from './work.ts';
 
 /** Kullanıcıya olduğu gibi gösterilebilecek ret nedeni. */
 export class Refusal extends Error {
@@ -103,12 +103,12 @@ export type Command =
   | { type: 'work.meet'; id: Id; from: Day; day?: Day; minutes: number | null }
   | {
       type: 'work.add'; day: Day; title: string; minutes?: number | null; projectId?: Id | null; taskId?: Id | null; link?: WorkLink | null; note?: string;
-      merge?: Merge;
+      merge?: Merge; mergedNote?: string;
     }
   /** Yalnız verilen alanlar değişir. `marked` GitLab kutusudur, birlikte değişen yeni süreyle işaretlenir. */
   | {
       type: 'work.edit'; id: Id; day?: Day; title?: string; minutes?: number | null; projectId?: Id | null; taskId?: Id | null; link?: WorkLink | null; note?: string;
-      marked?: boolean; merge?: Merge;
+      marked?: boolean; merge?: Merge; mergedNote?: string;
     }
   /** Seçilen kayıtların GitLab işi. Birkaç günün kaydı tek işlemde bağlanır; tarihleri, süreleri ve kutuları değişmez. */
   | { type: 'work.link'; ids: Id[]; link: WorkLink | null }
@@ -118,7 +118,10 @@ export type Command =
   /** Günün mesaisi. Verilmeyen saatler olduğu gibi kalır. Türü boş verilirse mesai kaydı silinir, işleri durur. */
   | { type: 'work.day'; day: Day; kind: DayKind | null; start?: number | null; end?: number | null; rest?: number | null };
 
-/** Görevin o gün zaten kaydı varsa kullanıcının seçimi: süreler toplansın ya da yenisi yazılsın. */
+/**
+ * Görevin o gün zaten kaydı varsa kullanıcının seçimi: süreler toplansın ya da yenisi yazılsın.
+ * İki satırın notu da kalır. Birlikte sığmıyorlarsa kullanıcının düzenlediği hâli `mergedNote` ile gelir.
+ */
 export type Merge = 'add' | 'replace';
 
 export interface Result {
@@ -256,7 +259,12 @@ function spent(minutes: number | null): number | null {
 }
 const projectOf = (d: Draft, id: Id | null | undefined) => ({ projectId: projectOrNull(d, id), projectName: d.get('projects', id ?? null)?.name ?? null });
 const bare = (link: WorkLink | null | undefined): WorkLink | null => (link ? { project: link.project, iid: link.iid, url: link.url } : null);
-const workNote = (text: string | undefined) => clean(text ?? '', 500);
+/** Uzun not kesilmez, geri çevrilir: kaydedilmeyen metni geri al da getiremez. */
+function workNote(text: string | undefined) {
+  const note = clean(text ?? '');
+  if (note.length > WORK_NOTE_MAX) throw new Refusal(`Not çok uzun. En çok ${WORK_NOTE_MAX} harf sığar.`);
+  return note;
+}
 const worksOn = (d: Draft, day: Day) => d.all('workEntries').filter((e) => e.day === day);
 const worksOfMeeting = (d: Draft, meetingId: Id, day?: Day) => d.all('workEntries').filter((e) => e.meetingId === meetingId && (!day || e.meetingDay === day));
 /** Görevin o gündeki başka satırı. Bir görevin bir günde en çok bir satırı olur. */
@@ -293,12 +301,13 @@ function logTask(d: Draft, ctx: Context, t: Task, c: { day: Day; minutes: number
   });
 }
 /** Aynı görevin aynı gündeki iki satırı birleşir. GitLab’a girildiği söylenen süreler de toplanır, girilen saat ikinci kez istenmez. */
-function mergeWork(d: Draft, ctx: Context, into: WorkEntry, e: WorkEntry, edited: Partial<WorkEntry>, merge: Merge) {
-  const adding = merge === 'add', marked = [into, e].filter((x) => x.markedAt !== null);
+function mergeWork(d: Draft, ctx: Context, into: WorkEntry, e: WorkEntry, edited: Partial<WorkEntry>, { merge, mergedNote }: { merge?: Merge; mergedNote?: string }) {
+  const adding = merge === 'add', marked = [into, e].filter((x) => x.markedAt !== null), both = joinNotes(into.note, e.note);
+  if (mergedNote === undefined && both.length > WORK_NOTE_MAX) throw new Refusal(`İki not birlikte ${both.length} harf, en çok ${WORK_NOTE_MAX} harf sığar. Önce birini kısalt.`);
   if (adding && (into.minutes === null || e.minutes === null)) throw new Refusal('Süresi bilinmeyen kayıt toplanamaz.');
   const minutes = adding ? spent(into.minutes! + e.minutes!) : e.minutes, one = into.markedAt === null ? e : into;
   d.patch('workEntries', into.id, {
-    ...edited, minutes, note: workNote([...new Set([into.note, e.note])].filter(Boolean).join(' · ')), updatedAt: ctx.now,
+    ...edited, minutes, note: mergedNote === undefined ? both : workNote(mergedNote), updatedAt: ctx.now,
     ...(adding
       ? {
           markedAt: marked.length ? Math.max(...marked.map((x) => x.markedAt!)) : null,
@@ -596,16 +605,15 @@ const handlers: Handlers = {
     }
     if (c.repeat !== undefined) checkRepeat((next.repeat = c.repeat));
     if (c.until !== undefined) next.until = datedOrNull(c.until);
-    if (c.day !== undefined) {
-      // Serinin bir gününü taşımak bütün seriyi aynı kadar kaydırır.
-      const shift = diffDays(m.repeat && c.from ? c.from : m.day, dated(c.day));
-      next.day = addDays(m.day, shift);
-      next.skips = m.skips.map((day) => addDays(day, shift));
-      next.attended = (m.attended ?? []).map((day) => addDays(day, shift));
-      for (const n of notesOf(d, m.id)) d.patch('notes', n.id, { day: addDays(n.day, shift) });
-      for (const e of worksOfMeeting(d, m.id)) d.patch('workEntries', e.id, { meetingDay: addDays(e.meetingDay!, shift) });
+    // Serinin bir gününü taşımak bütün seriyi taşır. Çalışmanın kendi günü değişmez.
+    const from = m.repeat && c.from ? dated(c.from) : m.day, { at, ...moved } = moveSeries(m, next.repeat, from, dated(c.day ?? from));
+    Object.assign(next, { ...moved, until: next.until === m.until ? moved.until : next.until });
+    next.attended = [...new Set((m.attended ?? []).map(at).filter((day) => day !== null))].sort();
+    for (const n of notesOf(d, m.id)) d.patch('notes', n.id, { projectId: next.projectId, day: at(n.day) ?? n.day });
+    for (const e of worksOfMeeting(d, m.id)) {
+      const day = at(e.meetingDay!);
+      d.patch('workEntries', e.id, day ? { meetingDay: day } : { meetingId: null, meetingDay: null });
     }
-    for (const n of notesOf(d, m.id)) d.patch('notes', n.id, { projectId: next.projectId });
     if (!next.repeat || (next.until && next.until < next.day)) next.until = null;
     d.put('meetings', next);
     return { text: 'Toplantı güncellendi', about: next.title };
@@ -738,7 +746,7 @@ const handlers: Handlers = {
     });
     const twin = twinOf(d, e);
     if (twin && !c.merge) throw already(twin, ctx);
-    if (twin) return mergeWork(d, ctx, twin, e, {}, c.merge!);
+    if (twin) return mergeWork(d, ctx, twin, e, {}, c);
     d.put('workEntries', e);
     return { text: `${fmtFar(day, ctx.today)} günlüğüne ${spanOr(e.minutes)} eklendi.`, about: title, quiet: true, created: e.id };
   },
@@ -755,7 +763,7 @@ const handlers: Handlers = {
     if (twin && !c.merge) throw already(twin, ctx);
     if (twin) {
       const edited = Object.fromEntries((['title', 'projectId', 'projectName', 'link'] as const).filter((k) => !same(next[k], e[k])).map((k) => [k, next[k]]));
-      const merged = mergeWork(d, ctx, twin, next, edited, c.merge!);
+      const merged = mergeWork(d, ctx, twin, next, edited, c);
       d.patch('workEntries', twin.id, boxed(need(d, 'workEntries', twin.id), c.marked, ctx));
       return merged;
     }

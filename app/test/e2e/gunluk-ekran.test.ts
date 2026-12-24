@@ -364,6 +364,47 @@ await dene('görevin aynı güne düşen iki kaydı sorulur: toplanır ya da de�
   assert.ok((await kayitlar(p)).tasks[gorev]);
 });
 
+await dene('birleşen iki notun sığmadığı söylenir, ikisi bir alanda kısaltılır, hiçbiri kaybolmaz', async ({ p }) => {
+  const gorev = await komut(p, { type: 'task.add', title: 'Uzun notlu iş', projectId: null, day: CARSAMBA }), [A, B] = ['a'.repeat(460), 'b'.repeat(120)];
+  const gunu = async (day: string, minutes: number, note: string) => komut(p, { type: 'work.edit', id: await komut(p, { type: 'work.log', id: gorev, day, minutes }), note });
+  await gunu('2026-12-22', 60, A);
+  await gunu('2026-12-21', 90, B);
+  const kaydi = async () => Object.values((await kayitlar(p)).workEntries).filter((e) => e.taskId === gorev).map((e) => [e.day, e.minutes, e.note]);
+  await is(p, '2026-12-21', 'Uzun notlu iş').locator('.namebtn').click();
+  const form = p.getByRole('form', { name: 'Çalışmayı düzenle, Uzun notlu iş' }), topla = form.getByRole('button', { name: 'Topla, 2 sa 30 dk olsun' });
+  await form.getByLabel('Çalışma tarihi').fill('2026-12-22');
+  await form.getByText('Birleşince iki not sığmıyor.').waitFor();
+  assert.equal(await topla.count(), 0, 'sığmayan notla birleştirilemez');
+  const ikisi = form.getByLabel(/^İki kaydın notu/);
+  await dugme(form, 'Notları birlikte düzenle').click();
+  await form.getByText('Notu 83 harf daha kısalt.').waitFor();
+  assert.deepEqual([await ikisi.inputValue(), await ikisi.evaluate((x) => x === document.activeElement)], [`${A} · ${B}`, true]);
+  // Gün değişirse çakışma kalkar, formun kendi notu durur.
+  await form.getByLabel('Çalışma tarihi').fill('2026-12-20');
+  assert.equal(await form.getByLabel(/^Çalışma notu/).inputValue(), B);
+  await form.getByLabel('Çalışma tarihi').fill('2026-12-22');
+  await ikisi.fill(`Kısa özet · ${B}`);
+  await topla.click();
+  await form.waitFor({ state: 'detached' });
+  assert.deepEqual(await kaydi(), [['2026-12-22', 150, `Kısa özet · ${B}`]]);
+
+  // Yazarken sınır aşılınca imleç alandan çıkmaz, kalan harfler kısayol sayılmaz.
+  await komut(p, { type: 'work.edit', id: Object.values((await kayitlar(p)).workEntries).find((e) => e.taskId === gorev)!.id, note: 'c'.repeat(490) });
+  await kart(p, '2026-12-22').locator('.addwork').click();
+  const ekle = p.getByRole('form', { name: 'Çalışma ekle, 22 Aralık' }), not = ekle.getByLabel(/^Çalışma notu/);
+  await ekle.getByRole('button', { name: 'Görevden seç' }).click();
+  await ekle.getByLabel(/^Görev/).selectOption({ label: 'Uzun notlu iş' });
+  await ekle.getByLabel('Süre', { exact: true }).fill('1');
+  await dugme(ekle, 'Not').click();
+  await not.pressSequentially('hat yeniden denendi');
+  await dugme(ekle, 'Notları birlikte düzenle').waitFor();
+  assert.deepEqual([await not.inputValue(), await not.evaluate((x) => x === document.activeElement)], ['hat yeniden denendi', true]);
+  await not.fill('kısa');
+  await dugme(ekle, '1 sa olarak değiştir').click();
+  await is(p, '2026-12-22', 'Uzun notlu iş').getByText('1 sa').waitFor();
+  assert.deepEqual(await kaydi(), [['2026-12-22', 60, `${'c'.repeat(490)} · kısa`]]);
+});
+
 await dene('okunamayan süre yazılanı bozmaz, alandan çıkınca önceki süre kalır', async ({ p }) => {
   const GUN = '2026-12-23', AD = 'Şarj eğrilerini karşılaştırma', satiri = is(p, GUN, AD);
   await satiri.locator('.spancell').click();

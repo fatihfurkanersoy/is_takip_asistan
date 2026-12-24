@@ -28,9 +28,10 @@ function rate(words: string[], { title, rest }: Prepared, project: string) {
   }
   return total;
 }
+/** Tekrarlanan toplantının bugünden sonraki ilk günü. Serinin kendi ilk günü silinmiş olabilir. */
 function shownDay(m: Meeting, today: Day): Day {
-  if (!m.repeat || m.day >= today) return m.day;
-  for (let i = 0; i < 62; i++) if (occursOn(m, addDays(today, i))) return addDays(today, i);
+  const from = m.day > today ? m.day : today;
+  if (m.repeat) for (let i = 0; i < 62; i++) if (occursOn(m, addDays(from, i))) return addDays(from, i);
   return m.day;
 }
 

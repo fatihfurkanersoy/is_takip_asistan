@@ -5,7 +5,8 @@
   import { addDays, dayAt, fmtDay, fmtFar, isDay, type Day } from '../../core/dates.ts';
   import { isAskable, normalText, type PoolIssue } from '../../core/match.ts';
   import { activeProjects, byPos, type Id, type Task, type WorkEntry, type WorkLink } from '../../core/model.ts';
-  import { markNote, markOf, readSpan, shortSpan } from '../../core/work.ts';
+  import { clean } from '../../core/text.ts';
+  import { joinNotes, markNote, markOf, readSpan, shortSpan, WORK_NOTE_MAX } from '../../core/work.ts';
   import { Adviser, aiOn, hasProject, hush, isHushed, openBlankForm, settle } from '../lib/advice.svelte.ts';
   import { a, nameOf } from '../lib/app.svelte.ts';
   import { ISSUE_HELP, issueName, issueOptions, readIssue } from '../lib/options.ts';
@@ -31,10 +32,10 @@
   let warned = $state(false);
   let busy = false;
   let titleInput = $state<HTMLInputElement>(), spanInput = $state<HTMLInputElement>();
-  let issueInput = $state<HTMLInputElement>(), dateInput = $state<HTMLInputElement>(), extra = $state<HTMLElement>(), search = $state<IssueSearch>();
+  let issueInput = $state<HTMLInputElement>(), dateInput = $state<HTMLInputElement>(), extra = $state<HTMLElement>(), search = $state<IssueSearch>(), bothInput = $state<HTMLTextAreaElement>();
 
   const set = (change: Partial<typeof f>) => (f = { ...f, ...change });
-  const valueOf = (event: Event) => (event.currentTarget as HTMLInputElement | HTMLSelectElement).value;
+  const valueOf = (event: Event) => (event.currentTarget as HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement).value;
   const span = $derived(readSpan(f.span));
   /** Alana dokunulmadıysa satırın kendi işi durur. */
   const link = $derived(f.issue === null ? f.link : f.issue.trim() ? readIssue(f.issue) : null);
@@ -42,6 +43,10 @@
   const problem = $derived(!f.title.trim() ? 'Yapılan işi yaz.' : (span.problem ?? dayProblem ?? (f.issue?.trim() && !link ? (first ? ISSUE_HELP : 'Listeden bir iş seç ya da numarasını yaz, örneğin #31.') : null)));
   /** Bir görevin bir günde tek satırı olur. Varsa ne yapılacağını kullanıcı seçer. */
   const twin = $derived(f.taskId ? Object.values(a.state.workEntries).find((e) => e.taskId === f.taskId && e.day === f.day && e.id !== first?.id) : undefined);
+  /** Birleşince sığmayan iki notu kullanıcı tek alanda kısaltır. Alan kendiliğinden açılmaz, yazılanın yerini değiştirmesin. Notlardan biri değişirse baştan başlanır. */
+  let pair = $state.raw({ from: '', text: '' });
+  const both = $derived(twin ? joinNotes(twin.note, f.note) : ''), joined = $derived(both && pair.from === both ? pair.text : null);
+  const over = $derived(Math.max(0, clean(joined ?? both).length - WORK_NOTE_MAX));
   const reading = $derived(warned && problem ? problem : span.minutes !== null && f.span.trim() !== shortSpan(span.minutes) ? `Süre: ${shortSpan(span.minutes)}` : '');
   /** Yanlış süre, yazarken değil alandan çıkınca söylenir. */
   let left = $state(false);
@@ -75,6 +80,11 @@
     await tick();
     if (what === 'issue') search?.focus();
     else extra?.querySelector<HTMLElement>(`[data-field=${what}]`)?.focus();
+  }
+  async function joinBoth() {
+    pair = { from: both, text: both };
+    await tick();
+    bothInput?.focus();
   }
   /** Alanı açar, boşsa kapatır. Dolu alan kapanmaz: içindeki de kaydedilecektir. */
   function toggle(what: keyof typeof more) {
@@ -162,15 +172,15 @@
     }
     if (twin && !merge) return;
     busy = true;
-    const { title, projectId, taskId, note } = f, { minutes } = span;
+    const { title, projectId, taskId, note } = f, { minutes } = span, mergedNote = joined ?? undefined;
     // Düzenlerken yalnız değişen alanlar gider: silinen projenin adı gibi eski bilgiler durur.
     const r = await a.run(first
       ? {
-          type: 'work.edit', id: first.id, merge, ...(title.trim() !== first.title && { title }), ...(minutes !== first.minutes && { minutes }), ...(f.day !== first.day && { day: f.day }),
+          type: 'work.edit', id: first.id, merge, mergedNote, ...(title.trim() !== first.title && { title }), ...(minutes !== first.minutes && { minutes }), ...(f.day !== first.day && { day: f.day }),
           ...(projectId !== ownProject && { projectId }), ...(taskId !== first.taskId && { taskId }), ...(note.trim() !== first.note && { note }),
           ...(link?.url !== first.link?.url && { link }), ...(box !== null && { marked: box }),
         }
-      : { type: 'work.add', day: f.day, title, minutes, projectId, taskId, link, note, merge });
+      : { type: 'work.add', day: f.day, title, minutes, projectId, taskId, link, note, merge, mergedNote });
     busy = false;
     if (!r) return;
     if (first) return onclose();
@@ -239,8 +249,13 @@
 {/snippet}
 {#snippet note()}
   <label class="wider">
-    <span>Çalışma notu <span class="optional">isteğe bağlı</span></span>
-    <input class="field" data-field="note" maxlength="500" autocomplete="off" value={f.note} oninput={(e) => set({ note: valueOf(e) })}>
+    {#if joined !== null}
+      <span>İki kaydın notu <span class="optional">en çok {WORK_NOTE_MAX} harf</span></span>
+      <textarea bind:this={bothInput} class="field" value={joined} oninput={(e) => (pair = { from: both, text: valueOf(e) })}></textarea>
+    {:else}
+      <span>Çalışma notu <span class="optional">isteğe bağlı</span></span>
+      <input class="field" data-field="note" maxlength={WORK_NOTE_MAX} autocomplete="off" value={f.note} oninput={(e) => set({ note: valueOf(e) })}>
+    {/if}
   </label>
 {/snippet}
 {#snippet conflict(e: WorkEntry)}
@@ -248,8 +263,11 @@
     <p>
       Bu görevin {fmtFar(e.day, a.today)} günü için {e.minutes === null ? 'süresiz' : `${shortSpan(e.minutes)} süreli`} kaydı var.
       {#if span.minutes === null}Süreyi yazarsan o kaydı değiştirebilirsin.{/if}
+      {#if over}{joined === null ? 'Birleşince iki not sığmıyor.' : `Notu ${over} harf daha kısalt.`}{/if}
     </p>
-    {#if span.minutes !== null && !problem}
+    {#if over && joined === null}
+      <div class="row"><button type="button" class="ghost" onclick={joinBoth}>Notları birlikte düzenle</button></div>
+    {:else if span.minutes !== null && !problem && !over}
       <div class="row wrap">
         {#if e.minutes !== null}<button type="button" class="solid" onclick={() => save(null, 'add')}>Topla, {shortSpan(e.minutes + span.minutes)} olsun</button>{/if}
         <button type="button" class="ghost" onclick={() => save(null, 'replace')}>{shortSpan(span.minutes)} olarak değiştir</button>
