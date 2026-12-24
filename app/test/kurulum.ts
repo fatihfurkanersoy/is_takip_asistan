@@ -68,14 +68,19 @@ function kur(dosya: string) {
 const artik = [path.join(program, 'eski.dll'), path.join(sistem, 'Eski önbellek', 'dosya'), path.join(sistem, 'pencere.json'), path.join(veri, 'pencere.json')];
 const birak = () => artik.forEach((dosya) => { fs.mkdirSync(path.dirname(dosya), { recursive: true }); fs.writeFileSync(dosya, '{}'); });
 type Acilis = { version: string; state: Record<string, Record<string, Record<string, unknown>>>; settings: Record<string, unknown>; status: { gitlab: { ready: boolean; problem: string | null } } };
-/** Yeni sürüm alan ve ayar ekleyebilir, var olan bir ayarın içine de. Eskisinin yazdığı hiçbir değer değişmez. */
+/** 1.6.1’e kadar cumartesinin kendi süresi yoktu. Yalnız hafta içi seçili duran düzene cumartesi de eklenir (A21), yazılmış başka bir ayar değişmez. */
+function beklenen(ayar: Acilis['settings']) {
+  const norm = ayar.norm as { days: string; saturday?: number } | undefined;
+  return norm?.days === '01234' && norm.saturday === undefined ? { ...ayar, norm: { ...norm, days: '012345' } } : ayar;
+}
+/** Yeni sürüm alan ve ayar ekleyebilir, var olan bir ayarın içine de. Eskisinin yazdığı değerler durur. */
 function ayni(once: Acilis, simdi: Acilis) {
   const dursun = (eski: unknown, yeni: unknown, yer: string): void => {
     if (!eski || typeof eski !== 'object' || Array.isArray(eski)) return assert.deepEqual(yeni, eski, yer);
     assert.ok(yeni && typeof yeni === 'object', yer);
     for (const [ad, deger] of Object.entries(eski)) dursun(deger, (yeni as Record<string, unknown>)[ad], `${yer}.${ad}`);
   };
-  dursun(once.settings, simdi.settings, 'ayar');
+  dursun(beklenen(once.settings), simdi.settings, 'ayar');
   for (const [tablo, satirlar] of Object.entries(once.state)) assert.deepEqual(Object.keys(simdi.state[tablo]!).sort(), Object.keys(satirlar).sort(), tablo);
   dursun(once.state, simdi.state, 'kayıt');
 }

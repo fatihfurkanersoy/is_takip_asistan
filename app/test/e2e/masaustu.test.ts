@@ -71,10 +71,18 @@ const ileri = (u: Uygulama, dakika: number) => u.app.evaluate((_, ms) => {
 const baksin = (u: Uygulama) => komut(u.p, { type: 'task.add', title: 'Bir iş', projectId: null });
 const cagir = (p: Page, ad: string, ...girdi: unknown[]) => p.evaluate(([ad, girdi]) => (window as any).asistan.call(ad, ...girdi), [ad, girdi] as const);
 
+/** Bildirim hazırlanırken Electron, Başlat menüsündeki “Asistan” kısayolunu o an çalışan pakete çevirir. Kullanıcınınki sonunda geri konur. */
+const KISAYOL = path.join(process.env.APPDATA ?? os.tmpdir(), 'Microsoft/Windows/Start Menu/Programs/Asistan.lnk');
+const kisayol = () => (fs.existsSync(KISAYOL) ? fs.readFileSync(KISAYOL) : null);
+function geriKoy(onceki: Buffer | null) {
+  if (!onceki) fs.rmSync(KISAYOL, { force: true });
+  else if (!kisayol()?.equals(onceki)) fs.writeFileSync(KISAYOL, onceki);
+}
+
 await test('Windows’un gösteremediği bildirimin yerine çıkan kart gerçek uyarı gibi yanıtlanır', async () => {
   const klasor = fs.mkdtempSync(path.join(os.tmpdir(), 'asistan-bildirim-')), secenek = { ornek: false, klasor, saat: '2026-12-21T09:55:00' };
-  // Kullanıcının tepsisine ve kısayollarına dokunulmaz, gerçek bildirim de gösterilmez.
-  const once = await ac(secenek);
+  // Kullanıcının tepsisine ve klavye kısayollarına dokunulmaz, gerçek bildirim de gösterilmez.
+  const menudeki = kisayol(), once = await ac(secenek);
   await cagir(once.p, 'settings', { remind: 'system', tray: false, hotkey: '' });
   await once.kapat();
   const u = await ac({ ...secenek, ortam: { ASISTAN_MASAUSTU: '1' } }), { p } = u;
@@ -143,6 +151,7 @@ await test('Windows’un gösteremediği bildirimin yerine çıkan kart gerçek 
     assert.deepEqual(u.hatalar, []);
   } finally {
     await u.kapat();
+    geriKoy(menudeki);
     fs.rmSync(klasor, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
   }
 });
