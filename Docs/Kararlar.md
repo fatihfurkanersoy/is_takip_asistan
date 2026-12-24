@@ -134,5 +134,5 @@
 - Görevin halkası 1.3.2’ye kadar görevi tek tıkla bitiriyordu. 1.4.0’da önce süreyi soruyor (A16).
 - Günü geçen iş 1.4.0’a kadar “Haftanın diğer işleri”ndeydi, önceki haftalardan kalanın günü ekranda görünmüyordu. 1.4.1’de Gecikenler’e ayrıldı (K28).
 - 1.5.0’ın ekip planında tek kişi ekranın yarısını kaplıyor, sığmayan ad çubuğun dışına yazılıyordu. 1.5.1’de kullanıcının geri bildirimiyle satırlar, kişi sütunu ve yazılar küçüldü, ad çubukta kaldı, renkler çok az matlaştı (K34, A28, A30, A31).
-- 1.6.1’de takvim haftayla açılıyordu, günlükte kutu satırın sonundaydı, ekipte işi olmayan üyeler de satır alıyordu. Kullanıcının isteğiyle değişti, sıradaki sürümle gelecek (A04, K29, A27).
+- 1.6.1’e kadar takvim haftayla açılıyordu, günlükte kutu satırın sonundaydı, ekipte işi olmayan üyeler de satır alıyordu. 1.6.2’de kullanıcının isteğiyle değişti (A04, K29, A27).
 - Uygulamaya GPT başlamıştı. Kullanıcı işi Claude’a verdi, kod baştan yazıldı. GPT’nin başlangıcı Git geçmişinde `0981ba0` kaydında duruyor.
