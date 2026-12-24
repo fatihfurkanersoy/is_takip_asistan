@@ -2,10 +2,12 @@
   import { untrack } from 'svelte';
   import { knownIssues, parseAddress, unplaced } from '../../core/gitlab.ts';
   import { byPos } from '../../core/model.ts';
+  import { aiOn } from '../lib/advice.svelte.ts';
   import { a, attempt, clockOf } from '../lib/app.svelte.ts';
   import { api } from '../lib/bridge.ts';
   import { flash } from '../lib/flash.ts';
   import { openLink } from '../lib/menus.ts';
+  import Switch from '../parts/Switch.svelte';
   import Row from './Row.svelte';
 
   const s = $derived(a.settings.gitlab), status = $derived(a.status.gitlab);
@@ -70,6 +72,12 @@
         </Row>
       {/each}
       {#if nameless}<Row title="Önünde ad olmayan {nameless} iş" hint="Projesini önerinin yanındaki “Proje seç” ile ver" />{/if}
+      <!-- Yapay zekâ bağlıysa bu ayar onun sayfasındadır. -->
+      {#if !aiOn()}
+        <Row title="Günlükte yazarken iş öner" hint="Okunmuş işlerden bulur, bağlamak sana kalır">
+          <Switch on={a.settings.ai.typing} label="Günlükte yazarken iş öner" onchange={(on) => a.set({ ai: { typing: on } })} />
+        </Row>
+      {/if}
     </div>
     {#if status.at && !status.busy && !problem && !linked && !knownIssues(a.state).length}
       <p class="small muted">Bu projede sana atanmış açık iş yok. İşlerin başka bir GitLab projesinde duruyorsa bağlantıyı kesip onun adresiyle bağlan.</p>

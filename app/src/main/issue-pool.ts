@@ -29,7 +29,7 @@ export class IssuePool {
   /** Süren okuma: açık liste ya da son değişenler. Kullanıcının araması ayrıdır. */
   #work: Promise<unknown> | null = null;
   #searching = new Map<string, Promise<Searched>>();
-  /** Sunucu → son okumanın başladığı an. */
+  /** Sunucu → son değişenlerin en son okunduğu an. Arka plandaki liste, kullanıcının beklediği tek sayfayı geciktirmez. */
   #asked = new Map<string, number>();
   /** Açık listenin en son istendiği an. Hata da verse on beş dakikadan önce yinelenmez. */
   #listing = -Infinity;
@@ -140,13 +140,13 @@ export class IssuePool {
   #latest(): Promise<unknown> | null {
     const home = this.#home, { clock } = this.#o;
     if (!home || clock.now() < this.#next(home.url)) return null;
+    this.#asked.set(home.url, clock.now());
     return this.#start(home, async (git, digest) => {
       const issues = await git.recent(home.project, LIMITS.readPage);
       return (own, at) => ({ ...own, pages: [...own.pages.filter((p) => !p.latest), { at, latest: true, issues: digest(issues) }] });
     });
   }
   #start(home: Home, read: Read): Promise<unknown> {
-    this.#asked.set(home.url, this.#o.clock.now());
     return (this.#work = this.#fetch(home, read).finally(() => (this.#work = null)));
   }
   /** Okunanı kendi bölümüne koyar. Okurken bağlantı ya da hesap değiştiyse sonuç atılır. Okunamadıysa nedeni döner. */

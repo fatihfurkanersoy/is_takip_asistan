@@ -5,7 +5,7 @@
   import { TITLE_MAX } from '../../core/issue-form.ts';
   import { GROUPS, noLabels, type Group, type PoolIssue } from '../../core/match.ts';
   import type { Id } from '../../core/model.ts';
-  import { titleOf, whoOf, type Adviser } from '../lib/advice.svelte.ts';
+  import { sideOf, titleOf, type Adviser } from '../lib/advice.svelte.ts';
   import { api } from '../lib/bridge.ts';
   import Icon from '../parts/Icon.svelte';
   let { adviser, place, text, projectId, onlink, onclose }: {
@@ -40,6 +40,10 @@
     void api.checkDraft(id).then((r) => { if (here) ({ issues: found, fresh } = r); }, () => {});
     return () => { here = false; };
   });
+  /** Eski işler de arandı: uyan varsa taslağın üstünde gösterilir, yazılan başlık durur. */
+  export async function recheck() {
+    if (advice) ({ issues: found, fresh } = await api.checkDraft(advice.id).catch(() => ({ issues: found, fresh })));
+  }
   const choices = (g: Group) => { const all = draft?.choices[g] ?? [], now = labels[g]; return now && !all.includes(now) ? [now, ...all] : all; };
   function setLabel(g: Group, value: string) {
     own.add(g);
@@ -112,10 +116,10 @@
   </div>
   {#if found.length}
     <div class="draftfound" role="status">
-      <p>Bu arada uyan bir iş bulundu.</p>
+      <p>{found.length > 1 ? 'Uyan işler bulundu.' : 'Bu arada uyan bir iş bulundu.'}</p>
       {#each found as issue (issue.link.url)}
         <div class="foundrow">
-          <span><b>#{issue.iid}</b> {titleOf(issue)}{#if whoOf(issue)}<span class="muted"> · {whoOf(issue)}</span>{/if}</span>
+          <span><b>#{issue.iid}</b> {titleOf(issue)}{#if sideOf(issue)}<span class="muted"> · {sideOf(issue)}</span>{/if}</span>
           <button type="button" class="accept" aria-label="Bağla, #{issue.iid} {titleOf(issue)}" onclick={() => onlink(issue)}>Bağla</button>
         </div>
       {/each}

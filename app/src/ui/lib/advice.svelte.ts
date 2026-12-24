@@ -1,7 +1,7 @@
 // Çalışma yazarken, kayıtlı işe bakarken ve Hızlı ekle’de istenen öneri.
 // Sonuç yalnız ekranda durur: kullanıcı onaylayıp kaydedene kadar hiçbir kayda yazılmaz, hiçbir form onu beklemez.
 import { newId } from '../../core/ids.ts';
-import { normalText, type PoolIssue } from '../../core/match.ts';
+import { DONE_NAMES, normalText, type PoolIssue } from '../../core/match.ts';
 import type { Id } from '../../core/model.ts';
 import type { Advice, AdviceEnd, Ask } from '../../core/protocol.ts';
 import { fold } from '../../core/text.ts';
@@ -22,6 +22,8 @@ export class Adviser {
   other = $state<string | null>(null);
   /** Kullanıcının istediği inceleme sürüyor. Yazarken sorulan beklenirken ekranda hiçbir şey değişmez. */
   busy = $state(false);
+  /** Kullanıcının istediği incelemede süre doldu: eldeki bilgi görünüyor, modelin yanıtı gelince yerine geçer. */
+  late = $state(false);
   // Ana pencere ile küçük pencere birbirinin isteğini geçersiz kılmasın.
   readonly #form = newId();
   /** Her istekte ve bırakmada artar. Eskisinden gelen yanıt gösterilmez. */
@@ -30,22 +32,38 @@ export class Adviser {
   /** Bağlantı ya da öneri ayarı değişince ekrandaki öneri de geçersizdir. */
   readonly ground = $derived.by(() => {
     const { ai, gitlab } = a.settings;
-    return JSON.stringify([aiOn(), ai.url, ai.model, ai.typing, ai.drafts, ai.wording, gitlab.on, gitlab.url, gitlab.project]);
+    return JSON.stringify([aiOn(), ai.url, ai.model, ai.typing, ai.fill, ai.drafts, ai.wording, gitlab.on, gitlab.url, gitlab.project]);
   });
 
   async #send(question: Omit<Ask, 'form'>) {
-    const turn = ++this.#turn;
-    this.busy = question.asked;
+    const turn = ++this.#turn, { asked } = question;
+    this.busy = asked;
+    this.late = false;
     this.#waiting = true;
     const found = await api.advise({ ...question, form: this.#form }).catch(() => null);
     if (turn !== this.#turn) return undefined;
-    this.#waiting = this.busy = false;
+    this.busy = false;
+    this.#waiting = found?.by === 'late';
+    if (this.#waiting) void this.#follow(turn, asked);
     return found;
+  }
+  /** Süresi dolan isteğin yanıtı. Metin değiştiyse, form kapandıysa ya da kaydedildiyse gelmez. */
+  async #follow(turn: number, asked: boolean) {
+    this.late = asked;
+    const found = await api.laterAdvice(this.#form).catch(() => null);
+    if (turn !== this.#turn) return;
+    this.#waiting = this.late = false;
+    if (found && (asked || says(found))) this.advice = found;
   }
   async ask(question: Omit<Ask, 'form'>) {
     this.#clear();
     const found = await this.#send(question);
-    if (found !== undefined) this.advice = found;
+    // Yazarken gösterilecek bir şey yoksa yer boş kalır. İstenen inceleme ise nedenini söyler.
+    if (found !== undefined) this.advice = question.asked || says(found) ? found : null;
+  }
+  /** Sözcükten sonra boşluk bırakıldı, devamı gelecek: yanıt daha gelmediyse biraz daha beklenir. Ekrandaki öneri durur. */
+  hold(question: Omit<Ask, 'form'>) {
+    if (this.#waiting && !this.advice) void this.ask(question);
   }
   /** Açık taslağın yerine başkası istenir. Gelmezse ya da başlığı eksikse eskisi kalır ve nedeni döner. */
   async again(question: Omit<Ask, 'form'>): Promise<string | null> {
@@ -62,7 +80,7 @@ export class Adviser {
   cancel(stop = true) {
     this.#turn++;
     if (this.#waiting) void api.cancelAdvice(this.#form, stop).catch(() => {});
-    this.#waiting = this.busy = false;
+    this.#waiting = this.busy = this.late = false;
   }
   /** Bekleyeni de ekrandakini de bırakır. */
   drop(stop = false) {
@@ -72,6 +90,15 @@ export class Adviser {
   #clear() {
     this.advice = this.typed = this.other = null;
   }
+}
+
+/** Öneride gösterilecek bir şey var mı? */
+const says = (x: Advice | null) => !!x && (!!x.issue || x.near.length > 0 || !!x.draft || !!x.text);
+/** Tek iş çıkmadıysa nedeni. Uyan iş olmaması, işlerin henüz okunmamış olması ve modelin yanıt vermemesi ayrı ayrı söylenir. */
+export function whyOf({ problem, near, read, by }: Advice): string {
+  const here = near.length > 1 ? 'Birden çok iş yakın görünüyor. Hangisi olduğunu sen seç.' : near.length ? 'Yakın bir iş var ama aynı iş olduğu kesin değil.'
+    : read === 'none' ? 'GitLab işleri henüz okunmadı.' : read === 'part' ? 'Okunan işlerde güçlü bir eşleşme yok. Projenin bütün işleri henüz okunmadı.' : 'Projenin işlerinde güçlü bir eşleşme yok.';
+  return problem ? `${problem} ${near.length ? here : 'Elle arayabilirsin.'}` : by === 'late' ? `${here} Model henüz yanıt vermedi.` : here;
 }
 
 /** Kullanıcının öneriyle ne yaptığını bildirir. Bağlanan ve uygulanan, kayıtta gerçekten duruyorsa sayılır. */
@@ -92,5 +119,7 @@ export const titleOf = (i: PoolIssue) => i.title || i.link.project;
 export const peopleOf = ({ people: [first, ...rest] }: PoolIssue) => (first ? `@${first.username}${rest.length ? ` +${rest.length}` : ''}` : '');
 /** İş kullanıcının değilse kimin olduğu. */
 export const whoOf = (i: PoolIssue) => (i.tie === 'assigned' ? '' : peopleOf(i));
+/** İşin yanında yazan kısa bilgi: açık değilse durumu, açıksa ve kullanıcının değilse kimin olduğu. */
+export const sideOf = (i: PoolIssue) => (i.done ? DONE_NAMES[i.done] : whoOf(i));
 /** Bağlı projenin boş iş formu. Yazılan çalışma adrese girmez. */
 export const openBlankForm = () => void api.openIssueForm('', null, true).catch((error: Error) => a.say(error.message, { warn: true }));

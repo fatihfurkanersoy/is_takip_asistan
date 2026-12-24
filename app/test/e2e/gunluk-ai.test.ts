@@ -2,7 +2,7 @@
 // Her adımda hem görünen hem de modele ve GitLab’a giden istek sayılır.
 import assert from 'node:assert/strict';
 import type { Locator, Page } from 'playwright-core';
-import { deniz, ornekIs } from '../ekip-ornek.ts';
+import { deniz, ornekIs, osman } from '../ekip-ornek.ts';
 import { EKIP, KENDI, YAKIN, YENI } from '../oneri-ornek.ts';
 import { ekipIsi } from '../sahte-gitlab.ts';
 import {
@@ -68,8 +68,8 @@ await dene('tuşlar arasında istek yok, durunca bir kez sorulur; süre, odak ve
   await p.keyboard.press('Backspace');
   await bekle(900);
   assert.equal(await oneri(p), 'Yeni issue önerisi', 'öneri yerinde durur');
-  // Tek harf, yalnız süre ve silinen metin de sormaz.
-  for (const metin of ['a', '2 saat', '']) {
+  // Tek harf, yalnız süre, hiçbir işi anlatmayan sözcükler ve silinen metin de sormaz.
+  for (const metin of ['a', '2 saat', 'dün sabah', '']) {
     await ad(p).fill(metin);
     await bekle(600);
     assert.equal(await oneri(p), '', metin);
@@ -335,30 +335,46 @@ await dene('hata “uyan iş yok” sayılmaz ve yinelenmez; model ya da GitLab 
   await p.keyboard.press('Escape');
 
   await dugme(p, 'AI ile incele').click();
-  await panel(p).getByText(/^Az önce yanıt alınamadı\. .*Elle arayabilirsin\.$/).waitFor();
+  // Model yanıt vermese de eldeki işler görünür: nedeni yazar, yakın iş listededir, yeni iş önerilmez.
+  await panel(p).getByText(/^Az önce yanıt alınamadı\. .*Yakın bir iş var ama aynı iş olduğu kesin değil\.$/).waitFor();
+  assert.deepEqual(await panel(p).getByRole('listbox', { name: 'Yakın işler' }).getByRole('option').allInnerTexts().then((x) => x.map((y) => y.replace(/\s+/g, ' ').trim())), ['#18 KTR | Kablo demeti çizimi']);
   assert.equal(await panel(p).getByRole('group', { name: 'Yeni issue önerisi' }).count(), 0);
+  await cek(p, 'ai-yanitsiz');
   await dugme(panel(p), 'Yeniden dene').click();
-  await panel(p).getByText('Elle arayabilirsin.').waitFor();
+  await panel(p).getByText(/^Az önce yanıt alınamadı/).waitFor();
   assert.equal(sorular().length, 1, 'sunucunun beklemesi tıklamayla da atlanmaz');
   await dugme(panel(p), 'Yeni issue aç').click();
   await olana(async () => (await acilanlar(u)).length === 1, 'form açıldı');
   assert.deepEqual(await acilanlar(u), [`${git.url}/ekip/isler/-/issues/new`], 'yazılan çalışma adrese girmez');
 
-  // Yapay zekâ kapatılınca düğmeleri ve yeri de gider, gerisi aynı kalır.
+  // Yapay zekâ kapatılınca düğmeleri de gider. Yazarken öneri, okunmuş işlerden sürer; belirsiz olan seçtirilmez, yeni iş ve yazım önerilmez.
   await cagir(p, 'leaveAi');
   await dugme(p, 'AI ile incele').waitFor({ state: 'detached' });
   assert.equal(await panel(p).count(), 0);
   await p.locator('.gitlabcard').waitFor();
   await ekle(p);
-  await ad(p).fill(KENDI);
+  await ad(p).fill(YENI);
   await bekle(700);
   assert.equal(await oneri(p), '');
+  await ad(p).fill(`${YAKIN} sonra`);
+  await dugme(serit(p), 'İncele, 1 yakın iş').waitFor();
+  await ad(p).fill(KENDI);
+  await dugme(serit(p), /^Bağla, #12 /).waitFor();
+  await cek(p, 'ai-kapali');
+  await dugme(serit(p), 'Öneriyi kapat').click();
   await dugme(form(p), 'GitLab işi').click();
   await p.keyboard.type('akım');
   await bulunan(p).filter({ hasText: '#12' }).click();
-  await cek(p, 'ai-kapali');
   await p.keyboard.press('Enter');
   await satir(p, KENDI).getByText('#12').waitFor();
+  // Öneri istenmiyorsa GitLab ayarlarının altından kapanır. Yapay zekâ bağlıyken aynı ayar onun sayfasındadır.
+  await dugme(p, 'Ayarlar').click();
+  await p.getByRole('switch', { name: 'Günlükte yazarken iş öner' }).click();
+  await gunluk(p);
+  await ekle(p);
+  await ad(p).fill(`${KENDI} yine`);
+  await bekle(400);
+  assert.equal(await oneri(p), '');
 
   // GitLab’a ulaşılamasa da numara bağlı projenin işidir. Görev süresiyle biter, günlük dışa aktarılır.
   git.araya = (_, yanitla) => !!yanitla.writeHead(502).end();
@@ -484,26 +500,121 @@ await dene('inceleme özetin yerinde açılır, yalnız seçili kayda bakar; öb
   assert.deepEqual([sorular().length, okumalar().length], [1, 0]);
 });
 
-await dene('GitLab sekmesi hiç açılmadan: yazarken okunmaz, istenen inceleme tek sayfa okur, sonrakiler onu kullanır', async ({ p }) => {
+await dene('GitLab sekmesi hiç açılmadan: ekibin işi yazarken de bulunur, okumak için istek gitmez, Planım’a öneri gelmez', async ({ p }) => {
   await yaz(p, BUGUN, EKIP, 60);
   await yaz(p, BUGUN, 'Pompa sürücüsünün hız sınırı ayarını yaptım', 30);
   const { suggestions } = await kayitlar(p);
   await ekle(p);
   await ad(p).fill(KENDI);
   await dugme(serit(p), /^Bağla, #12 /).waitFor();
+  await ad(p).pressSequentially(', sonra', { delay: 30 });
   await ad(p).fill(EKIP);
-  await bekle(800);
-  assert.equal(okumalar().length, 0, 'kişisel işler yeni istek olmadan bilinir');
+  await dugme(serit(p), `Bağla, #31 ${PARMAK}`).waitFor();
   await p.keyboard.press('Escape');
   await dugme(p, 'AI ile incele').click();
   await panel(p).getByRole('heading', { name: PARMAK }).waitFor();
-  assert.deepEqual(okumalar().map((x) => new URL(x.yol, git.url).searchParams.get('per_page')), ['50'], 'üye, yorum, fotoğraf ve etiket taranmaz');
   await dugme(panel(p), 'Sonraki kayıt').click();
   await panel(p).getByRole('heading', { name: 'Pompa sürücüsü | Hız sınırı ayarı' }).waitFor();
-  assert.equal(okumalar().length, 1);
+  assert.deepEqual(okumalar().map((x) => x.yol), [], 'bağlanınca okunan açık liste yeter: üye, yorum, fotoğraf ve etiket taranmaz');
   // Ekip okuması yapılmış sayılmaz, kişisel öneriler de değişmez.
   assert.deepEqual((await kayitlar(p)).suggestions, suggestions);
 }, { ekipli: false });
+
+await dene('eski ve kapalı işler ancak istenince GitLab’da aranır, durumlarıyla görünür ve kendiliğinden bağlanmaz', async ({ p }) => {
+  // Son değişen 50 işin dışında kalan, kapanmış eski bir iş.
+  const ESKI = 'KTR | Titreşim ölçüm düzeneği', IS = 'KTR titreşim ölçüm düzeneğini kurdum';
+  git.isler.push(ekipIsi(git, ornekIs(7, ESKI, '2025-02-03', null, [deniz], null, { state: 'closed', updated_at: '2025-03-01T08:00:00Z' })));
+  model.cevap = () => yanit(TASLAK);
+  await yaz(p, BUGUN, IS, 60);
+  await gunluk(p);
+  await dugme(p, 'AI ile incele').click();
+  // Yeni iş taslağı açıkken: önce eskiler aranır, bulunan taslağın üstünde durur, elle yazılan başlık gitmez.
+  const taslak = panel(p).getByRole('group', { name: /^Yeni issue/ });
+  await baslikta(taslak).fill('KTR | Kendi başlığım');
+  assert.equal(okumalar().length, 0, 'kendiliğinden aranmaz');
+  await dugme(panel(p), 'Eski işlerde de ara').click();
+  await dugme(taslak, `Bağla, #7 ${ESKI}`).waitFor();
+  await taslak.locator('.foundrow').getByText('Kapalı').waitFor();
+  assert.equal(await baslikta(taslak).inputValue(), 'KTR | Kendi başlığım');
+  const arama = okumalar().map((x) => new URL(x.yol, git.url).searchParams);
+  assert.ok(arama.every((x) => x.has('search')) && arama.length <= 2, 'en çok iki istek, yalnız arama');
+  assert.equal((await defter(p))[0]![2], null, 'bağı kullanıcı kurar');
+  await cek(p, 'ai-eski-is');
+  await dugme(taslak, `Bağla, #7 ${ESKI}`).click();
+  await panel(p).getByText('Kayıt bağlı').waitFor();
+  assert.equal((await defter(p))[0]![2], 7);
+  await dugme(panel(p), 'İncelemeyi kapat').click();
+
+  // Taslak kapalıyken aranan yer panelin kendisidir. Bulunamadıysa öyle yazar.
+  await cagir(p, 'settings', { ai: { drafts: false } });
+  await yaz(p, BUGUN, 'Soğutucu gövdesini boyadım', 30);
+  await satir(p, 'Soğutucu gövdesini').locator('.namebtn').click();
+  await p.keyboard.press('Escape');
+  await dugme(p, 'AI ile incele').click();
+  await satir(p, 'Soğutucu gövdesini').locator('.namebtn').click();
+  await panel(p).getByText('Projenin işlerinde güçlü bir eşleşme yok.').waitFor();
+  await dugme(panel(p), 'Eski işlerde de ara').click();
+  await panel(p).getByText('GitLab’da eski ve kapalı işlerde de bulunamadı.').waitFor();
+  assert.equal(await dugme(panel(p), 'Eski işlerde de ara').count(), 0);
+  await dugme(panel(p), 'İncelemeyi kapat').click();
+
+  // Elle aramada da bilinmeyen iş düğmeyle aranır, bulunamayan ve ulaşılamayan ayrı söylenir.
+  git.isler.push(ekipIsi(git, ornekIs(8, 'Soğutucu | Fan eğrisi çıkarma', '2025-01-10', null, [osman], null, { state: 'closed', updated_at: '2025-01-20T08:00:00Z' })));
+  git.istekler.length = 0;
+  await ekle(p);
+  await dugme(form(p), 'GitLab işi').click();
+  await p.keyboard.type('fan eğrisi');
+  await form(p).getByText('Bilinen işler arasında bulunamadı.', { exact: false }).waitFor();
+  assert.equal(okumalar().length, 0);
+  // Klavyeyle: listenin altındaki düğmeye gidince liste kapanmaz.
+  await p.keyboard.press('Tab');
+  await p.keyboard.press('Tab');
+  assert.ok(await odakta(dugme(form(p), 'GitLab’da ara')));
+  await p.keyboard.press('Enter');
+  await bulunan(p).filter({ hasText: '#8' }).getByText('Kapalı').waitFor();
+  assert.equal(await dugme(form(p), 'GitLab’da ara').count(), 0, 'aynı metin yeniden aranmaz');
+  await cek(p, 'ai-elle-arama');
+  await p.keyboard.press('Control+a');
+  await p.keyboard.type('hiç olmayan çalışma');
+  await dugme(form(p), 'GitLab’da ara').click();
+  await form(p).getByText('GitLab’da da bulunamadı.', { exact: false }).waitFor();
+  git.araya = (_, yanitla) => !!yanitla.writeHead(502).end();
+  await p.keyboard.press('Control+a');
+  await p.keyboard.type('başka bir çalışma');
+  await dugme(form(p), 'GitLab’da ara').click();
+  await form(p).locator('.findnote').getByText(/GitLab/).waitFor();
+  assert.doesNotMatch(await form(p).locator('.findnote').innerText(), /bulunamadı/, 'ulaşılamamak “bulunamadı” değildir');
+});
+
+await dene('iki saniyede yanıt vermeyen model beklenmez; geç yanıt metin aynıysa yerine geçer, değiştiyse atılır', async ({ p }) => {
+  const susan = sustur();
+  await yaz(p, BUGUN, YAKIN, 30);
+  await gunluk(p);
+  const basla = Date.now();
+  await dugme(p, 'AI ile incele').click();
+  await panel(p).getByText('Öneri aranıyor…').waitFor();
+  await panel(p).getByText('Yakın bir iş var ama aynı iş olduğu kesin değil. Model henüz yanıt vermedi.').waitFor();
+  const sure = Date.now() - basla;
+  assert.ok(sure > 1500 && sure < 2900, `yerel sonuç iki saniyede görünür: ${sure} ms`);
+  await panel(p).getByRole('option', { name: /#18/ }).waitFor();
+  // Beklerken aramaya yazılan, yanıt gelince kaybolmaz.
+  const ara = panel(p).getByRole('combobox', { name: 'GitLab işi ara' });
+  await ara.fill('hız');
+  susan.birak(yanit({ eslesme: 'guclu', is: 18 }));
+  await panel(p).getByRole('heading', { name: 'KTR | Kablo demeti çizimi' }).waitFor();
+  assert.deepEqual([await ara.inputValue(), await odakta(ara), (await defter(p))[0]![2]], ['hız', true, null], 'imleç ve yazılan yerinde, bağ kurulmadı');
+  await dugme(panel(p), 'İncelemeyi kapat').click();
+
+  // Yazarken: süre dolunca eldeki yakın iş görünür. Metin değişirse eskisinin geç yanıtı hiçbir yere yazılmaz.
+  await ekle(p);
+  await ad(p).fill(`${YAKIN} tekrar`);
+  await dugme(serit(p), 'İncele, 1 yakın iş').waitFor();
+  await ad(p).fill('Bambaşka bir çalışma yaptım');
+  susan.birak(yanit({ eslesme: 'guclu', is: 18 }));
+  await bekle(300);
+  assert.equal(await oneri(p), '');
+  assert.deepEqual((await defter(p)).map((x) => x[2]), [null]);
+});
 
 await dene('Hızlı ekle kendiliğinden sormaz; AI ile bul yalnız var olan işi getirir, taslak ve düzeltme sunmaz', async ({ p }) => {
   model.cevap = () => yanit({ ...TASLAK, metin: 'KTR için yedek pil ölçer kartını tasarla.' });

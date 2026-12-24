@@ -12,7 +12,7 @@ import { dayAt } from '../core/dates.ts';
 import { parseIssue, sameIssue } from '../core/gitlab.ts';
 import { newId } from '../core/ids.ts';
 import { issueFormUrl } from '../core/issue-form.ts';
-import { bareIssue, clearMatch, GROUPS, groupLabels, isAskable, isMeaningful, isSolid, issueIn, normalText, rank, searchIssues, shortlist, usualLead, type PoolIssue, type Ranked } from '../core/match.ts';
+import { bareIssue, clearMatch, endingOf, GROUPS, groupLabels, isAskable, isMeaningful, isSolid, issueIn, normalText, rank, searchIssues, shortlist, usualLead, type PoolIssue, type Ranked } from '../core/match.ts';
 import type { Id, WorkLink } from '../core/model.ts';
 import { noteQuestions } from '../core/notes.ts';
 import type { FullPool } from '../core/pool.ts';
@@ -45,7 +45,7 @@ export class Assist {
   #epoch = 0;
   #signature = '';
   /** Yazma temposu: tuşların ortalama aralığı, modele sorulan son metin ve o sözcük bitmeden yazmaya devam edildiyse duraklamanın boyu. */
-  #tempo = { form: '', at: -Infinity, beat: LIMITS.beat as number, sent: '', pause: 0 };
+  #tempo = { form: '', at: -Infinity, beat: LIMITS.beat as number, sent: '' };
 
   constructor(options: Options) {
     this.#o = options;
@@ -103,16 +103,18 @@ export class Assist {
     }
   }
   /**
-   * Son tuştan sonra ne kadar beklenecek? Hızlı yazanda kısa, yavaş yazanda uzundur.
-   * Sözcüğün ortasında sorulduysa kullanıcı o kadar duraklayarak yazıyordur, aynı sözcükte daha uzun beklenir.
+   * Son tuştan sonra ne kadar beklenecek? Sözcük tamamlanmışsa kısa, yarımsa uzun, yeni sözcüğe geçiliyorsa en uzundur. Anlaşılmıyorsa hızlı yazanda kısa, yavaş yazanda uzundur.
+   * Çok yavaş yazana sözcüğün ortasında bir kez sorulduysa aynı sözcükte daha uzun beklenir.
    */
   #quiet({ form, text }: Ask): number {
     const now = this.#o.clock.now(), old = this.#tempo, same = old.form === form, gap = now - old.at;
-    const beat = !same ? LIMITS.beat : gap < LIMITS.beatMost ? old.beat * 0.7 + gap * 0.3 : old.beat;
-    const inside = same && !!old.sent && text !== old.sent && text.startsWith(old.sent) && !/\s/.test(text.slice(old.sent.length)), pause = inside ? old.pause || gap : 0;
-    this.#tempo = { form, at: now, beat, sent: same ? old.sent : '', pause };
-    const base = Math.min(LIMITS.quietMost, Math.max(LIMITS.quietLeast, beat * LIMITS.quietRatio));
-    return Math.round(Math.max(base, Math.min(LIMITS.quiet, pause * 1.25)));
+    const beat = !same ? LIMITS.beat : gap < LIMITS.beatMost ? old.beat * 0.8 + gap * 0.2 : old.beat, slow = beat > LIMITS.beatSlow;
+    const inside = same && !!old.sent && text !== old.sent && text.startsWith(old.sent) && !/\s/.test(text.slice(old.sent.length));
+    this.#tempo = { form, at: now, beat, sent: same ? old.sent : '' };
+    const end = endingOf(text, this.#o.pool.look().issues);
+    if (end === 'gap') return LIMITS.quiet;
+    if (end === 'done' || (end === 'likely' && !slow)) return LIMITS.quietLeast;
+    return Math.round(Math.max(end === 'half' ? LIMITS.quietMost : LIMITS.quietLeast, Math.min(slow && inside ? LIMITS.quiet : LIMITS.quietMost, beat * LIMITS.quietRatio)));
   }
   /** Süre dolarsa null. Kullanıcı kuyruğu ya da yavaş sunucuyu beklemez, iş arkada sürer. */
   #within<T>(until: number, work: Promise<T>): Promise<{ done: T } | null> {
@@ -157,7 +159,7 @@ export class Assist {
     if (!job) return this.#give(ask, now, { verdict: { ...undecided, none: finds && now.known && !short.length }, took });
 
     if (!asked && this.#queue.resting && !this.#queue.knows(job.key)) return local({ by: 'silent' });
-    if (!asked && finds) Object.assign(this.#tempo, { sent: ask.text, pause: 0 });
+    if (!asked && finds) this.#tempo.sent = ask.text;
     const until = start + LIMITS.matchWait, hopeless = !asked && !this.#queue.soon(job.key, until), request = this.#queue.request(job, seat, asked);
     free();
     const finish = (outcome: Outcome | null, late: boolean): Advice | null => {

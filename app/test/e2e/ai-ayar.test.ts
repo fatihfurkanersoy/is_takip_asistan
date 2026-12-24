@@ -64,7 +64,7 @@ await dene('üç öneri ayrı ayrı kapanır; yazarken öneri kapalıyken istene
   await ayar(p);
   await anahtar('Yeni issue önerisi').click();
   await incele(p, YENI);
-  await panel(p).getByText('Bilinen işler arasında güçlü bir eşleşme bulunamadı.').waitFor();
+  await panel(p).getByText('Projenin işlerinde güçlü bir eşleşme yok.').waitFor();
   assert.equal(await panel(p).getByRole('group', { name: 'Yeni issue önerisi' }).count(), 0);
   assert.doesNotMatch(JSON.stringify(sorular()[1]!.govde), /"baslik"/, 'kapatılan öneri istenmez bile');
   assert.equal(await panel(p).getByRole('tab').count(), 2);
@@ -73,7 +73,7 @@ await dene('üç öneri ayrı ayrı kapanır; yazarken öneri kapalıyken istene
   await ayar(p);
   await anahtar('Yazım düzeltmesi').click();
   await incele(p, YENI);
-  await panel(p).getByText('Bilinen işler arasında güçlü bir eşleşme bulunamadı.').waitFor();
+  await panel(p).getByText('Projenin işlerinde güçlü bir eşleşme yok.').waitFor();
   assert.deepEqual(await panel(p).getByRole('tab').allTextContents(), ['GitLab işi']);
   assert.doesNotMatch(JSON.stringify(sorular()[2]!.govde), /"baslik"|"metin"/);
   assert.equal(sorular().length, 3);
@@ -276,7 +276,7 @@ await dene('işlem geçmişi: Bağlandı yalnız kaydedilene yazılır, süzül�
   bozul(503);
   await komut(p, { type: 'work.add', day: BUGUN, title: YAKIN, minutes: 30 });
   await incele(p, YAKIN);
-  await panel(p).getByText(/Elle arayabilirsin\.$/).waitFor();
+  await panel(p).getByRole('listbox', { name: 'Yakın işler' }).waitFor();
   await kapat(p);
   model.araya = null;
 
@@ -287,7 +287,7 @@ await dene('işlem geçmişi: Bağlandı yalnız kaydedilene yazılır, süzül�
   ], 'vazgeçilen bağ, tuşlar ve bellekten gelen yanıt satır olmaz');
   const ayrinti = p.getByRole('region', { name: 'İşlem ayrıntısı' }), deger = (ad: string) => ayrinti.locator('dl > div', { hasText: ad }).locator('dd').textContent();
   await satir('İncelendi').click();
-  assert.deepEqual([await deger('Yerelde taranan iş'), await deger('Kullanılan tercih')], ['6', '0']);
+  assert.deepEqual([await deger('Yerelde taranan iş'), await deger('Kullanılan tercih')], ['7', '0'], 'günlükte %100 tamamlanan işe de bakılır');
   const gonderilen = Number(await deger('Modele gönderilen iş'));
   assert.ok(gonderilen >= 1 && gonderilen <= 6, `${gonderilen}`);
   assert.match((await deger('Toplam'))!, /^[\d.]+ token, tahmini$/);

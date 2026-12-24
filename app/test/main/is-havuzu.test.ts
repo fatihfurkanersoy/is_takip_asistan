@@ -358,6 +358,21 @@ test('dakika sınırı dolmadıysa dönüş okuması tek bekleyen olur, güncel 
   assert.deepEqual([s.istekler, saat.bekleyen], [[], 0]);
 });
 
+test('arka planda okunan açık liste, kullanıcının beklediği tek sayfayı geciktirmez', async () => {
+  const { havuz, saat, durul } = await kur();
+  havuz.tick();
+  await durul();
+  const liste = s.istekler.length;
+  assert.ok(liste > 0);
+  await saat.ilerle(10_000);
+  havuz.opened();
+  havuz.blur();
+  yeniIs();
+  havuz.focus();
+  await durul();
+  assert.deepEqual([s.istekler.length, nolar(havuz).includes(90), saat.bekleyen], [liste + 1, true, 0], 'formdan dönünce yeni iş hemen bilinir');
+});
+
 test('on dakikadan sonraki dönüş, kapanan bağlantı ve değişen hesap okuma başlatmaz', async () => {
   const { havuz, saat, git } = await kur();
   havuz.opened();

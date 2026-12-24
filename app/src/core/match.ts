@@ -65,8 +65,8 @@ export function issueIn(text: string): string | null {
   return address ?? /(?<![\p{L}\p{N}/#.-])(?:[\w.-]+(?:\/[\w.-]+)+)?#\d{1,9}(?![\p{L}\p{N}])/u.exec(text)?.[0] ?? null;
 }
 
-/** Öneri aranacak kadar yazılmış mı? Tek başına “#142” de yeter. */
-export const isAskable = (text: string) => isMeaningful(text) || issueIn(text) !== null;
+/** Öneri aranacak kadar yazılmış mı? “2 saat” ya da “dün sabah” hiçbir işi anlatmaz, tek başına “#142” yeter. */
+export const isAskable = (text: string) => issueIn(text) !== null || (isMeaningful(text) && wordsOf(text).some((w) => !STOP.has(w.key)));
 
 export interface Word { raw: string; key: string; code: boolean }
 const PIECE = /[\p{L}\p{N}]+(?:[-_/.][\p{L}\p{N}]+)*/gu;
@@ -225,6 +225,24 @@ function titleOf(issue: PoolIssue): Title {
   }
   return t;
 }
+/** Biten bir sözün olağan sonu: “çizdim”, “yapıldı”, “ölçme” ve daha uzun sözcüklerde “denemesi”, “hazırlığı”, “çizimi”. */
+const FINISHED = /(?:[dt][iu](?:m|k|lar|ler)?|m[iu]s|yor(?:um|uz)?|m[ae]k?)$/, OWNED = /[a-z]{4}[iu]$/;
+/**
+ * Yazmak bitmiş mi görünüyor? `done`: son sözcük tamam. `likely`: belki tamam. `half`: bilinen bir sözcüğün başı. `gap`: ardından boşluk bırakılmış, yeni sözcük gelecek.
+ * Kesin değildir, yalnız sormadan önce ne kadar bekleneceğini ayarlar.
+ */
+export function endingOf(text: string, issues: readonly PoolIssue[]): 'done' | 'likely' | 'half' | 'gap' | null {
+  const last = /[\p{L}\p{N}]+$/u.exec(text)?.[0];
+  if (!last) return /\s$/.test(text) ? 'gap' : 'done';
+  const key = fold(last);
+  let longer = false;
+  for (const i of issues) for (const w of titleOf(i).whole) {
+    if (w.key === key) return 'done';
+    longer ||= w.key.startsWith(key);
+  }
+  return longer ? 'half' : key.length > 3 && FINISHED.test(key) ? 'done' : OWNED.test(key) ? 'likely' : null;
+}
+
 /** Tek harfi ayrılan iki kod: biri öbürünün yanlış yazılmışı da olabilir, başka bir ürün de. */
 const alike = (a: string, b: string) => Math.abs(a.length - b.length) < 2 && slips(...(a.length < b.length ? [a, b] : [b, a]) as [string, string]) < 2;
 interface Name { words: Word[]; projectId: Id | null }

@@ -94,8 +94,9 @@
   }
 
   // Yeni çalışmanın önerisi. Yalnız yazılan metin değişince sorulur: süre, proje, görev seçimi ve odak istek başlatmaz.
+  // Yapay zekâ bağlı değilken okunmuş GitLab işlerinden bulunanlar önerilir.
   const adviser = new Adviser();
-  const live = $derived(!first && aiOn() && a.settings.ai.typing);
+  const live = $derived(!first && a.settings.ai.typing && (aiOn() || hasProject()));
   /** Son değerlendirilen metin. Aynısına dönmeden yinelenen giriş yeniden sorulmaz. */
   let asked = '';
   /** “İncele” ile açılan yeni iş taslağı ve elle aramada gösterilecek yakın işler. */
@@ -111,12 +112,15 @@
       asked = '';
       return adviser.drop();
     }
-    const now = normalText(title);
-    if (now === asked) return;
+    const now = normalText(title), question = { place: 'add', text: title, projectId: f.projectId, want: 'issue', asked: false } as const;
+    if (now === asked) {
+      if (/\s$/.test(title)) adviser.hold(question);
+      return;
+    }
     asked = now;
     drafting = false;
     near = [];
-    if (live && !link && isAskable(title) && !isHushed(title)) void adviser.ask({ place: 'add', text: title, projectId: f.projectId, want: 'issue', asked: false });
+    if (live && !link && isAskable(title) && !isHushed(title)) void adviser.ask(question);
     else adviser.drop();
   }
   /** İş taslakta seçilir, kayda “Ekle” ile geçer. */

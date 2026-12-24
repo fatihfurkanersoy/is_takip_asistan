@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { guess, judge } from '../../src/core/assist.ts';
-import { clearMatch, groupLabels, groupOf, isMeaningful, isPartial, issueIn, keywords, labelName, leadOf, normalText, rank, sameWord, searchIssues, searchWords, shortlist, usualLead, wordsOf, type Pool, type PoolIssue, type Tie } from '../../src/core/match.ts';
+import { clearMatch, groupLabels, groupOf, isAskable, isMeaningful, isPartial, issueIn, keywords, labelName, leadOf, normalText, rank, sameWord, searchIssues, searchWords, shortlist, usualLead, wordsOf, type Pool, type PoolIssue, type Tie } from '../../src/core/match.ts';
 import type { Pref } from '../../src/core/ai-memory.ts';
 import type { Project } from '../../src/core/model.ts';
 import { deniz, type OrnekIs } from '../ekip-ornek.ts';
@@ -104,6 +104,11 @@ test('bilinen ürünün toplantısı, atanmamış ve etiketlenmemiş “Toplant�
   assert.equal(kesin('XYZ proje toplantısı', { projects: [] }), 1, 'ürünün adı işlerin başından da bilinir, projenin Asistan’da olması gerekmez');
   // Başka sözcükle yazılan aynı tür çalışma aday olur, seçim modele ya da kullanıcıya kalır.
   for (const [metin, iid] of [['XYZ ekibiyle görüştük', 1], ['XYK için yardım ettim', 6]] as const) assert.deepEqual([giden(metin).includes(iid), kesin(metin), denirse(metin, iid).is], [true, null, iid], metin);
+});
+
+test('yalnız süre, gün ya da bağlaç yazılınca sorulmaz; numara tek başına yeter', () => {
+  assert.deepEqual(['a', '2 saat', 'dün sabah', '3 sa 15 dk', '12.12.2026', 'bugün için', ''].filter(isAskable), []);
+  assert.deepEqual(['#31', 'KTR kartı', 'toplantı', 'kabloyu çizdim', '2 saat KTR testi'].filter((x) => !isAskable(x)), []);
 });
 
 test('tek başına “toplantı” ya da ürün adı iş seçtirmez, model emin olsa da', () => {

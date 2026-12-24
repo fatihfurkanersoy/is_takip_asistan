@@ -5,8 +5,8 @@ export const LIMITS = {
   // Model sunucusu
   /** Son tuştan sonra beklenen en uzun sessizlik. Eşleştirme dışındaki her yerde de bu kadar beklenir. Modelin yanıt süresi buna dahil değildir. */
   quiet: 500,
-  /** Eşleştirmede sessizlik yazma hızına uyar: tuşların ortalama aralığının katı, iki sınır arasında. Hız bilinmiyorken `beat`; bundan uzun ara yazma temposu sayılmaz. */
-  quietLeast: 160, quietMost: 340, quietRatio: 1.3, beat: 150, beatMost: SECOND,
+  /** Eşleştirmede son sözcük tamamsa en kısa, yarımsa en uzun sessizlik beklenir, sözcük arasında ise `quiet`. Belli değilse yazma hızına uyar: tuşların ortalama aralığının katı. Hız bilinmiyorken `beat`; `beatMost`tan uzun ara tempo sayılmaz, `beatSlow`dan yavaş yazana sözcüğün ortasında ikinci kez daha geç sorulur. */
+  quietLeast: 200, quietMost: 360, quietRatio: 1.5, beat: 150, beatSlow: 270, beatMost: SECOND,
   /** Eşleştirmede son tuştan ya da tıklamadan yerel sonuca en çok bu kadar geçer. Kuyruk, okuma ve yavaş model bunu uzatmaz. */
   matchWait: 2 * SECOND,
   /** Otomatik istekler arasındaki en kısa ara ve kayan bir dakikada en çok kaç otomatik istek. Son yanıtı `swift`ten kısa süren sunucu hızlıdır. */

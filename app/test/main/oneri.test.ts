@@ -130,16 +130,26 @@ test('yavaş yazarken her tuşta sorulmaz; sözcüğün ortasında duraklayan i�
     await saat.ilerle(300 + 15 * (i % 4));
   }
   assert.ok(sorular().length <= YENI.split(' ').length, `${YENI.length - 2} tuşta ${sorular().length} istek`);
-  // Duraklayarak yazılan tek sözcük: ilk duraklamada sorulur, sözcük bitmeden yeniden sorulmaz.
+  // Duraklayarak yazılan tek sözcük: ilk duraklamada sorulur, sonraki harflerde yeniden sorulmaz.
   void sor('');
   m.istekler = [];
-  for (const metin of ['KTR konnekt', 'KTR konnektö', 'KTR konnektör', 'KTR konnektörü', 'KTR konnektörün']) {
+  for (const metin of ['KTR konnekt', 'KTR konnekta', 'KTR konnektas', 'KTR konnektasy', 'KTR konnektasyo']) {
     void sor(metin);
     await saat.ilerle(390);
   }
   assert.equal(sorular().length, 1);
-  await saat.ilerle(200);
-  assert.deepEqual(sorular().map((_, i) => veri(i).calisma), ['KTR konnekt', 'KTR konnektörün'], 'yazma durunca son metin sorulur');
+  // Sözcük bitince beklenmez, boşluktan sonra yeni sözcük beklenir.
+  m.istekler = [];
+  void sor('KTR kablosunu ölçtüm');
+  await saat.ilerle(LIMITS.quietLeast + 20);
+  assert.equal(sorular().length, 1);
+  void sor('KTR kablosunu ölçtüm ve ');
+  await saat.ilerle(LIMITS.quietMost + 60);
+  assert.equal(sorular().length, 1);
+  void sor('KTR kablosunu ölçtüm ve değiştirdim');
+  await saat.ilerle(LIMITS.quietLeast + 20);
+  assert.equal(sorular().length, 2);
+  assert.deepEqual(sorular().map((_, i) => veri(i).calisma), ['KTR kablosunu ölçtüm', 'KTR kablosunu ölçtüm ve değiştirdim'], 'yazma durunca son metin sorulur');
 });
 
 test('tek harf, boşluk, noktalama ve yalnız sayı istek başlatmaz', async () => {

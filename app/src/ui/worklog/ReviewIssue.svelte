@@ -7,7 +7,7 @@
   import { bareIssue, DONE_NAMES, normalText, TIE_NAMES, type PoolIssue } from '../../core/match.ts';
   import type { Id, WorkEntry } from '../../core/model.ts';
   import { sameWorks, shortSpan } from '../../core/work.ts';
-  import { Adviser, hasProject, openBlankForm, peopleOf, settle, titleOf } from '../lib/advice.svelte.ts';
+  import { Adviser, hasProject, openBlankForm, peopleOf, settle, titleOf, whyOf } from '../lib/advice.svelte.ts';
   import { a } from '../lib/app.svelte.ts';
   import { api } from '../lib/bridge.ts';
   import { openLink } from '../lib/menus.ts';
@@ -35,14 +35,29 @@
   const others = $derived(sameWorks(a.state, entry));
 
   const advice = $derived(adviser.advice), waiting = $derived(pausing || adviser.busy);
-  const issue = $derived(picked ?? (linked ? null : (advice?.issue ?? null))), near = $derived(advice?.near ?? []);
+  const issue = $derived(picked ?? (linked ? null : (advice?.issue ?? null)));
+  /** Kaydın adıyla GitLab’da yapılan arama: süren, bulunanlar ya da neden aranamadığı. */
+  let further = $state.raw<{ busy: boolean; issues: PoolIssue[]; problem: string | null } | null>(null);
+  const near = $derived(advice?.near.length ? advice.near : (further?.issues ?? []));
+  const furtherNote = $derived(!further ? '' : further.busy ? 'GitLab’da aranıyor…' : further.problem ? `${further.problem} Elle arayabilirsin.`
+    : further.issues.length > 1 ? 'GitLab’da adı yakın işler bulundu. Hangisi olduğunu sen seç.' : further.issues.length ? 'GitLab’da adı yakın bir iş bulundu.' : 'GitLab’da eski ve kapalı işlerde de bulunamadı.');
   const why = $derived(
     !hasProject() ? 'GitLab projesi bağlı değil. İşin bağlantısını yapıştırabilirsin.'
-    : resting || !advice ? 'Numarasını ya da adını yazarak ara.'
-    : advice.problem ? `${advice.problem} Elle arayabilirsin.`
-    : near.length ? 'Birden çok iş yakın görünüyor. Hangisi olduğunu sen seç.'
-    : 'Bilinen işler arasında güçlü bir eşleşme bulunamadı.');
+    : further?.problem || (further && advice && !advice.near.length && !advice.problem && !resting) ? furtherNote
+    : resting || !advice ? 'Numarasını ya da adını yazarak ara.' : whyOf(advice));
+  /** Panelde ne görünüyor? Arama alanı hepsinde aynı kalır: yanıt gelince yazılan ve imleç gitmez. */
+  const stage = $derived(entry.link && !picked ? 'linked' : issue ? 'issue' : advice?.draft && !resting ? 'draft' : 'pick');
 
+  let draft = $state<Draft>();
+  /** Elde olmayan eski ve kapalı işler, kaydın adıyla GitLab’da bir kez aranır. Bulunanlar bilinen işlere katılır, öneri onlarla yeniden istenir. Taslak açıksa yazılan başlık durur. */
+  async function lookFurther() {
+    further = { busy: true, issues: [], problem: null };
+    const { issues, problem } = await api.findIssues(entry.title, 'server').catch((error: Error) => ({ issues: [], problem: error.message }));
+    further = { busy: false, issues, problem };
+    if (problem || stage === 'linked') return;
+    if (stage === 'draft') void draft?.recheck();
+    else ask();
+  }
   function ask() {
     resting = pausing = false;
     picked = null;
@@ -56,6 +71,7 @@
   let first = true;
   $effect(() => {
     void [basis, adviser.ground];
+    further = null;
     if (linked || !hasProject() || untrack(() => resting)) return;
     const timer = setTimeout(ask, untrack(() => (first ? wait : LIMITS.quiet)));
     first = false;
@@ -107,22 +123,16 @@
   <h3>{titleOf(i)}</h3>
   {#if about(i)}<p class="reviewabout">{about(i)}</p>{/if}
 {/snippet}
-{#snippet search(divided: boolean)}
-  <div class={{ divided }}>
-    <IssueSearch bind:text={query} label="GitLab işi ara" placeholder="Issue ara veya bağlantı yapıştır" recent={!divided} {near} onpick={pick} />
-  </div>
-{/snippet}
 {#snippet seeIt(url: string)}<button type="button" class="link" onclick={() => openLink(url)}>GitLab’da gör<Icon name="out" /></button>{/snippet}
 
 <div class="reviewpane" {hidden} bind:this={pane}>
-  {#if entry.link && !picked}
+  {#if stage === 'linked' && entry.link}
     {@render head(known ?? bareIssue(entry.link, 'linked'), 'Kayıt bağlı')}
     <div class="row wrap reviewacts">
       {@render seeIt(entry.link.url)}
       <button type="button" class="link" aria-expanded={changing} onclick={() => (changing = !changing)}>Değiştir</button>
       <button type="button" class="link" onclick={unlink}>Bağı kaldır</button>
     </div>
-    {#if changing}{@render search(true)}{/if}
   {:else if issue}
     {@render head(issue, issue.done ? DONE_NAMES[issue.done] : issue.title ? TIE_NAMES[issue.tie] : '')}
     {#if others.length}
@@ -141,21 +151,26 @@
       {@render seeIt(issue.link.url)}
       {#if picked}<button type="button" class="link" onclick={() => (picked = null)}>Vazgeç</button>{/if}
     </div>
-    {@render search(true)}
-  {:else if advice?.draft && !resting}
-    <Draft {adviser} place="review" text={entry.title} projectId={entry.projectId} onlink={link} />
-    {@render search(true)}
+  {:else if stage === 'draft'}
+    <Draft bind:this={draft} {adviser} place="review" text={entry.title} projectId={entry.projectId} onlink={link} />
   {:else}
     <h3>GitLab işi seç</h3>
     <div class="reviewwhy" role="status">
-      {#if waiting}<span>Öneri aranıyor…</span><button type="button" class="link" onclick={stop}><Icon name="x" />İptal et</button>{:else}{why}{/if}
+      <span>{further?.busy ? furtherNote : waiting ? 'Öneri aranıyor…' : why}</span>
+      {#if waiting || adviser.late}<button type="button" class="link" onclick={stop}><Icon name="x" />İptal et</button>{/if}
     </div>
-    {@render search(false)}
-    {#if hasProject()}
-      <div class="row wrap reviewacts">
-        {#if !waiting}<button type="button" class="link" onclick={ask}><Icon name="refresh" />{advice ? 'Yeniden dene' : 'Öneri iste'}</button>{/if}
-        <button type="button" class="link" onclick={openBlankForm}>Yeni issue aç<Icon name="out" /></button>
-      </div>
-    {/if}
+  {/if}
+  {#if stage !== 'linked' || changing}
+    <div class={{ divided: stage !== 'pick' }}>
+      <IssueSearch bind:text={query} label="GitLab işi ara" placeholder="Issue ara veya bağlantı yapıştır" recent={stage === 'pick'} {near} onpick={pick} />
+    </div>
+  {/if}
+  {#if (stage === 'pick' || stage === 'draft') && hasProject()}
+    <div class="row wrap reviewacts">
+      {#if stage === 'draft' && further}<span class="small muted" role="status">{furtherNote}</span>{/if}
+      {#if stage === 'pick' && !waiting && !adviser.late}<button type="button" class="link" onclick={ask}><Icon name="refresh" />{advice ? 'Yeniden dene' : 'Öneri iste'}</button>{/if}
+      {#if !further && !waiting && !query.trim()}<button type="button" class="link" title="Kapanmış ve eski işler bu adla GitLab’da aranır" onclick={lookFurther}><Icon name="search" />Eski işlerde de ara</button>{/if}
+      {#if stage === 'pick'}<button type="button" class="link" onclick={openBlankForm}>Yeni issue aç<Icon name="out" /></button>{/if}
+    </div>
   {/if}
 </div>
