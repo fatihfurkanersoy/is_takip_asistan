@@ -111,7 +111,8 @@ export class Assist {
   }
   /**
    * Son tuştan sonra ne kadar beklenecek? Sözcük tamamlanmışsa kısa, yarımsa uzun, yeni sözcüğe geçiliyorsa en uzundur. Anlaşılmıyorsa hızlı yazanda kısa, yavaş yazanda uzundur.
-   * Çok yavaş yazanda sözcüğün ortasında, sorma hakkı azaldıysa her yerde daha uzun beklenir. `look`: eldeki bilgiye bakılan an, sözcük bitmişse modele sorulmadan öncedir.
+   * Çok yavaş yazanda sözcüğün ortasında, sorma hakkı azaldıysa her yerde daha uzun beklenir. Yavaş yazan, tamam görünen sözcükte `quietMost`tan çok beklemez.
+   * `look`: eldeki bilgiye bakılan an, sözcük bitmişse modele sorulmadan öncedir.
    */
   #quiet(text: string): { look: number; quiet: number } {
     const { glance, quiet, quietLeast, quietMost, quietRatio } = LIMITS, now = this.#o.clock.now(), old = this.#tempo, gap = now - old.at;
@@ -121,7 +122,7 @@ export class Assist {
     const paced = (ratio: number, least: number, to: number) => Math.round(Math.min(to, Math.max(least, beat * ratio)));
     if (end === 'gap') return { look: quiet, quiet };
     if (end === 'done' || (end === 'likely' && !slow)) return { look: paced(glance.ratio, glance.least, glance.most), quiet: scarce ? paced(quietRatio, quietLeast, quietMost) : quietLeast };
-    const wait = end === 'half' ? most : paced(quietRatio, quietLeast, most);
+    const wait = end === 'half' ? most : paced(quietRatio, quietLeast, end === 'likely' && !scarce ? quietMost : most);
     return { look: wait, quiet: wait };
   }
   /** Süre dolarsa null. Kullanıcı kuyruğu ya da yavaş sunucuyu beklemez, iş arkada sürer. */

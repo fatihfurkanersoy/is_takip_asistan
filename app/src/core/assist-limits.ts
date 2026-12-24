@@ -5,7 +5,7 @@ export const LIMITS = {
   // Model sunucusu
   /** Son tuştan sonra beklenen en uzun sessizlik. Eşleştirme dışındaki her yerde de bu kadar beklenir. Modelin yanıt süresi buna dahil değildir. */
   quiet: 500,
-  /** Eşleştirmede son sözcük tamamsa en kısa, yarımsa en uzun sessizlik beklenir, sözcük arasında ise `quiet`. Belli değilse yazma hızına uyar: tuşların ortalama aralığının katı. Hız bilinmiyorken `beat`; `beatMost`tan uzun ara tempo sayılmaz, `beatSlow`dan yavaş yazanda biten sözcük dışında her yerde `quiet` kadar beklenir. */
+  /** Eşleştirmede son sözcük tamamsa en kısa, yarımsa en uzun sessizlik beklenir, sözcük arasında ise `quiet`. Belli değilse yazma hızına uyar: tuşların ortalama aralığının katı. Hız bilinmiyorken `beat`; `beatMost`tan uzun ara tempo sayılmaz, `beatSlow`dan yavaş yazanda biten ve bitmiş görünen sözcük dışında her yerde `quiet` kadar beklenir. */
   quietLeast: 200, quietMost: 340, quietRatio: 1.5, beat: 150, beatSlow: 340, beatMost: SECOND,
   /** Son sözcük bitmişse eldeki bilgiye modelin bekleyişi dolmadan da bakılır, tek açık eşleşme o anda görünür. Bekleyiş tuşların ortalama aralığının katıdır, iki sınırın arasında kalır. */
   glance: { ratio: 1.25, least: 110, most: 180 },

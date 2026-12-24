@@ -163,6 +163,30 @@ test('yavaş yazarken her tuşta sorulmaz; sözcüğün ortasında duraklayan i�
   assert.deepEqual(sorular().map((_, i) => veri(i).calisma), ['KTR kablosunu ölçtüm', 'KTR kablosunu ölçtüm ve değiştirdim'], 'yazma durunca son metin sorulur');
 });
 
+test('yavaş yazan, son sözcüğü tamam görünüyorsa yarım saniye beklemez; yarım görünüyorsa bekler', async () => {
+  const { sor, saat } = await kur();
+  m.cevap = () => yanit(TASLAK);
+  const metin = 'KTR kapağının zımparası';
+  for (let i = 3; i < metin.length; i++) {
+    void sor(metin.slice(0, i));
+    await saat.ilerle(LIMITS.beatSlow + 60);
+  }
+  /** Yazma burada durursa istek ne zaman çıkar? */
+  const bekleyis = async (son: string) => {
+    await saat.ilerle(LIMITS.window);
+    m.istekler = [];
+    void sor(son);
+    for (let ms = 10; ; ms += 10) {
+      await saat.ilerle(10);
+      if (sorular().length) return ms;
+      assert.ok(ms < 1000, son);
+    }
+  };
+  assert.deepEqual([await bekleyis(metin), await bekleyis('KTR kapağının konnektasyo')], [LIMITS.quietMost, LIMITS.quiet]);
+  // Model hızlıysa son tuştan ekrana yarım saniyeyi aşmaz.
+  assert.ok(LIMITS.quietMost + 130 < 500);
+});
+
 test('eldeki tek açık iş son tuştan 100 – 200 ms sonra gelir, sözcük bitmeden bakılmaz', async () => {
   const { sor, saat } = await kur(), bekleyis = async (metin: string, ara: number, ek: Partial<Ask> = {}) => {
     void sor('', ek);
