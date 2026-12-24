@@ -3,10 +3,15 @@
   import { onMount, tick, untrack } from 'svelte';
   import { FIRST_DAY } from '../../core/commands.ts';
   import { addDays, dayName, fmtFar, isDay, SUNDAY, weekday, type Day } from '../../core/dates.ts';
+  import { isAskable, type PoolIssue } from '../../core/match.ts';
+  import type { Id, WorkLink } from '../../core/model.ts';
   import { readFields, shortSpan } from '../../core/work.ts';
+  import { Adviser, aiOn, hasProject, hush, isHushed, settle } from '../lib/advice.svelte.ts';
   import { a } from '../lib/app.svelte.ts';
   import { changeDay, closeLogging, recordOf } from '../lib/logging.ts';
+  import Found from './Found.svelte';
   import Icon from './Icon.svelte';
+  import Tip from './Tip.svelte';
   let { title, ondone }: {
     title: string;
     /** Görev bitince. */
@@ -47,6 +52,35 @@
       ? `Mevcut kayıt güncellenecek · ${there.minutes === reading.minutes ? span(there.minutes) : `${span(there.minutes)} → ${span(reading.minutes)}`}`
       : reading.minutes === null ? 'Çalışma günlüğüne süresiz eklenecek' : 'Çalışma günlüğüne eklenecek');
 
+  // Görevin de başlığının da GitLab işi yoksa hangi iş olduğu bir kez aranır. Öneri kaydı bekletmez, bağlanan iş yalnız günlük satırına yazılır.
+  const task = untrack(() => (log.from ? undefined : a.state.tasks[log.id]));
+  const adviser = new Adviser();
+  let picked = $state.raw<{ id: Id; link: WorkLink } | null>(null), listing = $state(false);
+  const loose = $derived(!!task && !task.link && !a.state.sections[task.sectionId ?? '']?.link && !there?.link);
+  const advice = $derived(loose && !picked ? adviser.advice : null), link = $derived(loose ? (picked?.link ?? null) : null);
+  $effect(() => {
+    void adviser.ground;
+    if (untrack(() => loose) && a.settings.ai.typing && (aiOn() || hasProject()) && isAskable(task!.title) && !isHushed(task!.title)) {
+      void adviser.ask({ place: 'finish', text: task!.title, projectId: task!.projectId, want: 'issue', asked: false });
+    }
+    return () => adviser.drop(true);
+  });
+  function pick(issue: PoolIssue) {
+    picked = { id: advice!.id, link: issue.link };
+    listing = false;
+    hours.focus({ preventScroll: true });
+  }
+  function quiet() {
+    if (picked) picked = null;
+    else {
+      settle(advice!.id, 'skipped');
+      hush(task!.title);
+      adviser.drop(true);
+    }
+    listing = false;
+    hours.focus({ preventScroll: true });
+  }
+
   function choose(value: string) {
     if (value === OTHER) {
       typed = log.day;
@@ -73,9 +107,10 @@
     // Çift tıklama aynı işi iki kez yazmasın.
     if (busy) return;
     busy = true;
-    const next = finishes ? nextTick() : undefined, r = await work();
+    const next = finishes ? nextTick() : undefined, taken = link && picked, r = await work();
     busy = false;
     if (!r) return;
+    if (taken) settle(taken.id, 'linked', r.created);
     closeLogging();
     if (!finishes) return;
     next?.focus({ preventScroll: true });
@@ -88,7 +123,7 @@
       return (dayProblem && dateInput ? dateInput : hours).focus();
     }
     const { minutes } = reading, { id, from, day, finish } = log;
-    void send(() => a.run(from ? { type: 'work.meet', id, from, day, minutes } : { type: finish ? 'work.finish' : 'work.log', id, day, minutes }), finish);
+    void send(() => a.run(from ? { type: 'work.meet', id, from, day, minutes } : { type: finish ? 'work.finish' : 'work.log', id, day, minutes, link }), finish);
   }
   function only() {
     const ask = a.asks.get(log.id);
@@ -151,11 +186,13 @@
   <button type="submit" class="solid"><Icon name="check" />{log.finish ? 'Bitir ve kaydet' : 'Süreyi kaydet'}</button>
   <div class="logfoot">
     <p class={['small', { warn: warned && problem }]} role="status"><Icon name={warned && problem ? 'bell' : 'book'} /><span>{(warned && problem) || outcome}</span></p>
+    <Tip problem={null} {link} {advice} opened={listing} onlink={pick} onunlink={quiet} onfix={() => {}} onreview={() => (listing = !listing)} onhush={quiet} />
     {#if log.finish}
       <button type="button" class="link" title="Günlüğe yazmadan bitir" onclick={only}>Sadece bitir</button>
     {:else}
       <button type="button" class="link" onclick={closeLogging}>Vazgeç</button>
     {/if}
   </div>
+  {#if listing && advice}<div class="seekbox" role="group" aria-label="Bulunan işler"><Found issues={advice.near} onpick={pick} /></div>{/if}
   <button type="button" class="icon shut" aria-label="Vazgeç, {title}" title="Vazgeç" onclick={closeLogging}><Icon name="x" /></button>
 </form>

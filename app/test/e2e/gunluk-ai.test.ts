@@ -1,4 +1,4 @@
-// Çalışma Günlüğü’nde yapay zekâ: yazarken tek öneri, yeni iş taslağı, kayıtlı işi inceleme ve Hızlı ekle.
+// Çalışma Günlüğü’nde yapay zekâ: yazarken tek öneri, yeni iş taslağı ve kayıtlı işi inceleme.
 // Her adımda hem görünen hem de modele ve GitLab’a giden istek sayılır.
 import assert from 'node:assert/strict';
 import type { Locator, Page } from 'playwright-core';
@@ -614,42 +614,6 @@ await dene('iki saniyede yanıt vermeyen model beklenmez; geç yanıt metin ayn�
   await bekle(300);
   assert.equal(await oneri(p), '');
   assert.deepEqual((await defter(p)).map((x) => x[2]), [null]);
-});
-
-await dene('Hızlı ekle kendiliğinden sormaz; AI ile bul yalnız var olan işi getirir, taslak ve düzeltme sunmaz', async ({ p }) => {
-  model.cevap = () => yanit({ ...TASLAK, metin: 'KTR için yedek pil ölçer kartını tasarla.' });
-  const once = (await kayitlar(p)).suggestions;
-  await dugme(p, 'Hızlı ekle').click();
-  const pencere = p.getByRole('form', { name: 'Hızlı ekle' }), bul = dugme(pencere, 'AI ile bul'), sonuc = pencere.getByRole('group', { name: 'AI ile bulunan iş' });
-  assert.ok(await bul.isDisabled(), 'başlık yazılmadan aranmaz');
-  await p.keyboard.type(YENI);
-  await bekle(800);
-  assert.deepEqual([sorular().length, okumalar().length, await sonuc.count()], [0, 0, 0]);
-  await bul.click();
-  await sonuc.getByText('Güçlü bir eşleşme bulunamadı. Elle arayabilirsin.').waitFor();
-  assert.equal(sorular().length, 1);
-  assert.doesNotMatch(await sonuc.innerText(), /issue|S1::|tasarla\./);
-  assert.doesNotMatch(JSON.stringify(sorular()[0]!.govde), /"baslik"|"metin"/, 'taslak ve düzeltme istenmez bile');
-
-  await pencere.getByRole('textbox', { name: 'Başlık' }).fill(EKIP);
-  await sonuc.waitFor({ state: 'detached' });
-  await bul.click();
-  await dugme(sonuc, `Bağla, #31 ${PARMAK}`).waitFor();
-  await cek(p, 'ai-bul');
-  assert.equal(Object.keys((await kayitlar(p)).tasks).length, 0);
-  await dugme(sonuc, `Bağla, #31 ${PARMAK}`).click();
-  assert.equal(await pencere.getByLabel('GitLab işi').inputValue(), `#31 ${PARMAK}`);
-  await p.keyboard.press('Enter');
-  await pencere.waitFor({ state: 'detached' });
-  const { tasks, suggestions, workEntries } = await kayitlar(p);
-  assert.deepEqual(Object.values(tasks).map((t) => [t.title, t.link?.iid]), [[EKIP, 31]]);
-  assert.deepEqual([suggestions, workEntries], [once, {}], 'ekip işi Planım önerisi olmaz');
-  assert.deepEqual([sorular().length, okumalar().length], [1, 0]);
-
-  await cagir(p, 'leaveAi');
-  await dugme(p, 'Hızlı ekle').click();
-  await pencere.getByLabel('GitLab işi').waitFor();
-  assert.equal(await bul.count(), 0);
 });
 
 await dene('dar pencerede ve açık temada öneri taşmaz, okunur, klavyeyle kapanır', async ({ app, p }) => {

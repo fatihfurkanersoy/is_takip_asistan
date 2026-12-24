@@ -12,9 +12,9 @@
   import { ISSUE_HELP, issueName, issueOptions, readIssue } from '../lib/options.ts';
   import Icon from '../parts/Icon.svelte';
   import IssueSearch from '../parts/IssueSearch.svelte';
+  import Tip from '../parts/Tip.svelte';
   import Draft from './Draft.svelte';
   import MarkBox from './MarkBox.svelte';
-  import Tip from './Tip.svelte';
   let { day, entry, onclose }: { day: Day; entry?: WorkEntry; onclose: () => void } = $props();
 
   const id = $props.id();

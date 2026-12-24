@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import type { Page } from 'playwright-core';
-import { ac, cikti, dugme, kayitlar, type Uygulama } from './yardim.ts';
+import { ac, cikti, dugme, kayitlar, kucukPencere, pencere, type Uygulama } from './yardim.ts';
 
 async function dene(ad: string, secenek: Parameters<typeof ac>[0], is: (u: Uygulama) => Promise<void>) {
   await test(ad, async () => {
@@ -22,18 +22,6 @@ async function dene(ad: string, secenek: Parameters<typeof ac>[0], is: (u: Uygul
 const komut = (p: Page, c: object) => p.evaluate((x) => (window as any).asistan.call('run', x), c);
 const toplanti = (p: Page, title: string, start: number, ek: object = {}) =>
   komut(p, { type: 'meeting.add', title, projectId: null, day: '2026-12-21', start, duration: 30, ...ek });
-async function pencere(u: Uygulama, sayfa: string) {
-  for (let i = 0; i < 160; i++) {
-    const p = u.app.windows().find((w) => w.url().endsWith(sayfa));
-    if (p) {
-      p.setDefaultTimeout(4000);
-      p.on('pageerror', (e) => u.hatalar.push(String(e)));
-      return p;
-    }
-    await new Promise((r) => setTimeout(r, 50));
-  }
-  throw Error(sayfa + ' penceresi açılmadı');
-}
 const kapandi = async (u: Uygulama, sayfa: string) => {
   for (let i = 0; i < 60 && u.app.windows().some((w) => w.url().endsWith(sayfa)); i++) await new Promise((r) => setTimeout(r, 50));
   return !u.app.windows().some((w) => w.url().endsWith(sayfa));
@@ -238,8 +226,7 @@ await dene('büyük ekranda yazı kendiliğinden büyür, küçük pencereler de
   await toplanti(u.p, 'Şema incelemesi', 600);
   const kart = await pencere(u, 'reminder.html');
   await kart.getByText('Şema incelemesi').waitFor();
-  await u.app.evaluate(({ app }) => app.emit('second-instance', {}, ['asistan', '--hizli']));
-  const hizli = await pencere(u, 'quick.html');
+  const hizli = await kucukPencere(u);
   await hizli.getByRole('textbox').first().waitFor();
   for (const [p, en] of [[kart, 372], [hizli, 760]] as const) {
     await buyudu(u, p, 165);
@@ -252,8 +239,7 @@ await dene('büyük ekranda yazı kendiliğinden büyür, küçük pencereler de
 });
 
 await dene('bir pencereye haber iletilemese de kayıt başarılı görünür, o pencere sonraki haberde toparlanır', { ornek: false }, async (u) => {
-  await u.app.evaluate(({ app }) => app.emit('second-instance', {}, ['asistan', '--hizli']));
-  const hizli = await pencere(u, 'quick.html'), baslik = hizli.getByLabel('Başlık', { exact: true });
+  const hizli = await kucukPencere(u), baslik = hizli.getByLabel('Başlık', { exact: true });
   await baslik.waitFor();
   // Ana pencereye giden yol bozulur. Kaydı küçük pencere yapar, haberi yalnız ana pencere kaçırır.
   const yol = (bozuk: boolean) => u.app.evaluate(({ BrowserWindow }, bozuk) => {
@@ -273,8 +259,7 @@ await dene('bir pencereye haber iletilemese de kayıt başarılı görünür, o 
 });
 
 await dene('küçük pencereden yazılan toplantı ana pencerede görünür', { ornek: false }, async (u) => {
-  await u.app.evaluate(({ app }) => app.emit('second-instance', {}, ['asistan', '--hizli']));
-  const p = await pencere(u, 'quick.html');
+  const p = await kucukPencere(u);
   await p.getByLabel('Başlık', { exact: true }).fill('bugün 14:00 Kart revizyonu 45 dk');
   await p.waitForTimeout(250);
   await p.screenshot({ path: path.join(cikti, 'kucuk-ekle.png') });

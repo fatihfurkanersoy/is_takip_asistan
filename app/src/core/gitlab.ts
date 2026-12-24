@@ -221,8 +221,8 @@ export function absorb(s: State, r: Reading, ctx: Context): Change[] {
     const issue = known.get(linkKey(t.link));
     if (issue) {
       const link = toLink(issue);
-      // Teslimi kullanıcı değiştirmediyse GitLab’daki tarihi izler.
-      d.patch('tasks', t.id, { link, ...(!t.doneAt && t.due === (t.link.due ?? null) && { due: link.due }) });
+      // Son günü Asistan’da belirlenmediyse GitLab’daki tarihi izler. Kullanıcının kaldırdığı tarih geri gelmez.
+      d.patch('tasks', t.id, { link, ...(!t.doneAt && t.dueSetAt == null && t.due === (t.link.due ?? null) && { due: link.due }) });
       if (issue.state === 'closed' && !t.doneAt) ask(t, `kapandi:${issue.closed_at ?? ''}`, 'GitLab’da kapatıldı');
       else for (const x of d.all('suggestions')) if (x.state === 'open' && x.id.startsWith(`gl:bitti:${t.id}:kapandi:`)) d.remove('suggestions', x.id);
     }
@@ -248,7 +248,7 @@ export function absorb(s: State, r: Reading, ctx: Context): Change[] {
     const offer = suggest(s, issue, id, old, ctx);
     // Kullanıcı aynı işi elle yazdıysa ikincisi önerilmez, var olan göreve bağlanır.
     const twin = own.get(named(offer.projectId, offer.title))?.shift();
-    if (twin) d.patch('tasks', twin.id, { link: offer.link, due: twin.due ?? offer.due });
+    if (twin) d.patch('tasks', twin.id, { link: offer.link, ...(twin.dueSetAt == null && { due: twin.due ?? offer.due }) });
     if (twin) d.remove('suggestions', id);
     else d.put('suggestions', offer);
   }

@@ -7,6 +7,10 @@ export const LIMITS = {
   quiet: 500,
   /** Eşleştirmede son sözcük tamamsa en kısa, yarımsa en uzun sessizlik beklenir, sözcük arasında ise `quiet`. Belli değilse yazma hızına uyar: tuşların ortalama aralığının katı. Hız bilinmiyorken `beat`; `beatMost`tan uzun ara tempo sayılmaz, `beatSlow`dan yavaş yazana sözcüğün ortasında ikinci kez daha geç sorulur. */
   quietLeast: 200, quietMost: 360, quietRatio: 1.5, beat: 150, beatSlow: 270, beatMost: SECOND,
+  /** Son sözcük bitmişse eldeki bilgiye modelin bekleyişi dolmadan da bakılır, tek açık eşleşme o anda görünür. Bekleyiş tuşların ortalama aralığının katıdır, iki sınırın arasında kalır. */
+  glance: { ratio: 1.25, least: 110, most: 180 },
+  /** Hızlı ekle’nin alanlarını kendiliğinden ancak bu süre içinde bulunan iş doldurur. Daha geç gelen öneri olarak kalır: kullanıcı o sırada kaydediyor olabilir. */
+  fillWait: SECOND,
   /** Eşleştirmede son tuştan ya da tıklamadan yerel sonuca en çok bu kadar geçer. Kuyruk, okuma ve yavaş model bunu uzatmaz. */
   matchWait: 2 * SECOND,
   /** Otomatik istekler arasındaki en kısa ara ve kayan bir dakikada en çok kaç otomatik istek. Son yanıtı `swift`ten kısa süren sunucu hızlıdır. */

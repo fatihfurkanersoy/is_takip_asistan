@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Çalışma ekle satırının altında, okunan sürenin yanındaki tek satırlık yer: kaydedilemediyse nedeni, seçilen iş ya da en çok bir öneri.
+  // Çalışma ekle, Hızlı ekle ve süre formundaki tek satırlık yer: kaydedilemediyse nedeni, seçilen iş ya da en çok bir öneri.
   // Yeri hep ayrılıdır: öneri gelince hiçbir şey kaymaz, imleç yazılan alanda kalır.
   import { leadOf, type PoolIssue } from '../../core/match.ts';
   import type { WorkLink } from '../../core/model.ts';

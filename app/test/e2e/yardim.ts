@@ -74,6 +74,24 @@ async function hazirla(app: ElectronApplication, a: Acilis, klasor: string): Pro
     },
   };
 }
+/** Ana pencereden ayrı açılan pencere: hatırlatma kartı ya da her yerden Hızlı ekle. */
+export async function pencere(u: Uygulama, sayfa: string) {
+  for (let i = 0; i < 160; i++) {
+    const p = u.app.windows().find((w) => w.url().endsWith(sayfa));
+    if (p) {
+      p.setDefaultTimeout(4000);
+      p.on('pageerror', (e) => u.hatalar.push(String(e)));
+      return p;
+    }
+    await new Promise((r) => setTimeout(r, 50));
+  }
+  throw Error(sayfa + ' penceresi açılmadı');
+}
+/** Başka programdayken `Ctrl Alt H` ile açılan küçük pencere. */
+export async function kucukPencere(u: Uygulama) {
+  await u.app.evaluate(({ app }) => app.emit('second-instance', {}, ['asistan', '--hizli']));
+  return pencere(u, 'quick.html');
+}
 /** Sayfanın iç ölçüsünü tam olarak verilen piksele getirir. */
 export async function boyut(app: ElectronApplication, en: number, boy: number) {
   await app.evaluate(async ({ BrowserWindow }, [w, h]) => {

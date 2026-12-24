@@ -34,6 +34,7 @@ export type Command =
   | { type: 'section.remove'; id: Id }
   | {
       type: 'task.add'; title: string; projectId: Id | null; sectionId?: Id | null; week?: Day | null; day?: Day | null;
+      /** Boş da olsa verilen son gün kullanıcınındır, GitLab’daki teslim onun yerine geçmez. */
       due?: Day | null; link?: IssueLink | null; steps?: StepGroup[]; before?: Id | null;
       /** Görevle birlikte açılacak başlık. Projede bu adda başlık varsa o kullanılır. */
       newSection?: string;
@@ -95,10 +96,13 @@ export type Command =
     }
   | { type: 'suggestion.skip'; id: Id }
   | { type: 'suggestion.back'; id: Id }
-  /** Görevi bitirir ve çalışılan günün günlüğüne yazar. İkisi tek işlemdir. Süre bilinmiyorsa boş verilir. */
-  | { type: 'work.finish'; id: Id; day: Day; minutes: number | null }
+  /**
+   * Görevi bitirir ve çalışılan günün günlüğüne yazar. İkisi tek işlemdir. Süre bilinmiyorsa boş verilir.
+   * `link` kullanıcının seçtiği GitLab işidir. Görev ya da başlığı zaten bir işe bağlıysa satıra o yazılır.
+   */
+  | { type: 'work.finish'; id: Id; day: Day; minutes: number | null; link?: WorkLink | null }
   /** Görevin o günkü toplam süresi. Görev açık kalır, odak ve plan değişmez. */
-  | { type: 'work.log'; id: Id; day: Day; minutes: number | null }
+  | { type: 'work.log'; id: Id; day: Day; minutes: number | null; link?: WorkLink | null }
   /** Toplantının `from` günündeki tekrarı için kayıt. Toplantı başka gün yapıldıysa `day` o gündür. */
   | { type: 'work.meet'; id: Id; from: Day; day?: Day; minutes: number | null }
   | {
@@ -294,11 +298,13 @@ function writeWork(d: Draft, ctx: Context, there: WorkEntry | undefined, fields:
   d.patch('workEntries', there.id, { minutes, updatedAt: ctx.now, ...(there.day !== day && { day, pos: top(worksOn(d, day)) }) });
   return { id: there.id, text: `${when} kaydı güncellendi, ${spanOr(there.minutes)} → ${spanOr(minutes)}.` };
 }
-function logTask(d: Draft, ctx: Context, t: Task, c: { day: Day; minutes: number | null }) {
-  const day = worked(c.day, ctx), there = worksOn(d, day).find((e) => e.taskId === t.id);
-  return writeWork(d, ctx, there, {
-    day, title: t.title, minutes: spent(c.minutes), taskId: t.id, ...projectOf(d, t.projectId), link: bare(t.link ?? d.get('sections', t.sectionId)?.link),
-  });
+function logTask(d: Draft, ctx: Context, t: Task, c: { day: Day; minutes: number | null; link?: WorkLink | null }) {
+  const day = worked(c.day, ctx), there = worksOn(d, day).find((e) => e.taskId === t.id), own = bare(t.link ?? d.get('sections', t.sectionId)?.link), link = own ?? bare(c.link);
+  const done = writeWork(d, ctx, there, { day, title: t.title, minutes: spent(c.minutes), taskId: t.id, ...projectOf(d, t.projectId), link });
+  // Seçilen iş yalnız günlüğe yazılır, görev bağsız kalır. Satırın kendi işi varsa o durur.
+  if (own || !link || there?.link) return done;
+  if (there) d.patch('workEntries', there.id, { link, updatedAt: ctx.now });
+  return { ...done, text: `${done.text} #${link.iid} bağlandı.` };
 }
 /** Aynı görevin aynı gündeki iki satırı birleşir. GitLab’a girildiği söylenen süreler de toplanır, girilen saat ikinci kez istenmez. */
 function mergeWork(d: Draft, ctx: Context, into: WorkEntry, e: WorkEntry, edited: Partial<WorkEntry>, { merge, mergedNote }: { merge?: Merge; mergedNote?: string }) {
@@ -417,7 +423,7 @@ const handlers: Handlers = {
     const projectId = projectOrNull(d, c.projectId), day = datedOrNull(c.day);
     const week = day ? weekOf(day) : c.week === null ? null : c.week === undefined ? now : weekOf(dated(c.week));
     d.put('tasks', {
-      id, projectId, sectionId: c.newSection ? sectionNamed(d, c.newSection, projectId, ctx) : sectionIn(d, c.sectionId, projectId), title, week, day, due: datedOrNull(c.due), doneAt: null,
+      id, projectId, sectionId: c.newSection ? sectionNamed(d, c.newSection, projectId, ctx) : sectionIn(d, c.sectionId, projectId), title, week, day, due: datedOrNull(c.due), dueSetAt: c.due === undefined ? null : ctx.now, doneAt: null,
       pos: c.before === undefined ? top(d.all('tasks')) : place(d, 'tasks', id, c.before), memo: null, steps: c.steps ?? [], link: c.link ?? null,
       createdAt: ctx.now,
     });
@@ -425,9 +431,9 @@ const handlers: Handlers = {
     return { text: week ? 'Hafta planına eklendi' : 'Projeye eklendi', about: title, created: id };
   },
   'task.edit'(d, c, ctx) {
-    const t = need(d, 'tasks', c.id), next = { ...t };
+    const t = need(d, 'tasks', c.id), next = { ...t }, due = c.due === undefined ? t.due : datedOrNull(c.due);
     if (c.title !== undefined) next.title = titled(c.title);
-    if (c.due !== undefined) next.due = datedOrNull(c.due);
+    if (due !== t.due) Object.assign(next, { due, dueSetAt: ctx.now });
     if (c.projectId !== undefined) next.projectId = projectOrNull(d, c.projectId);
     next.sectionId = sectionIn(d, c.sectionId === undefined ? t.sectionId : c.sectionId, next.projectId);
     if (c.newSection) next.sectionId = sectionNamed(d, c.newSection, next.projectId, ctx);
@@ -660,7 +666,7 @@ const handlers: Handlers = {
     const n = need(d, 'notes', c.id), { sectionId, week } = c;
     if (!c.tasks.length) throw new Refusal('Önce bir iş seç.');
     // Yeni görev listenin başına girer. Sondan başlanınca seçildikleri sırayla dururlar.
-    for (const { title, due } of c.tasks.toReversed()) handlers['task.add'](d, { type: 'task.add', title, due, projectId: n.projectId, sectionId, week }, ctx);
+    for (const { title, due } of c.tasks.toReversed()) handlers['task.add'](d, { type: 'task.add', title, projectId: n.projectId, sectionId, week, ...(due && { due }) }, ctx);
     return { text: `${c.tasks.length} görev eklendi`, about: n.title || (d.get('meetings', n.meetingId)?.title ?? '') };
   },
 
@@ -705,6 +711,8 @@ const handlers: Handlers = {
       type: 'task.add', title: prefix ? capitalize(rest) : s.title, projectId, sectionId: into?.id ?? null, due: s.due, link: s.link, steps: s.steps,
       day: c.day ?? null, ...(c.week !== undefined && { week: c.week }), ...(c.before !== undefined && { before: c.before }),
     }, ctx);
+    // Öneriden alınan görevin son günü, kullanıcı değiştirene kadar GitLab’daki teslimi izler.
+    d.patch('tasks', added.created!, { dueSetAt: null });
     if (!prefix) return added;
     const { text } = handlers['project.label'](d, { type: 'project.label', id: projectId!, label: prefix }, ctx);
     return { ...added, text: `Eklendi. ${text}` };

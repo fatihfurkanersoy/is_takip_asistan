@@ -44,6 +44,8 @@ export interface Task {
   id: Id; projectId: Id | null; sectionId: Id | null; title: string;
   /** Planlanan haftanın pazartesisi. Boşsa iş yalnız projede durur. */
   week: Day | null; day: Day | null; due: Day | null;
+  /** Son günün Asistan’da belirlendiği ya da kaldırıldığı an. Boşsa son gün, bağlı işin GitLab’daki teslimini izler. */
+  dueSetAt: number | null;
   doneAt: number | null; pos: number; memo: Note | null; steps: StepGroup[]; link: IssueLink | null; createdAt: number;
 }
 export interface Wait { id: Id; projectId: Id | null; title: string; since: number; doneAt: number | null }
@@ -125,7 +127,7 @@ export const TABLES: { readonly [K in TableName]: Readonly<Record<keyof Tables[K
   },
   sections: { id: 'text', projectId: 'text', title: 'text', pos: 'real', link: 'json?' },
   tasks: {
-    id: 'text', projectId: 'text?', sectionId: 'text?', title: 'text', week: 'text?', day: 'text?', due: 'text?',
+    id: 'text', projectId: 'text?', sectionId: 'text?', title: 'text', week: 'text?', day: 'text?', due: 'text?', dueSetAt: 'int?',
     doneAt: 'int?', pos: 'real', memo: 'json?', steps: 'json', link: 'json?', createdAt: 'int',
   },
   waits: { id: 'text', projectId: 'text?', title: 'text', since: 'int', doneAt: 'int?' },

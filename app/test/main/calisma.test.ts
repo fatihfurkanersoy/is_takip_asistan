@@ -53,7 +53,8 @@ function eski(sema: string) {
 }
 const semasi = (dir: string) => {
   const db = new DatabaseSync(path.join(dir, 'asistan.db'), { readOnly: true });
-  const tablolar = db.prepare("SELECT name, sql FROM sqlite_schema WHERE name LIKE 'work%' ORDER BY name").all().map((r) => ({ ...r }));
+  // Yükselen dosyada yeni sütun sonda durur, sıraya bakılmaz.
+  const tablolar = db.prepare("SELECT m.name AS tablo, c.name, c.type, c.\"notnull\", c.pk FROM sqlite_schema m, pragma_table_info(m.name) c WHERE m.type = 'table' ORDER BY 1, 2").all().map((r) => Object.values(r).join(' '));
   const surum = Object.values(db.prepare('PRAGMA user_version').get()!)[0], kopuk = db.prepare('PRAGMA foreign_key_check').all();
   db.close();
   return { tablolar, surum, kopuk };
@@ -72,11 +73,11 @@ test('kapanıp açılınca günlük yerindedir, aniden kapansa da kaybolmaz', ()
   assert.deepEqual(semasi(dir).kopuk, []);
 });
 
-for (const [sema, ad] of [['sema-1.2.0.sql', '1.2.0'], ['sema-1.3.0.sql', '1.3.0']] as const) {
+for (const [sema, ad] of [['sema-1.2.0.sql', '1.2.0'], ['sema-1.3.0.sql', '1.3.0'], ['sema-1.6.2.sql', '1.6.2']] as const) {
   test(`${ad}’ın kayıtları yükselir: günlük boş başlar, yeni kurulumla aynı şemadadır`, () => {
     const dir = eski(sema), { s } = ac(dir, { updating: true });
     assert.deepEqual([s.state.workDays, s.state.workEntries], [{}, {}], 'eskiden biten işe süre uydurulmaz');
-    assert.deepEqual(Object.values(s.state.tasks).map((t) => [t.title, !!t.doneAt]), [['Biten iş', true], ['Açık iş', false]]);
+    assert.deepEqual(Object.values(s.state.tasks).map((t) => [t.title, !!t.doneAt, t.dueSetAt]), [['Biten iş', true, null], ['Açık iş', false, null]], 'son günler eskisi gibi GitLab’ı izler');
     s.run({ type: 'work.finish', id: 't2', day: PZT, minutes: 90 });
     s.undo();
     assert.deepEqual([s.state.workEntries, s.state.tasks.t2!.doneAt], [{}, null]);

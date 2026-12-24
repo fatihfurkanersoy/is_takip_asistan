@@ -1,21 +1,24 @@
 <script lang="ts">
   // Görev, toplantı ve bekleyen için tek form: Hızlı ekle ve Düzenle.
-  // Yazılan cümle anlaşıldıkça alanlar kendiliğinden dolar. Elle değiştirilen alana bir daha dokunulmaz.
+  // Yazılan cümle anlaşıldıkça alanlar kendiliğinden dolar. Elle değiştirilen ya da boşaltılan alana bir daha dokunulmaz.
+  // Yeni görevde tek tarih vardır, son gün. Haftalık listedeki yerini plan.ts belirler.
   import { flushSync, onMount, tick, untrack } from 'svelte';
   import { placesOf } from '../../core/calendar.ts';
   import { addDays, clock, dayAt, dayName, fmtDay, fmtRange, parseClock, weekOf, type Day } from '../../core/dates.ts';
   import { sameIssue } from '../../core/gitlab.ts';
-  import { isMeaningful, normalText, TIE_NAMES, type PoolIssue } from '../../core/match.ts';
-  import { activeProjects, type Id, type IssueLink, type Repeat, type WorkLink } from '../../core/model.ts';
-  import { planned } from '../../core/plan.ts';
+  import { isAskable, isMeaningful, normalText, type PoolIssue } from '../../core/match.ts';
+  import { activeProjects, allSteps, type Id, type IssueLink, type Repeat, type WorkLink } from '../../core/model.ts';
+  import { planned, slotOf } from '../../core/plan.ts';
   import { parseQuick, type Mark } from '../../core/quick.ts';
   import type { RunResult } from '../../core/protocol.ts';
-  import { Adviser, aiOn, hasProject, peopleOf, settle, titleOf } from '../lib/advice.svelte.ts';
-  import { a, colorOf, nameOf, type Dialog, type Kind } from '../lib/app.svelte.ts';
+  import { Adviser, aiOn, hasProject, hush, isHushed, settle, whyOf } from '../lib/advice.svelte.ts';
+  import { a, colorOf, type Dialog, type Kind } from '../lib/app.svelte.ts';
   import { api } from '../lib/bridge.ts';
   import { headingsOf } from '../lib/menus.ts';
   import { ISSUE_HELP, issueName, issueOptions, offerOf, readIssue, REPEATS, spans } from '../lib/options.ts';
+  import Found from '../parts/Found.svelte';
   import Icon from '../parts/Icon.svelte';
+  import Tip from '../parts/Tip.svelte';
 
   let { dialog, onclose, onadded }: {
     dialog: Extract<Dialog, { type: 'add' | 'edit' }>; onclose: () => void;
@@ -29,7 +32,7 @@
   // Panel her açılışta yeniden kurulur, bu yüzden başlangıç değerleri bir kez okunur.
   const { type, kind: startKind } = untrack(() => dialog);
   const editing = type === 'edit';
-  const first = untrack(start);
+  const first = untrack(start), preset = untrack(() => (dialog.type === 'add' ? dialog.preset : {}));
 
   interface Fields {
     projectId: Id | null; sectionId: Id | null; plan: string; due: Day | ''; day: Day; time: string; duration: number;
@@ -39,7 +42,7 @@
   const NEW = 'yeni';
   const ask = dialogAsk();
   let input: HTMLInputElement;
-  let headingInput = $state<HTMLInputElement>(), issueInput = $state<HTMLInputElement>();
+  let headingInput = $state<HTMLInputElement>(), issueInput = $state<HTMLInputElement>(), dueInput = $state<HTMLInputElement>();
   let shade = $state<HTMLElement>();
   let text = $state(first.title);
   let chosenKind = $state<Kind | null>(null);
@@ -62,16 +65,39 @@
   const kind = $derived(chosenKind ?? (KINDS.some(([id]) => id === quick?.kind) ? quick!.kind! : startKind));
   const read = $derived.by((): Partial<Fields> => {
     if (!quick) return {};
-    const { projectId, day, week, due, start: at, duration, place } = quick;
-    return {
-      ...(projectId && { projectId }), ...(due && { due }), ...(at !== null && { time: clock(at) }), ...(duration && { duration }), ...(place && { place }),
-      ...(day ? { day, plan: 'd' + day } : week ? { plan: 'w' + week } : {}),
-    };
+    const { projectId, day, start: at, duration, place } = quick;
+    return { ...(projectId && { projectId }), ...(day && { day }), ...(at !== null && { time: clock(at) }), ...(duration && { duration }), ...(place && { place }) };
   });
-  const issue = $derived(issueText === null ? (quick?.link ?? first.link) : readIssue(issueText));
-  /** Bağlanan iş önerilerdeyse projesi, son günü ve adımları oradan gelir. */
+
+  // Hızlı ekle yazarken kendiliğinden dolar, “AI ile doldur” da aynısını basınca yapar (A39). Yalnız var olan bir iş aranır, yeni iş ve yazım düzeltmesi önerilmez.
+  // Kesin uyan iş alanı doldurur, emin olunmayan altta öneri olarak durur. Kaydetmek bunların hiçbirini beklemez.
+  const adviser = new Adviser();
+  /** Düğmeyle istenen arama ya da yakın işlerin listesi açık. */
+  let seeking = $state(false), listing = $state(false);
+  /** Harf birleştirme sürüyor, metin henüz kullanıcının yazdığı değildir. */
+  let composing = $state(false);
+  const wanted = $derived(normalText(quick ? quick.title : text)), canSeek = $derived(kind === 'task' && aiOn() && hasProject());
+  /** Kullanıcının seçtiği, cümlede yazdığı ya da formu açtığı proje. Bulunan iş başka projeninse alan dolmaz. */
+  const chosen = $derived(own.projectId !== undefined ? own.projectId : (read.projectId ?? first.fields.projectId));
+  const live = $derived(!editing && kind === 'task' && a.settings.ai.fill && hasProject());
+  /** Önerinin dayandığı her şey. Biri değişince önceki istek de sonucu da geçersizdir, yeni metne taşınmaz. */
+  const subject = $derived(JSON.stringify([wanted, chosen, issueText, quick?.link?.url, kind, composing, live, adviser.ground]));
+  let basis = $state('');
+  const advice = $derived(basis === subject ? adviser.advice : null);
+  /** Kendiliğinden seçilen iş. */
+  const auto = $derived.by(() => {
+    const found = advice?.sure && !editing && issueText === null && !quick?.link ? advice.issue : null;
+    return found && (!chosen || !found.projectId || found.projectId === chosen) ? { id: advice!.id, issue: found } : null;
+  });
+  const issue = $derived(issueText !== null ? readIssue(issueText) : (quick?.link ?? (auto ? readIssue(auto.issue.link.url) : first.link)));
+  /** Bağlanan iş önerilerdeyse adı, projesi ve adımları oradan gelir. */
   const offer = $derived(editing ? undefined : offerOf(issue));
-  const f = $derived<Fields>({ ...first.fields, ...(offer?.projectId && { projectId: offer.projectId }), ...(offer?.due && { due: offer.due }), ...read, ...own });
+  /** Elle yazılan ya da cümlede geçen işin bilinenleri. Yalnız bu bilgisayardaki bilgiye bakılır, istek gitmez. */
+  let facts = $state.raw<PoolIssue | null>(null);
+  const linkedProject = $derived(auto?.issue.projectId ?? offer?.projectId ?? facts?.projectId ?? null);
+  const f = $derived<Fields>({ ...first.fields, ...(linkedProject && { projectId: linkedProject }), ...read, ...own });
+  /** Yeni görevin son günü ve listedeki yeri. İşin yalnız kendi teslimine bakılır, milestone tarihi onun yerine geçmez. */
+  const slot = $derived(slotOf(a.today, { own: own.due, said: quick, day: preset.day, week: preset.week, issueDue: (auto?.issue ?? facts)?.due }));
   const sections = $derived(headingsOf(f.projectId));
   const showDue = $derived(more.due || !!f.due);
   const showIssue = $derived(more.issue || !!issue || a.settings.gitlab.on);
@@ -102,17 +128,14 @@
   function start(): { title: string; fields: Fields; link: IssueLink | null } {
     const half = Math.ceil((a.minutes + 10) / 30) * 30;
     const fields: Fields = {
-      projectId: null, sectionId: null, plan: 'w' + weekOf(a.day), due: '', day: a.day, time: clock(a.day === a.today && half < 1440 ? half : 600),
+      projectId: null, sectionId: null, plan: '', due: '', day: a.day, time: clock(a.day === a.today && half < 1440 ? half : 600),
       duration: 30, place: '', repeat: '', until: '', since: a.today, newSection: '',
     };
     if (dialog.type === 'add') {
-      const { projectId = null, day, week, start: at, duration, title = '' } = dialog.preset;
+      const { projectId = null, day, start: at, duration, title = '' } = dialog.preset;
       return {
         title, link: null,
-        fields: {
-          ...fields, projectId: projectId && a.state.projects[projectId] ? projectId : null, ...(day && { day, plan: 'd' + day }),
-          ...(week && { plan: 'w' + weekOf(week) }), ...(at !== undefined && { time: clock(at) }), ...(duration && { duration }),
-        },
+        fields: { ...fields, projectId: projectId && a.state.projects[projectId] ? projectId : null, ...(day && { day }), ...(at !== undefined && { time: clock(at) }), ...(duration && { duration }) },
       };
     }
     const { id } = dialog, t = a.state.tasks[id], m = a.state.meetings[id], w = a.state.waits[id];
@@ -135,33 +158,74 @@
     return { title: w?.title ?? '', link: null, fields: { ...fields, projectId: w?.projectId ?? null, since: w ? dayAt(w.since) : a.today } };
   }
 
-  // “AI ile bul” yalnız basılınca arar ve var olan bir işi bulur. Yazarken öneri, yeni iş taslağı ve yazım düzeltmesi burada yoktur.
-  const adviser = new Adviser();
-  let seeking = $state(false);
-  const wanted = $derived(normalText(quick ? quick.title : text)), canSeek = $derived(kind === 'task' && aiOn() && hasProject());
-  const matches = $derived(adviser.advice ? [...(adviser.advice.issue ? [adviser.advice.issue] : []), ...adviser.advice.near] : []);
+  const matches = $derived(advice ? [...(advice.issue ? [advice.issue] : []), ...advice.near] : []);
+  const question = (asked: boolean, text = wanted) => ({ place: 'quick', text, projectId: chosen, want: 'issue', asked }) as const;
   /** Öneriden seçilen iş. Görev o işle kaydedilirse bildirilir. */
   let taken: { id: Id; link: WorkLink } | null = null;
   function seek() {
+    // Silinen iş alanı, kullanıcı yeniden isteyince dolabilir. Yazılı olan iş durur.
+    if (!editing && !issueText?.trim()) issueText = null;
+    basis = subject;
     seeking = true;
-    void adviser.ask({ place: 'quick', text: wanted, projectId: f.projectId, want: 'issue', asked: true });
+    listing = false;
+    // Alan dolunca basılan düğmenin yerine başkası gelir, imleç yazıya döner.
+    void adviser.ask(question(true)).then(tick).then(() => { if (auto && document.activeElement === document.body) input.focus({ preventScroll: true }); });
   }
   function unseek() {
     seeking = false;
     adviser.drop(true);
   }
-  // Başlık, seçili iş ya da bağlantı değişince önceki arama geçersizdir.
   $effect(() => {
-    void [wanted, issueText, canSeek, adviser.ground];
-    return () => { if (untrack(() => seeking)) unseek(); };
+    if (subject === basis) return;
+    untrack(() => {
+      basis = subject;
+      seeking = listing = false;
+      if (live && !composing && issueText === null && !quick?.link && isAskable(wanted) && !isHushed(wanted)) void adviser.ask(question(false));
+      else adviser.drop(true);
+    });
+  });
+  $effect(() => () => adviser.drop(true));
+  /** Yalnız boşluk yazıldı, devamı gelecek: yanıt daha gelmediyse biraz daha beklenir. */
+  function typing(event: Event) {
+    if (live && !composing && subject === basis && /\s$/.test(valueOf(event))) adviser.hold(question(false, `${wanted} `));
+  }
+  /** Kaldırılan ya da kapatılan öneri aynı metinde yeniden gelmez. */
+  function quiet() {
+    settle(advice!.id, 'skipped');
+    hush(wanted);
+    if (auto) issueText = '';
+    listing = false;
+    adviser.drop(true);
+    input.focus({ preventScroll: true });
+  }
+  /** Takvim açılmadan temizler. Bundan sonra tarihi yalnız kullanıcı geri koyabilir. */
+  function clearDue() {
+    set('due', '');
+    dueInput?.focus({ preventScroll: true });
+  }
+  let looking: Promise<void> | null = null;
+  const typedIssue = $derived(editing || auto ? null : (issue?.url ?? null));
+  $effect(() => {
+    const url = typedIssue;
+    facts = null;
+    if (!url) return;
+    let here = true;
+    const work: Promise<void> = api.findIssues(url, 'local').then(({ issues }) => { if (here) facts = issues.find((i) => i.link.url === url) ?? null; }, () => {}).finally(() => { if (looking === work) looking = null; });
+    looking = work;
+    return () => { here = false; };
   });
   /** Alana yazılacak hâli. Numarası başka projenin işine gidiyorsa adresi yazılır. */
   function asText(i: PoolIssue) {
     const name = `#${i.iid} ${i.title}`.trim(), read = readIssue(name);
     return read && sameIssue(read, i.link) ? name : i.link.url;
   }
+  /** Alanda görünen: önerilerdeki kısa adı, orada yoksa okunmuş işlerdeki adı, ikisi de yoksa yalnız numarası. */
+  const shownIssue = $derived.by(() => {
+    const known = auto?.issue ?? facts, name = issue ? issueName(issue) : '';
+    return known?.title && !name.includes(' ') ? asText(known) : name;
+  });
   function take(i: PoolIssue) {
-    taken = { id: adviser.advice!.id, link: i.link };
+    taken = { id: advice!.id, link: i.link };
     issueText = asText(i);
     void tick().then(() => {
       issueInput?.focus();
@@ -205,14 +269,16 @@
     const newSection = f.projectId && f.sectionId === NEW ? f.newSection.trim() : '';
     if (kind === 'task' && f.projectId && f.sectionId === NEW && !newSection) return headingInput?.focus();
     busy = true;
-    const { projectId, due, day, duration, place, plan } = f, at = parseClock(f.time) ?? -1;
+    // İşin teslimi bu bilgisayardan okunur, istek değildir. Yazar yazmaz kaydedince de son gün doğru çıkar.
+    if (looking) await looking;
+    const { projectId, due, day, duration, place, plan } = f, at = parseClock(f.time) ?? -1, spot = slot, filled = auto;
     const week = plan[0] === 'w' ? plan.slice(1) : null, onDay = plan[0] === 'd' ? plan.slice(1) : null;
     const sectionId = sections.some((s) => s.id === f.sectionId) ? f.sectionId : null;
     const repeat = f.repeat || null, until = f.until || null;
     let r: RunResult | null;
     if (dialog.type === 'add') {
       if (kind === 'task') {
-        r = await a.run({ type: 'task.add', title, projectId, sectionId, newSection, week, day: onDay, due: due || null, link: issue, ...(offer && { steps: offer.steps }) });
+        r = await a.run({ type: 'task.add', title, projectId, sectionId, newSection, week: spot.week, day: spot.day, due: spot.due, link: issue, ...(offer && { steps: offer.steps }) });
       }
       else if (kind === 'wait') r = await a.run({ type: 'wait.add', title, projectId });
       else r = await a.run({ type: 'meeting.add', title, projectId, day, start: at, duration, place, repeat, until });
@@ -230,7 +296,8 @@
     }
     busy = false;
     if (!r) return;
-    if (kind === 'task' && taken && issue && sameIssue(taken.link, issue)) settle(taken.id, 'linked', dialog.type === 'edit' ? dialog.id : r.created);
+    if (filled) settle(filled.id, 'filled', r.created);
+    else if (kind === 'task' && taken && issue && sameIssue(taken.link, issue)) settle(taken.id, 'linked', dialog.type === 'edit' ? dialog.id : r.created);
     taken = null;
     if (stay) {
       text = '';
@@ -250,10 +317,7 @@
       a.zoom = false;
       a.tab = kind === 'wait' ? 'waits' : 'tasks';
       // Görünmeyen bir haftaya eklendiyse nereye gittiğini söyle.
-      const target = week ?? (onDay && weekOf(onDay));
-      if (kind === 'task' && target !== weekOf(a.day)) {
-        a.say(onDay ? `${fmtDay(onDay)} ${dayName(onDay)} gününe eklendi` : week ? `${fmtRange(week)} haftasına eklendi` : `${nameOf(projectId)} içine eklendi`, { undo: true });
-      }
+      if (kind === 'task' && spot.week !== weekOf(a.day)) a.say(spot.day ? `${fmtDay(spot.day)} ${dayName(spot.day)} gününe eklendi` : `${fmtRange(spot.week)} haftasına eklendi`, { undo: true });
     }
   }
   function key(event: KeyboardEvent) {
@@ -273,6 +337,16 @@
 {#snippet from(key: keyof Fields, kind: Mark['kind'])}
   {#if key in read && !(key in own)}<i class="from" data-kind={kind}></i>{/if}
 {/snippet}
+{#snippet self()}<i class="self" aria-hidden="true" title="Kendiliğinden geldi, değiştirebilirsin">otomatik</i>{/snippet}
+{#snippet lastDay(value: Day | '')}
+  <div class="duecell">
+    <label>
+      <span>Son gün{#if !editing && own.due === undefined}{#if quick?.due || quick?.day || quick?.week}<i class="from" data-kind="day"></i>{:else if slot.auto}{@render self()}{/if}{/if}</span>
+      <input bind:this={dueInput} class="field" type="date" {value} onchange={(e) => set('due', valueOf(e))}>
+    </label>
+    {#if value}<button type="button" class="link" title="Görev, son günü olmadan haftanın işlerinde durur" onclick={clearDue}><Icon name="x" />Tarihi kaldır</button>{/if}
+  </div>
+{/snippet}
 
 <form class="panel spaced" style:--pc={colorOf(f.projectId)} onsubmit={(e) => save(e)} aria-label={editing ? EDITS[startKind] : 'Hızlı ekle'}>
   <div class="pair">
@@ -288,7 +362,7 @@
     <div class="row extras">
       {#if kind === 'task'}
         {#if !showIssue}<button type="button" class="link" onclick={() => (more.issue = true)}><Icon name="git" />GitLab işi</button>{/if}
-        {#if !showDue}<button type="button" class="link" onclick={() => (more.due = true)}><Icon name="flag" />Son gün</button>{/if}
+        {#if editing && !showDue}<button type="button" class="link" onclick={() => (more.due = true)}><Icon name="flag" />Son gün</button>{/if}
       {:else if kind === 'meeting' && !more.repeat}
         <button type="button" class="link" onclick={() => (more.repeat = true)}><Icon name="repeat" />Tekrar</button>
       {/if}
@@ -301,14 +375,14 @@
       <span class="smart">
         <input
           bind:this={input} bind:value={text} class="field" required maxlength="200" autocomplete="off" placeholder={HINTS[kind]} onkeydown={key}
-          onscroll={() => shade && (shade.scrollLeft = input.scrollLeft)}>
+          oninput={typing} oncompositionstart={() => (composing = true)} oncompositionend={() => (composing = false)} onscroll={() => shade && (shade.scrollLeft = input.scrollLeft)}>
         {#if quick?.marks.length}
           <span class="marks" aria-hidden="true" bind:this={shade}>{#each parts as p, i (i)}{#if p.kind}<mark data-kind={p.kind}>{p.text}</mark>{:else}{p.text}{/if}{/each}</span>
         {/if}
       </span>
     </label>
     <label>
-      <span>Proje{@render from('projectId', 'project')}</span>
+      <span>Proje{@render from('projectId', 'project')}{#if linkedProject && linkedProject !== first.fields.projectId && !read.projectId && own.projectId === undefined}{@render self()}{/if}</span>
       <select class="field" value={f.projectId ?? ''} onchange={(e) => set('projectId', valueOf(e) || null)}>
         <option value="">Projesiz</option>
         {#each projects as p (p.id)}<option value={p.id}>{p.name}</option>{/each}
@@ -328,33 +402,37 @@
           <label>Yeni başlığın adı<input bind:this={headingInput} class="field" required maxlength="80" autocomplete="off" value={f.newSection} oninput={(e) => set('newSection', valueOf(e))}></label>
         {/if}
       {/if}
-      <label>
-        <span>Plan{@render from('plan', 'day')}</span>
-        {#if pickDay}
-          <input class="field" type="date" value={f.plan[0] === 'd' ? f.plan.slice(1) : a.day} onchange={(e) => valueOf(e) && set('plan', 'd' + valueOf(e))}>
-        {:else}
-          <select class="field" value={f.plan} onchange={(e) => choosePlan(valueOf(e))}>
-            {#each plans as [value, name] (value)}<option {value}>{name}</option>{/each}
-            <option value="pick">Tarih seç…</option>
-          </select>
-        {/if}
-      </label>
-      {#if showDue}
-        <label><span>Son gün{@render from('due', 'day')}</span><input class="field" type="date" value={f.due} onchange={(e) => set('due', valueOf(e))}></label>
+      {#if !editing}
+        {@render lastDay(slot.due ?? '')}
+      {:else}
+        <label>
+          <span>Plan</span>
+          {#if pickDay}
+            <input class="field" type="date" value={f.plan[0] === 'd' ? f.plan.slice(1) : a.day} onchange={(e) => valueOf(e) && set('plan', 'd' + valueOf(e))}>
+          {:else}
+            <select class="field" value={f.plan} onchange={(e) => choosePlan(valueOf(e))}>
+              {#each plans as [value, name] (value)}<option {value}>{name}</option>{/each}
+              <option value="pick">Tarih seç…</option>
+            </select>
+          {/if}
+        </label>
+        {#if showDue}{@render lastDay(f.due)}{/if}
       {/if}
       {#if showIssue}
         <div class="issuecell">
           <label>
-            <span>GitLab işi{#if quick?.link && issueText === null}<i class="from" data-kind="issue"></i>{/if}</span>
+            <span>GitLab işi{#if auto}{@render self()}{:else if quick?.link && issueText === null}<i class="from" data-kind="issue"></i>{/if}</span>
             <input
-              bind:this={issueInput} class="field" autocomplete="off" list="isler" placeholder="#31 ya da adresi" value={issueText ?? (issue ? issueName(issue) : '')}
+              bind:this={issueInput} class="field" autocomplete="off" list="isler" placeholder="#31 ya da adresi" value={issueText ?? shownIssue}
               oninput={(e) => (issueText = valueOf(e))} onchange={chooseIssue}>
             <datalist id="isler">{#each options as value (value)}<option {value}></option>{/each}</datalist>
           </label>
-          {#if canSeek}
+          {#if auto}
+            <button type="button" class="link" aria-label="Seçilen işi kaldır, #{auto.issue.iid}" onclick={quiet}><Icon name="x" />Kaldır</button>
+          {:else if canSeek}
             <button
               type="button" class="link" aria-expanded={seeking} disabled={!seeking && !isMeaningful(wanted)} title={seeking || isMeaningful(wanted) ? undefined : 'Önce başlığı yaz'}
-              onclick={() => (seeking ? unseek() : seek())}><Icon name={seeking ? 'x' : 'spark'} />{seeking ? 'Kapat' : 'AI ile bul'}</button>
+              onclick={() => (seeking ? unseek() : seek())}><Icon name={seeking ? 'x' : 'spark'} />{seeking ? 'Kapat' : editing ? 'AI ile bul' : 'AI ile doldur'}</button>
           {/if}
         </div>
       {/if}
@@ -395,22 +473,26 @@
       <button type="submit" class="solid" title={editing ? undefined : 'Enter: ekle · Shift Enter: ekle, form açık kalsın'}>{editing ? 'Kaydet' : 'Ekle'}</button>
     {/if}
   </div>
-  {#if seeking && canSeek && showIssue}
-    <div class="seekbox" role="group" aria-label="AI ile bulunan iş">
-      {#each matches as i (i.link.url)}
-        <div class="seekrow">
-          <Icon name="git" />
-          <p><b>#{i.iid}</b> {titleOf(i)}<span class="small muted">{[peopleOf(i), TIE_NAMES[i.tie]].filter(Boolean).join(' · ')}</span></p>
-          <button type="button" class="accept" aria-label="Bağla, #{i.iid} {titleOf(i)}" onclick={() => take(i)}><Icon name="link" />Bağla</button>
-        </div>
-      {/each}
+  <!-- Yeri hep ayrılıdır: öneri gelince alttakiler kaymaz. -->
+  {#if live || auto}
+    <div class="fillband">
+      {#if auto}
+        <p class="advice" role="status">
+          <Icon name={aiOn() ? 'spark' : 'git'} />
+          <span class="advicename">{linkedProject && linkedProject !== chosen ? 'İş ve proje' : 'İş'} kendiliğinden seçildi{offer && allSteps(offer).length ? `, işin ${allSteps(offer).length} adımı da eklenecek` : ''}.</span>
+        </p>
+      {:else}
+        <Tip problem={null} link={null} advice={seeking ? null : advice} opened={listing} onlink={take} onunlink={quiet} onfix={() => {}} onreview={() => (listing = !listing)} onhush={quiet} />
+      {/if}
+    </div>
+  {/if}
+  {#if ((seeking && canSeek) || listing) && !auto && showIssue}
+    <div class="seekbox" role="group" aria-label="Bulunan işler">
+      <Found issues={matches} onpick={take} />
       <p class="seeknote" role="status">
-        {#if adviser.busy}Öneri aranıyor…
-        {:else if adviser.advice?.problem}{adviser.advice.problem} Elle arayabilirsin.
-        {:else if matches.length > 1}Birden çok iş yakın görünüyor. Hangisi olduğunu sen seç.
-        {:else if !matches.length}Güçlü bir eşleşme bulunamadı. Elle arayabilirsin.{/if}
+        {#if adviser.busy}Öneri aranıyor…{:else if advice && !advice.issue}{whyOf(advice)}{/if}
       </p>
-      {#if adviser.advice?.problem}<button type="button" class="link" onclick={seek}><Icon name="refresh" />Yeniden dene</button>{/if}
+      {#if advice?.problem}<button type="button" class="link" onclick={seek}><Icon name="refresh" />Yeniden dene</button>{/if}
     </div>
   {/if}
 </form>

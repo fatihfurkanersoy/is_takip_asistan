@@ -1,4 +1,5 @@
 import { addDays, diffDays, isDay, makeDay, weekday, weekOf, yearOf, type Day } from './dates.ts';
+import { isProductName, labelName } from './match.ts';
 import type { Id, IssueLink, Project } from './model.ts';
 import { capitalize, clean, escapeRegExp, fold, wordIndex } from './text.ts';
 
@@ -18,7 +19,8 @@ export interface Quick {
   /** Tanınan parçaların özgün metindeki yeri, soldan sağa. */
   marks: Mark[];
 }
-type Place = Pick<Project, 'id' | 'name'>;
+/** Etiketleri, kullanıcının o projeye eşlediği GitLab adlarıdır. */
+type Place = Pick<Project, 'id' | 'name'> & Partial<Pick<Project, 'labels'>>;
 
 // Desenler fold() sonrası metne göredir: küçük harf, Türkçe işaretsiz.
 const START = '(?<![\\p{L}\\p{N}.,:/#])', END = '(?![\\p{L}\\p{N}])';
@@ -114,12 +116,14 @@ export function parseQuick(text: string, ctx: QuickContext): Quick {
   const issue = ISSUE.exec(rest);
   if (issue && (q.link = ctx.issue?.(text.slice(issue.index, issue.index + issue[0].length)) ?? null)) take(issue, 'issue');
 
-  const projects = [...ctx.projects].sort((a, b) => b.name.length - a.name.length);
+  // Projeye eşlenen GitLab adı da onu söyler. Uzun ad önce aranır: “Motor ECU” yazan “Motor” dememiştir.
+  const mapped = ctx.projects.flatMap(({ id, labels }) => (labels ?? []).map((l) => ({ id, name: labelName(l) })).filter((x) => isProductName(x.name)));
+  const longest = (all: { id: Id; name: string }[]) => all.sort((a, b) => b.name.length - a.name.length), own = longest(ctx.projects.map(({ id, name }) => ({ id, name }))), projects = longest([...own, ...mapped]);
   const tag = /(?<=^|\s)#([\p{L}\p{N}_-]+)/u.exec(rest);
   if (tag) {
     const key = tag[1]!.replace(/[_-]/g, ' ');
     const hit = projects.find((p) => fold(p.name).replaceAll(' ', '') === key.replaceAll(' ', ''))
-      ?? projects.find((p) => fold(p.name).split(' ').some((w) => w.startsWith(key)));
+      ?? own.find((p) => fold(p.name).split(' ').some((w) => w.startsWith(key)));
     if (hit) {
       q.projectId = hit.id;
       take(tag, 'project');

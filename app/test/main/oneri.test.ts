@@ -154,6 +154,27 @@ test('yavaş yazarken her tuşta sorulmaz; sözcüğün ortasında duraklayan i�
   assert.deepEqual(sorular().map((_, i) => veri(i).calisma), ['KTR kablosunu ölçtüm', 'KTR kablosunu ölçtüm ve değiştirdim'], 'yazma durunca son metin sorulur');
 });
 
+test('eldeki tek açık iş son tuştan 100 – 200 ms sonra gelir, sözcük bitmeden bakılmaz', async () => {
+  const { sor, saat } = await kur(), bekleyis = async (metin: string, ara: number, ek: Partial<Ask> = {}) => {
+    void sor('', ek);
+    for (let i = 3; i < metin.length; i++) {
+      void sor(metin.slice(0, i), ek);
+      await saat.ilerle(ara);
+    }
+    const is = sor(metin, ek);
+    await saat.ilerle(LIMITS.quiet);
+    return (await is)!;
+  };
+  for (const ara of [70, 90, 140, 220]) {
+    const a = await bekleyis(KENDI, ara);
+    assert.deepEqual([no(a), a.by], [12, 'local']);
+    assert.ok(a.took.wait >= 100 && a.took.wait <= 200, `tuşların arası ${ara} ms: ${a.took.wait} ms beklendi`);
+    if (ara < LIMITS.quietLeast) assert.equal(sorular().length, 0, 'modele gerek kalmaz');
+  }
+  // Sözcük sürerken ya da yeni sözcüğe geçilirken görünüp kaybolan bir öneri olmaz.
+  for (const metin of [KENDI.slice(0, -4), `${KENDI} `]) assert.ok((await bekleyis(metin, 140)).took.wait >= LIMITS.quietLeast, metin);
+});
+
 test('tek harf, boşluk, noktalama ve yalnız sayı istek başlatmaz', async () => {
   const { yaz } = await kur();
   for (const metin of ['', ' ', 'a', 'ab', '...', '4:15', '12 34']) assert.equal(await yaz(metin), null, metin);
@@ -553,6 +574,33 @@ test('Hızlı ekle yalnız var olan işi arar: taslak ve yazım istenmez', async
   assert.deepEqual([Object.keys(veri()), Object.keys((sorular()[0]!.govde!.response_format as { json_schema: { schema: { properties: object } } }).json_schema.schema.properties)], [['calisma', 'isler'], ['eslesme', 'is']]);
 });
 
+test('Hızlı ekle’yi ancak çabuk gelen yanıt doldurur: geç gelen öneri olarak kalır, tıklanan arama yine doldurur', async () => {
+  const { sor, iste, saat, suren } = await kur(), ek = { place: 'quick', form: 'hizli' } as const;
+  m.cevap = () => yanit({ eslesme: 'guclu', is: 18 });
+  for (const [sure, metin, kesin] of [[150, YAKIN, true], [1100, `${YAKIN} yine`, false]] as const) {
+    suren(sure);
+    const is = sor(metin, ek);
+    await saat.ilerle(LIMITS.quiet + sure);
+    const a = (await is)!;
+    assert.deepEqual([no(a), a.sure, a.by], [18, kesin, 'model'], `${sure} ms`);
+  }
+  const istenen = iste(`${YAKIN} bugün`, ek);
+  await saat.ilerle(1100);
+  assert.deepEqual([no(await istenen), (await istenen)!.sure], [18, true]);
+});
+
+test('görevi bitirirken öneri hiç beklemeden sorulur: yalnız var olan iş aranır, kapanmış iş de bulunur', async () => {
+  const { sor, ayarla, saat } = await kur(), ek = { place: 'finish', form: 'bitir' } as const;
+  const a = (await sor(KENDI, ek))!;
+  assert.deepEqual([no(a), a.by, a.took.wait, saat.bekleyen], [12, 'local', 0, 0]);
+  assert.equal(no(await sor('KTR besleme filtresinin seçimini yaptım', ek)), 53, 'görev, işi tamamlandıktan sonra da bitirilebilir');
+  m.cevap = () => yanit(TASLAK);
+  assert.equal(await sor(YENI, ek), null, 'yeni iş önerilmez');
+  assert.deepEqual([Object.keys(veri()), sorular().length], [['calisma', 'isler'], 1]);
+  ayarla({ typing: false });
+  assert.equal(await sor(KENDI, ek), null, 'günlüğün öneri ayarına bağlıdır');
+});
+
 test('içerideki talimat, adres ve uydurma etiket işe yaramaz', async () => {
   const { yaz, acilan } = await kur();
   m.cevap = () => yanit({ baslik: 'KTR | Yedek pil ölçer https://kotu.test', s1: 'S1::Uydurma', s2: 'S2::Belge' });
@@ -734,6 +782,16 @@ test('yalnız kayıtta görünen bağlantı “Bağlandı” sayılır ve hatır
   assert.equal(defter.log.rows[0]!.end, 'linked');
   // Bir sonraki benzer çalışma modele sorulmadan bulunur.
   assert.deepEqual([no(await yaz('Kablo demetinin boyunu değiştirdim')), sorular().length], [18, 1]);
+});
+
+test('kendiliğinden dolan iş bağlanmış sayılır ama ondan öğrenilmez', async () => {
+  const { yaz, oneri, kos, defter, havuz } = await kur();
+  m.cevap = () => yanit({ eslesme: 'guclu', is: 18 });
+  const a = (await yaz(YAKIN, { place: 'quick' }))!, id = kos({ type: 'task.add', title: YAKIN, projectId: null, link: { ...a.issue!.link, state: 'opened', due: null, spent: 0, estimate: 0 } });
+  oneri.settle(a.id, 'filled', id);
+  assert.deepEqual([satirlar(defter), defter.prefs(havuz.look().scope)], [[['match', 'linked', 6, 3]], []]);
+  oneri.settle(a.id, 'linked', id);
+  assert.deepEqual(defter.prefs(havuz.look().scope).map((p) => p.iid), [18]);
 });
 
 test('elle seçim de öğrenilir ama yapay zekâ işlemi sayılmaz; hatırlama kapalıysa saklanmaz', async () => {

@@ -221,8 +221,28 @@ test('teslim, kullanıcı elle değiştirmediyse GitLab’ı izler', () => {
   const s2 = sirala(s1, { type: 'suggestion.take', id: oneriler(s1)[0]!.id }), is = bul(s2, 'Hücre dengeleme');
   const yeni = { issues: [isKaydi(300, 'Batarya — Hücre dengeleme', { due_date: gun(9) })] };
   assert.equal(oku(s2, yeni).tasks[is.id]!.due, gun(9));
+  assert.equal(oku(sirala(s2, { type: 'task.edit', id: is.id, title: 'Yeni adı', due: gun(2) }), yeni).tasks[is.id]!.due, gun(9), 'başka alanı düzenlemek tarihi kullanıcının yapmaz');
   const s3 = sirala(s2, { type: 'task.edit', id: is.id, due: gun(1) });
   assert.equal(oku(s3, yeni).tasks[is.id]!.due, gun(1));
+});
+
+test('Asistan’da belirlenen ya da kaldırılan son günü GitLab okuması değiştirmez, adı aynı işe bağlanınca da geri gelmez', () => {
+  const ev = { url: SUNUCU, project: 'ekip/isler' }, link = parseIssue('#300', ornek(), ev)!, okunan = { issues: [isKaydi(300, 'Batarya — Hücre dengeleme', { due_date: gun(2) })] };
+  const ekle = (ek: object) => { const s = sirala(ornek(), { type: 'task.add', title: 'Yeni görev', projectId: null, ...ek }); return { s, id: bul(s, 'Yeni görev').id }; };
+  for (const due of [null, gun(0), gun(5)]) {
+    const { s, id } = ekle({ link, due }), t = oku(s, okunan).tasks[id]!;
+    assert.deepEqual([t.due, t.link!.due], [due, gun(2)], 'işin bilgisi yenilenir, görevin tarihi durur');
+    // Teslimi bugün olan işin görevi de bugün biter. Teslim sonradan kayınca görev onunla gitmez.
+    const sonra = oku(oku(s, { issues: [isKaydi(300, 'Batarya — Hücre dengeleme', { due_date: due })] }), { issues: [isKaydi(300, 'Batarya — Hücre dengeleme', { due_date: gun(9) })] });
+    assert.equal(sonra.tasks[id]!.due, due);
+  }
+  // Son günü hiç sorulmamış görev, elle bağlanan işin teslimini eskisi gibi alır. Sonradan kaldırılırsa o da geri gelmez.
+  const { s, id } = ekle({ link }), alan = oku(s, okunan);
+  assert.equal(alan.tasks[id]!.due, gun(2));
+  assert.equal(oku(sirala(alan, { type: 'task.edit', id, due: null }), { issues: [isKaydi(300, 'Batarya — Hücre dengeleme', { due_date: gun(3) })] }).tasks[id]!.due, null);
+  // Önerilecek işle aynı adı taşıyan görev o işe bağlanır, kaldırılan tarihi yine boş kalır.
+  const s0 = ornek(), projectId = projeId(s0, 'Batarya'), ayni = (ek: object) => bul(oku(sirala(s0, { type: 'task.add', title: 'Hücre dengeleme', projectId, ...ek }), okunan), 'Hücre dengeleme');
+  assert.deepEqual([{ due: null }, {}].map(ayni).map((t) => [t.link?.iid, t.due]), [[300, null], [300, gun(2)]]);
 });
 
 test('bağlantı kesilince öneri ve hareketler gider, görevler kalır', () => {

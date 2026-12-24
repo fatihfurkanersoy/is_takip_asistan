@@ -50,6 +50,7 @@
   });
   const set = (patch: Partial<Settings['ai']>) => a.set({ ai: patch });
   type Flag = { [K in keyof Settings['ai']]: Settings['ai'][K] extends boolean ? K : never }[keyof Settings['ai']];
+  const FILL_HELP = 'Yazmayı bıraktığında uygun bir GitLab işi arar. Eminse işi ve projeyi seçer. İşin teslimi bu haftaysa görevin son günü bugün olur. Diğer durumlarda bu haftanın cumartesisi gelir. Tarihi tek tuşla kaldırabilirsin. Kapatırsan Hızlı ekle’de AI yalnız düğmeye bastığında çalışır.';
   const DOORS: [AiPage, IconName, string][] = [['prompts', 'edit', 'Promptlar'], ['memory', 'layers', 'Hafıza ve bağlam'], ['log', 'history', 'İşlem geçmişi']];
 </script>
 
@@ -82,7 +83,8 @@
   <div class="panel spaced">
     <div><h2>Günlük ve görevler</h2><p class="small muted">Kayıtlı işlerde öneriler sen isteyince açılır.{#if !hasProject()} İş eşleştirmek için GitLab projesi de bağlı olmalı.{/if}</p></div>
     <div>
-      <Row title="Yazarken öner" hint="Yalnızca Çalışma ekle formunda.">{@render flag('typing', 'Yazarken öner')}</Row>
+      <Row title="Yazarken öner" hint="Çalışma eklerken ve görevin süresini yazarken.">{@render flag('typing', 'Yazarken öner')}</Row>
+      <Row title="Hızlı eklerken otomatik doldur" hint={FILL_HELP} long>{@render flag('fill', 'Hızlı eklerken otomatik doldur')}</Row>
       <Row title="Yeni issue önerisi" hint="Yalnız günlükte, güçlü bir eşleşme yoksa.">{@render flag('drafts', 'Yeni issue önerisi')}</Row>
       <Row title="Yazım düzeltmesi" hint="Sadece günlükte, onayınla uygulanır.">{@render flag('wording', 'Yazım düzeltmesi')}</Row>
     </div>

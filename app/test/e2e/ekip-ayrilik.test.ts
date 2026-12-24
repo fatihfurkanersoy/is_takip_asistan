@@ -1,6 +1,7 @@
 // K31: ekibin işleri kişisel önerilere karışmaz. Kullanıcının yapabileceği her şey gerçek pencerede yapılır, kayıtlar öncesi ve sonrasıyla karşılaştırılır.
 import assert from 'node:assert/strict';
 import type { Page } from 'playwright-core';
+import { olana } from '../bekle.ts';
 import { ahmet, deniz, eda, ornekIs, osman } from '../ekip-ornek.ts';
 import { ANAHTAR, ekipIsi } from '../sahte-gitlab.ts';
 import { dugme, grup, kayitlar, komut, satir } from './yardim.ts';
@@ -44,12 +45,16 @@ await dene('ekipte gezinmek önerileri, geçilenleri, görev bağlarını ve say
   await dugme(p, 'Öneriyi geç, Kişisel iş 91').click();
   await dugme(p, '1 geçilen öneri').waitFor();
 
+  // Projenin açık listesi arkada okunur, sekme açılmadan da günlükteki aramaya Deniz’in etiketlendiği işler girer.
+  const aramada = () => p.evaluate(async () => (await (window as any).asistan.call('findIssues', '', 'local')).value.issues.length as number);
+  await olana(async () => (await aramada()) === 8, 'açık liste okundu');
   const once = await kisisel(p), rev = await surum(p);
   const kimlikler = Object.values(once.durum.suggestions).map((x) => [x.id, x.state]).sort();
   assert.deepEqual(kimlikler, [['gl:is:ekip/isler#1', 'open'], ['gl:is:ekip/isler#47', 'open'], ['gl:is:ekip/isler#52', 'open'], ['gl:is:ekip/isler#90', 'open'], ['gl:is:ekip/isler#91', 'skipped'], ['gl:is:ekip/isler#92', 'taken']]);
   assert.equal(once.sayi.replace(/\s+/g, ' '), 'Öneriler 4');
   assert.equal(once.gorevde.length, 5, 'önerilenler ve geçilen');
-  assert.equal(once.gunlukte.length, 6, 'göreve bağlanan da');
+  assert.equal(once.gunlukte.length, 8, 'göreve bağlanan ve etiketlenenler de');
+  assert.ok(once.gunlukte.includes('#61 Not düzeni'));
 
   // Bütün ekip, sonra yalnız Ahmet, onun işinin ayrıntısı, liste, yenileme ve tarihsizler.
   await sekme(p);
@@ -78,7 +83,7 @@ await dene('ekipte gezinmek önerileri, geçilenleri, görev bağlarını ve say
 
   const sonra = await kisisel(p);
   assert.deepEqual({ ...sonra, gunlukte: once.gunlukte }, once, 'kayıtlar ve ekranlar aynı');
-  assert.deepEqual(sonra.gunlukte.filter((x) => !once.gunlukte.includes(x)), ['#61 Not düzeni', '#56 Paket kaybı'], 'günlükteki aramaya yalnız Deniz’in etiketlendiği işler eklenir');
+  assert.deepEqual(sonra.gunlukte.filter((x) => !once.gunlukte.includes(x)), ['#56 Paket kaybı'], 'günlükteki aramaya yalnız Deniz’in bir yorumda etiketlendiği iş eklenir');
   assert.equal(await surum(p), rev, 'tek bir kayıt bile yazılmadı');
 
   // Yeniden açılınca kişisel okuma aynı yanıtı alır, ekip önbellekten gelir.
@@ -86,7 +91,9 @@ await dene('ekipte gezinmek önerileri, geçilenleri, görev bağlarını ve say
   await sekme(u.p);
   assert.equal(await sayilar(u.p), '15 iş 2 geciken', 'seçimler ve ekip duruyor');
   const acilinca = await kisisel(u.p);
-  assert.deepEqual(acilinca, sonra, 'yeniden açılınca da aynı');
+  // Önbellekteki ekip işinin ne zaman değiştiği bilinmez. Günlükteki arama bu yüzden Deniz’e atananlarla başlar, sırası değişir.
+  assert.deepEqual({ ...acilinca, gunlukte: sonra.gunlukte }, sonra, 'yeniden açılınca da aynı');
+  assert.deepEqual(acilinca.gunlukte.map((x) => x.split(' ')[0]), ['#92', '#91', '#90', '#1', '#52', '#47', '#61', '#56']);
   for (const { durum, plan, gorevde, gunlukte, sorular } of [once, sonra, acilinca]) {
     const metin = JSON.stringify([durum.suggestions, durum.activities, gorevde, gunlukte, sorular]);
     for (const iid of BASKASININ) assert.ok(!new RegExp(`#${iid}\\b`).test(metin + plan), `#${iid} kişisel bir yerde görünmez`);

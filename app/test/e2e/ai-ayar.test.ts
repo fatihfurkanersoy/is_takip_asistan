@@ -47,7 +47,8 @@ await dene('üç öneri ayrı ayrı kapanır; yazarken öneri kapalıyken istene
   await ayar(p);
   assert.equal(await p.locator('.linkstate').textContent(), 'Bağlı');
   const anahtar = (ad: string) => p.getByRole('switch', { name: ad });
-  assert.deepEqual(await Promise.all(['Yazarken öner', 'Yeni issue önerisi', 'Yazım düzeltmesi', 'Projede son durum', 'Günün özeti', 'Notlardan iş öner'].map((ad) => anahtar(ad).getAttribute('aria-checked'))), ['true', 'true', 'true', 'true', 'true', 'false']);
+  assert.deepEqual(await Promise.all(['Yazarken öner', 'Hızlı eklerken otomatik doldur', 'Yeni issue önerisi', 'Yazım düzeltmesi', 'Projede son durum', 'Günün özeti', 'Notlardan iş öner'].map((ad) => anahtar(ad).getAttribute('aria-checked'))),
+    ['true', 'true', 'true', 'true', 'true', 'true', 'false']);
   await cek(p, 'ai-ayar');
 
   await anahtar('Yazarken öner').click();
@@ -255,7 +256,7 @@ await dene('son isteğin tüketimi ölçümse sayı, değilse tahminidir; kapasi
 
 await dene('işlem geçmişi: Bağlandı yalnız kaydedilene yazılır, süzülür, metin saklamaz; bağlantı kesilince de bakılır', async ({ p }) => {
   const satir = (n: RegExp | string) => p.locator('.airow[aria-label]').filter({ hasText: n }), liste = async () => (await p.locator('.airow[aria-label]').evaluateAll((x) => x.map((e) => e.getAttribute('aria-label')!.replace(/^[\d:]+, /, '').replace(/, [\d,.]+ (ms|sn)/, ''))));
-  // Formda bağlanıp eklenen, bağlanıp vazgeçilen, Hızlı ekle’den bağlanan, incelenen ve yanıtsız kalan.
+  // Formda bağlanıp eklenen, bağlanıp vazgeçilen, Hızlı ekle’de kendiliğinden dolan, incelenen ve yanıtsız kalan.
   await baglaVeEkle(p, KENDI);
   await ekle(p);
   await ad(p).fill(EKIP);
@@ -264,8 +265,7 @@ await dene('işlem geçmişi: Bağlandı yalnız kaydedilene yazılır, süzül�
   await form(p).waitFor({ state: 'detached' });
   await dugme(p, 'Hızlı ekle').click();
   await p.keyboard.type(EKIP);
-  await dugme(p, 'AI ile bul').click();
-  await dugme(p, /^Bağla, #31/).click();
+  await dugme(p, 'Seçilen işi kaldır, #31').waitFor();
   await p.keyboard.press('Enter');
   await p.getByRole('form', { name: 'Hızlı ekle' }).waitFor({ state: 'detached' });
   model.cevap = () => yanit(TASLAK);

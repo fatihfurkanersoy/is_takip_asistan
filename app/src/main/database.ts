@@ -54,6 +54,8 @@ const MIGRATIONS: ((db: DatabaseSync) => void)[] = [
     addMissing(db, 'workDays');
     addMissing(db, 'workEntries');
   },
+  // 1.7.0: son günü Asistan’da belirlenen görev. Var olan görevler eskisi gibi GitLab’daki teslimi izler.
+  (db) => addMissing(db, 'tasks', 'dueSetAt'),
 ];
 export const SCHEMA_VERSION = MIGRATIONS.length;
 

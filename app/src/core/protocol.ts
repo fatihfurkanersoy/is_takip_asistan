@@ -55,8 +55,8 @@ export const noTeam: TeamStatus = { ready: false, reading: null, problem: null, 
 export interface Ask {
   /** Formun ya da panelin kimliği. Aynı yerden gelen yeni istek eskisini geçersiz kılar. */
   form: string;
-  /** Çalışma ekle formu, kayıtlı işin incelemesi ya da Hızlı ekle. */
-  place: 'add' | 'review' | 'quick';
+  /** Çalışma ekle formu, kayıtlı işin incelemesi, Hızlı ekle ya da görevi bitirirken açılan süre formu. */
+  place: 'add' | 'review' | 'quick' | 'finish';
   text: string; projectId: Id | null;
   /** Uyan iş (yoksa taslak ve yazım da), yalnız yazım ya da yalnız yeni bir taslak. */
   want: 'issue' | 'text' | 'draft';
@@ -98,8 +98,11 @@ export interface Advice {
   /** Ölçüm, milisaniye: istekten önceki bekleyiş, kuyruk ve modelin yanıtı. Modele sorulmadıysa ya da yanıt bellekten geldiyse `model` null. */
   took: { wait: number; queue: number; model: number | null };
 }
-/** Kullanıcının öneriyle ne yaptığı. Bağlamak ve uygulamak ancak kayıtta gerçekten görünüyorsa sayılır. */
-export type AdviceEnd = 'linked' | 'applied' | 'skipped';
+/**
+ * Kullanıcının öneriyle ne yaptığı. Bağlamak ve uygulamak ancak kayıtta gerçekten görünüyorsa sayılır.
+ * `filled`: alan kendiliğinden doldu ve öyle kaydedildi. Bağlanmış sayılır ama kullanıcı seçmediği için ondan öğrenilmez.
+ */
+export type AdviceEnd = 'linked' | 'filled' | 'applied' | 'skipped';
 /** Taslak açılırken ve form açılmadan önce son bakış. */
 export interface DraftCheck {
   /** Bu arada gelen, güçlü biçimde uyan işler. */

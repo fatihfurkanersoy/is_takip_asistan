@@ -132,10 +132,11 @@ await dene('görev eklerken GitLab işi yazılır, boş alanlar o işten dolar',
   await isAlani(p).fill('#31');
   await isAlani(p).press('Tab');
   assert.equal(await p.getByLabel('Başlık', { exact: true }).inputValue(), 'Termokapül okuma');
-  assert.equal(await p.getByLabel('Son gün').inputValue(), '2026-12-24');
+  // İş bu hafta teslim edilecek, görev bugüne gelir. GitLab’daki tarih değişmez.
+  assert.equal(await p.getByLabel('Son gün').inputValue(), '2026-12-21');
   assert.equal(await p.getByRole('combobox', { name: 'Proje', exact: true }).evaluate((x) => (x as HTMLSelectElement).selectedOptions[0]!.text), 'Motor ECU');
   await p.getByLabel('Başlık', { exact: true }).press('Enter');
-  const is = grup(p, 'pool').locator('.line', { hasText: 'Termokapül okuma' });
+  const is = grup(p, 'day').locator('.line', { hasText: 'Termokapül okuma' });
   await is.locator('.issue', { hasText: '#31' }).waitFor();
   await is.getByText('0/2').waitFor();
   assert.equal(await oneri(p).count(), 1, 'bağlanan işin önerisi kalkar');

@@ -110,17 +110,18 @@ export class Assist {
   }
   /**
    * Son tuştan sonra ne kadar beklenecek? Sözcük tamamlanmışsa kısa, yarımsa uzun, yeni sözcüğe geçiliyorsa en uzundur. Anlaşılmıyorsa hızlı yazanda kısa, yavaş yazanda uzundur.
-   * Çok yavaş yazana sözcüğün ortasında bir kez sorulduysa aynı sözcükte daha uzun beklenir.
+   * Çok yavaş yazana sözcüğün ortasında bir kez sorulduysa aynı sözcükte daha uzun beklenir. `look`: eldeki bilgiye bakılan an, sözcük bitmişse modele sorulmadan öncedir.
    */
-  #quiet({ form, text }: Ask): number {
+  #quiet({ form, text }: Ask): { look: number; quiet: number } {
     const now = this.#o.clock.now(), old = this.#tempo, same = old.form === form, gap = now - old.at;
     const beat = !same ? LIMITS.beat : gap < LIMITS.beatMost ? old.beat * 0.8 + gap * 0.2 : old.beat, slow = beat > LIMITS.beatSlow;
     const inside = same && !!old.sent && text !== old.sent && text.startsWith(old.sent) && !/\s/.test(text.slice(old.sent.length));
     this.#tempo = { form, at: now, beat, sent: same ? old.sent : '' };
     const end = endingOf(text, this.#o.pool.look().issues);
-    if (end === 'gap') return LIMITS.quiet;
-    if (end === 'done' || (end === 'likely' && !slow)) return LIMITS.quietLeast;
-    return Math.round(Math.max(end === 'half' ? LIMITS.quietMost : LIMITS.quietLeast, Math.min(slow && inside ? LIMITS.quiet : LIMITS.quietMost, beat * LIMITS.quietRatio)));
+    const { ratio, least, most } = LIMITS.glance, at = (quiet: number, soon = false) => ({ look: soon ? Math.round(Math.min(most, Math.max(least, beat * ratio))) : quiet, quiet });
+    if (end === 'gap') return at(LIMITS.quiet);
+    if (end === 'done' || (end === 'likely' && !slow)) return at(LIMITS.quietLeast, true);
+    return at(Math.round(Math.max(end === 'half' ? LIMITS.quietMost : LIMITS.quietLeast, Math.min(slow && inside ? LIMITS.quiet : LIMITS.quietMost, beat * LIMITS.quietRatio))));
   }
   /** Süre dolarsa null. Kullanıcı kuyruğu ya da yavaş sunucuyu beklemez, iş arkada sürer. */
   #within<T>(until: number, work: Promise<T>): Promise<{ done: T } | null> {
@@ -132,59 +133,81 @@ export class Assist {
   }
 
   async #advise(ask: Ask, seat: Form, free: () => void): Promise<Advice | null> {
-    const { asked, want, place } = ask, { clock, pool, records } = this.#o, epoch = this.#epoch, finds = want === 'issue', start = clock.now();
+    const { asked, want, place } = ask, { clock, pool, records } = this.#o, epoch = this.#epoch, finds = want === 'issue', start = clock.now(), text = normalText(ask.text);
     if (!this.#usable && !finds) return asked ? this.#sorry(CONNECT) : null;
     if (!asked && (!(place === 'quick' ? this.#ai.fill : this.#ai.typing) || !isAskable(ask.text))) return null;
-    // Yazarken son tuştan sonra beklenir. Kullanıcı istediyse önce eldeki iş bilgisi eskimiş mi diye bakılır, eşleştirmede o bekleyiş de iki saniyeye dahildir.
-    if (!asked) await new Promise<void>((go) => { const stop = clock.after(finds ? this.#quiet(ask) : LIMITS.quiet, go); seat.leave = () => { stop(); go(); }; });
-    else if (want !== 'text') await pool.fresh(finds ? LIMITS.readShare : LIMITS.readWait);
-    if (seat.over || epoch !== this.#epoch) return null;
+    const gone = () => seat.over || epoch !== this.#epoch, pause = (ms: number) => new Promise<void>((go) => { const stop = clock.after(ms, go); seat.leave = () => { stop(); go(); }; });
+    const look = () => {
+      const now = pool.look(), named = finds ? this.#named(ask.text, now) : null, prefs = this.#usable && this.#ai.remember ? this.#o.book.prefs(now.scope) : [];
+      return { now, named, prefs, ranked: named || !isMeaningful(text) ? [] : this.#rank(text, now, ask, prefs) };
+    };
+    /** Modele gerek kalmadan söylenebilen: yazılan numara, tek açık eşleşme ya da model kapalıyken eldeki bilgi. Söylenemiyorsa undefined. */
+    const plain = ({ now, named, ranked }: ReturnType<typeof look>): Advice | null | undefined => {
+      const took = { wait: clock.now() - start, queue: 0, model: null };
+      if (named) return this.#give(ask, now, { verdict: { ...undecided, issue: named, sure: !named.done }, took });
+      if (!isMeaningful(text)) return this.#give(ask, now, { took });
+      return (finds && clearMatch(ranked)) || !this.#usable ? this.#give(ask, now, { verdict: guess(ranked), took }) : undefined;
+    };
+    let seen: ReturnType<typeof look> | null = null;
+    if (asked) {
+      // Kullanıcı istediyse önce eldeki iş bilgisi eskimiş mi diye bakılır, eşleştirmede o bekleyiş de iki saniyeye dahildir.
+      if (want !== 'text') await pool.fresh(finds ? LIMITS.readShare : LIMITS.readWait);
+    } else if (place !== 'finish') {
+      // Yazarken son tuştan sonra beklenir. Bitirilen görevin adı ise hazırdır.
+      const wait = finds ? this.#quiet(ask) : { look: LIMITS.quiet, quiet: LIMITS.quiet };
+      await pause(wait.look);
+      if (gone()) return null;
+      if (wait.look < wait.quiet) {
+        const soon = plain((seen = look()));
+        if (soon !== undefined) return soon;
+        await pause(wait.quiet - wait.look);
+      }
+    }
+    if (gone()) return null;
 
-    const text = normalText(ask.text), now = pool.look(), { state } = records.store, project = state.projects[ask.projectId ?? ''] ?? null, asking = clock.now(), wait = asking - start;
-    const named = finds ? this.#named(ask.text, now) : null, took = { wait, queue: 0, model: null };
-    if (named) return this.#give(ask, now, { verdict: { ...undecided, issue: named, sure: !named.done }, took });
-    if (!isMeaningful(text)) return this.#give(ask, now, { took });
-
-    const prefs = this.#usable && this.#ai.remember ? this.#o.book.prefs(now.scope) : [], ranked = this.#rank(text, now, ask, prefs);
-    const clear = finds && clearMatch(ranked);
-    if (clear || !this.#usable) return this.#give(ask, now, { verdict: guess(ranked), took });
-
-    const { drafts, wording, examples } = this.#ai, short = now.known ? shortlist(ranked) : [], alone = place === 'quick';
+    // Bekleyiş sürerken yeni bir okuma gelmediyse işler yeniden sıralanmaz.
+    if (seen?.now !== pool.look()) seen = look();
+    const local = plain(seen!);
+    if (local !== undefined) return local;
+    const { now, prefs, ranked } = seen!, project = records.store.state.projects[ask.projectId ?? ''] ?? null, asking = clock.now(), wait = asking - start, took = { wait, queue: 0, model: null };
+    const { drafts, wording, examples } = this.#ai, short = now.known ? shortlist(ranked) : [], quick = place === 'quick', alone = quick || place === 'finish';
     const full: Part[] = [...(short.length ? ['match' as const] : []), ...(now.known && drafts && !alone ? ['issue' as const] : []), ...(wording && !alone ? ['text' as const] : [])];
     const subject: Subject = {
       text, project: project?.name ?? null, issues: short.map((r) => r.issue), labels: groupLabels(now.issues),
       prefs: relevant(prefs, text, new Set(short.map((r) => r.issue.iid)), ask.projectId, examples), ...(ask.avoid && { avoid: ask.avoid }),
     };
     const ofText: Part[] = wording ? ['text'] : [], parts = want === 'text' ? ofText : want === 'draft' ? (['issue'] as Part[]) : full;
-    const spec = (p: Part[]) => (p.length ? this.#spec(p, subject, ranked, now, alone ? 'quick' : 'log') : null);
+    const spec = (p: Part[]) => (p.length ? this.#spec(p, subject, ranked, now, quick ? 'quick' : 'log') : null);
     // Aynı metin zaten bütün olarak sorulduysa yazım için ikinci istek gönderilmez.
     const whole = want === 'text' && ofText.length ? spec(full) : null, job = whole && whole !== 'big' && this.#queue.knows(whole.key) ? whole : spec(parts);
     /** Modelden yanıt yokken eldeki bilginin söylediği. */
-    const local = (more: Findings) => this.#give(ask, now, { verdict: finds ? guess(ranked) : undecided, took, ...more });
-    if (job === 'big') return asked ? local({ by: 'silent', problem: PROBLEMS.big }) : local({ by: 'silent' });
+    const known = (more: Findings) => this.#give(ask, now, { verdict: finds ? guess(ranked) : undecided, took, ...more });
+    if (job === 'big') return asked ? known({ by: 'silent', problem: PROBLEMS.big }) : known({ by: 'silent' });
     if (!job) return this.#give(ask, now, { verdict: { ...undecided, none: finds && now.known && !short.length }, took });
 
-    if (!asked && this.#queue.resting && !this.#queue.knows(job.key)) return local({ by: 'silent' });
+    if (!asked && this.#queue.resting && !this.#queue.knows(job.key)) return known({ by: 'silent' });
     if (!asked && finds) this.#tempo.sent = ask.text;
     const until = start + LIMITS.matchWait, hopeless = !asked && !this.#queue.soon(job.key, until), request = this.#queue.request(job, seat, asked);
     free();
     const finish = (outcome: Outcome | null, late: boolean): Advice | null => {
       // Bu arada form değiştiyse, kapandıysa ya da başka hesaba geçildiyse sonuç hiçbir yere gitmez.
-      if (seat.over || epoch !== this.#epoch) return null;
+      if (gone()) return null;
       const spent = { wait, queue: outcome?.cached ? 0 : Math.max(0, clock.now() - asking - (outcome?.ms ?? 0)), model: outcome && !outcome.cached && outcome.text !== null ? outcome.ms : null };
-      if (outcome?.text == null) return late && !asked ? null : local({ by: 'silent', took: spent, problem: asked ? (outcome?.problem ?? PROBLEMS.broken) : null });
+      if (outcome?.text == null) return late && !asked ? null : known({ by: 'silent', took: spent, problem: asked ? (outcome?.problem ?? PROBLEMS.broken) : null });
       const answer = readAnswer(outcome.text, job.parts, subject)!, fresh = pool.look();
       if (fresh.scope !== now.scope) return null;
       const verdict = !job.parts.includes('match') ? { ...undecided, none: want !== 'text' && now.known } : judge(answer, this.#rank(text, fresh, ask, prefs));
+      // Geç gelen yanıt Hızlı ekle’nin alanlarını doldurmaz.
+      const slow = late || (quick && !asked && clock.now() - start > LIMITS.fillWait);
       this.#o.book.used(now.scope, job.used);
-      return this.#give(ask, fresh, { row: outcome.row, verdict: late ? { ...verdict, sure: false } : verdict, answer, sent: job.parts.includes('match') ? subject.issues.map((i) => i.iid) : [], by: 'model', took: spent });
+      return this.#give(ask, fresh, { row: outcome.row, verdict: slow ? { ...verdict, sure: false } : verdict, answer, sent: job.parts.includes('match') ? subject.issues.map((i) => i.iid) : [], by: 'model', took: spent });
     };
     if (!finds) return finish(await request, false);
     const outcome = hopeless ? null : await this.#within(until, request);
     if (outcome) return finish(outcome.done, false);
-    if (seat.over || epoch !== this.#epoch) return null;
+    if (gone()) return null;
     seat.later = request.then((o) => finish(o, true));
-    return local({ by: 'late' });
+    return known({ by: 'late' });
   }
   /** Günlükte açık olmayan işler de aranır: çalışma çoğu zaman iş kapandıktan sonra yazılır. Yeni görev açık olmayan işe bağlanmaz. */
   #rank(text: string, pool: FullPool, { projectId, place }: Pick<Ask, 'projectId' | 'place'>, prefs: Pref[]) {
@@ -202,7 +225,7 @@ export class Assist {
   /** Kararı ekrana gidecek öneriye çevirir. Yazarken gösterilecek bir şey yoksa null, yanıtı beklenen istek ise boş da olsa döner. */
   #give(ask: Ask, pool: FullPool, { row = null, verdict = undecided, answer = null, sent = [], by = 'local', problem = null, took = { wait: 0, queue: 0, model: null } }: Findings): Advice | null {
     const { issue, near, none, sure } = verdict, { state } = this.#o.records.store, project = state.projects[ask.projectId ?? ''] ?? null, before = clean(ask.text);
-    const wantsDraft = this.#usable && ask.place !== 'quick' && this.#ai.drafts && !!this.#home && !problem && by !== 'late' && (ask.want === 'draft' || (none && ask.want === 'issue'));
+    const wantsDraft = this.#usable && ask.place !== 'quick' && ask.place !== 'finish' && this.#ai.drafts && !!this.#home && !problem && by !== 'late' && (ask.want === 'draft' || (none && ask.want === 'issue'));
     const title = answer?.title ?? null;
     // Başlık gelmediyse yalnız alışılmış başlangıç verilir, eksik olduğu da söylenir. Yazarken yarım taslak çıkmaz.
     const draft = wantsDraft && (title || ask.asked) ? { title: title ?? usualLead(pool, project).trimEnd(), partial: !title, labels: answer?.labels ?? { S1: null, S2: null, S3: null }, choices: groupLabels(pool.issues) } : null;
@@ -263,7 +286,7 @@ export class Assist {
         }, this.#ai);
       }
     }
-    if (issue?.title) book.learn(now.scope, [issuePref(saved.title, issue)]);
+    if (issue?.title && end !== 'filled') book.learn(now.scope, [issuePref(saved.title, issue)]);
   }
 
   /** Taslaktan önce en güncel yerel bilgiye bakar. Modelin zaten elediği iş yeniden öne sürülmez, model yeniden çağrılmaz. */

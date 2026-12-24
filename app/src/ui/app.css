@@ -138,7 +138,8 @@ body{overflow:hidden;user-select:none;-webkit-user-select:none}
 .iz .spanfield input{width:40px;height:37px;padding:0 3px;border:0;background:none;color:var(--ink);text-align:right;font-variant-numeric:tabular-nums;outline:none}
 .iz .spanfield input+input{margin-left:4px}
 .iz :is(.iconfield,.spanfield):focus-within{outline:2px solid var(--hi);outline-offset:-1px}
-.iz .logfoot{display:flex;align-items:center;justify-content:space-between;gap:12px;flex:1 0 100%;color:var(--sub);--sz:15px}
+.iz .logfoot{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 12px;flex:1 0 100%;color:var(--sub);--sz:15px}
+.iz .logform .seekbox{flex:1 0 100%}
 .iz .logfoot p{display:flex;align-items:center;gap:8px;line-height:1.35}
 .iz .logfoot .link{font-weight:600;color:var(--ink);padding:4px 2px;white-space:nowrap}
 .iz .logfoot .link:hover{color:var(--hi)}
@@ -620,10 +621,17 @@ body{overflow:hidden;user-select:none;-webkit-user-select:none}
 /* Alan çoğalınca cümle kendi satırına geçer: yazılan ve renklenen her şey görünür. */
 .iz .formrow:has(label:nth-of-type(5)) .wider{flex-basis:100%}
 .iz .formrow:has(.issuecell):has(label:nth-of-type(4)) .wider{flex-basis:100%}
-/* Hızlı ekle’de “AI ile bul”: düğmesi alanın adının yanında, bulunan iş satırların altında. */
-.iz .issuecell{position:relative;flex:1 1 190px;display:flex}
-.iz .issuecell .link{position:absolute;top:-4px;right:0;min-height:0;padding:3px 1px;font-size:12.5px;color:var(--hi);--sz:13px;gap:5px}
-.iz .issuecell .link:disabled{opacity:.5}
+/* Yeni görevde cümle hep kendi satırındadır: proje kendiliğinden seçilince alanlar yer değiştirmez. */
+.iz .formrow:has(.duecell) .wider{flex-basis:100%}
+.iz .formrow:has(.duecell) label{flex-basis:108px}
+/* “Tarihi kaldır” ve “AI ile doldur”: düğme alanın adının yanındadır. Önerilen iş satırların altında durur. */
+.iz :is(.issuecell,.duecell){position:relative;flex:1 1 184px;display:flex}
+.iz .duecell{flex-basis:202px}
+.iz :is(.issuecell,.duecell) .link{position:absolute;top:-4px;right:0;min-height:0;padding:3px 1px;font-size:12.5px;color:var(--hi);--sz:13px;gap:5px}
+.iz :is(.issuecell,.duecell) .link:disabled{opacity:.5}
+/* Kendiliğinden dolan alan. Cümleden dolan alanın noktasından ayrıdır. */
+.iz .self{margin-left:6px;font-style:normal;font-size:11.5px;color:var(--hi)}
+.iz .fillband{display:flex;height:27px;margin-block:-6px -10px}
 .iz .seekbox{display:grid;gap:9px;justify-items:start;padding:11px 13px;border-radius:9px;background:color-mix(in srgb,var(--steel) 22%,var(--surface));border:1px solid color-mix(in srgb,var(--steel) 55%,var(--surface))}
 .iz .seekrow{width:100%;display:flex;align-items:flex-start;gap:10px;--sz:15px}
 .iz .seekrow>.ic{margin-top:2px;color:var(--hi)}

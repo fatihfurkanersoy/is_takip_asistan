@@ -16,6 +16,16 @@ test('düz cümle yazıldığı gibi görev olur', () => {
   assert.deepEqual(oku('  '), { title: '' });
 });
 
+test('projeye eşlenen GitLab adı da projeyi söyler, genel sözcük söylemez', () => {
+  const projects = [{ id: 'm', name: 'Motor', labels: [] }, { id: 'e', name: 'ECU yazılımı', labels: ['Motor Kontrol', 'S3::Yakıt_Pompası', 'Test'] }];
+  const bak = (metin: string) => { const q = parseQuick(metin, { today: PZT, projects }); return [q.projectId, q.title]; };
+  assert.deepEqual(bak('motor kontrol kartını dene'), ['e', 'motor kontrol kartını dene'], 'uzun ad önce gelir');
+  assert.deepEqual(bak('motor yatağını sök'), ['m', 'motor yatağını sök']);
+  assert.deepEqual(bak('Yakıt pompası: debiyi ölç'), ['e', 'Debiyi ölç']);
+  assert.deepEqual([bak('#yakıt_pompası debiyi ölç'), bak('#yakıt debiyi ölç')], [['e', 'Debiyi ölç'], [null, '#yakıt debiyi ölç']]);
+  assert.deepEqual(bak('test raporunu yaz'), [null, 'test raporunu yaz']);
+});
+
 test('saat yazınca toplantı anlaşılır', () => {
   assert.deepEqual(oku('yarın 14:00 Batarya toplantısı 45 dk'), {
     title: 'Batarya toplantısı', kind: 'meeting', day: gun(1), start: 840, duration: 45, projectId: batarya,

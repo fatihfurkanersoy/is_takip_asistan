@@ -72,10 +72,13 @@
         </Row>
       {/each}
       {#if nameless}<Row title="Önünde ad olmayan {nameless} iş" hint="Projesini önerinin yanındaki “Proje seç” ile ver" />{/if}
-      <!-- Yapay zekâ bağlıysa bu ayar onun sayfasındadır. -->
+      <!-- Yapay zekâ bağlıysa bu iki ayar onun sayfasındadır. -->
       {#if !aiOn()}
         <Row title="Günlükte yazarken iş öner" hint="Okunmuş işlerden bulur, bağlamak sana kalır">
           <Switch on={a.settings.ai.typing} label="Günlükte yazarken iş öner" onchange={(on) => a.set({ ai: { typing: on } })} />
+        </Row>
+        <Row title="Hızlı eklerken otomatik doldur" hint="Okunmuş işlerden açıkça uyanı ve projesini seçer">
+          <Switch on={a.settings.ai.fill} label="Hızlı eklerken otomatik doldur" onchange={(on) => a.set({ ai: { fill: on } })} />
         </Row>
       {/if}
     </div>

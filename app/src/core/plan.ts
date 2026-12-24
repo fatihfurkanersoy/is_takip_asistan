@@ -1,5 +1,5 @@
 import { attended, meetingsBetween, meetingsOn, type Occurrence } from './calendar.ts';
-import { addDays, dayAt, diffDays, instant, weekOf, type Day } from './dates.ts';
+import { addDays, dayAt, diffDays, instant, SATURDAY, SUNDAY, weekOf, type Day } from './dates.ts';
 import { allSteps, byPos, type Id, type Section, type State, type Suggestion, type Task } from './model.ts';
 
 /** Kaç gün geciktiği. Planlanan günden sayılır, `due` doğruysa işin günü yoktur ve son günden sayılmıştır. */
@@ -14,6 +14,41 @@ export function planned(t: Task, today: Day): PlannedTask {
   // Günü bugün ya da ileri olan iş, son günü geçmiş olsa da gecikmiş sayılmaz: kullanıcı onu yeniden planlamıştır.
   const day = t.day ?? t.due;
   return { ...t, week: now, carried: diffDays(t.week, now) / 7, late: day && day < today ? { days: diffDays(day, today), due: !t.day } : null };
+}
+
+/**
+ * Yeni göreve kendiliğinden konan son gün. Bağlanan işin kendi teslimi bu takvim haftasındaysa ya da geçtiyse bugündür, öbür durumlarda bu haftanın cumartesisidir.
+ * Pazar günü o cumartesi geçmiştir, yine bugün konur. Yalnız görev oluşturulurken kullanılır, sonradan yeniden hesaplanmaz.
+ */
+export function defaultDue(today: Day, issueDue: Day | null = null): Day {
+  const week = weekOf(today), saturday = addDays(week, SATURDAY);
+  return saturday < today || (issueDue && issueDue <= addDays(week, SUNDAY)) ? today : saturday;
+}
+/** Yeni görev için belirtilenler. */
+export interface Wish {
+  /** Elle seçilen son gün. Boşsa kullanıcı tarihi kaldırmıştır. */
+  own?: Day | '' | undefined;
+  /** Cümlede yazanlar: “cumaya kadar”, “yarın”, “haftaya”. */
+  said?: { due: Day | null; day: Day | null; week: Day | null } | null;
+  /** Formun açıldığı gün ya da hafta. */
+  day?: Day | null | undefined; week?: Day | null | undefined;
+  /** Bağlanan işin GitLab’daki kendi teslimi. */
+  issueDue?: Day | null | undefined;
+}
+/** Yeni görevin formda görünen tek tarihi ile haftalık listedeki yeri. `auto`: tarihi kullanıcı belirtmedi, uygulama koydu. */
+export interface Slot { due: Day | null; day: Day | null; week: Day; auto: boolean }
+/**
+ * Elle seçilen ya da kaldırılan tarih cümledekinden, cümledeki de formun açıldığı yerden önce gelir.
+ * Görev bir güne ancak son günü bugünse ya da o gün belirtildiyse konur: gizli bir plan, görünen son günden önce gecikme saydırırdı.
+ */
+export function slotOf(today: Day, { own, said, day, week, issueDue }: Wish): Slot {
+  const now = weekOf(today), spoken = !!(said?.day || said?.week);
+  // Geçmiş bir günde ya da haftada açılan form, bugünkü gibi davranır.
+  const on = spoken ? said!.day : day && day >= today ? day : null, from = on ?? (spoken ? said!.week! : week), list = from && weekOf(from) > now ? weekOf(from) : now;
+  const given = own ?? said?.due ?? on, due = given === '' ? null : (given ?? (list > now ? addDays(list, SATURDAY) : defaultDue(today, issueDue)));
+  const planned = !due ? null : said?.day && said.day <= due ? said.day : due === today || due === on ? due : null;
+  // Son günü listenin haftasından önceyse görev o güne yetişsin diye daha erken görünür.
+  return { due, day: planned, week: planned ? weekOf(planned) : due && due < list ? (weekOf(due) > now ? weekOf(due) : now) : list, auto: given === undefined || given === null };
 }
 
 /** Rafa kaldırılan projenin kayıtları durur, planda görünmez. */

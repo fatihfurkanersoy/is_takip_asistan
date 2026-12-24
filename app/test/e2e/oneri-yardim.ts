@@ -6,6 +6,7 @@ import type http from 'node:http';
 import path from 'node:path';
 import type { Locator, Page } from 'playwright-core';
 import type { Api, Reply } from '../../src/core/protocol.ts';
+import type { OrnekIs } from '../ekip-ornek.ts';
 import { ANAHTAR, ekibiKur, sahteGitLab } from '../sahte-gitlab.ts';
 import { sahteModel } from '../sahte-model.ts';
 import { oneriIsleri } from '../oneri-ornek.ts';
@@ -23,6 +24,8 @@ interface Secim extends Acilis {
   gitlab?: boolean; ai?: boolean;
   /** GitLab sekmesi bir kez açılmış, ekibin işleri okunmuş olsun. */
   ekipli?: boolean;
+  /** Sunucudaki işler. Verilmezse önerinin deneme projesi. */
+  isler?: OrnekIs[];
 }
 /** Modele ve GitLab’a giden istekler. Bağlanırken yapılanlar ve bağlantının “tamam” denemesi sayılmaz. */
 export const sorular = () => model.istekler.filter((x) => x.yol.endsWith('/chat/completions') && !x.govde!.messages.at(-1)!.content.includes('“tamam”'));
@@ -38,8 +41,8 @@ export async function cagir<T = unknown>(p: Page, ad: keyof Api, ...x: unknown[]
 }
 
 /** Bağlı, boş bir uygulama açar. Projeler: KTR kullanıcının, Pompa sürücüsü ekibin ürünü. */
-export async function kurulu({ gitlab = true, ai = true, ekipli = true, ...acilis }: Secim = {}): Promise<Uygulama & { ktr: string }> {
-  ekibiKur(git, oneriIsleri());
+export async function kurulu({ gitlab = true, ai = true, ekipli = true, isler = oneriIsleri(), ...acilis }: Secim = {}): Promise<Uygulama & { ktr: string }> {
+  ekibiKur(git, isler);
   model.sifirla();
   model.cevap = () => yanit();
   const u = await ac({ ornek: false, saat: `${BUGUN}T18:00:05`, ...acilis });
