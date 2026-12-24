@@ -3,10 +3,9 @@
   // Buradan GitLab’a bir şey yazılmaz, forma geçmek kaydı da değiştirmez.
   import { onMount, untrack } from 'svelte';
   import { TITLE_MAX } from '../../core/issue-form.ts';
-  import { GROUPS, isPartial, noLabels, type Group, type PoolIssue } from '../../core/match.ts';
+  import { GROUPS, noLabels, type Group, type PoolIssue } from '../../core/match.ts';
   import type { Id } from '../../core/model.ts';
   import { titleOf, whoOf, type Adviser } from '../lib/advice.svelte.ts';
-  import { a } from '../lib/app.svelte.ts';
   import { api } from '../lib/bridge.ts';
   import Icon from '../parts/Icon.svelte';
   let { adviser, place, text, projectId, onlink, onclose }: {
@@ -20,8 +19,8 @@
 
   const id = $props.id(), wide = $derived(place === 'add');
   const advice = $derived(adviser.advice), draft = $derived(advice?.draft), title = $derived(adviser.typed ?? draft?.title ?? '');
-  /** Başlık önerilemedi ve yapılan iş hâlâ yazılmadı. */
-  const missing = $derived(!!draft?.partial && isPartial(title, a.project(projectId)?.name));
+  /** Başlık önerilemedi, kullanıcı da henüz tamamlamadı. */
+  const missing = $derived(!!draft?.partial && ['', draft.title].includes(title.trim()));
   const name = $derived(draft?.partial ? 'Yeni issue' : 'Yeni issue önerisi');
   let labels = $state(untrack(() => ({ ...noLabels(), ...draft?.labels })));
   /** Elle değiştirilen gruplar. Yeni öneri onlara dokunmaz. */
@@ -126,7 +125,7 @@
     bind:this={titleInput} class="field" rows="1" maxlength={TITLE_MAX} autocomplete="off" placeholder="Ürün | Yapılan iş" aria-describedby={missing ? `${id}-eksik` : undefined}
     value={title} oninput={(e) => write(e.currentTarget)}></textarea></label>
   {#if missing}<p id="{id}-eksik" class="draftside small warn">Başlık önerilemedi. Yapılan işi sen yaz.</p>{/if}
-  {#if adviser.other}<p class="draftside small" role="status">Yeni öneri: {adviser.other} <button type="button" class="link" onclick={useOther}>Bunu kullan</button></p>{/if}
+  {#if adviser.other && adviser.other !== title.trim()}<p class="draftside small" role="status">Yeni öneri: {adviser.other} <button type="button" class="link" onclick={useOther}>Bunu kullan</button></p>{/if}
   <div class="draftlabels">
     {#each GROUPS as g (g)}
       <label>

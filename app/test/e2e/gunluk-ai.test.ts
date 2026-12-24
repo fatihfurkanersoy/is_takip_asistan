@@ -260,6 +260,8 @@ await dene('başlık önerilemezse “KTR |” öneri gibi sunulmaz: eksik oldu�
 
   await baslik.fill('KTR | ');
   assert.equal(await eksik.count(), 1, 'ayraçtan sonrası boşken eksiktir');
+  await baslik.fill('KTR | Güç |');
+  assert.equal(await eksik.count(), 0, 'yazarken uyarı yanıp sönmez');
   await baslik.fill(TAM);
   assert.deepEqual([await eksik.count(), await kesik(baslik), await taslak.getByText('Yine başlık önerilemedi.').count(), await taslak.getByText('Başlık hazır gelir.').count()], [0, false, 0, 1]);
   await cek(p, 'ai-baslik-tamam');

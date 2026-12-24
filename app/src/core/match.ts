@@ -205,8 +205,8 @@ export function shortlist(ranked: Ranked[], most: number = LIMITS.candidates): R
 export const leadOf = (title: string): string | null => /^\[[^\]]{1,40}\]\s*/.exec(title)?.[0] ?? /^.{1,40}?(?:\s[—–|-]\s|:\s)/.exec(title)?.[0] ?? null;
 /** Yapılan işi yazmayan başlık: boş, yalnız “KTR |”, “[KTR]”, “KTR:” ya da projenin adı. */
 export function isPartial(title: string, project = ''): boolean {
-  const name = title.trim();
-  return !name || /^(?:\[[^\]]*\]\s*)+$|[|:—–-]$/.test(name) || fold(name) === fold(project);
+  const name = title.trim(), rest = name.slice(leadOf(`${name} `)?.length ?? 0);
+  return !rest.replace(/\[[^\]]*\]/g, '').trim() || /(?:\||\s[—–-])$/.test(rest) || fold(name) === fold(project);
 }
 /** Projenin işlerinde en çok kullanılan başlangıç. Yoksa projenin adından kurulur. */
 export function usualLead(pool: Pool, project: Pick<Project, 'id' | 'name'> | null): string {

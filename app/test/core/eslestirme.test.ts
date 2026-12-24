@@ -117,7 +117,8 @@ test('başlığın başı projenin işlerinden öğrenilir', () => {
   assert.equal(usualLead(p, { id: 'x', name: 'Yeni ürün' }), 'Yeni ürün | ');
   assert.equal(usualLead(p, null), '');
   for (const lead of ['KTR | ', 'KTR — ', '[KTR] ', 'KTR: ', 'Yeni ürün | ', '']) assert.ok(isPartial(lead) && isPartial(lead.trimEnd()), `“${lead}” tek başına başlık değildir`);
-  assert.deepEqual(['KTR | Kablo', '[KTR] Kablo', 'Kablo çizimi', 'KTR'].map((t) => isPartial(t, 'KTR')), [false, false, false, true]);
+  for (const t of ['KTR|', '[KTR] [Güç]', 'KTR | Güç |', 'KTR — Güç —', 'ktr']) assert.ok(isPartial(t, 'KTR'), t);
+  for (const t of ['KTR | Kablo', '[KTR] Kablo', 'KTR: Kablo', 'Kablo çizimi', 'KTR | Kablo:', 'KTR | RS-485']) assert.equal(isPartial(t, 'KTR'), false, t);
 });
 
 test('elle arama: numara, sözcük ve kişi; kapalı iş sonda durur', () => {
