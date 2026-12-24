@@ -15,7 +15,7 @@
 | K05 | Proje bazında son durum ve iş kırılımları tutulur. | Her proje için kısa bir “Kaldığın yer” özeti görünür. Bir işi alt başlıklara ve işaretlenebilir adımlara ayırmak mümkün olmalı. |
 | K06 | Yerleşik takvim, elle toplantı girişi ve toplantıdan **10 dakika önce** bildirim gerekli. | Çevrimdışı Windows bilgisayarında da çalışmalı. Google Takvim ve Outlook bağlantısı beklenmiyor. |
 | K07 | Güncel görsel yön haftalık taslaktaki koyu tema, **çelik mavisi** genel vurgu ve proje renkleridir. **Odak ve projenin kendi sayfası, projenin renginde görünür.** | Üst çubuk da odak da yeşilken odak öne çıkmıyordu. Artık menü, Hızlı ekle, seçili gün ve saat çizgisi hep aynı kalır, büyük alanda projenin rengini yalnız odak ve projenin içi alır. Motor ECU’nun eski yeşili beğenilmedi, örnekte mercan oldu. Bilgi az metinle, tek bakışta anlaşılmalı. İleride isteğe bağlı özellikler kapatılabilmeli. Takvim temel işlevdir. |
-| K08 | GitLab ve Rocket.Chat bağlantıları yalnız okur. | Ekip işleri, depolar ve wiki ortak alanlardır. Kişisel planlama ve yerel tamamlama GitLab’ı değiştirmez, Rocket.Chat’e mesaj gitmez. |
+| K08 | Ekibin GitLab ve Rocket.Chat bağlantıları yalnız okur. | Kişisel planlama ve yerel tamamlama ekip işlerini, kod depolarını ve wiki’yi değiştirmez, Rocket.Chat’e mesaj gitmez. Kasa için seçilen ayrı Git deposunun yazma izni K37’de ele alınır. |
 | K09 | Kişisel kayıtlar yereldir. Elle giriş doğrudan kullanılabilmeli. | Ortak wiki ile kişisel proje hafızası ayrı tutulur. Kullanıcı aynı bilgiyi farklı ekranlara tekrar girmek istemiyor. |
 | K10 | Yapay zekâ yardımcı olabilir. Kullanıcınınki şirketin sunucusunda çalışıyor. Öneriler kısa olmalı. Yapay zekânın iş eklemesi kullanıcı onayına bağlı. | Uygulama yapay zekâ olmadan çalışmalı. Uzun açıklamalar ve habersiz değişiklikler kullanıcıya ek takip yükü getirir. |
 | K11 | Teknoloji seçimi ve geliştirme Claude’da. Seçim: Electron, Svelte 5, TypeScript, SQLite. | Önce ortak değerlendirme düşünülmüştü. Kullanıcı 22 Aralık 2026’da seçimi ve uygulamanın tamamını Claude’a bıraktı. Gerekçe ve ölçümler [teknoloji kaydında](Teknoloji.md). |
@@ -42,6 +42,12 @@
 | K32 | GitLab işi, atandığı kişilerin ve `@kullanıcıadı` ile anılanların işidir. Etiket başlıkta, açıklamada ya da kullanıcı yorumunda aranır. | Ekipte görev dağılımı açıklamaya “@ahmet proje çalışanı” gibi satırlarla da yazılıyor. Kişi hem atanmış hem anılmışsa bir kez görünür, atama önce gelir. |
 | K33 | Kapalı iş ve açıklamasındaki `Tamamlanan Kısım` satırının son yüzdesi 100 olan iş GitLab sekmesine girmez. | İş GitLab’da açık kalsa da bitmiş olabiliyor. Tek başına “done”, metindeki başka bir %100 ya da biten yerel görev bir işi gizlemez. |
 | K34 | Ekip planında çubuk, işin açıldığı günden son gününe uzanır. Yazan süre son tarihe kalan takvim günüdür. İşin adı çubuğun dışına yazılmaz, sığmazsa yanında yalnız S3 etiketi görünür. | Kimin hangi işi yaptığı ve kaç günü kaldığı bir bakışta görünmeli. Kalabalık ekip de ekrana sığsın diye satırlar sık, yazılar küçüktür. Son tarih yalnız işin kendi alanından gelir, onun yerine milestone tarihi ya da harcanan süre konmaz. |
+| K35 | [Kasalar bağımsız olacak](Esitleme-taslagi.md). Kullanıcı hangi kasayı açarsa yalnız onun kayıtlarını görecek. | Kullanıcı B seçeneğini tercih etti. Planım, projeler, takvim, günlük, arama ve geçmiş kasalar arasında birleşmeyecek. Kasa tüm özellikler için gereken veri yapısını koruyacak. İleride telefonda tüm özelliklerin sade hâli isteniyor. |
+| K36 | Eşitleme hem otomatik hem elle yapılabilecek. Kullanıcı Ayarlar’dan seçim yapacak. | İş ve ev bilgisayarlarında, ileride telefonda tek tuşla eşitleme ve günlük uzak yedek isteniyor. Çevrimdışı çalışma sürecek (K02). |
+| K37 | Kullanıcı her kasanın klasörünü seçecek. Asistan o klasörde Git deposu başlatabilecek ve kasayı GitHub veya GitLab üzerinden çift yönlü eşitleyebilecek. | Her kasanın kendi Git geçmişi ve uzak depo bağlantısı olacak. Kod deposu ve ekip bağlantıları ayrı kalacak (K08, K12). |
+| K38 | Bir cihazda yalnız açık kasa çalışacak. Kasa değişince öncekinin hatırlatmaları, eşitlemesi, yedekleme ve bağlantı işlemleri duracak. | Kullanıcı bağımsız ve sade bir yapı istiyor. Pencereyi tepsiye gizlemek açık kasayı kapatmaz (K06). Kapalı kasalar için arka plan ayarı olmayacak. |
+| K39 | Kasaya dosya eki konmayacak. Asistan yalnız kendi kasa biçimine ait kayıtları Git’e gönderecek. | Klasöre elle bırakılan PDF, Excel, görsel ve diğer dosyalar içeri alınmayacak, gönderilmeyecek veya silinmeyecek. K35–K39 henüz uygulanmadı. |
+| K46 | Yeni kasa varsayılan olarak şifresiz oluşturulacak. Kullanıcı isterse kasayı oluştururken parola belirleyerek şifrelemeyi açabilecek. | Her kasa için seçim bağımsızdır. Şifresiz kasanın Git’e gönderilen kayıtlarını depoya erişenler okuyabilir. Henüz uygulanmadı. |
 
 ## Taslağın gösterdiği ayrıntılar
 
@@ -96,7 +102,7 @@
 |---|---|---|
 | B01 | Gerçek GitLab | 1.1.0 gerçek sunucuya bağlandı ve işleri okudu. Öneriler gerçekten güncel mi, işlerin önündeki adlar 1.3.0’da projelerle doğru eşleşiyor mu? |
 | B02 | Gerçek yapay zekâ sunucusu | 1.1.0 yerel ağ dışındaki adresi reddediyordu. 1.2.0 kabul ediyor ama yalnız sahte sunucuyla denendi. Bağlanıyor mu, modelin Türkçe tek cümlesi işe yarıyor mu, toplantı notundan doğru işleri çıkarıyor mu? |
-| B03 | Diğer cihazlar | Android ve bilgisayarlar arası eşitleme isteniyor mu? İlk sürümde yok. |
+| B03 | [Cihazlar arası eşitleme](Esitleme-taslagi.md) | Şifreli kasada parola unutulursa kurtarma nasıl işleyecek? Otomatik eşitleme sıklığı ve son düzenlemenin belirlenemediği çakışmalar açık. |
 | B04 | Gerçek Rocket.Chat sunucusu | 1.3.0 yalnız sahte sunucuyla denendi. Şirket kişisel anahtar oluşturmaya izin veriyor mu, yapıştırılan bağlantının metni geliyor mu? |
 | B05 | Normal çalışma düzeni | Hafta hangi günler, günde kaç saat? Ayarlar’daki **Çalışma düzeni**’ne yazılınca istatistikler fazla mesaiyi de hesaplar. |
 | B06 | Süreyi GitLab’a girmek | Kutuyu elle işaretlemek yetiyor mu, yoksa süreyi ileride Asistan mı girsin? İkincisi K08’i değiştirir. |
