@@ -5,7 +5,7 @@ import type { AiEnd, AiPlace } from '../core/ai-log.ts';
 import type { PromptId } from '../core/ai-prompts.ts';
 import { guessTokens } from '../core/assist.ts';
 import { dayAt } from '../core/dates.ts';
-import { parseAnswer, questions, tidy, type Question } from '../core/brief.ts';
+import { closedRows, parseAnswer, questions, tidy, type Question } from '../core/brief.ts';
 import { Refusal } from '../core/commands.ts';
 import { newId } from '../core/ids.ts';
 import type { Id } from '../core/model.ts';
@@ -111,10 +111,11 @@ export class AiLink {
     this.apply();
     this.#o.onConnect?.();
   }
-  /** Ayar değişince: kapatılan bölümlerin yazdıklarını siler. */
+  /** Ayar değişince: kapatılan bölümlerin yazdıklarını siler. Eski bir işlem geri alınınca da dönmezler. */
   apply() {
-    const { own } = this.#o.records, { on, model, status, day, tasks } = this.#settings;
-    own.external(tidy(own.state, on ? { status, day, tasks } : { status: false, day: false, tasks: false }));
+    const { own } = this.#o.records, { on, model, status, day, tasks } = this.#settings, allowed = { status: on && status, day: on && day, tasks: on && tasks };
+    own.external(tidy(own.state, allowed));
+    own.cut(...closedRows(allowed));
     if (!on) own.setMeta('ai', undefined);
     this.#report({ ready: on && !!model, at: this.#memory.at, ...(!on && { problem: null, note: null }) });
   }

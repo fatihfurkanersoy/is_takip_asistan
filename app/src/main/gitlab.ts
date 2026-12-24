@@ -205,7 +205,8 @@ export class GitLab {
       this.#turn = unasked.length ? from + asked.length : 0;
       for (let i = 0; i < asked.length; i += CHUNK) found.push(...(await this.#list(path, { ...query, 'iids[]': asked.slice(i, i + CHUNK) }, parse, 1)).items);
     }
-    return { found, whole, unasked, me: found.length ? await this.me() : null };
+    // Bana atanmış iş gelmese de sorulur: önceki hesaptan kalan satırlar ancak böyle anlaşılır.
+    return { found, whole, unasked, me: await this.me() };
   }
 
   async #pushes(since: Day): Promise<{ pushes: RawPush[]; limited: boolean }> {

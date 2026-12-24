@@ -261,6 +261,33 @@ function notluKur() {
   return { ...kurulu, own, not: own.run({ type: 'note.add', projectId: p.id, day: PZT, text }).created! };
 }
 
+test('kapatılan bölümün yazdığı, silinen projeyle birlikte geri gelmez; açık bölümünki gelir', async () => {
+  const { records, yz, adim } = kur(), { own } = records;
+  await yz.connect(m.url);
+  yalnizDurum(records);
+  adim(0); adim(1);
+  await yz.run();
+  const { projectId } = bul(own.state, '40 A koruma testini yap'), sil = () => own.run({ type: 'project.remove', id: projectId! });
+  sil();
+  own.undo();
+  assert.deepEqual(cumleler(records), ['Sınır doğrulandı.'], 'bölüm açıkken cümlesi de döner');
+  sil();
+  records.saveSettings({ ai: { status: false } });
+  yz.apply();
+  own.undo();
+  assert.deepEqual([cumleler(records), !!own.state.projects[projectId!]], [[], true]);
+  // Bütün bağlantı kesilince de böyledir.
+  records.saveSettings({ ai: { status: true } });
+  yz.apply();
+  adim(2);
+  await yz.run();
+  assert.equal(cumleler(records).length, 1);
+  sil();
+  await yz.leave();
+  own.undo();
+  assert.deepEqual([cumleler(records), !!own.state.projects[projectId!]], [[], true]);
+});
+
 test('nottaki işler istenince modele sorulur, hiçbir kayıt değişmez', async () => {
   const { yz, own, not } = notluKur();
   await yz.connect(m.url);

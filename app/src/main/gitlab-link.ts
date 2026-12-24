@@ -29,6 +29,8 @@ export interface LastRead { at: number; user?: number; partial?: true }
 
 const UNCLEAR = 'Bazı işlerin sana atandığı doğrulanamadı, önerilere eklenmedi.';
 const NO_PUSHES = 'Gönderimlerin de görünmesi için anahtara read_user izni ekle.';
+/** Buradan okunan her satırın kimliği böyle başlar. */
+const ROWS = 'gl:';
 const EVERY = 15 * 60_000;
 /** Uzun aradan sonra da en çok bu kadar geriye bakılır. */
 const LOOK_BACK = [14, 90] as const;
@@ -49,9 +51,20 @@ export class GitLabLink {
   constructor(options: Options) {
     this.#o = options;
     this.#key = new ServerKey(options.vault);
+    this.apply();
   }
   get #settings() {
     return this.#o.records.settings.gitlab;
+  }
+  /** Bağlantı kapalıyken eski bir işlemi geri almak onun önerilerini getirmez. */
+  apply() {
+    if (!this.#settings.on) this.#o.records.own.cut(ROWS);
+  }
+  /** Bırakılan hesabın önerileri, geçtikleri ve hareketleri silinir, geri alınınca da gelmez. */
+  #drop() {
+    const { own } = this.#o.records;
+    own.external(forget(own.state, 'gitlab'));
+    own.cut(ROWS);
   }
   #report(patch: Partial<LinkStatus>) {
     this.status = { ...this.status, ...patch };
@@ -86,10 +99,11 @@ export class GitLabLink {
       this.#report({ note: this.#kept ? null : NOT_KEPT });
       // Başka sunucuya ya da hesaba geçildiyse öncekinin önerileri, geçtikleri ve son okuması yenisine kalmaz.
       if (moved || (user && before && user !== before)) {
-        records.own.external(forget(records.own.state, 'gitlab'));
+        this.#drop();
         records.own.setMeta('gitlab', undefined);
       }
     }
+    if (project !== this.#settings.project) records.own.cut(ROWS);
     records.saveSettings({ gitlab: { on: true, url, project } });
     this.personal = null;
     this.wait = 0;
@@ -103,10 +117,9 @@ export class GitLabLink {
     await this.#key.clear();
     this.#client = null;
     this.personal = null;
-    const { own } = this.#o.records;
     this.#o.records.saveSettings({ gitlab: { on: false } });
-    own.setMeta('gitlab', undefined);
-    own.external(forget(own.state, 'gitlab'));
+    this.#o.records.own.setMeta('gitlab', undefined);
+    this.#drop();
     this.#o.onAccount?.();
     this.#report(noLink);
   }
@@ -142,6 +155,8 @@ export class GitLabLink {
       // Okurken bağlantı kapatıldıysa ya da başka proje ve hesaba geçildiyse sonuç atılır.
       const { on, url: server, project: place } = this.#settings;
       if (!on || server !== url || place !== project || this.#client?.git !== git) return this.#report({ busy: false });
+      // Başka hesaptayken alınmış bir yedeğe dönüldüyse ya da bağlanırken kimlik okunamadıysa öncekinin satırları burada kalkar.
+      if (me && last?.user && me.id !== last.user) this.#drop();
       const at = now();
       this.personal = { url, project, at, me: me?.id ?? null, issues: reading.issues, linked: reading.linked };
       records.own.external(absorb(records.own.state, reading, { now: at, today, id: () => newId(at) }));

@@ -65,6 +65,7 @@ export class Links {
     this.mirror.tick();
   }
   apply() {
+    this.gitlab.apply();
     this.ai.apply();
     this.assist.apply();
     this.mirror.write();

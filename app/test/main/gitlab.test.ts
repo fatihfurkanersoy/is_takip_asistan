@@ -13,7 +13,7 @@ import { an, gun, PZT } from '../core/yardim.ts';
 import { bellek } from './kasa.ts';
 
 const s = await sahteGitLab(), temizlik: (() => void)[] = [];
-beforeEach(() => Object.assign(s, { istekler: [], isler: [], birlesenler: [], olaylar: [], wikiler: {}, araya: null }));
+beforeEach(() => Object.assign(s, { hesaplar: { [ANAHTAR]: deniz }, istekler: [], isler: [], birlesenler: [], olaylar: [], wikiler: {}, araya: null }));
 after(async () => {
   temizlik.forEach((is) => is());
   await s.kapat();
@@ -274,6 +274,117 @@ test('başka sunucuya geçilince kullanıcı numarası aynı olsa da öncekinin 
   } finally {
     await oteki.kapat();
   }
+});
+
+// Bırakılan hesap geri almayla dönmez
+
+/** Bağlı bir projede bir geçilen, bir alınan ve bir bekleyen iş ile bir gönderim. */
+async function batarya() {
+  const k = kur(), { own } = k.records;
+  const p = own.run({ type: 'project.add', name: 'Batarya', color: '#6de9c0', icon: 'chip' }).created!;
+  own.run({ type: 'project.edit', id: p, repos: ['gomulu/ecu'] });
+  s.isler = [1, 2, 3].map((iid) => sahteIs(s, iid, `Batarya — İş ${iid}`));
+  s.olaylar = [{ project_id: 8, action_name: 'pushed', created_at: '2026-12-21T06:00:00Z', push_data: { commit_count: 1, ref: 'main', ref_type: 'branch', commit_title: 'c' } }];
+  await k.git.connect(`${s.url}/ekip/isler`, ANAHTAR);
+  own.run({ type: 'suggestion.skip', id: 'gl:is:ekip/isler#1' });
+  const gorev = own.run({ type: 'suggestion.take', id: 'gl:is:ekip/isler#2' }).created!, alindi = own.history()[0]!.id;
+  /** Projenin geri gelen yanları: görevi, onun bağı ve dışarıdan okunanlar. */
+  const kalan = () => {
+    const { projects, tasks, suggestions, activities } = own.state;
+    return [!!projects[p], tasks[gorev]?.link?.iid ?? null, Object.values(suggestions).map((x) => [x.link!.iid, x.state] as const).sort((a, b) => a[0] - b[0]), Object.keys(activities).length];
+  };
+  return { ...k, own, p, gorev, alindi, kalan, sil: () => own.run({ type: 'project.remove', id: p }) };
+}
+const HEPSI = [true, 2, [[1, 'skipped'], [2, 'taken'], [3, 'open']], 1], YALNIZ_YEREL = [true, 2, [], 0], SILINMIS = [false, null, [], 0];
+
+test('bağlantı sürerken silinen proje geri alınınca önerileri de geçilen ve alınan hâliyle döner', async () => {
+  const { own, git, kalan, sil } = await batarya();
+  for (const ne of ['okumadan sonra', 'aynı hesaba yeniden bağlanınca']) {
+    sil();
+    assert.deepEqual(kalan(), SILINMIS);
+    own.undo();
+    assert.deepEqual(kalan(), HEPSI, ne);
+    await git.connect(`${s.url}/ekip/isler`, ANAHTAR);
+  }
+});
+
+test('kesilen bağlantının önerileri geri almayla, yinelemeyle ve geçmişe dönüşle gelmez; proje, görev ve bağı gelir', async () => {
+  const { own, git, kalan, sil, alindi, records, klasor } = await batarya();
+  sil();
+  await git.leave();
+  own.undo();
+  assert.deepEqual(kalan(), YALNIZ_YEREL);
+  own.redo();
+  assert.deepEqual(kalan(), SILINMIS);
+  own.undo();
+  assert.deepEqual(kalan(), YALNIZ_YEREL);
+  own.redo();
+  own.rewind(alindi);
+  assert.deepEqual(kalan(), YALNIZ_YEREL, 'geçmişteki ana dönünce de');
+  own.undo();
+  assert.deepEqual(kalan(), SILINMIS);
+  // Program kapanıp açılınca ve yedekten dönünce de unutulmaz.
+  own.backupTo(path.join(klasor, 'yedek.db'));
+  records.restore(path.join(klasor, 'yedek.db'));
+  own.rewind(alindi);
+  assert.deepEqual(kalan(), YALNIZ_YEREL);
+});
+
+test('başka hesaba ya da projeye geçilince öncekinin önerileri geri almayla gelmez, yenisininki yerinde kalır', async () => {
+  const { own, git, kalan, sil, p } = await batarya();
+  s.hesaplar.oteki = ahmet;
+  sil();
+  s.isler = [...s.isler, sahteIs(s, 9, 'Ahmet’in işi', { assignees: [ahmet] })];
+  s.olaylar = [];
+  await git.connect(`${s.url}/ekip/isler`, 'oteki');
+  const yeni = [[9, 'open']];
+  assert.deepEqual(kalan(), [false, null, yeni, 0]);
+  own.undo();
+  assert.deepEqual(kalan(), [true, 2, yeni, 0]);
+  // Yeni hesabın kendi önerisi, onun döneminde silinen projeyle birlikte geri gelir.
+  s.isler.push(sahteIs(s, 10, 'Batarya — Ahmet’in ikinci işi', { assignees: [ahmet] }));
+  await git.read();
+  assert.equal(own.state.suggestions['gl:is:ekip/isler#10']!.projectId, p);
+  sil();
+  own.undo();
+  assert.deepEqual(kalan(), [true, 2, [[9, 'open'], [10, 'open']], 0]);
+  // Aynı hesapla başka projeye geçilince önceki projenin işleri de geride kalır.
+  sil();
+  s.projeler[7] = 'ekip/baska';
+  s.isler = [];
+  await git.connect(`${s.url}/ekip/baska`, '');
+  own.undo();
+  s.projeler[7] = 'ekip/isler';
+  assert.deepEqual(kalan(), YALNIZ_YEREL);
+});
+
+test('başka hesabın önerileriyle alınmış yedeğe dönülünce ilk okuma onları kaldırır, geri alma da getirmez', async () => {
+  const { own, git, kalan, sil, records, klasor, saat } = await batarya(), yedek = path.join(klasor, 'yedek.db');
+  sil();
+  own.undo();
+  own.backupTo(yedek);
+  s.hesaplar.oteki = ahmet;
+  s.olaylar = [];
+  await git.connect(`${s.url}/ekip/isler`, 'oteki');
+  records.restore(yedek);
+  assert.deepEqual(kalan(), HEPSI);
+  saat.simdi += 20 * 60_000;
+  await git.tick();
+  assert.deepEqual(kalan(), YALNIZ_YEREL);
+  own.redo();
+  own.undo();
+  assert.deepEqual(kalan(), YALNIZ_YEREL);
+});
+
+test('eski sürümde kesilmiş bağlantının önerileri de geri almayla gelmez', async () => {
+  const { own, git, kalan, sil, records, kasa, saat } = await batarya();
+  sil();
+  await git.leave();
+  // 1.6.0 bağlantının kesildiğini kayda yazmıyordu.
+  own.setMeta('cuts', undefined);
+  void new GitLabLink({ records, vault: kasa, now: () => saat.simdi });
+  own.undo();
+  assert.deepEqual(kalan(), YALNIZ_YEREL);
 });
 
 // Yarım okuma

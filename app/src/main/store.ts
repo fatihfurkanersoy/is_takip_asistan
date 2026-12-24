@@ -12,6 +12,9 @@ const FILE = 'asistan.db', BACKUPS = 'yedekler', BEFORE_UPDATE = 'guncelleme-onc
 /** Klasör yerine verilirse kayıtlar yalnız bellekte durur, kapanınca gider. */
 export const MEMORY = ':memory:';
 const KEEP_BACKUPS = 30, KEEP_UPDATES = 10, KEEP_HISTORY = 365 * 86_400_000;
+/** Bırakılan kaynakların kimlik başlangıcı → o anki son geçmiş satırı. */
+const CUTS = 'cuts';
+type Cuts = Record<string, number>;
 /** Aynı nota bu kadar ara vermeden yazılanlar geçmişte tek satırdır. */
 const SITTING = 3_600_000;
 type Kind = 'do' | 'undo' | 'redo' | 'restore';
@@ -126,7 +129,7 @@ export class Store {
     const target = from.at(-1);
     if (target === undefined) throw new Refusal(empty);
     const e = this.#entry(target);
-    const { id, changes } = this.#commit(revert(this.state, JSON.parse(e.changes)), {
+    const { id, changes } = this.#commit(revert(this.state, changesOf(e, this.#cuts)), {
       kind, ref: target, text: this.#label(e), about: e.about, undoable: true,
     });
     from.pop();
@@ -142,8 +145,8 @@ export class Store {
   rewind(entryId: number): RunResult {
     const target = this.#entry(entryId);
     let past = this.state;
-    const later = this.#db.prepare('SELECT changes FROM journal WHERE id > ? ORDER BY id DESC').all(entryId) as { changes: string }[];
-    for (const e of later) past = applyChanges(past, revert(past, JSON.parse(e.changes)));
+    const later = this.#db.prepare('SELECT id, changes FROM journal WHERE id > ? ORDER BY id DESC').all(entryId) as Pick<Entry, 'id' | 'changes'>[], cuts = this.#cuts;
+    for (const e of later) past = applyChanges(past, revert(past, changesOf(e, cuts)));
     const when = `${fmtDay(dayAt(target.at))} ${clock(minutesAt(target.at))}`, difference = diffStates(this.state, past);
     if (!difference.length) return this.#result([], 'Kayıtlar zaten bu hâlde.', null);
     const { id, changes } = this.#commit(difference, {
@@ -161,6 +164,18 @@ export class Store {
     transaction(this.#db, () => all.forEach((c) => writeChange(this.#db, c)));
     this.state = applyChanges(this.state, all);
     this.#publish(all);
+  }
+
+  /**
+   * Dışarıdan gelen satırların kaynağı bırakıldı: bağlantı kesildi, hesap değişti ya da bölüm kapatıldı.
+   * Buraya kadarki işlemler geri alınınca kimliği böyle başlayan satırlara dokunulmaz, silinmiş olanlar geri gelmez.
+   */
+  cut(...starts: string[]) {
+    const last = Number(Object.values(this.#db.prepare('SELECT max(id) FROM journal').get()!)[0]), cuts = this.#cuts;
+    if (last && starts.some((x) => cuts[x] !== last)) this.setMeta(CUTS, { ...cuts, ...Object.fromEntries(starts.map((x) => [x, last])) } satisfies Cuts);
+  }
+  get #cuts(): Cuts {
+    return this.getMeta<Cuts>(CUTS) ?? {};
   }
 
   #healed(changes: Change[]) {
@@ -326,6 +341,12 @@ export class Store {
       this.#connect();
     }
   }
+}
+
+/** Geçmiş satırının değişiklikleri, sonradan bırakılan kaynakların satırları olmadan. */
+function changesOf({ id, changes }: Pick<Entry, 'id' | 'changes'>, cuts: Cuts): Change[] {
+  const gone = Object.keys(cuts).filter((start) => id <= cuts[start]!);
+  return (JSON.parse(changes) as Change[]).filter((c) => !gone.some((start) => c.id.startsWith(start)));
 }
 
 class Damaged extends Error {}

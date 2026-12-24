@@ -24,7 +24,7 @@ export interface Question {
 interface Fact { at: number; text: string; projectId: Id | null }
 
 const LONGEST = 110, FACTS = 10, OPEN_IDEAS = 3;
-const DAY_ROW = 'ai:gun', statusRow = (id: Id) => `ai:durum:${id}`;
+const DAY_ROW = 'ai:gun', statusRow = (id: Id) => `ai:durum:${id}`, ideaRow = (id: Id) => `ai:is:${id}`;
 
 /** İşaretlenen, biten ve GitLab’dan okunan her şey. Kullanıcının yazdığı cümleler ayrı tutulur. */
 function facts(s: State): Fact[] {
@@ -98,7 +98,7 @@ function aboutDay(s: State, all: Fact[], { today }: Context, prompts: Allowed['p
 
 /** Yazılmış bir cümlede söz edilen ama listede olmayan iş. */
 function aboutIdeas(s: State, p: Project, ctx: Context, prompts: Allowed['prompts']): Question | null {
-  const idOf = (text: string) => `ai:is:${p.id}:${hash(text)}`, since = ctx.now - 14 * 86_400_000;
+  const idOf = (text: string) => `${ideaRow(p.id)}:${hash(text)}`, since = ctx.now - 14 * 86_400_000;
   const messages: Written[] = Object.values(s.messages).filter((m) => m.projectId === p.id && m.text).map((m) => ({ at: m.createdAt, text: m.text, from: 'Mesaj' }));
   const sources = [...written(s, p), ...messages].filter((w) => w.at > since && !s.suggestions[idOf(w.text)]).sort((a, b) => b.at - a.at).slice(0, 5);
   if (!sources.length || Object.values(s.suggestions).filter((x) => x.source === 'ai' && x.state === 'open').length >= OPEN_IDEAS) return null;
@@ -108,7 +108,7 @@ function aboutIdeas(s: State, p: Project, ctx: Context, prompts: Allowed['prompt
     ...(known.length ? ['Listede zaten olan işler:', ...known.slice(-20).map((t) => `- ${t}`)] : []),
   ].join('\n');
   return {
-    id: `ai:is:${p.id}`, job: 'ideas', records: sources.length, key: keyOf(user, prompts, 'ideas'), user, schema: ideaSchema, system: systemOf.ideas(prompts),
+    id: ideaRow(p.id), job: 'ideas', records: sources.length, key: keyOf(user, prompts, 'ideas'), user, schema: ideaSchema, system: systemOf.ideas(prompts),
     accept(now, answer, { now: createdAt }) {
       const { is, kaynak } = (answer ?? {}) as { is?: unknown; kaynak?: unknown }, source = sources[Number(kaynak) - 1];
       if (typeof is !== 'string' || !source || now.suggestions[idOf(source.text)] || !now.projects[p.id]) return [];
@@ -199,3 +199,5 @@ export function tidy(s: State, allowed: Allowed): Change[] {
   if (!allowed.tasks) for (const x of Object.values(s.suggestions)) if (x.source === 'ai' && x.state === 'open') d.remove('suggestions', x.id);
   return d.changes();
 }
+/** Kapatılan bölümlerin yazdığı satırların kimlikleri böyle başlar. */
+export const closedRows = (allowed: Allowed) => [...(allowed.status ? [] : [statusRow('')]), ...(allowed.day ? [] : [DAY_ROW]), ...(allowed.tasks ? [] : [ideaRow('')])];
