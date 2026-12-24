@@ -179,7 +179,7 @@ await dene('soluk saatler kayıt değildir, mesai tahmin edilmez', async ({ p })
   assert.deepEqual(await kart(p, CUMARTESI).locator('.state').count(), 0, 'eksik süre çıkmaz');
   assert.equal(await kart(p, '2026-12-16').locator('.state').textContent(), 'Mesai girilmedi');
   await dugme(p, 'Dışa aktar').click();
-  assert.doesNotMatch((await p.locator('.mdview').textContent())!, /06|17[.:]00|19 Aralık/);
+  assert.doesNotMatch((await p.locator('.mdview').textContent())!, /06[.:]00|17[.:]00|19\.12/);
   await dugme(p, 'Dışa aktar').click();
   for (const day of ['2026-12-18', '2026-12-17']) await komut(p, { type: 'work.day', day, kind: null });
   await kart(p, CUMARTESI).getByRole('button', { name: 'Mesai gir', exact: true }).click();

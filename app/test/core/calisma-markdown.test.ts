@@ -31,10 +31,10 @@ test('kısaltılan önizleme tamamının başıdır, sayılar yine tamamını sa
 test('aralığın iki ucu da dahildir, hafta başlığı tam hafta olsa da içerik aralıkla sınırlıdır', () => {
   const s = onGun();
   assert.equal(metin(s, CARSAMBA), [
-    '# ARALIK 2026', '## 21.12.2026 – 27.12.2026', '### Çarşamba 23 Aralık\n08:30 – 18:30 | 10 saat | 1 saat yemek | Net 9 saat',
+    '# ARALIK 2026', '## 21.12.2026 – 27.12.2026', '### Çarşamba · 23.12.2026 · 08:30–18:30 · Net 9 sa · Mola 1 sa',
     '- [ ] (2 saat) Saha testine hazırlık\n- [x] (2 saat 30 dk) CAN kayıtlarını inceleme\n- [ ] (1 saat 30 dk) Şarj eğrilerini karşılaştırma\n',
   ].join('\n\n'));
-  assert.deepEqual(metin(s, '2026-12-16', '2026-12-18').match(/^### .+$/gm), ['### Cuma 18 Aralık', '### Perşembe 17 Aralık', '### Çarşamba 16 Aralık']);
+  assert.deepEqual(metin(s, '2026-12-16', '2026-12-18').match(/^### \S+ · \S+/gm), ['### Cuma · 18.12.2026', '### Perşembe · 17.12.2026', '### Çarşamba · 16.12.2026']);
   assert.deepEqual(workMarkdown(s, '2026-01-01', '2026-01-31'), { text: '', days: 0, works: 0 }, 'kaydı olmayan günler yazılmaz');
 });
 
@@ -44,10 +44,10 @@ test('ay ve yıl sınırında hiçbir çalışma kaybolmaz ya da yinelenmez', ()
     s = sirala(s, '2027-01-02', { type: 'work.add', day: day!, title: title!, minutes: 60 });
   }
   assert.deepEqual(metin(s, '2026-11-01', '2027-01-31').split('\n').filter((l) => /^(#|- )/.test(l)), [
-    '# OCAK 2027', '## 28.12.2026 – 03.01.2027', '### Cuma 1 Ocak', '- [ ] (1 saat) Yılın ilk işi',
-    '# ARALIK 2026', '## 28.12.2026 – 03.01.2027', '### Perşembe 31 Aralık', '- [ ] (1 saat) Yılın son işi',
-    '## 30.11.2026 – 06.12.2026', '### Salı 1 Aralık', '- [ ] (1 saat) Aralık işi',
-    '# KASIM 2026', '## 30.11.2026 – 06.12.2026', '### Pazartesi 30 Kasım', '- [ ] (1 saat) Kasım işi',
+    '# OCAK 2027', '## 28.12.2026 – 03.01.2027', '### Cuma · 01.01.2027 · Mesai girilmedi', '- [ ] (1 saat) Yılın ilk işi',
+    '# ARALIK 2026', '## 28.12.2026 – 03.01.2027', '### Perşembe · 31.12.2026 · Mesai girilmedi', '- [ ] (1 saat) Yılın son işi',
+    '## 30.11.2026 – 06.12.2026', '### Salı · 01.12.2026 · Mesai girilmedi', '- [ ] (1 saat) Aralık işi',
+    '# KASIM 2026', '## 30.11.2026 – 06.12.2026', '### Pazartesi · 30.11.2026 · Mesai girilmedi', '- [ ] (1 saat) Kasım işi',
   ]);
 });
 
@@ -61,16 +61,28 @@ test('süresi değişmiş satır açık kutuyla ve önceki süresiyle yazılır'
   assert.equal(metin(sirala(s, CARSAMBA, { type: 'work.mark', id, done: true })).includes('kontrolü gerekli'), false);
 });
 
-test('boş, yarım, molasız ve izinli günler tek satırla anlatılır', () => {
+test('gün, tarih, saatler, net süre ve mola aynı satırdadır, brüt süre yazılmaz', () => {
+  const s = sirala(emptyState(), CARSAMBA,
+    { type: 'work.day', day: CARSAMBA, kind: 'work', start: 510, end: 1110, rest: 60 }, { type: 'work.day', day: '2026-12-22', kind: 'work', start: 510, end: 1110, rest: 75 },
+    { type: 'work.day', day: '2026-12-19', kind: 'work', start: 510, end: 810, rest: 0 }, { type: 'work.day', day: '2026-12-18', kind: 'work', start: 1080, end: 1125, rest: 0 });
+  assert.deepEqual(metin(s).match(/^###.+$/gm), [
+    '### Çarşamba · 23.12.2026 · 08:30–18:30 · Net 9 sa · Mola 1 sa', '### Salı · 22.12.2026 · 08:30–18:30 · Net 8 sa 45 dk · Mola 1 sa 15 dk',
+    '### Cumartesi · 19.12.2026 · 08:30–13:30 · Net 5 sa · Mola yok', '### Cuma · 18.12.2026 · 18:00–18:45 · Net 45 dk · Mola yok',
+  ]);
+  assert.doesNotMatch(metin(s), /10 sa|yemek|\|/);
+});
+
+test('boş, yarım, izinli ve tatil günlerinde saat uydurulmaz, ne olduğu aynı satırda yazar', () => {
   const s = sirala(emptyState(), CARSAMBA,
     { type: 'work.day', day: CARSAMBA, kind: 'work' }, { type: 'work.day', day: '2026-12-22', kind: 'work', start: 510, end: null, rest: 60 },
-    { type: 'work.day', day: '2026-12-21', kind: 'work', start: 480, end: 1020, rest: 0 }, { type: 'work.add', day: '2026-12-20', title: 'Evden', minutes: 30 }, { type: 'work.day', day: '2026-12-20', kind: 'leave' });
-  const satirlar = metin(s).split('\n');
-  const altinda = (baslik: string) => satirlar[satirlar.indexOf(baslik) + 1];
-  assert.deepEqual(['### Çarşamba 23 Aralık', '### Salı 22 Aralık', '### Pazartesi 21 Aralık', '### Pazar 20 Aralık'].map(altinda), [
-    'BOŞ', '08:30 – … | Çıkış girilmedi', '08:00 – 17:00 | 9 saat | Yemek yok | Net 9 saat', 'İZİNLİ',
+    { type: 'work.day', day: '2026-12-21', kind: 'work', start: null, end: 1110, rest: 60 }, { type: 'work.add', day: '2026-12-20', title: 'Evden', minutes: 30 }, { type: 'work.day', day: '2026-12-20', kind: 'leave' },
+    { type: 'work.day', day: '2026-12-19', kind: 'work', start: 510, end: 810, rest: 0 }, { type: 'work.day', day: '2026-12-19', kind: 'holiday' }, { type: 'work.add', day: '2026-12-18', title: 'Süresi belirsiz' });
+  assert.deepEqual(metin(s).match(/^###.+$/gm), [
+    '### Çarşamba · 23.12.2026 · BOŞ', '### Salı · 22.12.2026 · 08:30–… · Çıkış girilmedi', '### Pazartesi · 21.12.2026 · …–18:30 · Giriş girilmedi',
+    '### Pazar · 20.12.2026 · İZİNLİ', '### Cumartesi · 19.12.2026 · TATİL', '### Cuma · 18.12.2026 · Mesai girilmedi',
   ]);
   assert.ok(metin(s).includes('İZİNLİ\n\n- [ ] (30 dk) Evden\n'), 'izinli günde yazılmış iş kaybolmaz');
+  assert.ok(metin(s).includes('Mesai girilmedi\n\n- [ ] (Süre girilmedi) Süresi belirsiz\n'), 'bilinmeyen süre sıfır yazılmaz');
 });
 
 test('başlıktaki satır sonu ve işaretler fazladan görev açmaz, düz metin olduğu gibi kalır', () => {

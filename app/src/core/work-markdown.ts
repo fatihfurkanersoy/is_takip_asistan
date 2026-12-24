@@ -1,9 +1,9 @@
 // Çalışma günlüğünün Obsidian’a yapıştırılacak düz Markdown hâli. Önizleme, pano ve dosya hep buradan çıkar.
 // Haftaların ve projelerin kendiliğinden yazılan kopyasından (markdown.ts) bağımsızdır, yalnız kullanıcı isteyince üretilir.
-import { addDays, clock, dayName, fmtDay, fmtSpan, monthName, weekOf, yearOf, type Day } from './dates.ts';
+import { addDays, clock, dayName, fmtSpan, monthName, weekOf, yearOf, type Day } from './dates.ts';
 import type { State, WorkEntry } from './model.ts';
 import { clean } from './text.ts';
-import { dayWork, entriesByDay, markOf, netOf, recordedDays, type DayWork } from './work.ts';
+import { dayWork, entriesByDay, markOf, netOf, recordedDays, shortSpan, type DayWork } from './work.ts';
 
 export interface WorkExport {
   text: string;
@@ -15,13 +15,13 @@ const MARKS = /[\\`*<]|\[(?=[ x]\]|\[)|\](?=\()|(?<![\p{L}\p{N}])_|_(?![\p{L}\p{
 const plain = (text: string) => clean(text).replace(MARKS, '\\$&');
 const dotted = (day: Day) => day.split('-').reverse().join('.');
 
-function headline({ hours, entries }: DayWork): string {
-  if (hours?.kind === 'leave') return 'İZİNLİ';
-  if (hours?.kind === 'holiday') return 'TATİL';
-  if (!hours || (hours.start === null && hours.end === null)) return entries.length ? 'Mesai girilmedi' : 'BOŞ';
-  const { start, end, rest } = hours, net = netOf(hours), time = (n: number | null) => (n === null ? '…' : clock(n)), span = `${time(start)} – ${time(end)}`;
-  if (net === null || start === null || end === null) return `${span} | ${start === null ? 'Giriş' : 'Çıkış'} girilmedi`;
-  return [span, fmtSpan(end - start), rest ? `${fmtSpan(rest)} yemek` : 'Yemek yok', `Net ${fmtSpan(net)}`].join(' | ');
+/** Günün başlığında yazan mesai: saatler, net süre ve mola. Girilmemiş mesaiye saat uydurulmaz, yerine ne olduğu yazar. */
+function shift({ hours, entries }: DayWork): string[] {
+  if (hours?.kind === 'leave') return ['İZİNLİ'];
+  if (hours?.kind === 'holiday') return ['TATİL'];
+  if (!hours || (hours.start === null && hours.end === null)) return [entries.length ? 'Mesai girilmedi' : 'BOŞ'];
+  const { start, end, rest } = hours, net = netOf(hours), time = (n: number | null) => (n === null ? '…' : clock(n)), span = `${time(start)}–${time(end)}`;
+  return net === null ? [span, `${start === null ? 'Giriş' : 'Çıkış'} girilmedi`] : [span, `Net ${shortSpan(net)}`, rest ? `Mola ${shortSpan(rest)}` : 'Mola yok'];
 }
 /** İşaretli kutu, güncel süreyle GitLab’a girildi demektir. Süresi sonradan değişen satır açık kutuyla ve nedeniyle yazılır. */
 function line(e: WorkEntry): string {
@@ -46,7 +46,7 @@ export function workMarkdown(s: State, from: Day, to: Day, most = Infinity): Wor
       week = '';
     }
     if (monday !== week) blocks.push(`## ${dotted((week = monday))} – ${dotted(addDays(monday, 6))}`);
-    blocks.push(`### ${dayName(day)} ${fmtDay(day)}\n${headline(w)}`);
+    blocks.push(`### ${[dayName(day), dotted(day), ...shift(w)].join(' · ')}`);
     if (w.entries.length) blocks.push(w.entries.map(line).join('\n'));
   }
   return { text: blocks.length ? `${blocks.join('\n\n')}\n` : '', days: days.length, works: days.reduce((sum, w) => sum + w.entries.length, 0) };

@@ -82,7 +82,7 @@ await dene('geçersiz ve boş aralık nedeniyle söylenir, iptal hiçbir şey ya
   await alan(p, 'Başlangıç').fill('2026-12-17');
   await alan(p, 'Bitiş').fill('2026-12-17');
   await sayim(p).getByText('1 gün · 0 çalışma').waitFor();
-  assert.equal(await onizleme(p), '# ARALIK 2026\n\n## 14.12.2026 – 20.12.2026\n\n### Perşembe 17 Aralık\nİZİNLİ\n');
+  assert.equal(await onizleme(p), '# ARALIK 2026\n\n## 14.12.2026 – 20.12.2026\n\n### Perşembe · 17.12.2026 · İZİNLİ\n');
   assert.equal(await p.locator('.filename').textContent(), 'calisma-2026-12-17.md');
 
   const dosyalar = () => fs.readdirSync(klasor, { recursive: true }).filter((x) => String(x).endsWith('.md'));
@@ -137,7 +137,7 @@ await dene('kaydı olmayan günlükte neden yazılır, süresi değişen kayıt 
   const id = await komut(p, { type: 'work.add', day: CARSAMBA, title: 'Kart ölçümü', minutes: 120 });
   await komut(p, { type: 'work.mark', id, done: true });
   await sayim(p).getByText('1 gün · 1 çalışma').waitFor();
-  assert.match(await onizleme(p), /\nMesai girilmedi\n\n- \[x\] \(2 saat\) Kart ölçümü\n$/);
+  assert.match(await onizleme(p), /\n### Çarşamba · 23\.12\.2026 · Mesai girilmedi\n\n- \[x\] \(2 saat\) Kart ölçümü\n$/);
   await komut(p, { type: 'work.edit', id, minutes: 300 });
   await p.locator('.mdview .open').waitFor();
   assert.match(await onizleme(p), /\n- \[ \] \(5 saat\) Kart ölçümü .*GitLab kontrolü gerekli, önceki işaret 2 saat/);
