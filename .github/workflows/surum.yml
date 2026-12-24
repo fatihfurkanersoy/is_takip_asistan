@@ -20,6 +20,7 @@ jobs:
     env:
       SURUM: ${{ github.ref_name }}
       GH_TOKEN: ${{ github.token }}
+      CIKTI: ${{ github.workspace }}/cikti.txt
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -29,13 +30,13 @@ jobs:
         run: test "$SURUM" = "v$(node -p "require('./package.json').version")"
       - run: npm ci
       - run: npm run check
-      - run: npm test
+      - run: npm test 2>&1 | tee -a "$CIKTI"
       - run: npm run paket
       # Yayındaki sürüm kurulur, açıkken üstüne yenisi kurulur. Kayıtlar kaybolursa yeni sürüm yayımlanmaz.
       - name: Önceki sürümün üstüne kurulunca kayıtlar duruyor mu?
         run: |
           gh release download --pattern 'Asistan-Kurulum-*.exe' --dir onceki
-          npm run test:kurulum -- onceki/*.exe
+          npm run test:kurulum -- onceki/*.exe 2>&1 | tee -a "$CIKTI"
       - name: Yayımla
         run: |
           git fetch --force origin "refs/tags/$SURUM:refs/tags/$SURUM"
@@ -54,3 +55,7 @@ jobs:
           NOT
           git tag -l --format='%(contents:body)' "$SURUM" >> dist/notlar.md
           gh release create "$SURUM" dist/*.exe dist/*.zip --verify-tag --title "Asistan ${SURUM#v}" --notes-file dist/notlar.md
+      # Günlük yalnız oturum açana görünür. Düşen testin adı ve nedeni koşunun özetinde de yazar.
+      - name: Ne oldu?
+        if: failure()
+        run: test ! -f "$CIKTI" || grep -aE '✖|Error' "$CIKTI" | tail -n 8 | sed 's/^ */::error::/'
