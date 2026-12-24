@@ -7,6 +7,7 @@ import { Refusal } from '../../src/core/commands.ts';
 import type { Fetch } from '../../src/main/outside.ts';
 import { Records } from '../../src/main/records.ts';
 import { RocketLink } from '../../src/main/rocket-link.ts';
+import { gelene } from '../bekle.ts';
 import { JETON, KULLANICI, sahteMesaj, sahteRocket } from '../sahte-rocket.ts';
 import { an, PZT } from '../core/yardim.ts';
 import { bellek } from './kasa.ts';
@@ -170,21 +171,21 @@ test('okurken eklenen mesaj da okunur, bağlantı kesilirse gelen yanıt atılı
     tut.push(() => { y.writeHead(200, { 'content-type': 'application/json' }); y.end(JSON.stringify({ success: true, message: r.mesajlar[id] })); });
     return true;
   });
-  const beklet = async () => { while (!tut.length) await new Promise((x) => setTimeout(x, 5)); };
-  tutulsun('mesaja');
-  const ilk = sakla(r.bag('mesaja'));
-  await beklet();
-  const ikinci = sakla(r.bag('mesajb')), is = rc.read();
-  tut.pop()!();
-  await is;
-  assert.deepEqual([ilk, ikinci].map((id) => own.state.messages[id]!.text), ['mesaja geldi', 'mesajb geldi']);
-  tutulsun('mesajc');
-  const son = sakla(r.bag('mesajc'));
-  await beklet();
-  const kes = rc.leave();
-  tut.pop()!();
-  await kes;
-  assert.deepEqual([own.state.messages[son]!.text, rc.status.ready], ['', false]);
+  /** Mesajı saklar, sunucu onun isteğini alana kadar bekler. */
+  const oku = async (ad: string) => { tutulsun(ad); const id = sakla(r.bag(ad)); await gelene(() => tut.length > 0, `${ad} isteği sunucuya gelmedi`); return id; };
+  try {
+    const ilk = await oku('mesaja'), ikinci = sakla(r.bag('mesajb')), is = rc.read();
+    tut.pop()!();
+    await is;
+    assert.deepEqual([ilk, ikinci].map((id) => own.state.messages[id]!.text), ['mesaja geldi', 'mesajb geldi']);
+    const son = await oku('mesajc'), kes = rc.leave();
+    tut.pop()!();
+    await kes;
+    assert.deepEqual([own.state.messages[son]!.text, rc.status.ready], ['', false]);
+  } finally {
+    // Deneme düşse de tutulan yanıtlar verilir.
+    for (const ver of tut) ver();
+  }
 });
 
 test('yedekten dönünce okunamamış mesaj yeniden sorulur, önceki bağlantının durumu kalmaz', async () => {

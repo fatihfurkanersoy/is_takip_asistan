@@ -11,6 +11,7 @@ import { GitLab } from '../../src/main/gitlab.ts';
 import { GitLabLink } from '../../src/main/gitlab-link.ts';
 import { Records } from '../../src/main/records.ts';
 import { TeamLink, type TeamNews } from '../../src/main/team-link.ts';
+import { gelene } from '../bekle.ts';
 import { ahmet, BUGUN, deniz, eda, ornekIs, osman, uyeler, type OrnekKisi } from '../ekip-ornek.ts';
 import { ANAHTAR, ekibiKur, ekipIsi, sahteGitLab } from '../sahte-gitlab.ts';
 import { an } from '../core/yardim.ts';
@@ -467,11 +468,16 @@ test('hesap değişince eskisinin bilgisi, önerisi ve geç gelen yanıtı yeni 
     return true;
   };
   const eski = [ekip.read(true), git.read()];
-  while (gecikti.length < 2) await bekle(2);
-  const once = haberler.length, gecis = bagla('glpat-ahmet'), silindi = () => haberler.findIndex((x, i) => i >= once && x.team === null);
-  while (silindi() < 0) await bekle(2);
-  const sifir = silindi();
-  bitir();
+  let sifir = -1, gecis: Promise<unknown>;
+  try {
+    await gelene(() => gecikti.length === 2, 'eski hesabın iki isteği sunucuya gelmedi');
+    const once = haberler.length;
+    gecis = bagla('glpat-ahmet');
+    await gelene(() => (sifir = haberler.findIndex((x, i) => i >= once && x.team === null)) >= 0, 'eski hesabın ekibi ekrandan kalkmadı');
+  } finally {
+    // Deneme düşse de tutulan yanıtlar verilir.
+    bitir();
+  }
   await Promise.all([...eski, gecis]);
   assert.deepEqual(devralinan, [0], 'yeni hesabın okuması başlarken eskisinden öneri kalmamıştır');
   assert.deepEqual(Object.values(records.own.state.suggestions).map((x) => [x.id, x.state]).sort(), [['gl:is:ekip/isler#47', 'open'], ['gl:is:ekip/isler#49', 'open']], 'yalnız Ahmet’e atanan işler önerilir');

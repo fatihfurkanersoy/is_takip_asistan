@@ -11,6 +11,7 @@ import { sahteModel } from '../sahte-model.ts';
 import { oneriIsleri } from '../oneri-ornek.ts';
 import { ac, cikti, dugme, gunun, kayitlar, komut, temiz, type Acilis, type Uygulama } from './yardim.ts';
 
+export { olana } from '../bekle.ts';
 export const git = await sahteGitLab(), model = await sahteModel();
 export const BUGUN = '2026-12-23', DUN = '2026-12-22';
 /** Modelin vereceği yanıt. Verilmeyen parça için önerisi yoktur. */
@@ -68,10 +69,6 @@ export const cikipDon = (u: Uygulama) => u.app.evaluate(async ({ app }) => {
   app.emit('browser-window-focus');
 });
 export const bekle = (ms: number) => new Promise((r) => setTimeout(r, ms));
-/** Koşul gerçekleşene kadar bekler. */
-export async function olana(kosul: () => boolean | Promise<boolean>, neden: string, ms = 4000) {
-  for (const son = Date.now() + ms; !(await kosul()); await bekle(25)) if (Date.now() > son) assert.fail(neden);
-}
 /** Model susar. `birak` duran istekleri verilen yanıtla bitirir, sonrakiler yine bekler. */
 export function sustur() {
   const duran: http.ServerResponse[] = [];

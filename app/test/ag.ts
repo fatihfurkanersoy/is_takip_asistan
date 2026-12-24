@@ -5,9 +5,18 @@ import type { Fetch } from '../src/main/outside.ts';
 
 const NO = 'x-istek', tutulan = new Map<unknown, ServerResponse>();
 let sira = 0;
-/** Sahte sunucu bu isteği şimdilik yanıtlamıyor. */
-export const tutuldu = (istek: IncomingMessage, yanit: ServerResponse) => void tutulan.set(istek.headers[NO], yanit);
-const yanitlanacak = (no: string) => { const yanit = tutulan.get(no); return !yanit || yanit.writableEnded; };
+const bitti = (yanit: ServerResponse) => yanit.writableEnded || yanit.destroyed;
+/** Sahte sunucu bu isteği şimdilik yanıtlamıyor. Yanıtı bitince ya da bağlantısı kopunca unutulur. */
+export function tutuldu(istek: IncomingMessage, yanit: ServerResponse) {
+  const no = istek.headers[NO];
+  // Numarası olmayan istek bu ağdan geçmemiştir, onu bekleyen de yoktur.
+  if (!no || bitti(yanit)) return;
+  tutulan.set(no, yanit);
+  yanit.once('close', () => tutulan.delete(no));
+}
+/** Sunucunun şu anda tuttuğu isteklerin sayısı. */
+export const tutulanlar = () => tutulan.size;
+const yanitlanacak = (no: string) => { const yanit = tutulan.get(no); return !yanit || bitti(yanit); };
 
 export function denemeAgi() {
   const yolda = new Set<string>();
