@@ -3,6 +3,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { noTeam, type Push, type TeamBox, type TeamStatus } from '../core/protocol.ts';
+import { seenIssue, type SeenIssue } from '../core/pool.ts';
 import type { Settings } from '../core/settings.ts';
 import { isActive, mentionsIn, namesOf, readChoice, roster, toTeamIssue, withSaid, type Names, type RawPerson, type Team, type TeamChoice, type TeamIssue, type TeamReading } from '../core/team.ts';
 import { GitLabError, type GitLab } from './gitlab.ts';
@@ -32,6 +33,8 @@ interface Face { from: string; at: number; data: string | null }
 interface Held {
   git: GitLab; url: string; project: string;
   team: Team | null;
+  /** Son okumada açık ama %100 tamamlanmış olanlar. Sekmede görünmez, yalnız günlükteki aramada durumuyla bulunur. Önbelleğe yazılmaz. */
+  finished: SeenIssue[];
   /** Yorumlarda bulunanlar eklenmeden önceki işler. Önbellekten açılınca ilk okumaya kadar boştur. */
   base: { issue: TeamIssue; mark: string; silent: boolean }[];
   names: Names;
@@ -87,12 +90,12 @@ export class TeamLink {
    * Zaten bilinen ekip. İstek göndermez ve okuma başlatmaz: elde yoksa önbellekteki döner.
    * `listing`, o an süren okumanın iş listesini bekletir; `wait` sunucunun istediği beklemenin sonudur.
    */
-  peek(): { team: Team | null; listing: Promise<void> | null; wait: number } {
+  peek(): { team: Team | null; finished: SeenIssue[]; listing: Promise<void> | null; wait: number } {
     const { on, url, project } = this.#o.place(), held = this.#held;
-    if (!on) return { team: null, listing: null, wait: 0 };
-    if (held && this.#isCurrent(held)) return { team: held.team, listing: held.listing, wait: held.wait };
+    if (!on) return { team: null, finished: [], listing: null, wait: 0 };
+    if (held && this.#isCurrent(held)) return { team: held.team, finished: held.finished, listing: held.listing, wait: held.wait };
     if (this.#kept?.url !== url || this.#kept.project !== project) this.#kept = { url, project, team: this.#stored(url, project).team };
-    return { team: this.#kept.team, listing: null, wait: 0 };
+    return { team: this.#kept.team, finished: [], listing: null, wait: 0 };
   }
   /** Bağlantı kesilince ya da yeniden kurulunca eldeki her şey silinir, sonraki hesaba bir şey kalmaz. */
   reset() {
@@ -120,7 +123,7 @@ export class TeamLink {
       return null;
     }
     if (this.#held?.git === git && this.#isCurrent(this.#held)) return this.#held;
-    this.#held = { git, url, project, base: [], names: new Map(), work: null, listing: null, next: 0, wait: 0, ...this.#stored(url, project) };
+    this.#held = { git, url, project, finished: [], base: [], names: new Map(), work: null, listing: null, next: 0, wait: 0, ...this.#stored(url, project) };
     this.status = { ...noTeam, ready: true };
     return this.#held;
   }
@@ -164,7 +167,7 @@ export class TeamLink {
       held.next = now() + (denied ? 5 : 1) * MINUTE;
       // İzin kalktıysa eski erişim sürüyormuş gibi davranılmaz. Geçici kesintide son okunan bilgi saatiyle durur.
       if (denied) {
-        Object.assign(held, { team: null, base: [], said: {}, scanned: [], faces: {} });
+        Object.assign(held, { team: null, finished: [], base: [], said: {}, scanned: [], faces: {} });
         this.#drop();
       }
       this.#report(held, { reading: null, problem: known ? error.message : 'GitLab’dan beklenmeyen bir yanıt geldi.', denied }, denied ? { team: null, faces: {} } : {});
@@ -183,6 +186,7 @@ export class TeamLink {
     held.said = Object.fromEntries(Object.entries(held.said).filter(([iid]) => open.has(iid)).map(([iid, said]) => [iid, same ? said : { ...said, mark: '' }]));
     held.scanned = [...names.keys()];
     held.names = names;
+    held.finished = all.filter((i) => i.state === 'opened' && !isActive(i)).map((i) => seenIssue(i, me, names));
     held.base = issues.map((i) => ({ issue: toTeamIssue(i, `${held.url}/${held.project}/-/issues/${i.iid}`, names), mark: `${i.updated_at}/${i.notes}`, silent: i.notes === 0 }));
     held.team = {
       key: `${held.url}/${held.project}#${me?.id ?? '?'}`, project: held.project, me: me?.id ?? null,

@@ -73,6 +73,11 @@ export interface IssueDraft {
   /** Projede bilinen etiketler. */
   choices: Record<Group, string[]>;
 }
+/**
+ * Kararı kim verdi? `model`: adayları model değerlendirdi. `local`: modele gerek kalmadı ya da model kapalı. `silent`: model yanıt veremedi, eldeki bilgiye bakıldı.
+ * `late`: süre dolduğu için eldeki bilgiyle dönüldü, modelin yanıtı `laterAdvice` ile beklenir.
+ */
+export type AdviceBy = 'model' | 'local' | 'silent' | 'late';
 export interface Advice {
   id: Id;
   /** Önerilen tek iş. */
@@ -83,8 +88,15 @@ export interface Advice {
   draft: IssueDraft | null;
   /** Yazımı düzeltilmiş metin. */
   text: string | null;
-  /** Öneri neden hazırlanamadı? Yalnız kullanıcı istediyse dolar. */
+  /** Model neden yanıt veremedi? Yalnız kullanıcı istediyse dolar. Eldeki işlerden bulunanlar yine de yanındadır. */
   problem: string | null;
+  /** Tek, açık ve metnin kendisinin de gösterdiği iş. Açık formda kullanıcının dokunmadığı alanı ancak böylesi doldurur. */
+  sure: boolean;
+  by: AdviceBy;
+  /** Projenin ne kadarı okunmuştu? Hiç okunmadıysa “uygun iş yok” denemez. */
+  read: 'none' | 'part' | 'project';
+  /** Ölçüm, milisaniye: istekten önceki bekleyiş, kuyruk ve modelin yanıtı. Modele sorulmadıysa ya da yanıt bellekten geldiyse `model` null. */
+  took: { wait: number; queue: number; model: number | null };
 }
 /** Kullanıcının öneriyle ne yaptığı. Bağlamak ve uygulamak ancak kayıtta gerçekten görünüyorsa sayılır. */
 export type AdviceEnd = 'linked' | 'applied' | 'skipped';
@@ -95,7 +107,16 @@ export interface DraftCheck {
   /** Eldeki iş bilgisi güncel mi? */
   fresh: boolean;
 }
-export interface FoundIssues { issues: PoolIssue[]; /** Gösterilmeyenlerin sayısı. */ more: number }
+/** Yalnız bilinen işlerde; bilgi eskiyse tek sayfa okuyup; ya da GitLab’ın kendisinde, eski ve kapalı işler de içinde. */
+export type FindHow = 'local' | 'fresh' | 'server';
+export interface FoundIssues {
+  issues: PoolIssue[];
+  /** Gösterilmeyenlerin sayısı. */
+  more: number;
+  read: Advice['read'];
+  /** GitLab’da neden aranamadı? */
+  problem: string | null;
+}
 export interface AiContext {
   /** Bağlam sınırı, token. Bilinmiyorsa null. */
   capacity: number | null;
@@ -192,17 +213,19 @@ export interface Api {
   /** Nottaki işleri modele çıkartır. Hiçbir kaydı değiştirmez. */
   noteTasks(id: Id): Promise<NoteTask[]>;
   /**
-   * Yazılan çalışma için öneri. Yazarken sorulan 500 ms bekler, araya yeni istek girerse ya da gösterilecek bir şey yoksa null döner.
-   * GitLab’a yalnız kullanıcı istediğinde ve bilgi eskiyse gidilir.
+   * Yazılan çalışma için öneri. Yazarken sorulan, yazma durana kadar bekler; araya yeni istek girerse ya da gösterilecek bir şey yoksa null döner.
+   * Eşleştirme en geç iki saniyede döner. GitLab’a yalnız kullanıcı istediğinde ve bilgi eskiyse gidilir.
    */
   advise(ask: Ask): Promise<Advice | null>;
+  /** `late` dönen önerinin asıl yanıtı. Metin değiştiyse, form kapandıysa ya da kaydedildiyse null döner. */
+  laterAdvice(form: string): Promise<Advice | null>;
   /** Formdan çıkıldı, kaydedildi ya da vazgeçildi: bekleyen öneri artık gösterilmez. `stop` süren isteği de bırakır. */
   cancelAdvice(form: string, stop: boolean): void;
   /** `record` seçimin yazıldığı çalışma ya da görevdir. Elle seçilen iş için `id` null olur, yalnız tercih öğrenilir. */
   settleAdvice(id: Id | null, end: AdviceEnd, record: Id | null): void;
   checkDraft(id: Id): Promise<DraftCheck>;
-  /** Yerel arama. Boş metin son kullanılanları verir. `look` verilirse ve bilgi eskiyse tek sayfalık okuma yapılır. */
-  findIssues(text: string, look: boolean): Promise<FoundIssues>;
+  /** Elle arama. Boş metin son kullanılanları verir. */
+  findIssues(text: string, how: FindHow): Promise<FoundIssues>;
   /** Bağlı projenin yeni iş formunu tarayıcıda açar. `sure` değilse ve bu arada uyan bir iş geldiyse açmaz, onu döndürür. */
   openIssueForm(title: string, advice: Id | null, sure: boolean): Promise<DraftCheck & { opened: boolean }>;
   copyLabels(labels: string[]): Promise<void>;

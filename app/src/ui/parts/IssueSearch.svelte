@@ -4,6 +4,7 @@
   import { tick, untrack } from 'svelte';
   import { LIMITS } from '../../core/assist-limits.ts';
   import { issueIn, type PoolIssue } from '../../core/match.ts';
+  import type { FindHow } from '../../core/protocol.ts';
   import { titleOf, whoOf } from '../lib/advice.svelte.ts';
   import { a } from '../lib/app.svelte.ts';
   import { api } from '../lib/bridge.ts';
@@ -29,8 +30,8 @@
   const shown = $derived((floating ? open : !!typed || recent || near.length > 0) && (issues.length > 0 || empty));
 
   let turn = 0;
-  async function look(deep: boolean) {
-    const now = ++turn, of = typed, r = await api.findIssues(of, deep).catch(() => null);
+  async function look(how: FindHow) {
+    const now = ++turn, of = typed, r = await api.findIssues(of, how).catch(() => null);
     if (!r || now !== turn) return;
     // Sonuç tazelenirken klavyeyle gelinen iş kalıyorsa seçili kalır.
     const kept = issues[active]?.link.url;
@@ -40,10 +41,10 @@
   $effect(() => {
     const now = typed;
     if (floating && !open) return;
-    untrack(() => void look(false));
+    untrack(() => void look('local'));
     // Numara ve bağlantı yerelde çözülür. Adla aranırken bilgi eskiyse yazma durunca bir kez tazelenir.
     if (now.length < 3 || /^#?\d+$/.test(now) || issueIn(now)) return;
-    const timer = setTimeout(() => void look(true), LIMITS.quiet);
+    const timer = setTimeout(() => void look('fresh'), LIMITS.quiet);
     return () => clearTimeout(timer);
   });
 

@@ -1,22 +1,24 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { clearMatch, groupLabels, groupOf, isMeaningful, isPartial, issueIn, keywords, labelName, leadOf, normalText, rank, sameWord, searchIssues, shortlist, usualLead, wordsOf, type Pool, type PoolIssue, type Tie } from '../../src/core/match.ts';
+import { guess, judge } from '../../src/core/assist.ts';
+import { clearMatch, groupLabels, groupOf, isMeaningful, isPartial, issueIn, keywords, labelName, leadOf, normalText, rank, sameWord, searchIssues, searchWords, shortlist, usualLead, wordsOf, type Pool, type PoolIssue, type Tie } from '../../src/core/match.ts';
 import type { Pref } from '../../src/core/ai-memory.ts';
 import type { Project } from '../../src/core/model.ts';
 import { deniz, type OrnekIs } from '../ekip-ornek.ts';
+import { isler, kapaliOrnekler, ornekler, projeler } from '../eslesme-ornek.ts';
 import { EKIP, KENDI, oneriIsleri, YAKIN, YENI } from '../oneri-ornek.ts';
 
 const bag = (i: OrnekIs): Tie => (i.assignees.includes(deniz) ? 'assigned' : i.description?.includes('@deniz') ? 'mentioned' : 'team');
 const aday = (i: OrnekIs): PoolIssue => ({
   iid: i.iid, title: i.title, labels: i.labels ?? [], link: { project: 'ekip/isler', iid: i.iid, url: i.web_url }, tie: bag(i),
-  people: i.assignees.map(({ username, name }) => ({ username, name })), done: i.state !== 'opened' || i.iid === 53, at: Date.parse(i.updated_at), projectId: null,
+  people: i.assignees.map(({ username, name }) => ({ username, name })), done: i.state !== 'opened' ? 'closed' : i.iid === 53 ? 'finished' : null, due: i.due_date, at: Date.parse(i.updated_at), projectId: null,
 });
 const havuz = (isler = oneriIsleri().map(aday)): Pool => ({ scope: 'deneme', issues: isler, at: 0 });
 const yalin = (iid: number, title: string, tie: Tie = 'assigned', ek: Partial<PoolIssue> = {}): PoolIssue =>
-  ({ iid, title, labels: [], link: { project: 'ekip/isler', iid, url: `https://git.test/ekip/isler/-/issues/${iid}` }, tie, people: [], done: false, at: iid, projectId: null, ...ek });
+  ({ iid, title, labels: [], link: { project: 'ekip/isler', iid, url: `https://git.test/ekip/isler/-/issues/${iid}` }, tie, people: [], done: null, due: null, at: iid, projectId: null, ...ek });
 const tercih = (terms: string[], iid: number, ek: Partial<Pref> = {}): Pref => ({ id: `p${iid}`, kind: 'issue', terms, text: '', iid, projectId: null, uses: 1, pinned: false, made: 0, at: 0, ...ek });
 const sor = (metin: string, p = havuz(), ek: { prefs?: Pref[]; projects?: Project[]; projectId?: string | null } = {}) => rank(metin, p, { projects: [], projectId: null, prefs: [], ...ek });
-const acik = (metin: string, p = havuz(), prefs: Pref[] = []) => clearMatch(metin, sor(metin, p, { prefs }))?.issue.iid ?? null;
+const acik = (metin: string, p = havuz(), prefs: Pref[] = []) => clearMatch(sor(metin, p, { prefs }))?.issue.iid ?? null;
 const ayni = (a: string, b: string) => sameWord(wordsOf(a)[0]!, wordsOf(b)[0]!);
 
 test('açık eşleşme modele sorulmadan bulunur: kendi işi de, aynı bileşende aynı çalışmayı anlatan ekip işi de', () => {
@@ -30,11 +32,13 @@ test('açık eşleşme modele sorulmadan bulunur: kendi işi de, aynı bileşend
 });
 
 test('genel sözcük, ortak etiket ya da yalnız ürün adı ekip işini aday yapmaz', () => {
-  for (const metin of ['toplantı', 'haftalık toplantıya katıldım', 'koordinasyon toplantısı yaptık', 'geliştirme yaptım', 'sürücü yazılımı geliştirdim', 'Pompa sürücüsü toplantısı', 'pompa sürücüsünü test ettim', 'S3 Sürücü', 'yazılım']) {
+  for (const metin of ['toplantı', 'haftalık toplantıya katıldım', 'geliştirme yaptım', 'sürücü yazılımı geliştirdim', 'Pompa sürücüsü toplantısı', 'pompa sürücüsünü test ettim', 'S3 Sürücü', 'yazılım']) {
     const r = sor(metin), ekip = shortlist(r).filter((x) => x.issue.tie === 'team');
     assert.deepEqual([acik(metin), ekip.map((x) => x.issue.iid)], [null, []], metin);
   }
   assert.deepEqual(shortlist(sor('basınç sensörünü kalibre ettim')).filter((x) => x.issue.tie === 'team').map((x) => x.issue.iid), [31], 'aynı özel çalışma güçlü kanıttır');
+  const r = sor('koordinasyon toplantısı yaptık');
+  assert.deepEqual([shortlist(r)[0]!.issue.iid, clearMatch(r)], [40, null], 'özel sözcük ile tür adayı getirir, ürünü bilinmeyen ekip işini seçmeye yetmez');
 });
 
 test('kapalı ve tamamlanmış iş aday olmaz, son tarihi olmayan iş olur', () => {
@@ -47,7 +51,8 @@ test('yakın iki iş arasında seçim yapılmaz', () => {
   const p = havuz([yalin(1, 'ABC | Güç kartı ısı testi'), yalin(2, 'XYZ | Güç kartı ısı testi'), yalin(3, 'Kablo çizimi')]);
   assert.equal(acik('güç kartı ısı testini yaptım', p), null);
   assert.deepEqual(sor('güç kartı ısı testini yaptım', p).filter((r) => r.strong).map((r) => r.issue.iid), [2, 1]);
-  assert.equal(acik('ABC güç kartının ısı testini yaptım', p), null, 'ikincisi de çok yakın');
+  assert.equal(acik('ABC güç kartının ısı testini yaptım', p), 1, 'ürünün adı ikisini ayırır');
+  assert.equal(acik('güç kartının ısı testini yaptım', havuz([yalin(1, 'ABC | Güç kartı ısı testi'), yalin(2, 'ABC | Güç kartı ısı testi, ikinci tur')])), null, 'ikincisi de çok yakın');
   const uzak = havuz([yalin(1, 'ABC | Güç kartı ısı ölçümü'), yalin(2, 'Kablo çizimi')]);
   assert.equal(acik('ABC güç kartı ısı ölçümü', uzak), 1);
 });
@@ -80,6 +85,95 @@ test('seçili proje ve adı yazılan kişi sıralamayı etkiler', () => {
   assert.equal(sor('ısı ölçümü', p, { projectId: 'a' })[0]!.issue.iid, 1);
   assert.equal(sor('ısı ölçümü', p, { projectId: 'b' })[0]!.issue.iid, 2);
   assert.equal(sor('ısı ölçümünü Eda ile yaptım', p)[0]!.issue.iid, 2);
+});
+
+// Birbirine benzeyen ürünler (eslesme-ornek.ts)
+
+type Ek = Partial<Parameters<typeof rank>[2]>;
+const ORNEK: Pool = { scope: 'örnek', issues: isler, at: 0 };
+const bak = (metin: string, ek: Ek = {}, p = ORNEK) => rank(metin, p, { projects: projeler, projectId: null, prefs: [], ...ek });
+/** Modele giden işler. */
+const giden = (metin: string, ek: Ek = {}) => shortlist(bak(metin, ek)).map((r) => r.issue.iid);
+const kesin = (metin: string, ek: Ek = {}) => clearMatch(bak(metin, ek))?.issue.iid ?? null;
+/** Model bu işi kesin buldu dediğinde çıkan karar. */
+const denirse = (metin: string, iid: number, ek: Ek = {}) => { const v = judge({ match: 'strong', iid }, bak(metin, ek)); return { is: v.issue?.iid ?? null, yakin: v.near.map((i) => i.iid), kesin: v.sure }; };
+
+test('bilinen ürünün toplantısı, atanmamış ve etiketlenmemiş “Toplantı&Destek” işine ulaşır', () => {
+  assert.equal(isler.find((i) => i.iid === 1)!.tie, 'team');
+  for (const metin of ['XYZ proje toplantısı', 'XYZ toplantısına katıldım', 'xyz destek verdim']) assert.deepEqual([bak(metin)[0]!.issue.iid, giden(metin).includes(1), kesin(metin)], [1, true, 1], metin);
+  assert.equal(kesin('XYZ proje toplantısı', { projects: [] }), 1, 'ürünün adı işlerin başından da bilinir, projenin Asistan’da olması gerekmez');
+  // Başka sözcükle yazılan aynı tür çalışma aday olur, seçim modele ya da kullanıcıya kalır.
+  for (const [metin, iid] of [['XYZ ekibiyle görüştük', 1], ['XYK için yardım ettim', 6]] as const) assert.deepEqual([giden(metin).includes(iid), kesin(metin), denirse(metin, iid).is], [true, null, iid], metin);
+});
+
+test('tek başına “toplantı” ya da ürün adı iş seçtirmez, model emin olsa da', () => {
+  for (const metin of ['toplantı', 'Toplantıya katıldım', 'Destek verdim', 'XYZ', 'Motor ECU']) {
+    assert.equal(kesin(metin), null, metin);
+    for (const iid of [1, 6, 9, 13, 15, 20, 21]) assert.equal(denirse(metin, iid).is, null, `${metin} → #${iid}`);
+    assert.deepEqual([guess(bak(metin)).issue, guess(bak(metin)).sure], [null, false]);
+  }
+});
+
+test('XYZ ile XYK ayrı ürünlerdir: birinin çalışması öbürünün işine bağlanamaz', () => {
+  const urunu = (iid: number) => isler.find((i) => i.iid === iid)!.projectId;
+  for (const [metin, urun, oburu] of [['XYZ proje toplantısı', 'xyz', 6], ['XYK proje toplantısı', 'xyk', 1], ['XYK güç kartının ısı ölçümü', 'xyk', 28]] as const) {
+    assert.ok(giden(metin).every((n) => urunu(n) === urun || urunu(n) === null || isler.find((i) => i.iid === n)!.tie !== 'team'), metin);
+    assert.deepEqual([bak(metin).some((r) => r.issue.iid === oburu), denirse(metin, oburu).is], [false, null], 'öbür ürünün işi sıralanmaz, model söylese de seçilmez');
+  }
+  // Bilinmeyen kod, tek harfi ayrılan bir ürünün yanlış yazılmışı da olabilir, başka bir ürün de.
+  assert.deepEqual([giden('XYQ toplantısı').filter((n) => [1, 6].includes(n)), kesin('XYQ toplantısı')], [[], null]);
+  const benzer = denirse('XYQ güç kartı ısı ölçümü', 29);
+  assert.deepEqual([kesin('XYQ güç kartı ısı ölçümü'), benzer.is, benzer.kesin], [null, null, false], 'ortak çalışma yalnız seçenek getirir');
+});
+
+test('uzun ad kısa olanı da içerse karışmaz; projeye eşlenen ad ürünün adıdır', () => {
+  assert.deepEqual([kesin('Motor ECU toplantısı'), kesin('Motor toplantısına girdim')], [15, 13]);
+  assert.deepEqual([kesin('Kontrol kartı toplantısı'), kesin('Kontrol kartının akım ölçüm devresi doğrulaması')], [9, 10], 'GitLab’da KTR yazar');
+  assert.equal(bak('KTR kablo demeti', { projects: projeler.map((p) => ({ ...p, labels: [] })) })[0]!.issue.iid, 11);
+});
+
+test('yazım hatası adayı getirir, tek başına seçtirmez', () => {
+  for (const [metin, iid] of [['Pompa sürcüsü toplantısı', 20], ['KTR kablo demti çizimi', 11], ['XYZ toplntısı', 1], ['Motor ECU kalibrsyon tablosu', 16]] as const) assert.ok(giden(metin).includes(iid), metin);
+  assert.equal(kesin('Pompa sürcüsü toplantısı'), null);
+});
+
+test('formda seçili proje başka bir ürünün işini tek başına önerdirmez', () => {
+  const xyk = { projectId: 'xyk' };
+  const v = denirse('XYZ proje toplantısı', 1, xyk);
+  assert.deepEqual([kesin('XYZ proje toplantısı', xyk), v.is, v.yakin[0], v.kesin], [null, null, 1, false], 'model dese de yalnız seçenektir');
+  assert.equal(kesin('proje toplantısı', xyk), 6, 'ürün yazılmadıysa formdaki proje ürünü söyler');
+  assert.equal(kesin('XYK proje toplantısı', xyk), 6);
+});
+
+test('açık olmayan iş yalnız günlükte ve durumuyla bulunur; denk iki işten açık olan önce gelir', () => {
+  const gunluk = { closed: true };
+  for (const { metin, dogru } of kapaliOrnekler) assert.deepEqual([bak(metin).some((r) => r.issue.done), kesin(metin, gunluk), guess(bak(metin, gunluk)).sure], [false, dogru, false], `${metin}: bulunur ama kendiliğinden seçilmez`);
+  assert.equal(denirse('XYZ seri port sürücüsünü düzelttim', 25, gunluk).kesin, false);
+  const iki = (tie: Tie) => bak('ABC pil yuvası çizimi', gunluk, { ...ORNEK, issues: [yalin(1, 'ABC | Pil yuvası çizimi', 'assigned', { done: 'closed', at: 9 }), yalin(2, 'ABC | Pil yuvası çizimi', tie, { at: 1 })] });
+  assert.deepEqual([iki('assigned').map((r) => r.issue.iid), clearMatch(iki('assigned'))!.issue.iid], [[2, 1], 2]);
+  assert.deepEqual([clearMatch(iki('team')), guess(iki('team')).near.map((i) => i.iid)], [null, [1, 2]], 'benim kapanan işim ile başkasının açık işi arasında kullanıcı seçer');
+});
+
+test('örnek metinlerde doğru iş modele ulaşır; yerelde ve en yanıltıcı modelle bile yanlış iş kendiliğinden bağlanmaz', () => {
+  const sayi = { var: 0, ulasan: 0, yerelde: 0, yanlis: 0, yanlisOneri: 0 };
+  for (const [liste, closed] of [[ornekler, false], [kapaliOrnekler, true]] as const) for (const { metin, dogru } of liste) {
+    const r = bak(metin, { closed }), sent = shortlist(r).map((x) => x.issue.iid), tek = guess(r);
+    if (dogru) { sayi.var++; sayi.ulasan += Number(sent.includes(dogru)); }
+    if (tek.issue) sayi[tek.issue.iid === dogru ? 'yerelde' : 'yanlis']++;
+    // Model gönderilen her yanlış iş için “bu iş” derse.
+    for (const iid of sent) if (iid !== dogru) {
+      const v = judge({ match: 'strong', iid }, r);
+      if (v.sure) sayi.yanlis++;
+      if (v.issue) sayi.yanlisOneri++;
+    }
+  }
+  assert.deepEqual([sayi.var, sayi.ulasan, sayi.yanlis], [35, 35, 0], JSON.stringify(sayi));
+  assert.ok(sayi.yerelde >= 24, `${sayi.yerelde} iş modelsiz bulundu`);
+});
+
+test('GitLab’da aranacak sözcükler: en belirleyici iki tanesi, eki olmadan; genel sözcük en sonda', () => {
+  assert.deepEqual(['Basınç sensörünün kalibrasyonunu yaptım', 'KTR seri port sürücüsünü düzelttim', 'RS-485 hattı', 'XYZ toplantısı', 'pil', 'ile için', ''].map(searchWords),
+    [['kalib', 'sensö'], ['sürüc', 'seri'], ['hatt', 'RS-485'], ['XYZ', 'topla'], ['pil'], [], []]);
 });
 
 test('sözcük: ekler ayrılır, kısaltma ve rakamlı ad koddur', () => {

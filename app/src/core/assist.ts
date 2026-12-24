@@ -5,7 +5,7 @@ import { promptOf, type PromptId, type Prompts } from './ai-prompts.ts';
 import { LIMITS } from './assist-limits.ts';
 import { grounded, parseAnswer, related } from './brief.ts';
 import { TITLE_MAX } from './issue-form.ts';
-import { GROUPS, isOwn, isPartial, keywords, noLabels, sameWord, wordsOf, type Group, type Labels, type PoolIssue, type Ranked, type Tie } from './match.ts';
+import { clearMatch, DONE_NAMES, GROUPS, isOwn, isPartial, isSolid, keywords, noLabels, sameWord, shades, wordsOf, type Group, type Labels, type PoolIssue, type Ranked, type Tie } from './match.ts';
 import { clean, fold } from './text.ts';
 import { safeFix } from './wording.ts';
 
@@ -56,7 +56,7 @@ const dataOf = ({ subject: { text, project, issues, labels, avoid }, prefs, titl
   calisma: text, ...(project && { proje: project }), ...(avoid && { begenilmeyen_baslik: avoid }),
   ...(parts.includes('match') && {
     isler: issues.map((i) => ({
-      no: i.iid, baslik: clean(i.title, title), kimin: TIES[i.tie],
+      no: i.iid, baslik: clean(i.title, title), kimin: TIES[i.tie], ...(i.done && { durum: DONE_NAMES[i.done] }),
       ...(!bare && i.people.length && { kisiler: i.people.map((p) => `@${p.username}`) }), ...(!bare && i.labels.length && { etiketler: i.labels }),
     })),
   }),
@@ -142,20 +142,32 @@ export interface Verdict {
   issue: PoolIssue | null;
   /** Karar verilemeyen yakın işler. Seçmek kullanıcıya kalır. */
   near: PoolIssue[];
-  /** Değerlendirme tamamlandı ve uyan güçlü bir iş çıkmadı. Yeni iş ancak o zaman önerilir. */
+  /** Değerlendirme tamamlandı ve uyan güçlü bir iş çıkmadı. Yeni iş ancak o zaman önerilir, yanıt gelmemesi bunu söylemez. */
   none: boolean;
+  /** Tek, açık ve metnin kendisinin de gösterdiği iş. Kullanıcı daha dokunmadan ancak böyle bir iş, yalnız açık formda seçilebilir. */
+  sure: boolean;
 }
-const undecided: Verdict = { issue: null, near: [], none: false };
+export const undecided: Verdict = { issue: null, near: [], none: false, sure: false };
+const OPTIONS = 3;
+/** Yerelde güçlü duran, kararı bozabilecek iş. Açık iş, açık olmayanın gölgesinde kalmaz. */
+const isRival = (r: Ranked, said?: Ranked) => r !== said && r.trust > 0 && isSolid(r) && (r.kin || r.cover >= 0.7) && (!said || shades(r, said));
 /**
- * Modelin dediği, eldeki en güncel işlerle birlikte tartılır. Ekip işinde modelin güveni tek başına yetmez,
- * metinle hiç ortak yanı olmayan iş de kesin öneri olmaz. Yerelde güçlü duran bir iş varken “yok” kabul edilmez.
+ * Modelin dediği, eldeki en güncel işlerle birlikte tartılır. Metnin desteklemediği iş kesin öneri olmaz: ürünü tutuyorsa ya da kullanıcının kendi işiyse seçenek olur.
+ * Yerelde güçlü duran başka bir iş varsa ikisi de gösterilir, o iş varken “yok” da kabul edilmez.
  */
 export function judge({ match, iid }: Pick<Answer, 'match' | 'iid'>, ranked: Ranked[]): Verdict {
   if (match === null) return undecided;
-  const said = ranked.find((r) => r.issue.iid === iid), backed = (r: Ranked) => (isOwn(r.issue) ? r.near : r.strong);
-  if (match === 'strong' && said && backed(said)) return { ...undecided, issue: said.issue };
-  const close = ranked.filter((r) => r !== said && r.strong && r.cover >= 0.7);
-  if (match === 'none' && !close.length) return { ...undecided, none: true };
-  const near = match === 'none' ? close : [...(said ? [said] : []), ...ranked.filter((r) => r !== said && r.score > 0 && backed(r))];
-  return { ...undecided, near: near.slice(0, 3).map((r) => r.issue) };
+  const said = ranked.find((r) => r.issue.iid === iid), rivals = ranked.filter((r) => isRival(r, said));
+  if (match === 'none') return rivals.length ? { ...undecided, near: rivals.slice(0, OPTIONS).map((r) => r.issue) } : { ...undecided, none: true };
+  const solid = !!said && isSolid(said), close = rivals.some((r) => !solid || r.score > said!.score * 0.7 || (r.kin && !said!.kin));
+  // Tanınmayan bir kod yazılmışsa model de dese kullanıcıya sorulur.
+  if (match === 'strong' && said?.fits && said.trust && !close) return { ...undecided, issue: said.issue, sure: solid && said.trust > 1 && !said.issue.done };
+  const rest = ranked.filter((r) => r !== said && r.fits && r.score > 0), offered = said && (said.fits || said.beside || (isOwn(said.issue) && !rest.length));
+  return { ...undecided, near: [...(offered ? [said] : []), ...rest].slice(0, OPTIONS).map((r) => r.issue) };
+}
+/** Model kapalıyken, yanıt vermeyince ya da süresi dolunca eldeki bilginin söylediği. “Uygun iş yok” demez. */
+export function guess(ranked: Ranked[]): Verdict {
+  const clear = clearMatch(ranked);
+  if (clear) return { ...undecided, issue: clear.issue, sure: !clear.issue.done };
+  return { ...undecided, near: ranked.filter((r) => r.fits && r.score > 0 && (isSolid(r) || r.reach >= 0.5)).slice(0, OPTIONS).map((r) => r.issue) };
 }

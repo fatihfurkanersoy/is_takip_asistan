@@ -1,10 +1,11 @@
 // GitLab bağlantısı: anahtarı saklar, belirli aralıkla kişisel işleri okur, sonucu kayıtlara öneri olarak yansıtır.
 // Önerilere giden tek yol buradaki okumadır. Ekip okuması (team-link.ts) yalnız istemciyi paylaşır.
 import { Refusal } from '../core/commands.ts';
-import { addDays, dayAt, diffDays } from '../core/dates.ts';
-import { absorb, forget, linkedIssues, offeredIssues, parseAddress, siteOf, type RawIssue } from '../core/gitlab.ts';
+import { addDays, dayAt, diffDays, isDay } from '../core/dates.ts';
+import { absorb, forget, linkedIssues, offeredIssues, parseAddress, pathOf, siteOf, type RawIssue } from '../core/gitlab.ts';
 import { newId } from '../core/ids.ts';
 import { noLink, type LinkStatus } from '../core/protocol.ts';
+import { donePercent } from '../core/team.ts';
 import { wikiPlace, type WikiPage } from '../core/wiki.ts';
 import { GitLab, GitLabError } from './gitlab.ts';
 import { NOT_KEPT, ServerKey, type Fetch, type Vault } from './outside.ts';
@@ -14,6 +15,8 @@ interface Options {
   records: Records; vault: Vault; now: () => number; fetch?: Fetch; onStatus?: () => void; log?: (where: string, error: unknown) => void;
   /** Bağlantı kuruldu ya da kesildi: önceki hesaptan kalan her şey bırakılmalı. */
   onAccount?: () => void;
+  /** Kişisel okuma bitti. */
+  onRead?: () => void;
 }
 /** Bu açılıştaki son kişisel okuma. Yalnız bellekte durur, yeni istek göndermeden günlükteki aramaya da yarar. */
 export interface Personal {
@@ -23,9 +26,10 @@ export interface Personal {
 }
 /**
  * Kayıtlarda duran son okuma. `user` okuyan hesaptır, sunucu hiç söylemediyse yoktur.
- * `partial`, bana atanmış işlerin tamamının görülemediğini söyler.
+ * `partial`, bana atanmış işlerin tamamının görülemediğini söyler. `dated` son tarihi işin kendisinden gelen (milestone’dan değil),
+ * `ended` açıklamasında %100 yazan işlerdir: internet yokken açılınca da bilinsinler.
  */
-export interface LastRead { at: number; user?: number; partial?: true }
+export interface LastRead { at: number; user?: number; partial?: true; dated?: number[]; ended?: number[] }
 
 const UNCLEAR = 'Bazı işlerin sana atandığı doğrulanamadı, önerilere eklenmedi.';
 const NO_PUSHES = 'Gönderimlerin de görünmesi için anahtara read_user izni ekle.';
@@ -169,9 +173,12 @@ export class GitLabLink {
       const at = now();
       this.personal = { url, project, at, me: me?.id ?? null, issues: reading.issues, linked: reading.linked };
       records.own.external(absorb(records.own.state, reading, { now: at, today, id: () => newId(at) }));
-      const user = me?.id ?? last?.user;
-      records.own.setMeta('gitlab', { at, ...(user && { user }), ...(!whole && { partial: true }) } satisfies LastRead);
+      const user = me?.id ?? last?.user, all = [...reading.issues, ...reading.linked.filter((i) => pathOf(i) === project)], iids = (test: (i: RawIssue) => boolean) => [...new Set(all.filter(test).map((i) => i.iid))];
+      records.own.setMeta('gitlab', {
+        at, ...(user && { user }), ...(!whole && { partial: true }), dated: iids((i) => isDay(i.due_date ?? '')), ended: iids((i) => donePercent(i.description) === 100),
+      } satisfies LastRead);
       this.#report({ busy: false, at, problem: null, note: unclear ? UNCLEAR : limited ? NO_PUSHES : this.#kept ? null : NOT_KEPT });
+      this.#o.onRead?.();
     } catch (error) {
       if (error instanceof GitLabError) {
         this.wait = now() + error.wait;

@@ -233,11 +233,24 @@ export class GitLab {
     return path;
   }
 
-  // Günlükteki çalışmaya uyan işi aramak için (issue-pool.ts). Sonucu kişisel kayıtlara verilmez.
+  // Yazılan çalışmaya uyan işi aramak için (issue-pool.ts). Sonucu kişisel kayıtlara verilmez.
+
+  /** Projenin açık işleri, en son değişen önce. `whole`, listenin sonuna gelindiğini söyler; çok işli projede yalnız ilk sayfalar okunur. */
+  async opened(project: string, pages: number): Promise<{ issues: RawTeamIssue[]; whole: boolean }> {
+    const { items, whole } = await this.#list(issuesOf(project), { state: 'opened', scope: 'all', order_by: 'updated_at', sort: 'desc' }, toTeamIssue, pages);
+    return { issues: items.filter((i) => i !== null), whole };
+  }
+  /** Numarası verilen iş ya da başlığında veya açıklamasında bütün sözcükler geçenler, kapalılar da içinde: tek istek, tek sayfa. */
+  async search(project: string, what: number | string[], count: number): Promise<RawTeamIssue[]> {
+    const query: Query = typeof what === 'number' ? { 'iids[]': what } : { search: what.join(' ') };
+    const { data } = await this.#get(issuesOf(project), { ...query, scope: 'all', order_by: 'updated_at', sort: 'desc', per_page: count, page: 1 });
+    if (!Array.isArray(data)) throw new GitLabError(NOT_GITLAB);
+    return data.filter(isRow).map(toTeamIssue).filter((i) => i !== null);
+  }
 
   /** En son değişen işler, kapalılar da içinde: tek istek, tek sayfa. Projenin tam listesi değildir. */
   async recent(project: string, count: number): Promise<RawTeamIssue[]> {
-    const { data } = await this.#get(`projects/${encodeURIComponent(project)}/issues`, { scope: 'all', order_by: 'updated_at', sort: 'desc', per_page: count, page: 1 });
+    const { data } = await this.#get(issuesOf(project), { scope: 'all', order_by: 'updated_at', sort: 'desc', per_page: count, page: 1 });
     if (!Array.isArray(data)) throw new GitLabError(NOT_GITLAB);
     return data.filter(isRow).map(toTeamIssue).filter((i) => i !== null);
   }

@@ -42,6 +42,8 @@ export interface AiSettings {
   on: boolean; url: string; model: string; status: boolean; tasks: boolean; day: boolean;
   /** Çalışma ekle’de yazarken öneri. Kapalıyken de kullanıcı isteyince inceleme çalışır. */
   typing: boolean;
+  /** Hızlı ekle’de yazmayı bırakınca uygun işi bulup alanları doldurma. Günlüğün önerisinden bağımsızdır. */
+  fill: boolean;
   /** Güçlü bir iş bulunamayınca yeni işin başlığı ve etiketleri. */
   drafts: boolean;
   /** Günlük metni için yazım düzeltmesi. */
@@ -81,7 +83,7 @@ export const defaultSettings: Settings = {
   rocket: { on: false, url: '', name: '' },
   ai: {
     on: false, url: 'http://localhost:11434/v1', model: '', status: true, tasks: false, day: true,
-    typing: true, drafts: true, wording: true, remember: true, examples: LIMITS.examples, forget: LIMITS.forgetDays, capacity: 0, shorten: true, shortenAt: 80, prompts: noPrompts(),
+    typing: true, fill: true, drafts: true, wording: true, remember: true, examples: LIMITS.examples, forget: LIMITS.forgetDays, capacity: 0, shorten: true, shortenAt: 80, prompts: noPrompts(),
   },
   mirror: { on: false, folder: '' },
 };

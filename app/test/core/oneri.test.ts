@@ -2,13 +2,13 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { DEFAULT_PROMPTS, isEdited, noPrompts, promptOf, promptVersion } from '../../src/core/ai-prompts.ts';
 import type { Pref } from '../../src/core/ai-memory.ts';
-import { compose, guessTokens, judge, readAnswer, type Part, type Subject } from '../../src/core/assist.ts';
+import { compose, guess, guessTokens, judge, readAnswer, type Part, type Subject, type Verdict } from '../../src/core/assist.ts';
 import { issueFormUrl, labelText } from '../../src/core/issue-form.ts';
 import { groupLabels, rank, type PoolIssue } from '../../src/core/match.ts';
 import { changedIn, safeFix } from '../../src/core/wording.ts';
 
 const is = (iid: number, title: string, tie: PoolIssue['tie'] = 'assigned', labels: string[] = []): PoolIssue =>
-  ({ iid, title, labels, link: { project: 'ekip/isler', iid, url: `https://git.test/ekip/isler/-/issues/${iid}` }, tie, people: [{ username: 'deniz', name: 'Deniz' }], done: false, at: iid, projectId: null });
+  ({ iid, title, labels, link: { project: 'ekip/isler', iid, url: `https://git.test/ekip/isler/-/issues/${iid}` }, tie, people: [{ username: 'deniz', name: 'Deniz' }], done: null, due: null, at: iid, projectId: null });
 const isler = [is(12, 'KTR | Kablo demeti çizimi', 'assigned', ['S1::Donanım', 'S3::Mekanik']), is(31, 'Pompa sürücüsü | Basınç sensörü kalibrasyonu', 'team', ['S1::Yazılım', 'S2::Geliştirme'])];
 const tercih = (n: number): Pref => ({ id: `p${n}`, kind: 'issue', terms: [`terim${n}`], text: '', iid: 12, projectId: null, uses: 1, pinned: false, made: 0, at: 0 });
 const konu = (ek: Partial<Subject> = {}): Subject => ({ text: 'KTR için yedek pil kartını tasarladım', project: 'KTR', issues: isler, labels: groupLabels(isler), prefs: [], ...ek });
@@ -115,6 +115,26 @@ test('karar: modelin güveni tek başına yetmez, yerelde güçlü iş varken �
   assert.deepEqual(karar('Pil kartını tasarladım', 'none'), { is: null, yakin: [], yok: true });
   assert.deepEqual(karar('Pompa sürücüsü basınç sensörü kalibrasyonu', 'none'), { is: null, yakin: [31], yok: false });
   assert.deepEqual(karar('Kablo demetini çizdim', 'unsure', 12), { is: null, yakin: [12], yok: false });
+});
+
+test('karar: yakın iki iş varsa en çok üç seçenek çıkar, tek ve açık iş bile yalnız açıksa kesindir', () => {
+  const coz = ({ issue, near, none, sure }: Verdict) => ({ is: issue?.iid ?? null, yakin: near.map((i) => i.iid), yok: none, kesin: sure });
+  const sira = (metin: string, liste: PoolIssue[], closed = false) => rank(metin, { scope: '', issues: liste, at: 0 }, { projects: [], projectId: null, prefs: [], closed });
+  const benzer = [1, 2, 3, 4].map((n) => is(n, `KTR | Güç kartı ısı ölçümü ${['', 'tekrarı', 'raporu', 'hazırlığı'][n - 1]}`.trim())), metin = 'KTR güç kartı ısı ölçümü';
+  for (const v of [guess(sira(metin, benzer)), judge({ match: 'unsure', iid: 1 }, sira(metin, benzer))]) assert.deepEqual([v.issue, v.near.length, v.sure, v.none], [null, 3, false, false]);
+  const iki = [is(1, 'ABC | Güç kartı ısı testi'), is(2, 'DEF | Güç kartı ısı testi')];
+  assert.deepEqual(coz(judge({ match: 'strong', iid: 1 }, sira('Güç kartının ısı testini yaptım', iki))), { is: null, yakin: [1, 2], yok: false, kesin: false }, 'model birini seçse de ikisi de sorulur');
+  assert.deepEqual(coz(judge({ match: 'strong', iid: 1 }, sira('ABC güç kartının ısı testini yaptım', iki))), { is: 1, yakin: [], yok: false, kesin: true });
+  // Model yokken eldeki bilgi: açık olan kesindir, zayıf ortaklık hiç gösterilmez, “uygun iş yok” denmez.
+  assert.deepEqual(coz(guess(sira('Kablo demeti çizimi', isler))), { is: 12, yakin: [], yok: false, kesin: true });
+  assert.deepEqual(coz(guess(sira('Yıllık izin planı', isler))), { is: null, yakin: [], yok: false, kesin: false });
+  const kapali = isler.map((i) => ({ ...i, done: 'closed' as const }));
+  assert.deepEqual([coz(guess(sira('Kablo demeti çizimi', kapali, true))), coz(judge({ match: 'strong', iid: 12 }, sira('Kablo demetini çizdim', kapali, true))).kesin], [{ is: 12, yakin: [], yok: false, kesin: false }, false]);
+});
+
+test('açık olmayan işin durumu modele de söylenir', () => {
+  const durumlar = (['closed', 'finished', 'gone', null] as const).map((done, n) => ({ ...is(n + 1, `KTR | İş ${n}`), done })), veri = JSON.parse(compose(['match'], konu({ issues: durumlar }), undefined, GENIS)!.user);
+  assert.deepEqual(veri.isler.map((i: { durum?: string }) => i.durum), ['Kapalı', '%100 tamamlandı', 'Son okumada yok', undefined]);
 });
 
 test('yazım düzeltmesi: anlamı, kodu, sayıyı ya da adı değiştiren gösterilmez', () => {

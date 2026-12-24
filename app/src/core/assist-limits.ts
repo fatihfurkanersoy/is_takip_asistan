@@ -3,11 +3,15 @@ const SECOND = 1000, MINUTE = 60 * SECOND, DAY = 24 * 60 * MINUTE;
 
 export const LIMITS = {
   // Model sunucusu
-  /** Son anlamlı tuştan sonra beklenen sessizlik. Modelin yanıt süresi buna dahil değildir. */
+  /** Son tuştan sonra beklenen en uzun sessizlik. Eşleştirme dışındaki her yerde de bu kadar beklenir. Modelin yanıt süresi buna dahil değildir. */
   quiet: 500,
-  /** Otomatik istekler arasındaki en kısa ara ve kayan bir dakikada en çok kaç otomatik istek. */
-  gap: 5 * SECOND, window: MINUTE, perWindow: 6,
-  /** Yanıt için en uzun bekleme: yazarken ve kullanıcı özellikle isteyince. */
+  /** Eşleştirmede sessizlik yazma hızına uyar: tuşların ortalama aralığının katı, iki sınır arasında. Hız bilinmiyorken `beat`; bundan uzun ara yazma temposu sayılmaz. */
+  quietLeast: 160, quietMost: 340, quietRatio: 1.3, beat: 150, beatMost: SECOND,
+  /** Eşleştirmede son tuştan ya da tıklamadan yerel sonuca en çok bu kadar geçer. Kuyruk, okuma ve yavaş model bunu uzatmaz. */
+  matchWait: 2 * SECOND,
+  /** Otomatik istekler arasındaki en kısa ara ve kayan bir dakikada en çok kaç otomatik istek. Son yanıtı `swift`ten kısa süren sunucu hızlıdır. */
+  pace: { fast: { gap: 250, most: 20 }, slow: { gap: 5 * SECOND, most: 6 } }, window: MINUTE, swift: 500,
+  /** Model için en uzun bekleme: yazarken ve kullanıcı özellikle isteyince. Süresi dolan eşleştirmenin yanıtı arkada bu kadar beklenir. */
   autoWait: 8 * SECOND, askedWait: 60 * SECOND,
   /** Üst üste geçici hatada bekleme. Sonuncusu en uzunudur. */
   rests: [MINUTE, 2 * MINUTE, 5 * MINUTE],
@@ -22,10 +26,12 @@ export const LIMITS = {
   // GitLab
   /** Proje bilgisi bundan eskiyse ancak kullanıcının açık isteğiyle yenilenir. */
   stale: 15 * MINUTE,
-  /** Günlüğün ek okumaları arasındaki en kısa ara ve tek sayfada okunan en çok iş. */
-  readGap: MINUTE, readPage: 50,
-  /** Kullanıcı ek okumayı en çok bu kadar bekler, sonra eldeki bilgiyle sürer. */
-  readWait: 4 * SECOND,
+  /** Havuzun okumaları arasındaki en kısa ara, son değişenlerin tek sayfası ve özellikle istenen aramanın sayfası. */
+  readGap: MINUTE, readPage: 50, searchPage: 20,
+  /** Arka planda okunan açık iş listesi en çok bu kadar sayfadır, sayfada 100 iş vardır. */
+  listPages: 5,
+  /** Kullanıcı ek okumayı en çok bu kadar bekler, sonra eldeki bilgiyle sürer. Eşleştirmenin iki saniyesinden okumaya düşen pay daha kısadır. */
+  readWait: 4 * SECOND, readShare: 800,
   /** Yeni iş formundan dönüşün sayıldığı süre. */
   returnFor: 10 * MINUTE,
 

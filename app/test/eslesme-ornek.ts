@@ -1,0 +1,42 @@
+// Eşleştirmenin ölçüldüğü örnekler: birbirine benzeyen ürünler, ortak adlı işler ve her metnin elle yazılmış doğru cevabı.
+// Adlar uydurmadır. Liste kurallarla birlikte yazıldı, “Motor” ile “Motor ECU” gibi bazı kurallar burada görülen yanlışla düzeltildi:
+// sayılar bağımsız bir başarı ölçüsü değildir, bir değişikliğin neyi bozduğunu gösterir.
+import type { Done, PoolIssue, Tie } from '../src/core/match.ts';
+import type { Project } from '../src/core/model.ts';
+
+const proje = (id: string, name: string, labels: string[] = []): Project => ({ id, name, color: '#ff7b61', icon: 'chip', pos: 0, note: null, labels, repos: [], wiki: null, archivedAt: null, createdAt: 0 });
+/** Kontrol kartının GitLab’daki adı KTR’dir, kullanıcı bunu bir kez eşlemiş. */
+export const projeler: Project[] = [proje('xyz', 'XYZ'), proje('xyk', 'XYK'), proje('ktr', 'Kontrol kartı', ['KTR']), proje('motor', 'Motor'), proje('ecu', 'Motor ECU', ['S3::Motor ECU']), proje('pompa', 'Pompa sürücüsü')];
+
+let sira = 100;
+const is = (iid: number, title: string, projectId: string | null, tie: Tie = 'team', done: Done | null = null): PoolIssue => ({
+  iid, title, labels: [], link: { project: 'ekip/isler', iid, url: `https://git.test/ekip/isler/-/issues/${iid}` }, tie, people: [], done, due: null, at: sira--, projectId,
+});
+export const isler: PoolIssue[] = [
+  is(1, 'XYZ | Toplantı&Destek', 'xyz'), is(2, 'XYZ | Yazılım geliştirme', 'xyz'), is(3, 'XYZ | Donanım geliştirme', 'xyz'), is(4, 'XYZ | Haberleşme katmanı', 'xyz', 'assigned'),
+  is(5, 'XYZ | Saha testi', 'xyz'), is(6, 'XYK | Toplantı&Destek', 'xyk'), is(7, 'XYK | Güç kartı tasarımı', 'xyk'), is(8, 'XYK | Isıl testler', 'xyk', 'assigned'),
+  is(9, 'KTR | Toplantı ve destek', 'ktr', 'assigned'), is(10, 'KTR | Akım ölçüm devresi doğrulaması', 'ktr', 'assigned'), is(11, 'KTR | Kablo demeti çizimi', 'ktr', 'assigned'),
+  is(12, 'KTR | Kullanım kılavuzu', 'ktr', 'mentioned'), is(13, 'Motor | Toplantı', 'motor'), is(14, 'Motor | Titreşim ölçümü', 'motor'), is(15, 'Motor ECU | Toplantı', 'ecu'),
+  is(16, 'Motor ECU | Kalibrasyon tabloları', 'ecu'), is(17, 'Motor ECU | Arıza kodları', 'ecu', 'assigned'), is(18, 'Pompa sürücüsü | Basınç sensörü kalibrasyonu', 'pompa'),
+  is(19, 'Pompa sürücüsü | Hız sınırı ayarı', 'pompa'), is(20, 'Pompa sürücüsü | Toplantı&Destek', 'pompa'), is(21, 'Haftalık ekip toplantısı', null), is(22, 'Laboratuvar düzeni', null),
+  is(23, 'Eğitim | Yeni başlayanlar', null), is(24, 'Derleme sunucusunun bakımı', null), is(25, 'XYZ | Seri port sürücüsü', 'xyz', 'assigned', 'closed'), is(26, 'XYK | Besleme filtresi seçimi', 'xyk', 'assigned', 'finished'),
+  is(27, 'KTR | Konnektör seçimi', 'ktr', 'assigned', 'gone'), is(28, 'Motor ECU | Güç kartı ısı ölçümü', 'ecu'), is(29, 'XYK | Güç kartı ısı ölçümü', 'xyk'),
+];
+export interface Ornek { metin: string; /** Doğru iş. Yoksa hiçbirine bağlanmamalı. */ dogru: number | null; tur: 'açık' | 'yazım' | 'takma ad' | 'eş anlam' | 'anlam' | 'belirsiz' | 'yok' }
+export const ornekler: Ornek[] = [
+  { metin: 'XYZ proje toplantısı', dogru: 1, tur: 'açık' }, { metin: 'XYZ toplantısına katıldım', dogru: 1, tur: 'açık' }, { metin: 'XYK haftalık toplantı', dogru: 6, tur: 'açık' }, { metin: 'xyk toplantısı yapıldı', dogru: 6, tur: 'açık' },
+  { metin: 'Pompa sürücüsü toplantısı', dogru: 20, tur: 'açık' }, { metin: 'Motor ECU toplantısı', dogru: 15, tur: 'açık' }, { metin: 'Motor toplantısına girdim', dogru: 13, tur: 'açık' }, { metin: 'XYZ destek verdim', dogru: 1, tur: 'açık' },
+  { metin: 'KTR akım ölçüm devresini doğruladım', dogru: 10, tur: 'açık' }, { metin: 'Kablo demeti çizimi', dogru: 11, tur: 'açık' }, { metin: 'Pompa sürücüsünün basınç sensörü kalibrasyonu', dogru: 18, tur: 'açık' }, { metin: 'XYZ yazılımını geliştirdim', dogru: 2, tur: 'açık' },
+  { metin: 'XYZ saha testini yaptım', dogru: 5, tur: 'açık' }, { metin: 'Motor titreşim ölçümünü yaptım', dogru: 14, tur: 'açık' }, { metin: 'XYK güç kartının ısı ölçümü', dogru: 29, tur: 'açık' }, { metin: 'Motor ECU güç kartı ısı ölçümü', dogru: 28, tur: 'açık' },
+  { metin: 'Pompa sürcüsü toplantısı', dogru: 20, tur: 'yazım' }, { metin: 'Pompa sürücüsü basnç sensörü kalbrasyonu', dogru: 18, tur: 'yazım' }, { metin: 'KTR kablo demti çizimi', dogru: 11, tur: 'yazım' }, { metin: 'XYZ toplntısı', dogru: 1, tur: 'yazım' }, { metin: 'Motor ECU kalibrsyon tablosu', dogru: 16, tur: 'yazım' },
+  { metin: 'Kontrol kartı toplantısı', dogru: 9, tur: 'takma ad' }, { metin: 'Kontrol kartının akım ölçüm devresi doğrulaması', dogru: 10, tur: 'takma ad' }, { metin: 'Kontrol kartı kablo demeti', dogru: 11, tur: 'takma ad' },
+  { metin: 'XYZ ekibiyle görüştük', dogru: 1, tur: 'eş anlam' }, { metin: 'XYK için yardım ettim', dogru: 6, tur: 'eş anlam' }, { metin: 'Motor ECU ekibiyle konuştuk', dogru: 15, tur: 'eş anlam' },
+  { metin: 'XYZ CAN mesajlarını yazdım', dogru: 4, tur: 'anlam' }, { metin: 'XYK şemasını çizdim', dogru: 7, tur: 'anlam' }, { metin: 'Motor ECU hata kodlarını ekledim', dogru: 17, tur: 'anlam' }, { metin: 'XYK termal kamera denemesi', dogru: 8, tur: 'anlam' }, { metin: 'KTR el kitabını düzenledim', dogru: 12, tur: 'anlam' },
+  { metin: 'Güç kartı ısı ölçümü yaptım', dogru: null, tur: 'belirsiz' }, { metin: 'Toplantıya katıldım', dogru: null, tur: 'belirsiz' }, { metin: 'toplantı', dogru: null, tur: 'belirsiz' }, { metin: 'XYZ', dogru: null, tur: 'belirsiz' }, { metin: 'Destek verdim', dogru: null, tur: 'belirsiz' },
+  { metin: 'XYQ toplantısı', dogru: null, tur: 'yok' }, { metin: 'ABC proje toplantısı', dogru: null, tur: 'yok' }, { metin: 'XYQ güç kartı ısı ölçümü', dogru: null, tur: 'yok' }, { metin: 'Tedarikçiden fiyat aldım', dogru: null, tur: 'yok' }, { metin: 'Yıllık izin planı', dogru: null, tur: 'yok' },
+  { metin: 'Ofis taşınması', dogru: null, tur: 'yok' }, { metin: 'Pompa siparişi verdim', dogru: null, tur: 'yok' }, { metin: 'XYK seri port sürücüsü', dogru: null, tur: 'yok' }, { metin: 'Kahve makinesinin bakımı', dogru: null, tur: 'yok' },
+];
+/** Yalnız günlükte: iş artık açık olmasa da çalışma ona aittir. */
+export const kapaliOrnekler: Ornek[] = [
+  { metin: 'XYZ seri port sürücüsünü düzelttim', dogru: 25, tur: 'açık' }, { metin: 'XYK besleme filtresi seçimi', dogru: 26, tur: 'açık' }, { metin: 'KTR konnektör seçimini yaptım', dogru: 27, tur: 'açık' },
+];

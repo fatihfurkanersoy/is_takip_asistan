@@ -174,6 +174,126 @@ test('okurken hesap değişirse eski hesabın sonucu yenisine geçmez', async ()
   assert.deepEqual([havuz.look().scope, nolar(havuz)], [`${s.url}/ekip/isler#104`, [33]]);
 });
 
+// Arka planda açık liste
+
+/** Kayıtların tamamı: durum, sürüm ve geçmişin boyu. */
+const kayitlar = ({ own }: Records) => structuredClone({ durum: own.state, rev: own.rev, gecmis: own.history().length });
+
+test('GitLab sekmesi hiç açılmasa da ekip işi bulunur; Planım’a, kayıtlara ve ekibin önbelleğine bir şey yazılmaz', async () => {
+  const { havuz, saat, durul, records, ekip, klasor } = await kur(), once = kayitlar(records);
+  assert.deepEqual([nolar(havuz), havuz.look().read], [[12, 18], 'part']);
+  havuz.tick();
+  havuz.tick();
+  await durul();
+  assert.equal(s.istekler.length, 1);
+  const q = new URL(s.istekler[0]!.yol, s.url).searchParams;
+  assert.deepEqual([...q].sort(), [['order_by', 'updated_at'], ['page', '1'], ['per_page', '100'], ['scope', 'all'], ['sort', 'desc'], ['state', 'opened']]);
+  assert.deepEqual([nolar(havuz), havuz.look().read, havuz.look().issues.find((i) => i.iid === 53)!.done], [[12, 18, 25, 31, 33, 40], 'project', 'finished']);
+  assert.deepEqual([kayitlar(records), knownIssues(records.own.state).map((x) => x.link!.iid).sort()], [once, [12, 18, 53]]);
+  assert.deepEqual([ekip.peek().team, fs.existsSync(path.join(klasor, 'sistem/ekip.json'))], [null, false]);
+  // Pencere öndeyken on beş dakikada bir yenilenir, arkadayken sunucu boşuna yorulmaz.
+  const dakikalar = async (n: number) => { for (let i = 0; i < n; i++) { await saat.ilerle(DK); havuz.tick(); await durul(); } return s.istekler.length; };
+  assert.equal(await dakikalar(40), 1, 'pencere önde değil');
+  havuz.focus();
+  assert.deepEqual([await dakikalar(1), await dakikalar(14), await dakikalar(1)], [2, 2, 3]);
+});
+
+test('çok işli projede en çok beş sayfa okunur, yarım kalan liste görünmeyen işi kapanmış saymaz', async () => {
+  const { havuz, durul } = await kur();
+  for (let i = 0; i < 620; i++) s.isler.push(ekipIsi(s, ornekIs(200 + i, `İş ${i}`, '2026-12-01', null, [eda], null, { updated_at: `${BUGUN}T07:00:00Z` })));
+  havuz.tick();
+  await durul();
+  assert.deepEqual([s.istekler.length, havuz.look().read, nolar(havuz).length, nolar(havuz).includes(12)], [5, 'part', 502, true]);
+});
+
+test('sekmenin okuması yeterliyse, öneriler kapalıysa, bağlantı yoksa ve örnek verilerde arka planda okunmaz', async () => {
+  const { havuz, ekip, durul, records, saat } = await kur(), istek = async () => { havuz.tick(); await durul(); return s.istekler.length; };
+  havuz.focus();
+  await ekip.read();
+  s.istekler = [];
+  assert.equal(await istek(), 0);
+  await saat.ilerle(14 * DK);
+  assert.equal(await istek(), 0);
+  records.saveSettings({ ai: { typing: false, fill: false } } as never);
+  await saat.ilerle(2 * DK);
+  assert.equal(await istek(), 0, 'yazarken öneri istenmiyor');
+  records.saveSettings({ ai: { fill: true } } as never);
+  assert.equal(await istek(), 1, 'iki öneriden biri yeter');
+  records.setDemo(true);
+  await saat.ilerle(20 * DK);
+  assert.equal(await istek(), 1);
+  const bagsiz = await kur({ bagli: false });
+  bagsiz.havuz.tick();
+  await bagsiz.durul();
+  assert.equal(s.istekler.length, 0);
+});
+
+test('açık liste okunamazsa on beş dakikadan önce yinelenmez, bilinenler durur', async () => {
+  const { havuz, saat, durul } = await kur();
+  s.araya = (_, yanit) => { yanit.writeHead(500).end('{}'); return true; };
+  havuz.focus();
+  for (let i = 0; i < 15; i++) { havuz.tick(); await durul(); await saat.ilerle(DK); }
+  assert.deepEqual([s.istekler.length, nolar(havuz)], [1, [12, 18]]);
+  s.araya = null;
+  havuz.tick();
+  await durul();
+  assert.deepEqual([s.istekler.length, nolar(havuz).includes(31)], [2, true]);
+});
+
+// Özellikle istenen arama
+
+test('özellikle istenen arama eski ve kapalı işi de getirir; bağlam, kayıt ve Planım değişmez', async () => {
+  const { havuz, records } = await kur(), once = kayitlar(records), bul = (iid: number) => havuz.look().issues.find((i) => i.iid === iid);
+  assert.equal(bul(51), undefined);
+  assert.deepEqual(await havuz.search('KTR seri port sürücüsünü düzelttim'), { problem: null, iids: [51] });
+  assert.deepEqual([s.istekler.length, bul(51)!.title, bul(51)!.done], [1, 'KTR | Seri port sürücüsü', 'closed']);
+  const q = new URL(s.istekler[0]!.yol, s.url).searchParams;
+  assert.deepEqual([q.get('search'), q.get('state'), q.get('per_page')], ['sürüc seri', null, '20'], 'kapalılar da aranır; genel sözcük ve ekler aramayı daraltmaz');
+  // Numarayla da bulunur. Hiçbir arama tazelik iddia etmez, kişisel işler durur.
+  assert.deepEqual([await havuz.search('#53'), bul(53)!.done, new URL(s.istekler.at(-1)!.yol, s.url).searchParams.get('iids[]')], [{ problem: null, iids: [53] }, 'finished', '53']);
+  assert.deepEqual([havuz.look().at, havuz.look().read, nolar(havuz)], [null, 'part', [12, 18]]);
+  assert.deepEqual([kayitlar(records), knownIssues(records.own.state).map((x) => x.link!.iid).sort()], [once, [12, 18, 53]]);
+  assert.ok(s.istekler.every((x) => x.yontem === 'GET'));
+});
+
+test('aramada sözcükler birlikte geçmiyorsa yalnız en belirleyicisi aranır; en çok iki istek', async () => {
+  const { havuz } = await kur(), aranan = () => s.istekler.map((x) => new URL(x.yol, s.url).searchParams.get('search'));
+  assert.deepEqual((await havuz.search('kalibrasyon defteri')).iids, [31]);
+  assert.deepEqual(aranan(), ['kalib defte', 'kalib']);
+  s.istekler = [];
+  assert.deepEqual([(await havuz.search('uydurma sözcük')).iids, aranan().length], [[], 2]);
+  s.istekler = [];
+  assert.deepEqual([await havuz.search('  '), aranan().length], [{ problem: 'Aramak için birkaç harf yaz.', iids: [] }, 0]);
+});
+
+test('aynı arama iki kez istenirse tek istek gider; hata, bekletme ve hesap değişimi söylenir', async () => {
+  const { havuz, git, durul, saat } = await kur();
+  const [bir, iki] = await Promise.all([havuz.search('basınç'), havuz.search('basınç')]);
+  assert.deepEqual([bir.iids, iki.iids, s.istekler.length], [[31], [31], 1]);
+  s.araya = (_, yanit) => { yanit.writeHead(429, { 'retry-after': '120' }).end('{}'); return true; };
+  assert.ok((await havuz.search('kablo')).problem);
+  s.araya = null;
+  s.istekler = [];
+  assert.deepEqual([(await havuz.search('kablo')).problem, s.istekler.length], ['GitLab bir süre bekletiyor.', 0]);
+  await saat.ilerle(2 * DK);
+  assert.deepEqual((await havuz.search('kablo')).iids, [18]);
+  // Ararken hesap değişirse sonuç yenisine geçmez.
+  let birak = () => {};
+  s.araya = (yol, yanit) => {
+    if (!yol.includes('search=')) return false;
+    birak = () => { yanit.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify(s.isler)); };
+    return true;
+  };
+  const suren = havuz.search('basınç');
+  await durul();
+  s.hesaplar.baska = eda;
+  await git.connect(`${s.url}/ekip/isler`, 'baska');
+  birak();
+  assert.deepEqual([(await suren).iids, nolar(havuz)], [[], [33]]);
+  await git.leave();
+  assert.equal((await havuz.search('basınç')).problem, 'Önce Ayarlar’dan GitLab projesini bağla.');
+});
+
 // Tarayıcıdan dönüş
 
 test('sıradan pencere geçişi hiçbir okuma başlatmaz', async () => {

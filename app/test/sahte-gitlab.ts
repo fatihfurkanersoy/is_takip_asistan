@@ -76,7 +76,9 @@ export async function sahteGitLab(): Promise<Sahte> {
       // Eski sunucu gibi: yorum süzgecini tanımaz, sistem notlarını da gönderir.
       if (proje[3]) return sayfala((s.yorumlar[Number(proje[3])] ?? []) as unknown as Kayit[]);
       const iidler = u.searchParams.getAll('iids[]').map(Number), durum = u.searchParams.get('state'), kisisel = u.searchParams.get('scope') === 'assigned_to_me' && ben;
-      const uyan = s.isler.filter((i) => !i || i.project_id === Number(giris[0]) && (!iidler.length || iidler.includes(i.iid as number)) && (!durum || i.state === durum)
+      // Gerçek sunucu gibi: aranan sözcüklerin hepsi başlıkta ya da açıklamada geçer.
+      const aranan = (u.searchParams.get('search') ?? '').toLocaleLowerCase('tr').split(/\s+/).filter(Boolean), metni = (i: Kayit) => `${i.title} ${i.description ?? ''}`.toLocaleLowerCase('tr');
+      const uyan = s.isler.filter((i) => !i || i.project_id === Number(giris[0]) && (!iidler.length || iidler.includes(i.iid as number)) && (!durum || i.state === durum) && aranan.every((a) => metni(i).includes(a))
         && (!kisisel || (i.assignees as OrnekKisi[]).some((p) => p.id === ben.id)));
       return sayfala(u.searchParams.get('order_by') === 'updated_at' ? uyan.sort((a, b) => String(b?.updated_at).localeCompare(String(a?.updated_at))) : uyan);
     }

@@ -157,10 +157,11 @@ export function serveApi(records: Records, desktop: Desktop, links: Links) {
     noteTasks: (id) => links.ai.tasksOf(id),
 
     advise: (ask) => assist.advise(ask),
+    laterAdvice: (form) => assist.later(form),
     cancelAdvice: (form, stop) => assist.cancel(form, stop),
     settleAdvice: (id, end, record) => assist.settle(id, end, record),
     checkDraft: (id) => assist.checkDraft(id),
-    findIssues: (text, look) => assist.find(text, look),
+    findIssues: (text, how) => assist.find(text, how),
     openIssueForm: (title, advice, sure) => assist.openForm(title, advice, sure),
     async copyLabels(labels) {
       const text = labelText(labels);

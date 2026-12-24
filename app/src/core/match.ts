@@ -1,24 +1,33 @@
-// Günlükte yazılan çalışmaya hangi GitLab işinin uyduğunu yerelde arar. Ağa çıkmaz, kayıtlara dokunmaz.
-// Ekipten bir iş ancak aynı bileşen ile aynı özel çalışma birlikte geçiyorsa aday olur; ortak etiket ya da genel sözcük yetmez (K31, A24).
+// Yazılan çalışmaya hangi GitLab işinin uyduğunu yerelde arar. Ağa çıkmaz, kayıtlara dokunmaz.
+// Aday göstermek ile seçmek ayrıdır: aday için yakınlık yeter, tek başına seçilen işte ürün ile yapılan iş birlikte geçer. Ortak etiket ya da genel sözcük yetmez (K31, A33).
 import type { Pref } from './ai-memory.ts';
 import { LIMITS } from './assist-limits.ts';
+import type { Day } from './dates.ts';
 import { splitTitle } from './gitlab.ts';
 import type { Id, Project, WorkLink } from './model.ts';
 import { clean, fold } from './text.ts';
 
 /** İşin kullanıcıyla bağı: atanmış, `@` ile anılmış, bir görevine bağlı ya da hiçbiri. */
 export type Tie = 'assigned' | 'mentioned' | 'linked' | 'team';
+/** Açık olmayan işin durumu. Kapatılmış olmak, açıklamasında %100 yazması ve projenin tam açık listesinde artık görünmemesi aynı şey değildir. */
+export type Done = 'closed' | 'finished' | 'gone';
+export const DONE_NAMES: Record<Done, string> = { closed: 'Kapalı', finished: '%100 tamamlandı', gone: 'Son okumada yok' };
 export interface PoolIssue {
   iid: number; title: string; link: WorkLink; labels: string[]; tie: Tie;
   /** Atananlar. */
   people: { username: string; name: string }[];
-  /** Kapalı ya da tamamlanmış (K33). Aday olmaz, elle aramada görünür. */
-  done: boolean;
+  /** Açıksa null (K33). Açık olmayan iş yeni göreve önerilmez, günlükte ve elle aramada durumuyla görünür. Yarım okumada görünmemek bir şey söylemez. */
+  done: Done | null;
+  /** İşin kendi son tarihi. Milestone tarihi onun yerine geçmez, yalnız o biliniyorsa null. */
+  due: Day | null;
   /** GitLab’daki son değişiklik. Bilinmiyorsa sıfır. */
   at: number;
   /** Başlığının önündeki ada ya da etiketine göre kullanıcının projesi. */
   projectId: Id | null;
 }
+
+/** Adı ve durumu bilinmeyen, yalnız bağlantısı olan iş. */
+export const bareIssue = ({ project, iid, url }: WorkLink, tie: Tie = 'team'): PoolIssue => ({ iid, title: '', link: { project, iid, url }, labels: [], tie, people: [], done: null, due: null, at: 0, projectId: null });
 
 // Etiket grupları
 
@@ -85,17 +94,25 @@ export function wordsOf(text: string): Word[] {
 
 const STOP = new Set(fold(`ve ile için bir bu şu ama veya gibi daha çok her hem nasıl sonra önce kadar göre ara son ilk tek yeni eski tüm bazı diğer aynı başka üzerinde üzerine altında içinde hakkında
   ilgili olarak olan olanlar var yok bugün dün yarın sabah akşam gün günü hafta ay saat dakika ettim ettik etti edildi aldım aldık alındı verdim verdik verildi oldu yazdım yazdık yazıldı baktım baktık
-  bakıldı geçtim geçtik girdim girdik katıldım katıldık konuştum konuştuk görüştüm görüştük the and for with from not`).split(/\s+/));
+  bakıldı geçtim geçtik girdim girdik katıldım katıldık konuştum konuştuk görüştüm görüştük ocak şubat mart nisan mayıs haziran temmuz ağustos eylül ekim kasım aralık the and for with from not`).split(/\s+/));
 /** İki işin aynı olduğunu göstermeyen sözcüklerin başları. */
 const GENERIC = fold(`toplantı görüşme geliştir çalış kontrol test dene düzelt düzen hata sorun güncel incele iyileş proje görev issue rapor doküman belge yazılım donanım destek analiz araştır hazır tamam
-  devam başla bitir bitti eklen ekled yapıl yaptı yapma oluştur uygula sağla kullan değiş takip plan haftalık günlük aylık sürüm versiyon sistem modül genel`).split(/\s+/);
+  devam başla bitir bitti eklen ekled yapıl yaptı yapma oluştur uygula sağla kullan değiş takip plan haftalık günlük aylık sürüm versiyon sistem modül genel işler faaliyet`).split(/\s+/);
 const isGeneric = ({ key }: Word) => STOP.has(key) || GENERIC.some((g) => key.startsWith(g));
+/** Çalışmanın türü: her satır, aynı anlama gelen sözcüklerin başlarıdır. Tek başına hiçbir işi göstermez, bilinen ürünle birlikte anlamlıdır. */
+const KINDS = [
+  'toplantı topland görüşme görüştü görüşül konuştu', 'destek yardım', 'test dene kontrol doğrula', 'belge doküman rapor', 'hata sorun arıza düzelt', 'geliştir iyileş kodla', 'analiz araştır incele',
+  'eğitim', 'kurulum kurdu montaj', 'bakım', 'planla', 'sunum',
+].map((stems) => fold(stems).split(' '));
+/** Türün sırası, tür söylemeyen sözcükte −1. */
+const kindOf = ({ key }: Word) => KINDS.findIndex((stems) => stems.some((s) => key.startsWith(s)));
 
 const SUFFIX = /^(?:[yns]?[iuae]|n?[iu]n|n?[dt][ae]n?|y?l[ae]|l[ae]r\w{0,8}|[yns]\w{1,3})?$/;
 const SOFT: Record<string, string> = { k: 'g', t: 'd', p: 'b' };
 /** Ekleri saymadan aynı sözcük mü? “kaydı” ile “kayıt”, “ayarları” ile “ayarı” aynıdır, “mesai” ile “mesaj” değildir. */
 export function sameWord(a: Word, b: Word): boolean {
   if (a.key === b.key) return true;
+  if (a.key[0] !== b.key[0]) return false;
   const [s, l] = a.key.length <= b.key.length ? [a, b] : [b, a], short = s.key, long = l.key;
   if (l.code) return false;
   if (s.code) return long.startsWith(short) && SUFFIX.test(long.slice(short.length));
@@ -110,7 +127,27 @@ function dropped(plain: string, other: string) {
   const [, head, end] = /^(\w+[^aeiou])[iu]([^aeiou])$/.exec(plain) ?? [];
   return !!head && head.length > 2 && [end!, SOFT[end!]].some((e) => e && other.startsWith(head + e) && /^[iu]/.test(other.slice(head.length + 1)));
 }
+/** Harf ekleme, silme, değiştirme ve yan yana iki harfin yer değiştirmesi. Uzun sözcüğün sonunda artan bölüm ek sayılır. */
+function slips(short: string, long: string) {
+  let before: number[] = [], last = Array.from({ length: long.length + 1 }, (_, k) => k);
+  for (let i = 1; i <= short.length; i++) {
+    const row = [i];
+    for (let k = 1; k <= long.length; k++) {
+      const swap = i > 1 && k > 1 && short[i - 1] === long[k - 2] && short[i - 2] === long[k - 1] ? before[k - 2]! + 1 : Infinity;
+      row.push(Math.min(last[k]! + 1, row[k - 1]! + 1, last[k - 1]! + Number(short[i - 1] !== long[k - 1]), swap));
+    }
+    [before, last] = [last, row];
+  }
+  return Math.min(...last);
+}
+/** Bir iki harfi yanlış yazılmış aynı sözcük olabilir mi? Yalnız aday getirir. Kodda tek harf başka bir ürün demektir, orada aranmaz. */
+export function isTypo(a: Word, b: Word): boolean {
+  if (a.code || b.code || a.key[0] !== b.key[0]) return false;
+  const [s, l] = a.key.length <= b.key.length ? [a.key, b.key] : [b.key, a.key];
+  return s.length > 4 && !sameWord(a, b) && slips(s, l) <= (s.length > 8 ? 2 : 1);
+}
 const has = (words: Word[], w: Word) => words.some((x) => sameWord(x, w));
+const inside = (part: Word[], words: Word[]) => part.every((w) => has(words, w));
 /** Metnin konusunu söyleyen sözcükler, yinelenmeden. */
 export function keywords(text: string): Word[] {
   const out: Word[] = [];
@@ -131,73 +168,175 @@ export interface Ranked {
   issue: PoolIssue; score: number;
   /** Başlığın, metinde de geçen bölümü. */
   cover: number;
-  /** Metinde ve başlıkta ortak, genel olmayan en az bir sözcük var. */
+  /** Yazım farkı da sayılınca örtüşen bölüm. Yalnız aday getirir. */
+  reach: number;
+  /** Başlığın ürün dışındaki sözcüklerinden metinde geçenlerin payı. Genel sözcükler de sayılır. */
+  fit: number;
+  /** Metnin konusundan bu işin karşıladığı pay. */
+  told: number;
+  /** Ürünü metinde geçiyor ya da formda seçili. */
+  product: boolean;
+  /** Metin ile başlık arasında genel olmayan bir bağ var. */
   near: boolean;
-  /** Aynı bileşen ile aynı özel çalışma birlikte geçiyor. Ekip işi bundan azıyla önerilmez. */
+  /** Aynı bileşen ile aynı özel çalışma birlikte geçiyor. */
   strong: boolean;
+  /** Bilinen ürünün aynı türden, başka konusu olmayan işi: “XXX proje toplantısı” ile “XXX | Toplantı&Destek”. */
+  kin: boolean;
   /** Kullanıcı bu sözcükler için bu işi daha önce onaylamış. */
   known: boolean;
+  /** Modele aday gösterilebilir. Tek başına seçilebileceği anlamına gelmez. */
+  fits: boolean;
+  /** Adı geçen ürünün, konusu metinde başka sözcüklerle anlatılmış olabilecek işi. Yer kalırsa modele o da gider. */
+  beside: boolean;
+  /** Formda seçili projeden başka bir projenin işi. */
+  elsewhere: boolean;
+  /**
+   * Seçimi kim yapabilir? 2: açıkça uyuyorsa modele sorulmadan da seçilir. 1: metinde tanınmayan bir kod var, ancak model de derse.
+   * 0: yalnız kullanıcı; formda başka proje seçili, ürünün adı yarım, benzer bir kod yazılmış ya da ortak olan yalnız ürün veya tür.
+   */
+  trust: 0 | 1 | 2;
 }
-interface About { projects: readonly Project[]; projectId: Id | null; prefs: readonly Pref[] }
+interface About {
+  projects: readonly Project[]; projectId: Id | null; prefs: readonly Pref[];
+  /** Günlükte açık olmayan işler de sıralanır. Yeni görev için hiç bakılmaz. */
+  closed?: boolean;
+}
 
 const OWN: Record<Tie, boolean> = { assigned: true, mentioned: true, linked: true, team: false };
 export const TIE_NAMES: Record<Tie, string> = { assigned: 'Sana atanmış', mentioned: 'Seni etiketliyor', linked: 'Görevine bağlı', team: 'Ekip işi' };
 export const isOwn = (i: Pick<PoolIssue, 'tie'>) => OWN[i.tie];
+/** Yerelde güçlü duran iş: modele gerek kalmadan da seçenek olur. */
+export const isSolid = (r: Ranked) => r.strong || r.kin || r.known;
 const stem = (w: Word) => w.key.slice(0, 5);
 
-/** Açık işler, metne en çok uyan önce. Metinle ortak yanı olmayanlar da sondadır. */
-export function rank(text: string, pool: Pool, { projects, projectId, prefs }: About): Ranked[] {
-  const typed = wordsOf(text), topic = keywords(text), open = pool.issues.filter((i) => !i.done), people = fold(text);
-  const titles = open.map((i) => keywords(i.title)), count = new Map<string, number>();
-  for (const t of titles) for (const s of new Set(t.map(stem))) count.set(s, (count.get(s) ?? 0) + 1);
-  const often = (w: Word) => open.length >= 6 && count.get(stem(w))! >= open.length * 0.3;
-  const names = projects.flatMap((p) => [p.name, ...p.labels]).map(wordsOf).filter((n) => n.length);
-  const weight = (w: Word) => Math.min(2, Math.log2(1 + open.length / count.get(stem(w))!)) * (w.code ? 1.3 : 1);
+/** Ürün adının sözcükleri. Yalnız “Test” ya da “Toplantı” gibi genel sözcüklerden oluşan ad ürün sayılmaz. */
+function nameWords(name: string): Word[] {
+  const words = wordsOf(name).filter((w) => !STOP.has(w.key));
+  return words.every(isGeneric) ? [] : words;
+}
+interface Title { whole: Word[]; topic: Word[]; product: Word[]; rest: Word[] }
+/** Başlık bir kez ayrıştırılır: yazarken her aramada yüzlerce iş yeniden okunmaz. */
+const titles = new WeakMap<PoolIssue, Title>();
+function titleOf(issue: PoolIssue): Title {
+  let t = titles.get(issue);
+  if (!t) {
+    const { prefix, rest } = splitTitle(issue.title), whole = wordsOf(issue.title), product = nameWords(prefix ?? '');
+    titles.set(issue, (t = { whole, topic: keywords(issue.title), product, rest: product.length ? wordsOf(rest) : whole }));
+  }
+  return t;
+}
+/** Tek harfi ayrılan iki kod: biri öbürünün yanlış yazılmışı da olabilir, başka bir ürün de. */
+const alike = (a: string, b: string) => Math.abs(a.length - b.length) < 2 && slips(...(a.length < b.length ? [a, b] : [b, a]) as [string, string]) < 2;
+interface Name { words: Word[]; projectId: Id | null }
+/** Daha uzun bir adın içinde geçen ad ayrıca söylenmiş sayılmaz. */
+const widest = (names: Name[]) => names.filter((n) => !names.some((m) => m.words.length > n.words.length && inside(n.words, m.words)));
+/** Kullanıcının projeleri, onlara eşlediği adlar ve başlıkların önündeki adlar. */
+function productsIn(pool: Pool, own: Name[]): Name[] {
+  const all = [...own], seen = new Set<string>();
+  for (const i of pool.issues) {
+    const { product } = titleOf(i), key = product.map((w) => w.key).join(' ');
+    if (key && !seen.has(key) && seen.add(key)) all.push({ words: product, projectId: i.projectId });
+  }
+  return all;
+}
+
+/**
+ * İşler, metne en çok uyan önce. Metinle ortak yanı olmayanlar da sondadır. Denk iki işten açık olan önce gelir.
+ * Metin bilinen başka bir ürünü adıyla söylüyorsa o iş hiç sıralanmaz: XYZ’nin toplantısı XYK’nin işine bağlanamaz.
+ */
+export function rank(text: string, pool: Pool, { projects, projectId, prefs, closed = false }: About): Ranked[] {
+  const typed = wordsOf(text), topic = keywords(text), people = fold(text), open = pool.issues.filter((i) => !i.done), size = Math.max(1, open.length);
+  const own = projects.flatMap((p): Name[] => [p.name, ...p.labels.map(labelName)].map((n) => ({ words: nameWords(n), projectId: p.id }))).filter((n) => n.words.length);
+  const count = new Map<string, number>();
+  for (const i of open) for (const s of new Set(titleOf(i).topic.map(stem))) count.set(s, (count.get(s) ?? 0) + 1);
+  const often = (w: Word) => open.length >= 6 && (count.get(stem(w)) ?? 0) >= open.length * 0.3;
+  const weight = (w: Word) => Math.min(2, Math.log2(1 + size / (count.get(stem(w)) ?? 1))) * (w.code ? 1.3 : 1);
   const isMet = (w: Word) => has(typed, w);
 
-  return open.map((issue, i): Ranked => {
-    const title = titles[i]!, own = isOwn(issue), whole = wordsOf(issue.title);
+  // Metinde adı geçen ürünler. “Motor ECU” yazıldıysa “Motor” ayrıca söylenmiş sayılmaz.
+  const said = widest(productsIn(pool, own).filter((n) => inside(n.words, typed)));
+  const ofProduct = (w: Word) => said.some((n) => has(n.words, w)), free = typed.filter((w) => !ofProduct(w));
+  const kinds = new Set(free.map(kindOf).filter((k) => k >= 0)), more = topic.some((w) => !ofProduct(w));
+  // Bilinen hiçbir ürüne uymayan kısaltma, tanınmayan bir ürünün adı olabilir.
+  const codes = free.filter((w) => w.code && /^\p{L}+$/u.test(w.raw));
+
+  return (closed ? pool.issues : open).flatMap((issue): Ranked[] => {
+    const { whole, topic: about, product: lead, rest } = titleOf(issue), mineToo = isOwn(issue);
     // Ürün: başlığın önündeki ad, kullanıcının bir projesi ya da başlıkların çoğunda geçen sözcük. Bileşeni söyler, yapılan işi söylemez.
-    const products = [wordsOf(splitTitle(issue.title).prefix ?? ''), ...names.filter((n) => n.every((w) => whole.some((x) => x.key === w.key)))].filter((n) => n.length);
-    const isProduct = (w: Word) => often(w) || products.some((n) => has(n, w));
-    let all = 0, met = 0, special = 0, product = products.some((n) => n.every(isMet));
-    for (const w of title) {
-      const same = isProduct(w), n = weight(w) * (same ? 0.5 : 1), found = isMet(w);
+    const known = [lead, ...own.filter((n) => n.projectId === issue.projectId).map((n) => n.words)].filter((n) => n.length);
+    const names = known.length ? known : widest(own.filter((n) => n.words.every((w) => whole.some((x) => x.key === w.key)))).map((n) => n.words);
+    const isProduct = (w: Word) => often(w) || names.some((n) => has(n, w));
+    const spoken = said.some((n) => (n.projectId !== null && n.projectId === issue.projectId) || names.some((m) => m.length === n.words.length && inside(n.words, m)));
+    const chosen = !said.length && projectId !== null && issue.projectId === projectId;
+    /** Adın yalnız bir bölümü ya da yazım hatalısı yazılmış. */
+    const part = !spoken && (said.some((n) => (n.projectId === null || issue.projectId === null) && names.some((m) => inside(n.words, m)))
+      || (!said.length && names.some((m) => m.some((w) => !isGeneric(w) && isMet(w)) || m.every((w) => isMet(w) || typed.some((x) => isTypo(x, w))))));
+    if (said.length && names.length && !spoken && !part && !said.some((n) => inside(n.words, rest))) return [];
+
+    const product = spoken || chosen;
+    let all = 0, met = 0, slip = 0, special = 0, slipped = 0, lost = 0, common = false;
+    for (const w of about) {
+      const same = isProduct(w), n = weight(w) * (same ? 0.5 : 1), found = isMet(w) || (same && product && names.some((m) => has(m, w)));
       // Kullanıcı kendi işini yazarken ürünü söylemeyebilir.
-      if (found || !same || !own) all += n;
-      if (!found) continue;
-      met += n;
-      if (!same) special++;
-      else if (often(w)) product = true;
+      if (found || !same || !mineToo) all += n;
+      if (found) {
+        met += n;
+        if (!same) special++;
+        else if (often(w)) common = true;
+      } else if (!same && typed.some((x) => isTypo(x, w))) {
+        slip += n;
+        slipped++;
+      } else if (!same && kindOf(w) < 0) lost++;
     }
-    const cover = all ? met / all : 0, plain = whole.filter((w) => !STOP.has(w.key));
-    const known = prefs.some((p) => p.kind === 'issue' && p.iid === issue.iid && (p.terms.length > 1 || p.uses > 1 || p.pinned) && p.terms.every((t) => wordsOf(t).every(isMet)));
-    const extra = (known ? 3 : 0) + (projectId && issue.projectId ? (projectId === issue.projectId ? 0.4 : -0.6) : 0)
+    const cover = all ? met / all : 0, plain = whole.filter((w) => !STOP.has(w.key)), work = rest.filter((w) => !STOP.has(w.key) && !names.some((m) => has(m, w)));
+    const fit = work.length ? work.filter(isMet).length / work.length : 0, kind = work.some((w) => kinds.has(kindOf(w)));
+    const taught = prefs.some((p) => p.kind === 'issue' && p.iid === issue.iid && (p.terms.length > 1 || p.uses > 1 || p.pinned) && p.terms.every((t) => wordsOf(t).every(isMet)));
+    const bound = product || common, kin = kind && !lost && !slipped && (names.length ? product : special > 0);
+    const strong = special > 0 && special + Number(bound) > 1 && (special > 2 || cover >= (mineToo ? 0.5 : 0.6));
+    const reach = all ? (met + slip * 0.8) / all : 0, near = special > 0 || slipped > 0 || taught || kin || (bound && (topic.length === 1 || (said.length > 0 && !more))) || (plain.length > 1 && plain.every(isMet))
+      || (kind && !lost && (part || (mineToo && !topic.length)));
+    // Ekip işi, açık olmayan iş gibi, ancak metnin kendisi onu gösteriyorsa adaydır.
+    const enough = strong || kin || taught || ((special > 0 || slipped > 0) && reach >= 0.7) || (kind && !lost && part);
+    const strange = names.length && !product ? codes.filter((c) => !has(whole, c)) : [], mixed = strange.some((c) => names.flat().some((w) => w.code && alike(c.key, w.key)));
+    // Benzer kodlu başka bir ürünün işi, ortak bir çalışma da yoksa aday bile olmaz.
+    if (mixed && !near && !enough) return [];
+    const elsewhere = !!projectId && !!issue.projectId && projectId !== issue.projectId;
+    const extra = (taught ? 3 : 0) + (projectId && issue.projectId ? (projectId === issue.projectId ? 0.4 : -0.6) : 0)
       + (issue.people.some((p) => people.includes(`@${fold(p.username)}`) || topic.some((w) => w.key === fold(p.name.split(' ')[0]!))) ? 0.4 : 0)
       + (issue.labels.some((l) => !groupOf(l) && keywords(l).some(isMet)) ? 0.3 : 0);
-    return {
-      issue, cover, known, near: special > 0 || known || (product && topic.length === 1) || (plain.length > 1 && plain.every(isMet)),
-      strong: special > 0 && special + Number(product) > 1 && (special > 2 || cover >= (own ? 0.5 : 0.6)),
-      score: met * (own ? 1.3 : 1) + (met || known ? extra : 0),
-    };
-  }).sort((a, b) => b.score - a.score || Number(isOwn(b.issue)) - Number(isOwn(a.issue)) || b.issue.at - a.issue.at || b.issue.iid - a.issue.iid);
+    return [{
+      issue, cover, reach, fit, known: taught, product, near, strong, kin, fits: mineToo && !issue.done ? near : enough, beside: !issue.done && product && more, elsewhere,
+      told: topic.length ? topic.filter((w) => has(whole, w) || (spoken && names.some((m) => has(m, w)))).length / topic.length : 1,
+      trust: elsewhere || part || mixed || (strange.length && special < 3) || !(special || slipped || kin || taught) ? 0 : strange.length ? 1 : 2,
+      score: ((met + slip * 0.5 + (kind && bound ? 0.5 + fit / 2 : 0)) * (mineToo ? 1.3 : 1) + (met || taught ? extra : 0)) * (issue.done ? 0.9 : 1),
+    }];
+  }).sort((a, b) => b.score - a.score || Number(!!a.issue.done) - Number(!!b.issue.done) || Number(isOwn(b.issue)) - Number(isOwn(a.issue)) || b.issue.at - a.issue.at || b.issue.iid - a.issue.iid);
 }
 
+/** Açık iş, açık olmayan bir işin gölgesinde kalmaz. */
+export const shades = (rival: Ranked, r: Ranked) => !(rival.issue.done && !r.issue.done);
 /** Modele sormadan söylenebilecek tek iş. Yakın ikinci bir iş varsa seçim yapılmaz. */
-export function clearMatch(text: string, ranked: Ranked[]): Ranked | null {
-  const [known, ...others] = ranked.filter((r) => r.known);
+export function clearMatch(ranked: Ranked[]): Ranked | null {
+  const [known, ...others] = ranked.filter((r) => r.known && r.trust > 1);
   if (known) return others.length || ranked.some((r) => r !== known && r.strong && r.cover > known.cover) ? null : known;
-  const best = ranked[0], second = ranked[1];
-  if (!best?.strong || best.cover < (isOwn(best.issue) ? 0.7 : 0.85)) return null;
-  if (second && second.near && second.score > best.score * 0.7) return null;
+  const best = ranked[0];
   // Metin başka bir işi de anlatıyorsa tek başına bu iş açık sayılmaz.
-  const topic = keywords(text), title = wordsOf(best.issue.title);
-  return topic.filter((w) => has(title, w)).length >= topic.length * 0.6 ? best : null;
+  if (best?.strong && best.trust > 1 && best.cover >= (isOwn(best.issue) ? 0.7 : 0.85) && best.told >= 0.6) {
+    const rivals = ranked.filter((r) => r !== best && shades(r, best) && ((r.near && r.score > best.score * 0.7) || (r.kin && !best.kin)));
+    return rivals.length ? null : best;
+  }
+  // Ürünün adı ile çalışmanın türü birlikte: aynı üründe bu türden tek iş varsa. Ürünü bilinmeyen ekip işi ve başka sözcükle yazılan tür modele ya da kullanıcıya kalır.
+  const [first, ...rest] = ranked.filter((r) => r.kin && r.trust > 1).sort((a, b) => b.fit - a.fit || Number(!!a.issue.done) - Number(!!b.issue.done));
+  if (!first || !first.fit || !(first.product || isOwn(first.issue)) || first.told < 0.6 || rest.some((r) => shades(r, first) && r.fit > first.fit - 0.25)) return null;
+  return ranked.some((r) => r !== first && !r.kin && r.strong && shades(r, first)) ? null : first;
 }
-/** Modele gidecek en çok on beş aday: kullanıcının işleri önce. Ekip işi ancak güçlü kanıtla katılır. */
+/**
+ * Modele gidecek en çok on beş aday: kullanıcının yakın işleri ve metnin gösterdiği ekip işleri önce.
+ * Kalan yeri adı geçen ürünün öbür işleri ile kullanıcının en son değişen işleri doldurur, anlamca uyanı model seçer.
+ */
 export function shortlist(ranked: Ranked[], most: number = LIMITS.candidates): Ranked[] {
-  const own = ranked.filter((r) => isOwn(r.issue)), team = ranked.filter((r) => !isOwn(r.issue) && r.strong);
-  const near = own.filter((r) => r.near), rest = own.filter((r) => !r.near).sort((a, b) => b.issue.at - a.issue.at), kept = most - Math.min(5, team.length);
+  const fits = ranked.filter((r) => r.fits), near = fits.filter((r) => isOwn(r.issue)), team = fits.filter((r) => !isOwn(r.issue)), kept = most - Math.min(5, team.length);
+  const rest = ranked.filter((r) => !r.fits && !r.issue.done && (r.beside || (isOwn(r.issue) && !r.elsewhere))).sort((a, b) => Number(b.beside) - Number(a.beside) || b.issue.at - a.issue.at);
   return [...near.slice(0, kept), ...team, ...near.slice(kept), ...rest].slice(0, most);
 }
 
@@ -219,11 +358,18 @@ export function usualLead(pool: Pool, project: Pick<Project, 'id' | 'name'> | nu
   return [...count].sort((a, b) => b[1] - a[1])[0]?.[0] ?? `${project.name} | `;
 }
 
+/** GitLab’da aranacak en çok iki sözcük, en belirleyicisi önce. Ekler aramayı daraltmasın diye uzun sözcüğün başı yeter. */
+export function searchWords(text: string): string[] {
+  const weigh = (w: Word) => (isGeneric(w) ? 0 : w.code ? 1 : 2), pieces = piecesOf(text), words: Word[] = [];
+  for (const w of wordsOf(text)) if (!STOP.has(w.key) && !has(words, w)) words.push(w);
+  return words.sort((a, b) => weigh(b) - weigh(a) || b.key.length - a.key.length).slice(0, 2)
+    .map((w) => (w.code ? (pieces.find((p) => joinedKey(p) === w.key) ?? w.raw) : w.raw.slice(0, w.raw.length > 6 ? 5 : 4)));
+}
 /** Elle arama: numara ya da sözcükler. Boşsa sıra değişmez. Kapalı işler sonda durur. */
 export function searchIssues(text: string, issues: PoolIssue[]): PoolIssue[] {
   const parts = fold(clean(text)).split(' ').filter(Boolean), number = /^#?(\d+)$/.exec(clean(text))?.[1];
   const found = issues.filter((i) => (number ? String(i.iid).startsWith(number) || i.title.includes(number)
     : parts.every((p) => fold(`${i.title} ${i.labels.join(' ')} ${i.people.map((x) => `@${x.username} ${x.name}`).join(' ')}`).includes(p))));
   const exact = (i: PoolIssue) => Number(String(i.iid) === number);
-  return found.sort((a, b) => exact(b) - exact(a) || Number(a.done) - Number(b.done) || (parts.length ? Number(isOwn(b)) - Number(isOwn(a)) : 0));
+  return found.sort((a, b) => exact(b) - exact(a) || Number(!!a.done) - Number(!!b.done) || (parts.length ? Number(isOwn(b)) - Number(isOwn(a)) : 0));
 }

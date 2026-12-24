@@ -8,6 +8,7 @@ import { setTimeout as bekle } from 'node:timers/promises';
 import { Refusal, type Command } from '../../src/core/commands.ts';
 import { knownIssues } from '../../src/core/gitlab.ts';
 import type { Advice, Ask } from '../../src/core/protocol.ts';
+import { LIMITS } from '../../src/core/assist-limits.ts';
 import { START_CHOICE, teamView } from '../../src/core/team.ts';
 import { AiBook } from '../../src/main/ai-book.ts';
 import { AiLink } from '../../src/main/ai-link.ts';
@@ -60,7 +61,7 @@ async function kur({ gitlab = true, ai = true, ekipli = true } = {}) {
   m.istekler = [];
   const proje = () => Object.values(records.own.state.projects)[0]!.id;
   const sor = (text: string, ek: Partial<Ask> = {}) => oneri.advise({ form: 'form', place: 'add', text, projectId: null, want: 'issue', asked: false, ...ek });
-  /** Son tuştan sonra 500 ms geçer, yanıt beklenir. Önceki istekten beri beş saniye dolmadıysa o da geçer. */
+  /** Yazma durur, yanıt beklenir. Sırası gelmediyse o da beklenir. */
   const yaz = async (text: string, ek: Partial<Ask> = {}) => {
     let bitti = false;
     const is = sor(text, ek).finally(() => { bitti = true; });
@@ -68,15 +69,24 @@ async function kur({ gitlab = true, ai = true, ekipli = true } = {}) {
     if (!bitti && !yolda.size) await saat.ilerle(5 * SN);
     return is;
   };
+  /** Model bundan sonra her isteği bu kadar sürede yanıtlar. */
+  const suren = (ms: number) => {
+    m.araya = (govde, y) => {
+      if (!govde) return false;
+      const { content } = (govde.messages as { content: string }[]).at(-1)!;
+      saat.after(ms, () => cevapla(y, m.cevap(content)));
+      return true;
+    };
+  };
   const iste = (text: string, ek: Partial<Ask> = {}) => sor(text, { place: 'review', asked: true, form: 'panel', ...ek });
   const kos = (c: Command) => records.own.run(c).created!;
   const ekle = (title: string, ek: Partial<Extract<Command, { type: 'work.add' }>> = {}) => kos({ type: 'work.add', day: BUGUN, title, minutes: 60, ...ek });
   const ayarla = (ayar: object) => { records.saveSettings({ ai: ayar }); yz.apply(); oneri.apply(); };
-  return { records, git, ekip, havuz, defter, yz, oneri, saat, kasa, durul, yolda, sorunlar, acilan, proje, sor, yaz, iste, kos, ekle, ayarla, klasor, kapaTarayici: () => (acilir = false) };
+  return { records, git, ekip, havuz, defter, yz, oneri, saat, kasa, durul, yolda, sorunlar, acilan, proje, sor, yaz, iste, suren, kos, ekle, ayarla, klasor, kapaTarayici: () => (acilir = false) };
 }
 const sorular = () => m.istekler.filter((x) => x.yol.endsWith('/chat/completions'));
 const veri = (n = -1) => JSON.parse(sorular().at(n)!.govde!.messages[1]!.content) as { calisma: string; isler?: { no: number }[]; etiketler?: Record<string, string[]>; tercihler?: string[] };
-const no = (a: Advice | null) => a?.issue?.iid ?? null;
+const no = (a: Advice | null) => a?.issue?.iid ?? null, yakin = (a: Advice | null) => a?.near.map((i) => i.iid) ?? null;
 const satirlar = (d: AiBook) => d.log.rows.map((r) => [r.job, r.end, r.scanned, r.sent]);
 const cevapla = (y: ServerResponse, metin = yanit()) => { if (!y.destroyed) y.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ choices: [{ message: { content: metin } }] })); };
 /** Model yanıt vermeden bekler. Dönen işlev yanıtı bırakır. */
@@ -93,21 +103,43 @@ const hata = (kod: number, basliklar: Record<string, string> = {}) => { m.araya 
 
 // Yazarken
 
-test('yirmi tuş ve duruş: 499 ms sonra istek yok, 500 ms dolunca bir model isteği, GitLab’a sıfır', async () => {
-  const { sor, saat, durul } = await kur(), eskiler: Promise<Advice | null>[] = [];
+test('yirmi tuş ve duruş: yazarken istek yok, yazma durunca bir model isteği, GitLab’a sıfır', async () => {
+  const { sor, saat } = await kur(), eskiler: Promise<Advice | null>[] = [];
   m.cevap = () => yanit(TASLAK);
+  // Tuşlar 100 – 170 ms arayla gelir.
   for (let i = 0; i < 19; i++) {
     eskiler.push(sor(YENI.slice(0, i + 4)));
-    await saat.ilerle(20 * (i % 20) + 100);
+    await saat.ilerle(100 + 10 * (i % 8));
   }
   const son = sor(YENI);
-  await saat.ilerle(499);
-  await durul();
+  await saat.ilerle(LIMITS.quietLeast - 1);
   assert.equal(sorular().length, 0);
-  await saat.ilerle(1);
+  await saat.ilerle(60);
   const a = await son;
   assert.deepEqual(await Promise.all(eskiler), Array(19).fill(null), 'eski metinlerin yanıtı yoktur');
-  assert.deepEqual([sorular().length, g.istekler.length, a!.issue, a!.draft!.title, a!.draft!.labels], [1, 0, null, TASLAK.baslik, { S1: 'S1::Donanım', S2: null, S3: 'S3::Analog' }]);
+  assert.deepEqual([sorular().length, g.istekler.length, a!.issue, a!.draft!.title, a!.draft!.labels, a!.by], [1, 0, null, TASLAK.baslik, { S1: 'S1::Donanım', S2: null, S3: 'S3::Analog' }, 'model']);
+  assert.ok(a!.took.wait >= LIMITS.quietLeast && a!.took.wait < 220, `${a!.took.wait} ms beklendi`);
+});
+
+test('yavaş yazarken her tuşta sorulmaz; sözcüğün ortasında duraklayan için bekleyiş uzar', async () => {
+  const { sor, saat } = await kur();
+  m.cevap = () => yanit(TASLAK);
+  // Tuşların arası çeyrek saniyeden uzundur.
+  for (let i = 3; i <= YENI.length; i++) {
+    void sor(YENI.slice(0, i));
+    await saat.ilerle(300 + 15 * (i % 4));
+  }
+  assert.ok(sorular().length <= YENI.split(' ').length, `${YENI.length - 2} tuşta ${sorular().length} istek`);
+  // Duraklayarak yazılan tek sözcük: ilk duraklamada sorulur, sözcük bitmeden yeniden sorulmaz.
+  void sor('');
+  m.istekler = [];
+  for (const metin of ['KTR konnekt', 'KTR konnektö', 'KTR konnektör', 'KTR konnektörü', 'KTR konnektörün']) {
+    void sor(metin);
+    await saat.ilerle(390);
+  }
+  assert.equal(sorular().length, 1);
+  await saat.ilerle(200);
+  assert.deepEqual(sorular().map((_, i) => veri(i).calisma), ['KTR konnekt', 'KTR konnektörün'], 'yazma durunca son metin sorulur');
 });
 
 test('tek harf, boşluk, noktalama ve yalnız sayı istek başlatmaz', async () => {
@@ -159,15 +191,14 @@ test('“uygun iş yok” sonucu da bellekte durur, hata durmaz', async () => {
   assert.equal(sorular().length, 3);
 });
 
-test('bir dakika aralıklı yazarken: aynı anda bir, arada en az 5 saniye, kayan dakikada en çok 6 istek', async () => {
+test('model yavaşken aralıklı yazılsa da aynı anda bir, arada en az beş saniye, kayan dakikada en çok altı istek gider', async () => {
   const { sor, saat, yolda } = await kur(), anlar: number[] = [];
   let ayniAnda = 0;
-  // Model bir isteği hemen, sonrakini altı saniyede yanıtlar.
+  // Yanıtlar bir ile üç saniye arasında gelir.
   m.araya = (govde, y) => {
     if (!govde) return false;
     ayniAnda = Math.max(ayniAnda, yolda.size);
-    if (anlar.push(saat.simdi) % 2) return false;
-    saat.after(6 * SN, () => cevapla(y));
+    saat.after(anlar.push(saat.simdi) % 2 ? SN : 3 * SN, () => cevapla(y));
     return true;
   };
   // İki dakika boyunca her 900 ms’de bir metin değişir, arada silinir.
@@ -187,19 +218,36 @@ test('bir dakika aralıklı yazarken: aynı anda bir, arada en az 5 saniye, kaya
   assert.equal(saat.bekleyen, 0);
 });
 
-test('sınır dolunca yalnız en yeni metin bekler ve sırası gelince bir kez sorulur', async () => {
-  const { sor, saat } = await kur();
+test('model hızlıyken sık sorulabilir, yine de dakikada yirmi isteği aşmaz; ilk istek hızı bilinmeden de bekletilmez', async () => {
+  const { sor, saat, suren } = await kur(), anlar = () => sorular().length;
+  suren(120);
+  const ilk = sor('KTR birinci düzenek kuruldu');
+  await saat.ilerle(400);
+  assert.equal((await ilk), null, 'öneri yoksa sessizdir');
+  for (let i = 0; i < 100; i++) {
+    void sor(`KTR deneme düzeneğinde ${i}. bağlantıyı kurdum`);
+    await saat.ilerle(590);
+  }
+  assert.ok(anlar() >= 18 && anlar() <= LIMITS.pace.fast.most, `bir dakikada ${anlar()} istek`);
+});
+
+test('sunucu yavaşsa yalnız en yeni metin bekler ve sırası gelince bir kez sorulur; kullanıcı bu arada yerel sonucu görür', async () => {
+  const { sor, saat, suren, oneri } = await kur();
+  suren(3 * SN);
   void sor('KTR birinci düzenek kuruldu');
-  await saat.ilerle(500);
+  await saat.ilerle(3500);
   const eski = sor('KTR ikinci düzenek kuruldu');
-  await saat.ilerle(600);
-  const yeni = sor('KTR üçüncü düzenek kuruldu');
-  await saat.ilerle(600);
-  assert.equal(sorular().length, 1);
-  assert.equal(await eski, null);
-  await saat.ilerle(5 * SN);
-  await yeni;
-  assert.deepEqual(sorular().map((_, i) => veri(i).calisma), ['KTR birinci düzenek kuruldu', 'KTR üçüncü düzenek kuruldu']);
+  await saat.ilerle(300);
+  assert.equal((await eski)!.by, 'late', 'yanıt iki saniyeye yetişmeyecek, boşuna beklenmez');
+  const eskisi = oneri.later('form'), yeni = sor(YAKIN);
+  await saat.ilerle(300);
+  assert.deepEqual([sorular().length, (await yeni)!.by, yakin(await yeni)], [1, 'late', [18]]);
+  assert.equal(await eskisi, null);
+  const sonra = oneri.later('form');
+  m.cevap = () => yanit({ eslesme: 'guclu', is: 18 });
+  await saat.ilerle(8 * SN);
+  assert.deepEqual([no(await sonra), (await sonra)!.sure], [18, false], 'geç gelen sonuç yalnız öneridir');
+  assert.deepEqual(sorular().map((_, i) => veri(i).calisma), ['KTR birinci düzenek kuruldu', YAKIN]);
 });
 
 test('defter yazılamasa da yanıt gelir ve kuyruk sürer, hata kaydına metin girmez', { timeout: 10_000 }, async () => {
@@ -216,15 +264,18 @@ test('defter yazılamasa da yanıt gelir ve kuyruk sürer, hata kaydına metin g
 });
 
 test('sıradaki metnin formu kapanırsa istek hiç gönderilmez', async () => {
-  const { sor, saat, oneri } = await kur();
+  const { sor, saat, oneri, suren } = await kur();
+  suren(3 * SN);
   void sor('KTR birinci düzenek kuruldu');
-  await saat.ilerle(500);
+  await saat.ilerle(3500);
   const ikinci = sor('KTR ikinci düzenek kuruldu');
-  await saat.ilerle(500);
+  await saat.ilerle(300);
+  await ikinci;
+  const sonra = oneri.later('form');
   oneri.cancel('form', false);
-  assert.equal(await ikinci, null);
+  assert.equal(await sonra, null);
   await saat.ilerle(DK);
-  assert.equal(sorular().length, 1);
+  assert.deepEqual([sorular().length, saat.bekleyen], [1, 0]);
 });
 
 // Yavaş ve hatalı sunucu
@@ -241,18 +292,71 @@ test('yanıt gelmezken kaydetmek beklemez, geç yanıt hiçbir şey değiştirme
   birak();
   await durul();
   assert.deepEqual([records.own.state, records.own.state.workEntries[id]!.link], [once, null]);
-  assert.deepEqual(satirlar(defter), [['match', 'ready', 6, 3]]);
+  assert.deepEqual(satirlar(defter), [['match', 'ready', 7, 3]]);
 });
 
-test('sekiz saniye yanıt yoksa öneri bırakılır: yeni iş önerilmez, bir dakika sorulmaz', async () => {
-  const { sor, yaz, saat, defter, iste } = await kur();
+test('iki saniye dolunca yerel sonuç gelir; geç yanıt değişen metne, kapanan forma ve kaydedilen işe geçmez', async () => {
+  const { sor, saat, oneri, ekle, records, durul } = await kur(), birak = asili(yanit({ eslesme: 'guclu', is: 18 }));
+  const a = sor(YAKIN);
+  let bitti = false;
+  void a.then(() => (bitti = true));
+  await saat.ilerle(LIMITS.matchWait - 1);
+  assert.deepEqual([bitti, sorular().length], [false, 1]);
+  await saat.ilerle(1);
+  assert.deepEqual([(await a)!.by, no(await a), yakin(await a), (await a)!.sure, (await a)!.draft], ['late', null, [18], false, null], 'yerelde yakın olan iş seçenek olur');
+  // Form açıkken gelen geç yanıt öneri olarak görünür, kendiliğinden seçilemez.
+  const gec = oneri.later('form');
+  birak();
+  assert.deepEqual([no(await gec), (await gec)!.by, (await gec)!.sure], [18, 'model', false]);
+  assert.equal(await oneri.later('form'), null, 'bir kez verilir');
+  // Metin değişirse, form kapanırsa ve kaydedilirse geç yanıtın gideceği yer yoktur.
+  for (const ayril of [() => void sor(KENDI), () => oneri.cancel('form', false), () => { ekle(YAKIN); oneri.cancel('form', false); }]) {
+    oneri.clear();
+    await saat.ilerle(10 * SN);
+    const birakGec = asili(yanit({ eslesme: 'guclu', is: 18 })), once = sor(YAKIN);
+    await saat.ilerle(LIMITS.matchWait);
+    assert.equal((await once)!.by, 'late');
+    const sonra = oneri.later('form');
+    ayril();
+    const durum = structuredClone(records.own.state);
+    birakGec();
+    await durul();
+    assert.deepEqual([await sonra, records.own.state], [null, durum]);
+  }
+});
+
+test('tıklanan aramada da eski bilgiyi okumak ve kuyruk iki saniyeyi uzatmaz', async () => {
+  const { iste, saat, oneri, durul } = await kur(), YANIT = yanit({ eslesme: 'guclu', is: 18 });
+  let birak = asili(YANIT);
+  // Bilgi eski, GitLab yanıt vermiyor, modelin önünde de başka bir istek var.
+  saat.simdi += 20 * DK;
+  g.araya = () => true;
+  void iste('KTR için kablo tutucu tasarladım', { form: 'öbür' });
+  const basla = saat.simdi, a = iste(YAKIN);
+  let an = 0;
+  void a.then(() => (an = saat.simdi - basla));
+  await saat.ilerle(5 * SN);
+  assert.deepEqual([(await a)!.by, yakin(await a), an, (await a)!.took.wait, sorular().length], ['late', [18], LIMITS.matchWait, LIMITS.readShare, 1]);
+  const sonra = oneri.later('panel');
+  birak();
+  birak = asili(YANIT);
+  await durul();
+  assert.deepEqual([sorular().length, veri().calisma], [2, YAKIN]);
+  birak();
+  assert.deepEqual([no(await sonra), (await sonra)!.by, (await sonra)!.took.queue > LIMITS.matchWait], [18, 'model', true], 'sırası gelince asıl yanıt da görünür');
+});
+
+test('sekiz saniye yanıt yoksa istek bırakılır: yeni iş önerilmez, bir dakika sorulmaz', async () => {
+  const { sor, yaz, saat, defter, iste, oneri } = await kur();
   asili();
   const a = sor(YENI);
-  await saat.ilerle(500);
-  await saat.ilerle(7999);
-  assert.equal(await Promise.race([a, bekle(10, 'bekliyor')]), 'bekliyor');
-  await saat.ilerle(1);
-  assert.equal(await a, null);
+  await saat.ilerle(LIMITS.matchWait);
+  assert.deepEqual([(await a)!.by, (await a)!.draft, yakin(await a)], ['late', null, []]);
+  const gec = oneri.later('form'), basladi = defter.log.rows.length;
+  await saat.ilerle(6 * SN);
+  assert.equal(await Promise.race([gec, bekle(10, 'bekliyor')]), 'bekliyor');
+  await saat.ilerle(400);
+  assert.deepEqual([await gec, basladi], [null, 0]);
   assert.deepEqual([defter.log.rows[0]!.end, defter.log.rows[0]!.ms, defter.log.rows[0]!.tokens], ['timeout', 8000, null]);
   m.araya = null;
   m.cevap = () => yanit(TASLAK);
@@ -260,7 +364,10 @@ test('sekiz saniye yanıt yoksa öneri bırakılır: yeni iş önerilmez, bir da
   // Kullanıcının tıklaması da sunucunun dinlenmesini atlamaz, nedeni söylenir.
   const tik = await iste(YENI);
   assert.match(tik!.problem!, /^Az önce yanıt alınamadı\. \d+ sn sonra yeniden denenebilir\.$/);
-  assert.deepEqual([tik!.draft, tik!.issue, sorular().length], [null, null, 1]);
+  assert.deepEqual([tik!.draft, tik!.issue, tik!.by, sorular().length], [null, null, 'silent', 1]);
+  // Model susarken de yerelde bilinen iş gösterilir, taslağa dönüşmez.
+  const yerel = await iste(YAKIN);
+  assert.deepEqual([yakin(yerel), yerel!.draft, !!yerel!.problem, sorular().length], [[18], null, true, 1]);
   await saat.ilerle(DK);
   assert.equal(sorular().length, 1, 'süre dolunca kendiliğinden denenmez');
   assert.equal((await yaz(YENI))!.draft!.title, TASLAK.baslik);
@@ -330,19 +437,29 @@ test('şemayı tanımayan sunucuya aynı istek yinelenmez, sonraki istek sade gi
   assert.deepEqual(sorular().map((x) => !!x.govde!.response_format), [true, false]);
 });
 
-test('model kapalıysa kayıt ve elle arama çalışır, ayrı ayrı kapatılabilir', async () => {
-  const { oneri, sor, iste, ekle, records, saat } = await kur({ ai: false });
-  assert.equal(await sor(YENI), null);
-  assert.equal((await iste(YENI))!.problem, 'Önce Ayarlar’dan yapay zekâyı bağla.');
+test('model kapalıyken de uyan iş bulunur; taslak, yazım önerisi ve istek yoktur', async () => {
+  const { oneri, yaz, iste, ekle, records, saat } = await kur({ ai: false });
+  const kesin = await yaz(KENDI), ekipten = await yaz(EKIP), belirsiz = await yaz(YAKIN);
+  assert.deepEqual([no(kesin), kesin!.sure, kesin!.by, no(ekipten), no(belirsiz), yakin(belirsiz)], [12, true, 'local', 31, null, [18]]);
+  assert.equal(await yaz(YENI), null, 'uyan iş yoksa sessizdir');
+  const istenen = (await iste(YENI))!;
+  assert.deepEqual([istenen.problem, istenen.issue, istenen.near, istenen.draft, istenen.read], [null, null, [], null, 'project']);
+  assert.equal((await iste(YENI, { want: 'draft' }))!.problem, 'Önce Ayarlar’dan yapay zekâyı bağla.');
+  assert.equal((await iste(YENI, { want: 'text' }))!.problem, 'Önce Ayarlar’dan yapay zekâyı bağla.');
   ekle(YENI);
-  assert.deepEqual((await oneri.find('sensör', false)).issues.map((i) => i.iid), [31]);
+  assert.deepEqual((await oneri.find('sensör', 'local')).issues.map((i) => i.iid), [31]);
   await oneri.openForm('', null, false);
   assert.deepEqual([Object.keys(records.own.state.workEntries).length, sorular().length, saat.bekleyen], [1, 0, 0]);
-  const acik = await kur();
-  acik.ayarla({ typing: false });
+});
+
+test('günlükte yazarken öneri ile Hızlı ekle’nin otomatik doldurması ayrı ayrı kapatılır; tıklayınca ikisi de arar', async () => {
+  const { ayarla, yaz, iste } = await kur();
   m.cevap = () => yanit(TASLAK);
-  assert.deepEqual([await acik.yaz(YENI), sorular().length], [null, 0]);
-  assert.equal((await acik.iste(YENI))!.draft!.title, TASLAK.baslik, 'özellikle istenen inceleme sürer');
+  ayarla({ typing: false });
+  assert.deepEqual([await yaz(YENI), no(await yaz(KENDI)), no(await yaz(KENDI, { place: 'quick' })), sorular().length], [null, null, 12, 0]);
+  assert.equal((await iste(YENI))!.draft!.title, TASLAK.baslik, 'özellikle istenen inceleme sürer');
+  ayarla({ typing: true, fill: false });
+  assert.deepEqual([no(await yaz(KENDI)), no(await yaz(KENDI, { place: 'quick' })), no(await iste(KENDI, { place: 'quick' }))], [12, null, 12]);
 });
 
 test('GitLab bağlı değilken yalnız yazım sorulur, yeni iş önerilmez', async () => {
@@ -365,7 +482,7 @@ test('modele en çok on beş iş, tek istekte gider; ekipten ancak güçlü kan�
   await ekip.read(true);
   g.istekler = [];
   await yaz(YAKIN);
-  assert.deepEqual([sorular().length, veri().isler!.length, veri().isler!.some((i) => [31, 33, 40].includes(i.no)), defter.log.rows[0]!.scanned, defter.log.rows[0]!.sent], [1, 15, false, 30, 15]);
+  assert.deepEqual([sorular().length, veri().isler!.length, veri().isler!.some((i) => [31, 33, 40].includes(i.no)), defter.log.rows[0]!.scanned, defter.log.rows[0]!.sent], [1, 15, false, 31, 15]);
   assert.ok(!veri().isler!.some((i) => [51, 53].includes(i.no)), 'kapalı ve tamamlanmış iş gitmez');
 });
 
@@ -439,9 +556,10 @@ test('içerideki talimat, adres ve uydurma etiket işe yaramaz', async () => {
 // Bilinçli istek
 
 test('tıklama bekleyen isteğin önüne geçer, süren isteğe katılır, çift tık yeni çağrı açmaz', async () => {
-  const { sor, iste, saat, durul } = await kur();
+  const { sor, iste, saat, durul, suren } = await kur();
+  suren(3 * SN);
   void sor('KTR birinci düzenek kuruldu');
-  await saat.ilerle(500);
+  await saat.ilerle(3500);
   void sor('KTR ikinci düzenek kuruldu');
   await saat.ilerle(500);
   assert.equal(sorular().length, 1);
@@ -455,16 +573,19 @@ test('tıklama bekleyen isteğin önüne geçer, süren isteğe katılır, çift
 });
 
 test('yazarken başlayan isteğe tıklama katılınca bekleme uzar', async () => {
-  const { sor, iste, saat, durul } = await kur(), birak = asili(yanit(TASLAK));
+  const { sor, iste, saat, durul, oneri } = await kur(), birak = asili(yanit(TASLAK));
   void sor(YENI);
   await saat.ilerle(500);
   await saat.ilerle(5 * SN);
   const tik = iste(YENI);
   await durul();
+  await saat.ilerle(LIMITS.matchWait);
+  assert.equal((await tik)!.by, 'late');
+  const gec = oneri.later('panel');
   await saat.ilerle(40 * SN);
-  assert.equal(await Promise.race([tik, bekle(10, 'bekliyor')]), 'bekliyor');
+  assert.equal(await Promise.race([gec, bekle(10, 'bekliyor')]), 'bekliyor');
   birak();
-  assert.deepEqual([(await tik)!.draft!.title, sorular().length], [TASLAK.baslik, 1]);
+  assert.deepEqual([(await gec)!.draft!.title, sorular().length], [TASLAK.baslik, 1]);
 });
 
 test('kullanıcı vazgeçince istek kesilir, geçmişte hatadan ayrı durur', async () => {
@@ -566,22 +687,22 @@ test('formdan dönüş kaydı, kutuyu ve bağlantıyı değiştirmez, modele yen
   for (let i = 0; i < 10; i++) { havuz.focus(); await saat.ilerle(SN); havuz.blur(); }
   await durul();
   assert.deepEqual([g.istekler.length, sorular().length, records.own.state], [1, sorulan, once]);
-  assert.deepEqual((await oneri.find('#90', false)).issues[0]!.title, TASLAK.baslik, 'kullanıcı isterse aramada bulur');
+  assert.deepEqual((await oneri.find('#90', 'local')).issues[0]!.title, TASLAK.baslik, 'kullanıcı isterse aramada bulur');
 });
 
 test('elle arama: numara, adres, kişi ve son kullanılanlar; bilgi eskiyse tek okuma', async () => {
   const { oneri, ekle, saat } = await kur({ ekipli: false });
   const link = (iid: number) => ({ project: 'ekip/isler', iid, url: `${g.url}/ekip/isler/-/issues/${iid}` });
   ekle('Çizim', { link: link(18) });
-  assert.deepEqual((await oneri.find('', false)).issues.slice(0, 2).map((i) => [i.iid, i.title]), [[18, 'KTR | Kablo demeti çizimi'], [12, 'KTR | Akım ölçüm devresi doğrulaması']]);
-  assert.deepEqual([(await oneri.find('basınç', false)).issues, g.istekler.length], [[], 0], 'yalnız yazmak okuma başlatmaz');
-  assert.deepEqual([(await oneri.find('basınç', true)).issues.map((i) => i.iid), g.istekler.length], [[31], 1]);
-  for (const metin of ['#31', '31', `${g.url}/ekip/isler/-/issues/31`]) assert.equal((await oneri.find(metin, true)).issues[0]!.iid, 31, metin);
-  assert.deepEqual((await oneri.find('@ahmet', true)).issues.map((i) => i.iid), [31, 40]);
-  assert.deepEqual((await oneri.find('seri port', true)).issues.map((i) => [i.iid, i.done]), [[51, true]], 'kapalı iş elle bulunur');
+  assert.deepEqual((await oneri.find('', 'local')).issues.slice(0, 2).map((i) => [i.iid, i.title]), [[18, 'KTR | Kablo demeti çizimi'], [12, 'KTR | Akım ölçüm devresi doğrulaması']]);
+  assert.deepEqual([(await oneri.find('basınç', 'local')).issues, g.istekler.length], [[], 0], 'yalnız yazmak okuma başlatmaz');
+  assert.deepEqual([(await oneri.find('basınç', 'fresh')).issues.map((i) => i.iid), g.istekler.length], [[31], 1]);
+  for (const metin of ['#31', '31', `${g.url}/ekip/isler/-/issues/31`]) assert.equal((await oneri.find(metin, 'fresh')).issues[0]!.iid, 31, metin);
+  assert.deepEqual((await oneri.find('@ahmet', 'fresh')).issues.map((i) => i.iid), [31, 40]);
+  assert.deepEqual((await oneri.find('seri port', 'fresh')).issues.map((i) => [i.iid, i.done]), [[51, 'closed']], 'kapalı iş elle bulunur');
   assert.equal(g.istekler.length, 1);
   saat.simdi += 20 * DK;
-  await oneri.find('hız', true);
+  await oneri.find('hız', 'fresh');
   assert.equal(g.istekler.length, 2);
 });
 
@@ -592,10 +713,10 @@ test('yalnız kayıtta görünen bağlantı “Bağlandı” sayılır ve hatır
   m.cevap = () => yanit({ eslesme: 'guclu', is: 18 });
   const a = (await yaz(YAKIN))!, id = ekle(YAKIN), scope = havuz.look().scope;
   oneri.settle(a.id, 'linked', id);
-  assert.deepEqual([satirlar(defter), defter.prefs(scope)], [[['match', 'ready', 6, 3]], []], 'kayıtta bağlantı yok');
+  assert.deepEqual([satirlar(defter), defter.prefs(scope)], [[['match', 'ready', 7, 3]], []], 'kayıtta bağlantı yok');
   kos({ type: 'work.edit', id, link: a.issue!.link });
   oneri.settle(a.id, 'linked', id);
-  assert.deepEqual([satirlar(defter), defter.prefs(scope).map((p) => [p.kind, p.iid, p.terms])], [[['match', 'linked', 6, 3]], [['issue', 18, ['Kablo', 'demeti']]]]);
+  assert.deepEqual([satirlar(defter), defter.prefs(scope).map((p) => [p.kind, p.iid, p.terms])], [[['match', 'linked', 7, 3]], [['issue', 18, ['Kablo', 'demeti']]]]);
   // Sonradan geçilen öneri bağlantının yerine geçmez; tıklanmayan öneri ret ya da onay değildir.
   oneri.settle(a.id, 'skipped', null);
   assert.equal(defter.log.rows[0]!.end, 'linked');
@@ -705,8 +826,8 @@ test('bağlam sınırı: kullanıcının yazdığı, sunucunun söylediği, bili
   assert.deepEqual([oneri.context().capacity, oneri.context().from], [2048, 'user']);
   m.istekler = [];
   ayarla({ prompts: { match: 'uzun '.repeat(390), issue: 'uzun '.repeat(390), text: 'uzun '.repeat(390) } });
-  assert.equal(await yaz(YAKIN), null);
-  assert.equal((await iste(YAKIN))!.problem, 'Bu istek modelin sınırına sığmıyor.');
+  const yazarken = await yaz(YAKIN), istenen = (await iste(YAKIN))!;
+  assert.deepEqual([yakin(yazarken), yazarken!.by, yakin(istenen), istenen.problem], [[18], 'silent', [18], 'Bu istek modelin sınırına sığmıyor.'], 'eldeki sonuç yine gelir');
   assert.equal(sorular().length, 0);
 });
 

@@ -41,7 +41,7 @@ export class Links {
       this.team.reset();
       this.pool.reset();
       this.assist.reset();
-    } });
+    }, onRead: () => this.pool.tick() });
     // Ekip okumasına kayıtlar verilmez, yalnız bağlantının yeri ve ekranın seçimleri verilir.
     this.team = new TeamLink({
       place: () => records.settings.gitlab, client: () => this.gitlab.client(), folder: system, now, log, onNews: (news) => this.onTeam(news),
@@ -62,6 +62,7 @@ export class Links {
     void this.gitlab.tick();
     void this.rocket.tick();
     void this.ai.tick();
+    this.pool.tick();
     this.mirror.tick();
   }
   apply() {

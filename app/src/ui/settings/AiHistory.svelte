@@ -34,7 +34,7 @@
     name = '';
     if (!iid) return;
     let here = true;
-    void api.findIssues(`#${iid}`, false).then(({ issues: [i] }) => { if (here && i?.iid === iid) name = titleOf(i); }, () => {});
+    void api.findIssues(`#${iid}`, 'local').then(({ issues: [i] }) => { if (here && i?.iid === iid) name = titleOf(i); }, () => {});
     return () => { here = false; };
   });
   const facts = $derived<[string, string][]>(!row ? [] : [

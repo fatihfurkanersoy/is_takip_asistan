@@ -4,7 +4,7 @@
   import { tick, untrack } from 'svelte';
   import { LIMITS } from '../../core/assist-limits.ts';
   import { fmtDay } from '../../core/dates.ts';
-  import { normalText, TIE_NAMES, type PoolIssue } from '../../core/match.ts';
+  import { bareIssue, DONE_NAMES, normalText, TIE_NAMES, type PoolIssue } from '../../core/match.ts';
   import type { Id, WorkEntry } from '../../core/model.ts';
   import { sameWorks, shortSpan } from '../../core/work.ts';
   import { Adviser, hasProject, openBlankForm, peopleOf, settle, titleOf } from '../lib/advice.svelte.ts';
@@ -74,7 +74,7 @@
     known = null;
     if (!url) return;
     let here = true;
-    void api.findIssues(url, false).then(({ issues: [found] }) => { if (here && found?.iid === iid) known = found!; }, () => {});
+    void api.findIssues(url, 'local').then(({ issues: [found] }) => { if (here && found?.iid === iid) known = found!; }, () => {});
     return () => { here = false; };
   });
   const about = (i: PoolIssue) => [a.project(i.projectId)?.name, peopleOf(i)].filter(Boolean).join(' · ');
@@ -116,7 +116,7 @@
 
 <div class="reviewpane" {hidden} bind:this={pane}>
   {#if entry.link && !picked}
-    {@render head(known ?? { iid: entry.link.iid, title: '', link: entry.link, labels: [], tie: 'linked', people: [], done: false, at: 0, projectId: null }, 'Kayıt bağlı')}
+    {@render head(known ?? bareIssue(entry.link, 'linked'), 'Kayıt bağlı')}
     <div class="row wrap reviewacts">
       {@render seeIt(entry.link.url)}
       <button type="button" class="link" aria-expanded={changing} onclick={() => (changing = !changing)}>Değiştir</button>
@@ -124,7 +124,7 @@
     </div>
     {#if changing}{@render search(true)}{/if}
   {:else if issue}
-    {@render head(issue, issue.done ? 'Kapalı' : issue.title ? TIE_NAMES[issue.tie] : '')}
+    {@render head(issue, issue.done ? DONE_NAMES[issue.done] : issue.title ? TIE_NAMES[issue.tie] : '')}
     {#if others.length}
       <div class="alsorows" role="group" aria-label="Aynı işin öbür günleri">
         {#each others as o (o.id)}

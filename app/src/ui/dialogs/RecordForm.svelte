@@ -174,7 +174,7 @@
     const typed = issueText?.trim() ?? '';
     if (typed.length < 2) return void (others = []);
     let here = true;
-    void api.findIssues(typed, false).then(({ issues }) => { if (here) others = issues.filter((i) => i.title && !i.done).map(asText); }, () => {});
+    void api.findIssues(typed, 'local').then(({ issues }) => { if (here) others = issues.filter((i) => i.title && !i.done).map(asText); }, () => {});
     return () => { here = false; };
   });
   const options = $derived([...new Set([...issueOptions(), ...others])]);
