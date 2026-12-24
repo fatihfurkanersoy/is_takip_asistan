@@ -14,8 +14,19 @@ import { log } from './log.ts';
 import { isOurs } from './pages.ts';
 import type { Records } from './records.ts';
 
+/** Bir pencereye iletilemeyen haber ötekilere yine gider. Haberi kaçıran pencere, sonrakinde sıranın atladığını görüp kayıtları baştan okur. */
 export function broadcast(event: Push) {
-  for (const win of BrowserWindow.getAllWindows()) win.webContents.send('asistan', event);
+  follow(...BrowserWindow.getAllWindows().map((win) => () => win.webContents.send('asistan', event)));
+}
+/** Kayıt yazıldıktan sonra yapılanlar. Birinin hatası sonrakileri durdurmaz, yazılmış kaydı da “kaydedilmedi” diye göstermez. */
+function follow(...steps: (() => void)[]) {
+  for (const step of steps) {
+    try {
+      step();
+    } catch (error) {
+      log('kayıt sonrası', error);
+    }
+  }
 }
 const FILTERS = [{ name: 'Asistan yedeği', extensions: ['db'] }];
 
@@ -60,13 +71,12 @@ export function serveApi(records: Records, desktop: Desktop, links: Links) {
     history: (query) => records.store.history(query),
     settings(patch) {
       const before = records.settings, settings = records.saveSettings(patch);
-      desktop.apply(before);
-      links.apply();
+      follow(() => desktop.apply(before), () => links.apply());
       return settings;
     },
     demo(on) {
       records.setDemo(on);
-      assist.apply();
+      follow(() => assist.apply());
       broadcast({ type: 'reload' });
     },
     openLink(url) {
@@ -98,8 +108,7 @@ export function serveApi(records: Records, desktop: Desktop, links: Links) {
       const before = records.settings;
       records.restore(picked);
       picked = null;
-      desktop.apply(before);
-      links.apply();
+      follow(() => desktop.apply(before), () => links.apply());
       broadcast({ type: 'reload' });
     },
     async openFolder() {

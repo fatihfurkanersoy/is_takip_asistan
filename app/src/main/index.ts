@@ -27,7 +27,7 @@ if (app.requestSingleInstanceLock()) {
 function start(updating: boolean) {
   let records: Records;
   try {
-    records = new Records(folder, now, updating);
+    records = new Records(folder, now, { updating, log });
     if (updating) finish(system, app.getVersion());
   } catch (error) {
     log('kayıtlar', error);

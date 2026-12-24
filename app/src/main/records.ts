@@ -4,7 +4,7 @@ import { demoState } from '../core/demo.ts';
 import { newId } from '../core/ids.ts';
 import { diffStates, type Change } from '../core/model.ts';
 import { patchSettings, readSettings, storedSettings, type Settings, type SettingsPatch } from '../core/settings.ts';
-import { MEMORY, Store } from './store.ts';
+import { MEMORY, Store, type StoreOptions } from './store.ts';
 
 export class Records {
   readonly own: Store;
@@ -13,10 +13,12 @@ export class Records {
   onSettings: (settings: Settings) => void = () => {};
   #demo: Store | null = null;
   #now: () => number;
+  #log: StoreOptions['log'];
 
-  constructor(folder: string, now: () => number, updating = false) {
+  constructor(folder: string, now: () => number, { updating, log }: Pick<StoreOptions, 'updating' | 'log'> = {}) {
     this.#now = now;
-    this.own = Store.open(folder, { now, updating });
+    this.#log = log;
+    this.own = Store.open(folder, { now, updating, log });
     this.own.onChange((changes) => this.store === this.own && this.onChange(changes));
     this.settings = readSettings(this.own.getMeta('settings'));
   }
@@ -31,7 +33,7 @@ export class Records {
     this.#demo?.close();
     this.#demo = null;
     if (!on) return;
-    const now = this.#now(), store = Store.open(MEMORY, { now: this.#now });
+    const now = this.#now(), store = Store.open(MEMORY, { now: this.#now, log: this.#log });
     store.external(diffStates(store.state, demoState({ now, today: dayAt(now), id: () => newId(now) })));
     store.onChange((changes) => this.onChange(changes));
     this.#demo = store;

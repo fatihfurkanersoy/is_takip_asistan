@@ -16,6 +16,7 @@ const KEEP_BACKUPS = 30, KEEP_UPDATES = 10, KEEP_HISTORY = 365 * 86_400_000;
 const SITTING = 3_600_000;
 type Kind = 'do' | 'undo' | 'redo' | 'restore';
 interface Entry { id: number; at: number; kind: Kind; ref: number | null; text: string; about: string; undoable: number; changes: string }
+export interface StoreOptions { now?: () => number; updating?: boolean; log?: (where: string, error: unknown) => void }
 
 /** Kayıtların tek sahibi: her işlem, geçmiş satırıyla birlikte tek hamlede diske yazılır. */
 export class Store {
@@ -30,17 +31,19 @@ export class Store {
   readonly file: string;
   #db!: DatabaseSync;
   #now: () => number;
+  #log: (where: string, error: unknown) => void;
   #undo: number[] = [];
   #redo: number[] = [];
   #listeners = new Set<(changes: Change[]) => void>();
 
-  static open(folder: string, { now = Date.now, updating = false }: { now?: () => number; updating?: boolean } = {}) {
-    return new Store(folder, now, updating);
+  static open(folder: string, options: StoreOptions = {}) {
+    return new Store(folder, options);
   }
-  private constructor(folder: string, now: () => number, updating: boolean) {
+  private constructor(folder: string, { now = Date.now, updating = false, log = console.error }: StoreOptions) {
     this.folder = folder;
     this.file = folder === MEMORY ? MEMORY : path.join(folder, FILE);
     this.#now = now;
+    this.#log = log;
     if (folder !== MEMORY) fs.mkdirSync(folder, { recursive: true });
     try {
       this.#connect(updating);
@@ -192,9 +195,16 @@ export class Store {
     this.state = applyChanges(this.state, changes);
     return changes;
   }
+  /** Buraya gelindiğinde kayıt diske yazılmıştır. Dinleyenin hatası onu başarısız göstermez, ötekileri de durdurmaz. */
   #publish(changes: Change[], notice: string | null = null, created: Id | null = null): RunResult {
     this.rev++;
-    for (const listener of this.#listeners) listener(changes);
+    for (const listener of this.#listeners) {
+      try {
+        listener(changes);
+      } catch (error) {
+        this.#log('kayıt sonrası', error);
+      }
+    }
     return this.#result(changes, notice, created);
   }
   #result(changes: Change[], notice: string | null, created: Id | null): RunResult {

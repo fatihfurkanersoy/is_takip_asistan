@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import type { Page } from 'playwright-core';
-import { ac, cikti, dugme, type Uygulama } from './yardim.ts';
+import { ac, cikti, dugme, kayitlar, type Uygulama } from './yardim.ts';
 
 async function dene(ad: string, secenek: Parameters<typeof ac>[0], is: (u: Uygulama) => Promise<void>) {
   await test(ad, async () => {
@@ -132,6 +132,27 @@ await dene('büyük ekranda yazı kendiliğinden büyür, küçük pencereler de
       return kutu.scrollWidth <= innerWidth && kutu.scrollHeight <= innerHeight + 1;
     });
   }
+});
+
+await dene('bir pencereye haber iletilemese de kayıt başarılı görünür, o pencere sonraki haberde toparlanır', { ornek: false }, async (u) => {
+  await u.app.evaluate(({ app }) => app.emit('second-instance', {}, ['asistan', '--hizli']));
+  const hizli = await pencere(u, 'quick.html'), baslik = hizli.getByLabel('Başlık', { exact: true });
+  await baslik.waitFor();
+  // Ana pencereye giden yol bozulur. Kaydı küçük pencere yapar, haberi yalnız ana pencere kaçırır.
+  const yol = (bozuk: boolean) => u.app.evaluate(({ BrowserWindow }, bozuk) => {
+    const { webContents } = BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().endsWith('index.html'))!;
+    if (bozuk) webContents.send = () => { throw Error('Object has been destroyed'); };
+    else delete (webContents as Partial<typeof webContents>).send;
+  }, bozuk);
+  await yol(true);
+  await baslik.fill('Birinci iş');
+  await hizli.keyboard.press('Enter');
+  await hizli.getByText('Hafta planına eklendi').waitFor();
+  assert.deepEqual(Object.values((await kayitlar(u.p)).tasks).map((t) => t.title), ['Birinci iş'], 'iş bir kez yazıldı');
+  assert.equal(await u.p.getByText('Birinci iş').count(), 0);
+  await yol(false);
+  await komut(u.p, { type: 'task.add', title: 'İkinci iş', projectId: null });
+  for (const ad of ['Birinci iş', 'İkinci iş']) await u.p.locator('.weekwork').getByText(ad).waitFor();
 });
 
 await dene('küçük pencereden yazılan toplantı ana pencerede görünür', { ornek: false }, async (u) => {

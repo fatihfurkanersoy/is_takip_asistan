@@ -227,6 +227,68 @@ test('dinleyenler her değişikliği sıra numarası ve güncel geri al bilgisiy
   assert.equal(s.run({ type: 'focus.set', id: null }).rev, 4, 'değişiklik yoksa sıra ilerlemez');
 });
 
+test('dinleyenlerden biri hata verse de işlem kaydedilmiş sayılır, ötekiler haberi alır', () => {
+  const dir = klasor(), sorunlar: string[] = [], gelen: [number, string | undefined][] = [];
+  let simdi = an(PZT, '09:50');
+  const s = Store.open(dir, { now: () => (simdi += 1000), log: (yer, hata) => sorunlar.push(`${yer}: ${(hata as Error).message}`) });
+  acik.push(s);
+  s.onChange(() => { throw Error('pencere kapandı'); });
+  s.onChange(() => gelen.push([s.rev, s.undoInfo.undo?.about]));
+  const r = s.run({ type: 'task.add', title: 'Bir', projectId: null });
+  assert.deepEqual([r.rev, r.changes.length, r.undo.undo?.about, isler(s)], [1, 1, 'Bir', ['Bir']], 'arayüz sonucu ve sırayı alır, aynı işi yeniden eklemez');
+  s.undo();
+  s.redo();
+  s.external([{ t: 'activities', id: 'gl2', b: null, a: { ...hareket('x'), id: 'gl2', projectId: null } }]);
+  s.rewind(s.history().at(-1)!.id);
+  assert.deepEqual(gelen.map(([rev]) => rev), [1, 2, 3, 4], 'dönülen an şimdikiyle aynıysa haber yoktur');
+  assert.deepEqual(sorunlar, Array(4).fill('kayıt sonrası: pencere kapandı'), 'hata yalnız günlüğe yazılır');
+  s.close();
+  assert.deepEqual(isler(ac(dir).s), ['Bir']);
+});
+
+test('diske yazılamayan işlem iz bırakmaz: kayıt, geçmiş ve geri alma sırası aynı kalır', () => {
+  const { s, dir } = ac(), p = proje(s, 'Motor ECU'), n = s.run({ type: 'note.add', projectId: p, day: PZT, text: 'Bir' }).created!, gelen: number[] = [];
+  is(s, 'A');
+  is(s, 'B');
+  s.undo();
+  s.onChange(() => gelen.push(s.rev));
+  const hal = () => structuredClone([s.state, s.rev, s.undoInfo, s.history(), s.getMeta('deneme')]), once = hal(), ilk = s.history().at(-1)!.id;
+  // Hata, satırlar yazıldıktan sonra geçmişe yazarken çıkar: ikisi birlikte geri alınmalıdır.
+  const disk = new DatabaseSync(path.join(dir, 'asistan.db'));
+  disk.exec(`CREATE TRIGGER dolu BEFORE INSERT ON journal BEGIN SELECT RAISE(ABORT, 'disk dolu'); END;
+    CREATE TRIGGER dolu2 BEFORE INSERT ON activities BEGIN SELECT RAISE(ABORT, 'disk dolu'); END;`);
+  const dene: (() => unknown)[] = [
+    () => is(s, 'C'), () => s.run({ type: 'note.edit', id: n, text: 'İki' }), () => s.run({ type: 'project.remove', id: p }),
+    () => s.undo(), () => s.redo(), () => s.rewind(ilk), () => s.external([{ t: 'activities', id: 'gl1', b: null, a: hareket(p) }]),
+  ];
+  for (const x of dene) {
+    assert.throws(x, /disk dolu/);
+    assert.deepEqual(hal(), once, String(x));
+  }
+  assert.deepEqual(gelen, [], 'yazılmayan işlem kimseye duyurulmaz');
+  s.close();
+  assert.deepEqual(ac(dir).s.state, once[0], 'diskte de yarım kayıt yoktur');
+  const { s: yeni } = ac(dir);
+  disk.exec('DROP TRIGGER dolu; DROP TRIGGER dolu2;');
+  disk.close();
+  yeni.redo();
+  is(yeni, 'C');
+  assert.deepEqual([isler(yeni), yeni.undoInfo.undo?.about, yeni.undoInfo.redo], [['A', 'B', 'C'], 'C', null], 'yer açılınca kaldığı yerden sürer');
+});
+
+test('yazılmakta olan not diske yazılamazsa son yazılan metin ve geçmiş satırı durur', () => {
+  const { s, dir } = ac(), n = s.run({ type: 'note.add', projectId: null, day: PZT, text: 'Bir' }).created!, hal = () => structuredClone([s.state, s.rev, s.history()]), once = hal();
+  const disk = new DatabaseSync(path.join(dir, 'asistan.db'));
+  disk.exec(`CREATE TRIGGER dolu BEFORE UPDATE ON journal BEGIN SELECT RAISE(ABORT, 'disk dolu'); END`);
+  assert.throws(() => s.run({ type: 'note.edit', id: n, text: 'Bir iki' }), /disk dolu/);
+  assert.deepEqual(hal(), once);
+  disk.exec('DROP TRIGGER dolu');
+  disk.close();
+  s.run({ type: 'note.edit', id: n, text: 'Bir iki' });
+  s.undo();
+  assert.deepEqual([Object.keys(s.state.notes), s.history().length], [[], 2], 'not yine tek satırdır');
+});
+
 const yedekler = (dir: string) => (fs.existsSync(path.join(dir, 'yedekler')) ? fs.readdirSync(path.join(dir, 'yedekler')).sort() : []);
 
 test('günde bir yedek alınır, en yeni 30 tanesi kalır', () => {
