@@ -7,6 +7,7 @@ import { Refusal } from '../../src/core/commands.ts';
 import { GitLab } from '../../src/main/gitlab.ts';
 import { GitLabLink } from '../../src/main/gitlab-link.ts';
 import { Records } from '../../src/main/records.ts';
+import { deniz } from '../ekip-ornek.ts';
 import { ANAHTAR, sahteGitLab, sahteIs } from '../sahte-gitlab.ts';
 import { an, gun, PZT } from '../core/yardim.ts';
 import { bellek } from './kasa.ts';
@@ -249,4 +250,30 @@ test('okuma sürerken yapılan değişiklik ezilmez', async () => {
   await okuma;
   assert.deepEqual(Object.values(records.own.state.tasks).map((t) => t.title), ['Araya giren']);
   assert.deepEqual(oneriler(records), ['Bir']);
+});
+
+test('başka sunucuya geçilince kullanıcı numarası aynı olsa da öncekinin önerileri kalmaz, görevin bağı durur', async () => {
+  const oteki = await sahteGitLab();
+  try {
+    // İki sunucuda aynı yol, aynı iş numaraları ve aynı kullanıcı numarası.
+    for (const x of [s, oteki]) x.hesaplar = { [ANAHTAR]: deniz };
+    s.isler = [sahteIs(s, 1, 'Geçilen'), sahteIs(s, 2, 'Alınan'), sahteIs(s, 3, 'Bekleyen')].map((i) => ({ ...i, assignees: [deniz] }));
+    oteki.isler = [sahteIs(oteki, 1, 'Öteki bir'), sahteIs(oteki, 2, 'Öteki iki', { due_date: gun(5) })].map((i) => ({ ...i, assignees: [deniz] }));
+    const { records, git, saat } = kur(), { own } = records;
+    await git.connect(`${s.url}/ekip/isler`, ANAHTAR);
+    own.run({ type: 'suggestion.skip', id: 'gl:is:ekip/isler#1' });
+    const gorev = own.run({ type: 'suggestion.take', id: 'gl:is:ekip/isler#2' }).created!, bag = own.state.tasks[gorev]!.link;
+    // Yeni sunucu okunamasa bile eskisinin önerileri onunmuş gibi durmaz.
+    oteki.araya = (yol, yanit) => yol.includes('/issues') && !!yanit.writeHead(503).end();
+    await git.connect(`${oteki.url}/ekip/isler`, ANAHTAR);
+    assert.deepEqual([Object.keys(own.state.suggestions), git.status.at], [[], null], 'son okuma da öncekinindir');
+    oteki.araya = null;
+    saat.simdi += 20 * 60_000;
+    await git.tick();
+    assert.deepEqual([oneriler(records).sort(), own.state.tasks[gorev]!.link, own.state.tasks[gorev]!.due], [['Öteki bir', 'Öteki iki'], bag, null]);
+    assert.ok(!oteki.istekler.some((x) => x.yol.includes('iids')), 'eski sunucunun numaraları yenisine sorulmaz');
+  } finally {
+    s.hesaplar = { [ANAHTAR]: null };
+    await oteki.kapat();
+  }
 });

@@ -20,6 +20,8 @@ export interface RawPush {
   push_data: { commit_count: number; ref: string | null; ref_type: string; commit_title: string | null };
 }
 export interface Reading {
+  /** Okunan sunucunun, kullanıcının yazdığı adresi. */
+  server: string;
   /** Bana atanmış açık işler, en son değişen önce. */
   issues: RawIssue[];
   /** Yerelde bir göreve bağlı olup açık listede görünmeyenler. */
@@ -29,14 +31,24 @@ export interface Reading {
 
 const key = (text: string) => fold(text).replace(/[^\p{L}\p{N}]+/gu, '');
 const lastPart = (text: string, mark: string) => text.split(mark).at(-1)!;
-const pathOf = (x: { references?: { full: string }; web_url: string }) =>
+export const pathOf = (x: { references?: { full: string }; web_url: string }) =>
   x.references?.full.split(/[#!]/)[0] || (URL.parse(x.web_url)?.pathname.split('/-/')[0]!.replace(/^\/+/, '') ?? '');
-const issueKey = (i: RawIssue) => `${pathOf(i)}#${i.iid}`;
-const linkKey = (l: IssueLink) => `${l.project}#${l.iid}`;
 /** GitLab yolları büyük küçük harf ayırmaz, elle yapıştırılan adres farklı yazılmış olabilir. */
 const norm = (name: string) => name.toLowerCase();
-const siteOf = (l: WorkLink) => norm(l.url.split('/-/')[0]!);
-export const sameIssue = (a: WorkLink | null, b: WorkLink | null) => !!a && !!b && a.iid === b.iid && siteOf(a) === siteOf(b);
+/** Adresin gösterdiği yer: sunucu, varsa kurulduğu alt klasör ve proje. http ile https aynı sunucudur. */
+export const siteOf = (url: string) => norm(url.split('/-/')[0]!).replace(/^https?:\/\//, '').replace(/\/+$/, '');
+/** İşin kimliği. Aynı proje yolu ve numara, başka sunucuda başka bir iştir. */
+export const linkKey = (l: WorkLink) => `${siteOf(l.url)}#${l.iid}`;
+export const sameIssue = (a: WorkLink | null, b: WorkLink | null) => !!a && !!b && linkKey(a) === linkKey(b);
+/** Adresin sunucu bölümü, projesiz: “git.sirket.test” ya da “sirket.test/gitlab”. */
+function rootOf({ url, project }: Pick<WorkLink, 'url' | 'project'>): string | null {
+  const site = siteOf(url), path = `/${norm(project)}`;
+  return site.endsWith(path) ? site.slice(0, -path.length) : null;
+}
+/** Sunucunun bilinen adresleri. GitLab kendine kullanıcının yazdığından farklı bir ad verebilir, okunan işler o adı taşır. */
+const rootsOf = (server: string, read: Pick<WorkLink, 'url' | 'project'>[]) => [...new Set([siteOf(server), ...read.map(rootOf)])].filter((x) => x !== null);
+/** Bağlı sunucunun adresleri. Öneriler yalnız ondan gelir. */
+const homeRoots = (s: State, server: string) => rootsOf(server, Object.values(s.suggestions).map((x) => (x.source === 'gitlab' ? x.link : null)).filter((l) => l !== null));
 const dayOrNull = (value: string | null | undefined): Day | null => (isDay(value) ? value : null);
 const timeOf = (value: string | null) => Date.parse(value ?? '') || 0;
 const dueOf = (i: RawIssue) => dayOrNull(i.due_date) ?? dayOrNull(i.milestone?.due_date);
@@ -104,18 +116,22 @@ export function stepsFrom(description: string | null, ctx: Pick<Context, 'now' |
 const outline = (groups: StepGroup[]) => groups.map((g) => [g.title, g.items.map((x) => [x.title, !!x.doneAt])]);
 
 const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-/** Birleştirme isteği bu işin numarasını anıyor mu? Başka deponun aynı numaralı işi sayılmaz. */
-function mentions(m: RawMerge, link: IssueLink): boolean {
-  const project = escape(link.project), short = escape(lastPart(link.project, '/')), here = pathOf(m) === link.project;
-  const reference = new RegExp(`(?:/${project}/-/issues/|(?<![\\w/.-])(?:${project}|${short}${here ? '|' : ''})#)${link.iid}(?!\\d)`, 'i');
-  return reference.test(`${m.title}\n${m.description ?? ''}`) || (here && m.source_branch.startsWith(`${link.iid}-`));
+/** Birleştirme isteği bu işin numarasını anıyor mu? Başka sunucunun ya da başka deponun aynı numaralı işi sayılmaz. */
+function mentions(m: RawMerge, link: IssueLink, roots: string[]): boolean {
+  const site = siteOf(link.url), root = roots.find((x) => site.startsWith(`${x}/`));
+  if (root === undefined) return false;
+  const path = site.slice(root.length + 1), project = escape(path), here = norm(pathOf(m)) === path, text = `${m.title}\n${m.description ?? ''}`;
+  const address = new RegExp(`([^\\s<>()]*)/${project}/-/(?:issues|work_items)/${link.iid}(?!\\d)`, 'gi');
+  for (const [, server] of text.matchAll(address)) if (!server || roots.includes(siteOf(server.replace(/^.*(?=https?:)/i, '')))) return true;
+  const reference = new RegExp(`(?<![\\w/.-])(?:${project}|${escape(lastPart(path, '/'))}${here ? '|' : ''})#${link.iid}(?!\\d)`, 'i');
+  return reference.test(text) || (here && m.source_branch.startsWith(`${link.iid}-`));
 }
 
 /** Hâlâ açık görevlerin ve başlıkların bu sunucuda bağlı olduğu işler, GitLab projesine göre. */
 export function linkedIssues(s: State, server: string): Map<string, number[]> {
-  const out = new Map<string, number[]>();
+  const out = new Map<string, number[]>(), roots = homeRoots(s, server);
   for (const { link } of [...Object.values(s.tasks).filter((t) => !t.doneAt), ...Object.values(s.sections)]) {
-    if (!link?.url.startsWith(`${server}/`)) continue;
+    if (!link || !roots.includes(rootOf(link) ?? '')) continue;
     const list = out.get(link.project) ?? [];
     if (!list.includes(link.iid)) out.set(link.project, [...list, link.iid].sort((a, b) => a - b));
   }
@@ -131,7 +147,7 @@ export const knownIssues = (s: State) =>
 export function workIssues(s: State): { link: IssueLink; title: string }[] {
   const found = new Map<string, { link: IssueLink; title: string }>();
   for (const { link, title } of [...knownIssues(s), ...Object.values(s.tasks), ...Object.values(s.sections)]) {
-    const key = link && `${siteOf(link)}#${link.iid}`;
+    const key = link && linkKey(link);
     if (key && !found.has(key)) found.set(key, { link, title });
   }
   return [...found.values()].sort((a, b) => (b.link.at ?? 0) - (a.link.at ?? 0));
@@ -154,30 +170,31 @@ export function parseIssue(text: string, s: State, home: { url: string; project:
   const make = (server: string, project: string, iid: number): IssueLink | null => {
     if (iid < 1) return null;
     const link: IssueLink = { project, iid, url: `${server}/${project}/-/issues/${iid}`, state: 'opened', due: null, spent: 0, estimate: 0 };
-    return known.find((l) => sameIssue(l, link)) ?? link;
+    const sites = (server === home?.url ? homeRoots(s, server) : [siteOf(server)]).map((root) => `${root}/${norm(project)}`);
+    return known.find((l) => l.iid === iid && sites.includes(siteOf(l.url))) ?? link;
   };
   const u = /\/-\/(?:issues|work_items)\/\d/.test(typed) && !/\s/.test(typed) ? URL.parse(/^https?:\/\//i.test(typed) ? typed : `https://${typed}`) : null;
   if (u) {
     const [, path, iid] = /^(.+?)\/-\/(?:issues|work_items)\/(\d+)\/?$/.exec(decodeURI(u.pathname)) ?? [];
     if (!path || !['http:', 'https:'].includes(u.protocol)) return null;
-    const server = home && norm(`${u.origin}${path}/`).startsWith(norm(`${home.url}/`)) ? home.url : u.origin;
-    return make(server, `${u.origin}${path}`.slice(server.length + 1), Number(iid));
+    const full = `${u.host}${path}`, server = home && `${norm(full)}/`.startsWith(`${siteOf(home.url)}/`) ? home.url : u.origin;
+    return make(server, full.slice(siteOf(server).length + 1), Number(iid));
   }
   const named = /^([\w.-]+(?:\/[\w.-]+)+)#(\d+)$/.exec(typed), number = /^#(\d+)(?:\s.*)?$|^(\d+)$/.exec(typed);
   if (named) return home && make(home.url, named[1]!, Number(named[2]));
   if (!number) return null;
   const iid = Number(number[1] ?? number[2]), hits = known.filter((l) => l.iid === iid);
-  const there = hits.find((l) => home?.project && norm(l.project) === norm(home.project));
-  if (there) return there;
   if (home?.project) return make(home.url, home.project, iid);
-  return new Set(hits.map(siteOf)).size === 1 ? hits[0]! : null;
+  return new Set(hits.map(linkKey)).size === 1 ? hits[0]! : null;
 }
 
 /** Okunan bilginin kayıtlarda yaptığı değişiklikler. Görev eklemez, görev bitirmez. */
 export function absorb(s: State, r: Reading, ctx: Context): Change[] {
   const d = new Draft(s);
-  const opened = new Map(r.issues.map((i) => [issueKey(i), i]));
-  const known = new Map([...r.linked, ...r.issues].map((i) => [norm(issueKey(i)), i]));
+  const roots = rootsOf(r.server, [...r.issues, ...r.linked, ...r.merges].map((x) => ({ url: x.web_url, project: pathOf(x) })));
+  const keysOf = (i: RawIssue) => roots.map((root) => `${root}/${norm(pathOf(i))}#${i.iid}`);
+  const opened = new Map(r.issues.map((i) => [`${pathOf(i)}#${i.iid}`, i]));
+  const known = new Map([...r.linked, ...r.issues].flatMap((i) => keysOf(i).map((key) => [key, i])));
   const linked = Object.values(s.tasks).filter((t): t is Task & { link: IssueLink } => !!t.link);
 
   const ask = (t: Task, cause: string, reason: string) => {
@@ -188,7 +205,7 @@ export function absorb(s: State, r: Reading, ctx: Context): Change[] {
     });
   };
   for (const t of linked) {
-    const issue = known.get(norm(linkKey(t.link)));
+    const issue = known.get(linkKey(t.link));
     if (issue) {
       const link = toLink(issue);
       // Teslimi kullanıcı değiştirmediyse GitLab’daki tarihi izler.
@@ -197,20 +214,21 @@ export function absorb(s: State, r: Reading, ctx: Context): Change[] {
       else for (const x of d.all('suggestions')) if (x.state === 'open' && x.id.startsWith(`gl:bitti:${t.id}:kapandi:`)) d.remove('suggestions', x.id);
     }
     if (t.doneAt) continue;
-    const merge = r.merges.find((m) => m.merged_at && Date.parse(m.merged_at) > t.createdAt && mentions(m, t.link));
+    const merge = r.merges.find((m) => m.merged_at && Date.parse(m.merged_at) > t.createdAt && mentions(m, t.link, roots));
     if (merge) ask(t, `mr:${merge.id}`, 'GitLab’da birleştirildi');
   }
 
   const headings = Object.values(s.sections).filter((x) => x.link);
   for (const x of headings) {
-    const issue = known.get(norm(linkKey(x.link!)));
+    const issue = known.get(linkKey(x.link!));
     if (issue) d.patch('sections', x.id, { link: toLink(issue) });
   }
 
-  const taken = new Set([...linked, ...headings].map((x) => norm(linkKey(x.link!))));
+  const taken = new Set([...linked, ...headings].map((x) => linkKey(x.link!)));
   for (const [name, issue] of opened) {
-    const id = `gl:is:${name}`, old = s.suggestions[id];
-    if (taken.has(norm(name)) || (old && old.state !== 'open')) continue;
+    // Önerinin kimliğinde sunucu yazmaz. Başka sunucudan kalan satır bu işin geçmişi sayılmaz.
+    const id = `gl:is:${name}`, keys = keysOf(issue), row = s.suggestions[id], old = row?.link && keys.includes(linkKey(row.link)) ? row : undefined;
+    if (keys.some((key) => taken.has(key)) || (old && old.state !== 'open')) continue;
     const offer = suggest(s, issue, id, old, ctx);
     // Kullanıcı aynı işi elle yazdıysa ikincisi önerilmez, var olan göreve bağlanır.
     const twin = d.all('tasks').find((t) => !t.link && !t.doneAt && t.projectId === offer.projectId && key(t.title) === key(offer.title));

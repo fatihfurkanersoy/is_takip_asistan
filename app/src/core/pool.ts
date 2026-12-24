@@ -1,6 +1,6 @@
 // Günlükteki aramanın baktığı işler: kayıtlar, kişisel okuma, ekip okuması ve sınırlı ek okuma birleşir.
 // Aynı iş için en yeni bilgi geçerlidir. Buradan kayıtlara, önerilere ya da ekibin önbelleğine bilgi dönmez.
-import { knownIssues, projectOfIssue, type RawIssue } from './gitlab.ts';
+import { knownIssues, linkKey, pathOf, projectOfIssue, siteOf, type RawIssue } from './gitlab.ts';
 import type { Pool, PoolIssue, Tie } from './match.ts';
 import type { IssueLink, State, WorkLink } from './model.ts';
 import { isActive, mentionsIn, namesOf, type RawPerson, type RawTeamIssue, type Team } from './team.ts';
@@ -28,19 +28,18 @@ export interface FullPool extends Pool {
 type Found = PoolIssue & { mine: boolean; named: boolean; linked: boolean };
 
 const timeOf = (iso: string | null) => Date.parse(iso ?? '') || 0;
-const siteOf = (link: WorkLink) => link.url.split('/-/')[0]!.toLowerCase();
 const isOpen = (i: Pick<RawTeamIssue, 'state' | 'description'>) => isActive(i as RawTeamIssue);
 
 export function buildPool({ state, home, at, me, personal, team, recent }: Sources): FullPool {
   const found = new Map<string, Found>(), projects = Object.values(state.projects), site = home && `${home.url}/${home.project}`;
   const placeOf = (title: string, labels: string[]) => projectOfIssue(projects, title, labels)?.id ?? null;
   const here = (iid: number): WorkLink => ({ project: home!.project, iid, url: `${site}/-/issues/${iid}` });
-  const isHere = (i: PoolIssue) => !!site && siteOf(i.link) === site.toLowerCase();
-  const get = (link: WorkLink) => found.get(`${siteOf(link)}#${link.iid}`);
+  const isHere = (i: PoolIssue) => !!site && siteOf(i.link.url) === siteOf(site);
+  const get = (link: WorkLink) => found.get(linkKey(link));
   /** Yeni bilgi, eskisinin yerine geçer. Bilinmeyen alan eskisinden kalır. */
   const put = (link: WorkLink, news: Partial<Omit<Found, 'link' | 'iid'>>) => {
     const blank = { title: '', labels: [], tie: 'team' as Tie, people: [], done: false, at: 0, projectId: null, mine: false, named: false, linked: false }, old = get(link);
-    found.set(`${siteOf(link)}#${link.iid}`, { ...(old ?? blank), ...news, iid: link.iid, link: old?.link ?? { project: link.project, iid: link.iid, url: link.url } });
+    found.set(linkKey(link), { ...(old ?? blank), ...news, iid: link.iid, link: old?.link ?? { project: link.project, iid: link.iid, url: link.url } });
   };
   /** Kişisel okuma bana atanmış açık işlerin tamamını verir: önceden benim olup artık gelmeyen iş kapanmış ya da başkasına geçmiştir. */
   const settleMine = (still: (i: Found) => boolean) => { for (const i of found.values()) if (i.mine && isHere(i) && !still(i)) Object.assign(i, { mine: false, done: true }); };
@@ -48,8 +47,8 @@ export function buildPool({ state, home, at, me, personal, team, recent }: Sourc
   // Okumalar eskiden yeniye işlenir. Kayıtlar da son kişisel okumanın sonucudur, daha yeni bir ekip okumasını ezmez.
   const readings: { at: number; apply: () => void }[] = [{ at: at ?? 0, apply() {
     const offers = knownIssues(state), ties = [...Object.values(state.sections), ...Object.values(state.tasks)].filter((x): x is typeof x & { link: IssueLink } => !!x.link);
-    const kept = new Set([...offers, ...ties].map(({ link }) => `${siteOf(link!)}#${link!.iid}`));
-    if (at !== null) settleMine((i) => kept.has(`${siteOf(i.link)}#${i.iid}`));
+    const kept = new Set([...offers, ...ties].map(({ link }) => linkKey(link!)));
+    if (at !== null) settleMine((i) => kept.has(linkKey(i.link)));
     // Önerilenler bana atanmıştır. Adlarının önündeki ürün atılmış olabilir, bilinen tam başlık durur.
     for (const { link, title, projectId } of offers) {
       const full = get(link!)?.title ?? '';
@@ -80,7 +79,7 @@ export function buildPool({ state, home, at, me, personal, team, recent }: Sourc
     readings.push({ at: personal.at, apply() {
       const seen = new Set(personal.issues.map((i) => i.iid));
       settleMine((i) => seen.has(i.iid));
-      for (const i of personal.linked) if (i.web_url) put({ project: i.web_url.split('/-/')[0]!.slice(home.url.length + 1), iid: i.iid, url: i.web_url }, named(i));
+      for (const i of personal.linked) if (i.web_url) put({ project: pathOf(i), iid: i.iid, url: i.web_url }, named(i));
       for (const i of personal.issues) put(here(i.iid), { ...named(i), mine: true });
     } });
   }

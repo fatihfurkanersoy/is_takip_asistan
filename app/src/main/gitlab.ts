@@ -161,7 +161,7 @@ export class GitLab {
     }
     const merges = await this.#list('merge_requests', { state: 'merged', scope: 'created_by_me', updated_after: `${since}T00:00:00Z` }, toMerge, 2);
     const { pushes, limited } = await this.#pushes(since);
-    return { reading: { issues: issues.filter(isReal), linked: others.filter(isReal), merges, pushes }, limited, me };
+    return { reading: { server: this.#access.url, issues: issues.filter(isReal), linked: others.filter(isReal), merges, pushes }, limited, me };
   }
 
   async #pushes(since: Day): Promise<{ pushes: RawPush[]; limited: boolean }> {

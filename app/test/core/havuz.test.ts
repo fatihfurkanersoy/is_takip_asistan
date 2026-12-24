@@ -20,7 +20,7 @@ function ekip(at: number, isler = oneriIsleri()): Team {
   return { key: 'k', project: 'ekip/isler', me: deniz.id, at, gaps: { members: false, notes: 0 }, people, issues: raw.issues.filter(isActive).map((i) => toTeamIssue(i, `https://git.test/ekip/isler/-/issues/${i.iid}`, names)) };
 }
 const projeli = yap(emptyState(), { type: 'project.add', name: 'KTR', color: '#ff7b61', icon: 'chip' }).state;
-const oku = (s: State, issues: RawIssue[], linked: RawIssue[] = []) => applyChanges(s, absorb(s, { issues, linked, merges: [], pushes: [] }, baglam(BUGUN)));
+const oku = (s: State, issues: RawIssue[], linked: RawIssue[] = []) => applyChanges(s, absorb(s, { server: EV.url, issues, linked, merges: [], pushes: [] }, baglam(BUGUN)));
 const kur = (ek: Partial<Sources>): FullPool => buildPool({ state: projeli, home: EV, at: null, me: null, personal: null, team: null, recent: null, ...ek });
 const bul = (p: FullPool, iid: number) => p.issues.find((i) => i.iid === iid);
 const acik = (p: FullPool) => p.issues.filter((i) => !i.done).map((i) => i.iid).sort((a, b) => a - b);

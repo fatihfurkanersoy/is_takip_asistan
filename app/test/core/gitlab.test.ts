@@ -7,20 +7,22 @@ import { projectStatus } from '../../src/core/status.ts';
 import { an, baglam, bul, gun, ornek, projeId, PZT, sirala, yap } from './yardim.ts';
 
 const iso = (day: string, saat = '09:00') => new Date(an(day, saat)).toISOString();
+/** Örnek görevlerin bağlı olduğu sunucu. */
+const SUNUCU = 'https://gitlab.ornek';
 const isKaydi = (iid: number, title: string, ek: Partial<RawIssue> = {}): RawIssue => ({
   project_id: 7, iid, title, description: null, state: 'opened', labels: [], milestone: null, due_date: null, closed_at: null,
   created_at: iso(gun(-10)), updated_at: iso(gun(-1)),
-  web_url: `https://git.test/ekip/isler/-/issues/${iid}`, references: { full: `ekip/isler#${iid}` },
+  web_url: `${SUNUCU}/ekip/isler/-/issues/${iid}`, references: { full: `ekip/isler#${iid}` },
   time_stats: { time_estimate: 0, total_time_spent: 0 }, ...ek,
 });
 const birlesen = (id: number, title: string, path: string, ek: Partial<RawMerge> = {}): RawMerge => ({
-  id, title, description: null, merged_at: iso(PZT, '09:40'), source_branch: 'dal', web_url: `https://git.test/${path}/-/merge_requests/${id}`,
+  id, title, description: null, merged_at: iso(PZT, '09:40'), source_branch: 'dal', web_url: `${SUNUCU}/${path}/-/merge_requests/${id}`,
   references: { full: `${path}!${id}` }, ...ek,
 });
 const gonderim = (path: string, commit_title: string, ek: Partial<RawPush> = {}): RawPush => ({
   path, created_at: iso(PZT, '09:45'), push_data: { commit_count: 1, ref: 'main', ref_type: 'branch', commit_title }, ...ek,
 });
-const bos: Reading = { issues: [], linked: [], merges: [], pushes: [] };
+const bos: Reading = { server: SUNUCU, issues: [], linked: [], merges: [], pushes: [] };
 const oku = (s: State, r: Partial<Reading>, saat = '09:50') => applyChanges(s, absorb(s, { ...bos, ...r }, baglam(PZT, saat)));
 const oneriler = (s: State) => Object.values(s.suggestions).filter((x) => x.state === 'open');
 
@@ -159,7 +161,7 @@ test('iş numarasını anan birleştirme bitti mi diye sorar', () => {
   const soru = (m: Partial<RawMerge>) => oneriler(oku(s0, { merges: [birlesen(9, 'Koruma eşiği', 'gomulu/bms', m)] })).map((o) => [o.taskId, o.reason]);
   const beklenen = [[test40.id, 'GitLab’da birleştirildi']];
   assert.deepEqual(soru({ description: 'Closes ekip/isler#187' }), beklenen);
-  assert.deepEqual(soru({ description: 'bkz. https://git.test/ekip/isler/-/issues/187' }), beklenen);
+  assert.deepEqual(soru({ description: `bkz. ${SUNUCU}/ekip/isler/-/issues/187` }), beklenen);
   assert.deepEqual(soru({ title: 'isler#187 koruma eşiği' }), beklenen);
   assert.deepEqual(soru({ description: 'Closes #187' }), [], 'başka depodaki #187 aynı iş değildir');
   assert.deepEqual(soru({ description: 'ekip/isler#1870' }), []);
@@ -312,9 +314,9 @@ test('görev elle bir işe bağlanınca önerisi kalkar, bağ kaldırılınca ge
 });
 
 test('başlık bir işe bağlanır: önerilmez, bilgisi her okumada yenilenir', () => {
-  const s0 = ornek(), link = parseIssue('https://git.test/Ekip/isler/-/issues/300', s0, null)!;
+  const s0 = ornek(), link = parseIssue(`${SUNUCU}/Ekip/isler/-/issues/300`, s0, null)!;
   const s1 = sirala(s0, { type: 'section.link', id: can(s0).id, link });
-  assert.deepEqual(linkedIssues(s1, 'https://git.test'), new Map([['Ekip/isler', [300]]]));
+  assert.deepEqual(linkedIssues(s1, SUNUCU).get('Ekip/isler'), [300]);
   const s2 = oku(s1, { issues: [isKaydi(300, 'Motor ECU — Haberleşme', { time_stats: { time_estimate: 7200, total_time_spent: 3600 } })] });
   assert.deepEqual(oneriler(s2), []);
   assert.deepEqual([can(s2).link!.project, can(s2).link!.spent, can(s2).link!.state], ['ekip/isler', 3600, 'opened']);
@@ -325,17 +327,17 @@ test('başlık bir işe bağlanır: önerilmez, bilgisi her okumada yenilenir', 
 });
 
 test('iş; adresiyle, projesiyle ya da yalnız numarasıyla bulunur', () => {
-  const s = oku(ornek(), { issues: [isKaydi(300, 'Batarya — Hücre dengeleme', { due_date: gun(3) })] }), ev = { url: 'https://git.test', project: 'ekip/isler' };
+  const s = oku(ornek(), { issues: [isKaydi(300, 'Batarya — Hücre dengeleme', { due_date: gun(3) })] }), ev = { url: SUNUCU, project: 'ekip/isler' };
   const bul = (metin: string, nereden: typeof ev | null = ev) => { const l = parseIssue(metin, s, nereden); return l && [l.url, l.project, l.iid, l.due]; };
-  const bilinen = ['https://git.test/ekip/isler/-/issues/300', 'ekip/isler', 300, gun(3)];
-  for (const yazi of ['https://git.test/ekip/isler/-/issues/300#note_5', 'git.test/ekip/isler/-/issues/300?x=1', 'ekip/isler#300', '#300', '300', '#300 Hücre dengeleme']) {
+  const bilinen = ['https://gitlab.ornek/ekip/isler/-/issues/300', 'ekip/isler', 300, gun(3)];
+  for (const yazi of ['https://gitlab.ornek/ekip/isler/-/issues/300#note_5', 'gitlab.ornek/ekip/isler/-/issues/300?x=1', 'ekip/isler#300', '#300', '300', '#300 Hücre dengeleme']) {
     assert.deepEqual(bul(yazi), bilinen, yazi);
   }
   assert.deepEqual(bul('#300', null), bilinen, 'bağlantı kapalıyken de bilinen iş bulunur');
-  assert.deepEqual(bul('https://git.test/ekip/kart/-/work_items/7'), ['https://git.test/ekip/kart/-/issues/7', 'ekip/kart', 7, null]);
-  assert.deepEqual(bul('#12'), ['https://git.test/ekip/isler/-/issues/12', 'ekip/isler', 12, null], 'bilinmeyen numara işlerin durduğu projededir');
-  assert.deepEqual(bul('ekip/kart#7'), ['https://git.test/ekip/kart/-/issues/7', 'ekip/kart', 7, null]);
-  for (const yazi of ['', 'rapor', 'https://git.test/ekip/isler', '#0', '3 kablo']) assert.equal(bul(yazi), null, yazi);
+  assert.deepEqual(bul('https://gitlab.ornek/ekip/kart/-/work_items/7'), ['https://gitlab.ornek/ekip/kart/-/issues/7', 'ekip/kart', 7, null]);
+  assert.deepEqual(bul('#12'), ['https://gitlab.ornek/ekip/isler/-/issues/12', 'ekip/isler', 12, null], 'bilinmeyen numara işlerin durduğu projededir');
+  assert.deepEqual(bul('ekip/kart#7'), ['https://gitlab.ornek/ekip/kart/-/issues/7', 'ekip/kart', 7, null]);
+  for (const yazi of ['', 'rapor', 'https://gitlab.ornek/ekip/isler', '#0', '3 kablo']) assert.equal(bul(yazi), null, yazi);
   assert.equal(bul('#12', null), null, 'sunucu bilinmiyorsa numara yetmez');
   assert.deepEqual(knownIssues(s).map((x) => [x.link!.iid, x.title]), [[300, 'Hücre dengeleme']]);
 });
@@ -351,4 +353,65 @@ test('günlükte göreve ve başlığa bağlanmış işler de seçilir, her iş 
   const s = sirala(alinan, { type: 'task.add', title: 'Aynı işin ikinci adımı', projectId: null, link: workIssues(alinan)[0]!.link });
   assert.ok(!knownIssues(s).some((x) => x.link!.iid === 301));
   assert.deepEqual(adlar(s).filter((x) => x.startsWith('#301')), ['#301 Sürücü']);
+});
+
+// Sunucu kimliği: aynı proje yolu ve iş numarası başka sunucuda ayrı bir iştir.
+
+const [A, B] = ['https://a.test', 'https://b.test/gitlab'];
+const uzak = (server: string, iid: number, title: string, ek: Partial<RawIssue> = {}) =>
+  isKaydi(iid, title, { web_url: `${server}/team/app/-/issues/${iid}`, references: { full: `team/app#${iid}` }, ...ek });
+/** A sunucusundaki 31’e bağlı bir görev ile 32’ye bağlı bir başlık. */
+function ikiSunucu() {
+  const s0 = ornek(), bag = (iid: number) => parseIssue(`${A}/team/app/-/issues/${iid}`, s0, null)!;
+  const t = yap(s0, { type: 'task.add', title: 'Sürücü ayarı', projectId: null, link: bag(31) }, baglam(PZT, '09:00'));
+  return { s: sirala(t.state, { type: 'section.link', id: can(s0).id, link: bag(32) }), id: t.created! };
+}
+
+test('başka sunucudan okunan aynı numaralı iş göreve, başlığa ve son güne dokunmaz', () => {
+  const { s, id } = ikiSunucu(), acik = (server: string) => [uzak(server, 31, 'Sürücü', { due_date: gun(9) }), uzak(server, 32, 'Haberleşme', { due_date: gun(9) })];
+  const kapali = uzak(B, 31, 'Sürücü', { state: 'closed', closed_at: iso(PZT) });
+  const b = oku(s, { server: B, issues: acik(B) });
+  assert.deepEqual([b.tasks, b.sections], [s.tasks, s.sections]);
+  assert.deepEqual(oneriler(b).map((x) => x.link!.url), [31, 32].map((n) => `${B}/team/app/-/issues/${n}`), 'B’nin işleri kendi başına önerilir');
+  assert.deepEqual(oneriler(oku(s, { server: B, linked: [kapali] })), [], 'B’de kapanan iş A’daki görev için sorulmaz');
+  assert.deepEqual([linkedIssues(s, B), linkedIssues(s, A)], [new Map(), new Map([['team/app', [31, 32]]])]);
+  const a = oku(s, { server: A, issues: acik(A) });
+  assert.deepEqual([a.tasks[id]!.due, a.tasks[id]!.link!.due, can(a).link!.due, oneriler(a)], [gun(9), gun(9), gun(9), []], 'kendi sunucusundan gelen bilgi işlenir');
+});
+
+test('geçilmiş öneri yalnız kendi sunucusundaki işi gizler', () => {
+  const s0 = oku(ornek(), { server: A, issues: [uzak(A, 31, 'Sürücü')] }), s = sirala(s0, { type: 'suggestion.skip', id: oneriler(s0)[0]!.id });
+  assert.deepEqual(oneriler(oku(s, { server: A, issues: [uzak(A, 31, 'Sürücü')] })), [], '1.6.0’da geçilen öneri geçilmiş kalır');
+  assert.deepEqual(oneriler(oku(s, { server: B, issues: [uzak(B, 31, 'Başka iş')] })).map((x) => [x.title, x.link!.url]), [['Başka iş', `${B}/team/app/-/issues/31`]]);
+});
+
+test('kısa numara bağlı sunucudaki işi bulur, yapıştırılan tam adres olduğu gibi kalır', () => {
+  const { s } = ikiSunucu(), bul = (metin: string, url: string | null) => parseIssue(metin, s, url === null ? null : { url, project: 'team/app' })?.url ?? null;
+  for (const yazi of ['#31', '31', '#31 Sürücü ayarı', 'team/app#31']) assert.equal(bul(yazi, B), `${B}/team/app/-/issues/31`, yazi);
+  assert.equal(bul(`${A}/team/app/-/issues/31`, B), `${A}/team/app/-/issues/31`);
+  assert.equal(bul(`${B}/team/app/-/issues/31`, A), `${B}/team/app/-/issues/31`);
+  assert.equal(parseIssue('#31', s, { url: A, project: 'team/app' }), Object.values(s.tasks).find((t) => t.link?.project === 'team/app')!.link, 'bilinen işin ayrıntısı gelir');
+  const ikisi = oku(s, { server: B, issues: [uzak(B, 31, 'Başka iş')] });
+  assert.equal(parseIssue('#31', ikisi, null), null, 'bağlantı kapalıyken iki sunucudan biri seçilmez');
+  assert.equal(parseIssue('#31', ikisi, { url: B, project: 'team/app' })!.url, `${B}/team/app/-/issues/31`);
+});
+
+test('birleştirme isteği yalnız kendi sunucusundaki işi bitirmiş sayılır', () => {
+  const { s, id } = ikiSunucu(), mr = (server: string, description: string, ek: Partial<RawMerge> = {}) =>
+    oneriler(oku(s, { server, merges: [birlesen(9, 'Sürücü', 'team/app', { web_url: `${server}/team/app/-/merge_requests/9`, description, ...ek })] })).map((x) => x.taskId);
+  for (const metin of ['Closes #31', 'Closes team/app#31', `Closes ${A}/team/app/-/issues/31`, 'bkz. /team/app/-/issues/31']) {
+    assert.deepEqual([mr(A, metin), mr(B, metin)], [[id], []], metin);
+  }
+  assert.deepEqual(mr(A, `Closes ${B}/team/app/-/issues/31`), [], 'A’daki istek B’nin işini anıyor');
+  assert.deepEqual([mr(A, '', { source_branch: '31-surucu' }), mr(B, '', { source_branch: '31-surucu' })], [[id], []]);
+});
+
+test('GitLab kendine yazılandan farklı bir ad verse de iş aynı iştir', () => {
+  // Kullanıcı sunucuyu iç adresiyle yazmış, GitLab adreslerini dışarıdaki adıyla veriyor.
+  const ic = 'http://10.0.0.5', { s, id } = ikiSunucu(), ev = { url: ic, project: 'team/app' };
+  const elle = sirala(s, { type: 'task.edit', id, link: parseIssue('#31', ornek(), ev) }), okunan = oku(elle, { server: ic, issues: [uzak(A, 31, 'Sürücü', { due_date: gun(9) }), uzak(A, 33, 'Yeni')] });
+  assert.deepEqual([okunan.tasks[id]!.due, okunan.tasks[id]!.link!.url, oneriler(okunan).map((x) => x.link!.iid)], [gun(9), `${A}/team/app/-/issues/31`, [33]]);
+  assert.equal(parseIssue('#31', okunan, ev), okunan.tasks[id]!.link, 'numara yazılınca da aynı iş bulunur');
+  assert.deepEqual(linkedIssues(okunan, ic), new Map([['team/app', [31, 32]]]), 'görevin işi sonraki okumalarda da izlenir');
+  assert.deepEqual(oneriler(oku(s, { server: 'http://a.test', issues: [uzak('http://a.test', 31, 'Sürücü')] })), [], 'http ve https aynı sunucudur');
 });

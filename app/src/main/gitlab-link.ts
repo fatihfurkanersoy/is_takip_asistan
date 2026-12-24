@@ -2,7 +2,7 @@
 // Önerilere giden tek yol buradaki okumadır. Ekip okuması (team-link.ts) yalnız istemciyi paylaşır.
 import { Refusal } from '../core/commands.ts';
 import { addDays, dayAt, diffDays } from '../core/dates.ts';
-import { absorb, forget, linkedIssues, parseAddress, type RawIssue } from '../core/gitlab.ts';
+import { absorb, forget, linkedIssues, parseAddress, siteOf, type RawIssue } from '../core/gitlab.ts';
 import { newId } from '../core/ids.ts';
 import { noLink, type LinkStatus } from '../core/protocol.ts';
 import { wikiPlace, type WikiPage } from '../core/wiki.ts';
@@ -73,11 +73,14 @@ export class GitLabLink {
     const project = await git.project(place.project), { records } = this.#o;
     if (typed) {
       const kept = await this.#key.keep(url, typed), user = (await git.me().catch(() => null))?.id;
-      const before = records.own.getMeta<LastRead>('gitlab')?.user;
+      const before = records.own.getMeta<LastRead>('gitlab')?.user, moved = siteOf(this.#settings.url) !== siteOf(url);
       this.#client = { url, git };
       this.#report({ note: kept ? null : NOT_KEPT });
-      // Başka bir hesaba geçildiyse öncekinin önerileri ve geçtikleri yenisine kalmaz.
-      if (user && before && user !== before) records.own.external(forget(records.own.state, 'gitlab'));
+      // Başka sunucuya ya da hesaba geçildiyse öncekinin önerileri, geçtikleri ve son okuması yenisine kalmaz.
+      if (moved || (user && before && user !== before)) {
+        records.own.external(forget(records.own.state, 'gitlab'));
+        records.own.setMeta('gitlab', undefined);
+      }
     }
     records.saveSettings({ gitlab: { on: true, url, project } });
     this.personal = null;
