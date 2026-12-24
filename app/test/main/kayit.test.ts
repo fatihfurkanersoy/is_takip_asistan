@@ -169,6 +169,33 @@ test('geçmişteki bir ana dönülür, dönüş de geri alınabilir', () => {
   assert.equal(s.state.projects[p]!.note!.text, 'Yeni durum');
 });
 
+test('geçmişe dönmek, işlemleri tek tek geri almakla aynı yere varır; araya giren dış bilgi durur', () => {
+  const { s, dir } = ac(), p = proje(s, 'Motor ECU'), q = proje(s, 'Batarya'), t = is(s, 'Rapor', p);
+  const hareket = (text: string): Activity => ({ id: `gl:push:${q}`, projectId: q, kind: 'push', text, url: null, at: 1 });
+  s.run({ type: 'task.edit', id: t, title: 'Rapor 2' });
+  const hedef = s.history()[0]!.id, b = s.run({ type: 'section.add', projectId: p, title: 'Sürücü' }).created!;
+  s.run({ type: 'task.edit', id: t, title: 'Rapor 3' });
+  s.run({ type: 'task.move', id: t, sectionId: b });
+  s.external([{ t: 'activities', id: `gl:push:${q}`, b: null, a: hareket('İlk') }]);
+  const gecici = is(s, 'Eklenip silinen', p);
+  s.run({ type: 'task.remove', id: gecici });
+  s.run({ type: 'project.remove', id: p });
+  s.external([{ t: 'activities', id: `gl:push:${q}`, b: { text: 'İlk' }, a: { text: 'Son' } }]);
+  is(s, 'Sonradan', q);
+  s.undo(); s.redo(); s.undo();
+  const once = s.state, kopya = path.join(klasor(), 'asistan.db');
+  s.backupTo(kopya);
+  const tek = ac(path.dirname(kopya)).s;
+  while (tek.undoInfo.undo?.about !== 'Rapor 2') tek.undo();
+  s.rewind(hedef);
+  assert.deepEqual(s.state, tek.state);
+  assert.deepEqual([isler(s), s.state.tasks[t]!.title, s.state.activities[`gl:push:${q}`]!.text, Object.keys(s.state.sections)], [['Rapor 2'], 'Rapor 2', 'Son', []]);
+  s.undo();
+  assert.deepEqual(s.state, once);
+  s.close();
+  assert.deepEqual(ac(dir).s.state, once, 'diskte de aynıdır');
+});
+
 test('geçmiş en yeniden eskiye listelenir ve sayfalanır', () => {
   const { s } = ac();
   for (const t of ['A', 'B', 'C']) is(s, t);

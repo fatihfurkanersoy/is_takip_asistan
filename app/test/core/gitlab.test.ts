@@ -45,6 +45,24 @@ test('zaten bağlı olan iş yeniden önerilmez, GitLab bilgisi güncellenir', (
   assert.deepEqual([s.tasks[rapor.id]!.link!.spent, s.tasks[rapor.id]!.link!.estimate, s.tasks[rapor.id]!.title], [7200, 28800, rapor.title]);
 });
 
+test('elle yazılmış aynı işlere sırayla bağlanır: her işe bir görev, her göreve bir iş', () => {
+  const s0 = ornek(), motor = projeId(s0, 'Motor ECU'), batarya = projeId(s0, 'Batarya');
+  const yaz = (title: string, projectId: string | null, ek = {}) => ({ type: 'task.add', title, projectId, ...ek }) as const;
+  let s = sirala(s0, yaz('Kart çiz', motor, { due: gun(2) }), yaz('kart-ÇİZ', motor), yaz('Kart çiz', batarya), yaz('Kart çiz', null), yaz('Bitmiş kart', motor), yaz('Şema', motor));
+  s = sirala(s, { type: 'task.done', id: bul(s, 'Bitmiş kart').id, done: true });
+  const isler = [
+    isKaydi(301, 'Motor ECU — Kart çiz', { due_date: gun(5) }), isKaydi(302, 'Motor ECU — Kart çiz', { due_date: gun(6) }), isKaydi(303, 'Motor ECU — Kart çiz'),
+    isKaydi(304, 'Kart çiz'), isKaydi(305, 'Motor ECU — Bitmiş kart'), isKaydi(306, 'Telemetri — Şema'),
+  ];
+  const sonra = oku(s, { issues: isler }), yeniler = Object.values(sonra.tasks).filter((t) => !s0.tasks[t.id]);
+  assert.deepEqual(yeniler.map((t) => [t.title, t.link?.iid ?? null, t.due]), [
+    ['Kart çiz', 301, gun(2)], ['kart-ÇİZ', 302, gun(6)], ['Kart çiz', null, null], ['Kart çiz', 304, null], ['Bitmiş kart', null, null], ['Şema', null, null],
+  ], 'görevler eklendikleri sırayla bağlanır, öbür projenin görevi ve bitmiş görev bağlanmaz');
+  assert.deepEqual(oneriler(sonra).map((o) => o.link!.iid), [303, 305, 306], 'karşılığı kalmayan iş önerilir');
+  const bir = Object.values(oku(sonra, { issues: isler }).tasks);
+  assert.deepEqual(bir.map((t) => t.link?.iid), Object.values(sonra.tasks).map((t) => t.link?.iid), 'ikinci okuma bağları değiştirmez');
+});
+
 test('hakkında karar verilemeyen işin önerisi olduğu gibi durur, göreve de bağlanmaz', () => {
   const isler = [isKaydi(1, 'Açık öneri'), isKaydi(2, 'Geçilen'), isKaydi(3, 'Alınan'), isKaydi(4, 'Kapanan')], s0 = oku(ornek(), { issues: isler });
   const [, gecilen, alinan] = isler.map((i) => `gl:is:ekip/isler#${i.iid}`);

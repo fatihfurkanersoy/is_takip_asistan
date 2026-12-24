@@ -238,13 +238,16 @@ export function absorb(s: State, r: Reading, ctx: Context): Change[] {
   }
 
   const taken = new Set([...linked, ...headings].map((x) => linkKey(x.link!)));
+  // Kullanıcının elle yazdığı, daha işe bağlanmamış açık görevler. Adları aynıysa her işe sıradaki düşer.
+  const named = (projectId: Id | null, title: string) => `${projectId ?? ''}/${key(title)}`;
+  const own = Map.groupBy(Object.values(s.tasks).filter((t) => !t.link && !t.doneAt), (t) => named(t.projectId, t.title));
   for (const [name, issue] of opened) {
     // Önerinin kimliğinde sunucu yazmaz. Başka sunucudan kalan satır bu işin geçmişi sayılmaz.
     const id = `gl:is:${name}`, keys = keysOf(issue), row = s.suggestions[id], old = row?.link && keys.includes(linkKey(row.link)) ? row : undefined;
     if (keys.some((key) => taken.has(key)) || (old && old.state !== 'open')) continue;
     const offer = suggest(s, issue, id, old, ctx);
     // Kullanıcı aynı işi elle yazdıysa ikincisi önerilmez, var olan göreve bağlanır.
-    const twin = d.all('tasks').find((t) => !t.link && !t.doneAt && t.projectId === offer.projectId && key(t.title) === key(offer.title));
+    const twin = own.get(named(offer.projectId, offer.title))?.shift();
     if (twin) d.patch('tasks', twin.id, { link: offer.link, due: twin.due ?? offer.due });
     if (twin) d.remove('suggestions', id);
     else d.put('suggestions', offer);

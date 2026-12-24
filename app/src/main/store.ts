@@ -4,7 +4,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { execute, Refusal, type Command } from '../core/commands.ts';
 import { clock, dayAt, fmtDay, isDay, minutesAt } from '../core/dates.ts';
 import { newId } from '../core/ids.ts';
-import { applyChanges, diffStates, heal, revert, TABLE_NAMES, type Change, type Id, type State } from '../core/model.ts';
+import { applyChanges, Draft, heal, revert, TABLE_NAMES, undoIn, type Change, type Id, type State } from '../core/model.ts';
 import type { HistoryEntry, RunResult, UndoInfo } from '../core/protocol.ts';
 import { APPLICATION_ID, migrate, pragma, readState, SCHEMA_VERSION, transaction, writeChange } from './database.ts';
 
@@ -143,11 +143,11 @@ export class Store {
 
   /** Verilen geçmiş satırının hemen sonrasındaki hâle döner. Dönüş de geri alınabilir. */
   rewind(entryId: number): RunResult {
-    const target = this.#entry(entryId);
-    let past = this.state;
-    const later = this.#db.prepare('SELECT id, changes FROM journal WHERE id > ? ORDER BY id DESC').all(entryId) as Pick<Entry, 'id' | 'changes'>[], cuts = this.#cuts;
-    for (const e of later) past = applyChanges(past, revert(past, changesOf(e, cuts)));
-    const when = `${fmtDay(dayAt(target.at))} ${clock(minutesAt(target.at))}`, difference = diffStates(this.state, past);
+    const target = this.#entry(entryId), past = new Draft(this.state), cuts = this.#cuts;
+    // Sondan başa tek tek okunur, uzun geçmişin tamamı belleğe alınmaz.
+    const later = this.#db.prepare('SELECT id, changes FROM journal WHERE id > ? ORDER BY id DESC').iterate(entryId) as Iterable<Pick<Entry, 'id' | 'changes'>>;
+    for (const e of later) undoIn(past, changesOf(e, cuts));
+    const when = `${fmtDay(dayAt(target.at))} ${clock(minutesAt(target.at))}`, difference = past.changes();
     if (!difference.length) return this.#result([], 'Kayıtlar zaten bu hâlde.', null);
     const { id, changes } = this.#commit(difference, {
       kind: 'restore', ref: entryId, text: `${when} anına dönüldü`, about: '', undoable: true,
@@ -160,9 +160,9 @@ export class Store {
   /** GitLab ve yapay zekâdan gelen bilgi: saklanır, geçmişe yazılmaz. */
   external(changes: Change[]) {
     if (!changes.length) return;
-    const all = this.#healed(changes);
+    const { all, next } = this.#healed(changes);
     transaction(this.#db, () => all.forEach((c) => writeChange(this.#db, c)));
-    this.state = applyChanges(this.state, all);
+    this.state = next;
     this.#publish(all);
   }
 
@@ -178,11 +178,13 @@ export class Store {
     return this.getMeta<Cuts>(CUTS) ?? {};
   }
 
+  /** Değişiklikler, kopardıkları bağların onarımıyla birlikte; ve hepsi yazılınca geçerli olacak durum. */
   #healed(changes: Change[]) {
-    return [...changes, ...heal(applyChanges(this.state, changes))];
+    const next = applyChanges(this.state, changes), repairs = heal(next);
+    return { all: [...changes, ...repairs], next: applyChanges(next, repairs) };
   }
   #commit(changes: Change[], e: { kind: Kind; ref: number | null; text: string; about: string; undoable: boolean }) {
-    const all = this.#healed(changes);
+    const { all, next } = this.#healed(changes);
     const id = transaction(this.#db, () => {
       for (const c of all) writeChange(this.#db, c);
       const { lastInsertRowid } = this.#db
@@ -190,7 +192,7 @@ export class Store {
         .run(this.#now(), e.kind, e.ref, e.text, e.about, e.undoable ? 1 : 0, JSON.stringify(all));
       return Number(lastInsertRowid);
     });
-    this.state = applyChanges(this.state, all);
+    this.state = next;
     return { id, changes: all };
   }
   /** Yazılmakta olan notun geçmiş satırı. Araya başka iş girdiyse yoktur. */

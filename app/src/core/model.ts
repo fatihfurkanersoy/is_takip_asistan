@@ -237,12 +237,14 @@ const whole = (t: TableName, row: object) => ({
   ...Object.fromEntries(Object.entries(TABLES[t]).filter(([, type]) => type.endsWith('?')).map(([name]) => [name, null])), ...row,
 });
 
-/**
- * Verilen değişiklikleri şimdiki durumda geri alan değişiklikleri üretir.
- * Sonradan başka bir yerden yazılmış alanlara dokunmaz.
- */
+/** Verilen değişiklikleri şimdiki durumda geri alan değişiklikleri üretir. */
 export function revert(state: State, changes: readonly Change[]): Change[] {
   const d = new Draft(state);
+  undoIn(d, changes);
+  return d.changes();
+}
+/** Değişiklikleri taslakta geri alır. Sonradan başka bir yerden yazılmış alanlara dokunmaz. */
+export function undoIn(d: Draft, changes: readonly Change[]) {
   for (const c of [...changes].reverse()) {
     const now = d.get(c.t, c.id) as AnyRow | undefined;
     if (c.b === null) d.remove(c.t, c.id);
@@ -254,7 +256,6 @@ export function revert(state: State, changes: readonly Change[]): Change[] {
       d.patch(c.t, c.id, fields as never);
     }
   }
-  return d.changes();
 }
 
 export const byPos = (x: { pos: number }, y: { pos: number }) => x.pos - y.pos;
