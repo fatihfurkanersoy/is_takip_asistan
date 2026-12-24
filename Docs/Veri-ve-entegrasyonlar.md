@@ -2,7 +2,7 @@
 
 [Başlangıç](README.md) · [Kararlar](Kararlar.md) · [Teknoloji kaydı](Teknoloji.md)
 
-Bu sayfa 1.5.1 sürümünü anlatır.
+Bu sayfa 1.6.0 sürümünü anlatır.
 
 ## Bilgiler arasındaki ilişkiler
 
@@ -61,6 +61,8 @@ Kullanıcının ekip yapısında iş planlama ve geliştirme farklı depolarda y
 | Erişim izni kalktı | Eldeki bilgiyi siler, nedenini yazar. |
 | Bağlantı kesildi; sunucu, proje ya da hesap değişti | Ekip bilgisini ve fotoğrafları siler, yoldaki cevapları atar ([A26](Kararlar.md)). |
 
+**Günlükteki arama ne okur?** Kişisel okumanın, GitLab sekmesinin ve görevlerdeki bağların zaten bildiği işlere bakar. Sekme hiç açılmadıysa kişisel işlerle çalışır. Bilgi 15 dakikadan eskiyse ve kullanıcı bir işi arıyor, inceliyor ya da taslak açıyorsa, projenin en son değişen 50 işini tek istekle okur. Bu liste projenin tamamı değildir: içinde olmayan iş kapanmış sayılmaz, GitLab sekmesinin bilgisi de yenilenmiş gösterilmez. Sonuç bellekte durur, öneri ya da görev oluşturmaz.
+
 **Wiki nasıl bağlanır?** Proje ekranındaki Bağlantılar bölümünde **Wiki bağla** denir ve wiki’nin adresi yapıştırılır. GitLab bağlıysa ve wiki aynı sunucudaysa sayfaların adı listelenir, tıklanan sayfa tarayıcıda açılır. Ortak bir wiki’de bir klasörün adresi verilirse yalnız o klasör listelenir. Başka bir site ya da `obsidian://` adresi tek bağlantı olarak durur.
 
 **Eşleştirme.** İş, başlığının önündeki ada göre projeye bağlanır: “X — Termokapül okuma” X projesinin işidir. Önünde ad yoksa ya da ad tanınmıyorsa işin GitLab etiketlerine bakılır. Tanınmayan adlar Ayarlar’da “X hangi proje?” diye listelenir, bir kez seçilince bekleyen ve sonradan gelen bütün işler yerini bulur. Aynı seçim öneride **Proje seç** ile ya da Projeyi düzenle ekranında da yapılır. Birden çok proje uyarsa seçim kullanıcıya kalır.
@@ -84,7 +86,7 @@ Kullanıcının ekip yapısında iş planlama ve geliştirme farklı depolarda y
 
 **Çalışma Günlüğü’ndeki kutu.** “Bu çalışmayı GitLab’a girdim” diyen kullanıcının kendi işaretidir, yalnız bu bilgisayarda durur. Asistan GitLab’a süre girilip girilmediğini bilmez. GitLab’dan okunan süre işin bütün zamanıdır, bir kişinin bir günde harcadığı süre ondan çıkarılmaz. Bu yüzden orada sonradan yapılan değişiklik günlükte görünmez.
 
-**Yazma sınırı.** İş ekleme, başlık düzenleme, kapatma, zaman girişi, yorum, etiket, wiki güncellemesi veya başka bir GitLab değişikliği gönderilmez. Bağlantı yokken yerel kayıtların tamamı çalışır. Son okuma zamanı Ayarlar’da yazar. Bağlantı kesilince anahtar ve öneriler silinir, görevler kalır.
+**Yazma sınırı.** İş ekleme, başlık düzenleme, kapatma, zaman girişi, yorum, etiket, wiki güncellemesi veya başka bir GitLab değişikliği gönderilmez. Günlükteki yeni iş taslağı, projenin formunu tarayıcıda açar. Adrese yalnız başlık girer, formu kullanıcı gönderir. Bağlantı yokken yerel kayıtların tamamı çalışır. Son okuma zamanı Ayarlar’da yazar. Bağlantı kesilince anahtar ve öneriler silinir, görevler kalır.
 
 ## Rocket.Chat
 
@@ -105,13 +107,16 @@ Yalnız bağlantısı yapıştırılan mesajlar okunur, odalar taranmaz. Mesaj g
 
 ## Yapay zekâ
 
-Kapalı gelir. Ayarlar’da sunucunun adresi ve varsa erişim anahtarı girilince açılır. Bu bilgisayardaki Ollama ya da LM Studio, yerel ağdaki bir bilgisayar ya da şirketin `https://yz.sirket.com/llm` gibi bir sunucusu olabilir. OpenAI uyumlu her sunucu yeter, adresin sonundaki `/v1` gibi ekleri uygulama kendisi dener. İşlerin ve notların özet için gereken kısmı yalnız bu sunucuya gider, başka adrese yönlendirilirse izlenmez. Modelin yazdığı yalnız özet ve öneri olarak görünür. Yeni bir kayıt oluştuktan birkaç dakika sonra, en sık yarım saatte bir çalışır.
+Kapalı gelir. Ayarlar’da sunucunun adresi ve varsa erişim anahtarı girilince açılır. Bu bilgisayardaki Ollama ya da LM Studio, yerel ağdaki bir bilgisayar ya da şirketin `https://yz.sirket.com/llm` gibi bir sunucusu olabilir. OpenAI uyumlu her sunucu yeter, adresin sonundaki `/v1` gibi ekleri uygulama kendisi dener. Kayıtların özet ve öneri için gereken kısmı yalnız bu sunucuya gider, başka adrese yönlendirilirse izlenmez. Modelin yazdığı yalnız özet ve öneri olarak görünür. Özetler yeni bir kayıttan birkaç dakika sonra, en sık yarım saatte bir hazırlanır.
 
 | Bölüm | Ne yapar? | Açılınca |
 |---|---|---|
 | Projede son durum | Kullanıcı not yazmadan çalıştıysa yapılanı tek cümleyle hatırlatır. | Açık |
 | Günün özeti | Son çalışılan günü Planım’da tek cümleyle gösterir. | Açık |
-| İş öner | Notlarda geçen ama listede olmayan bir işi önerir. | Kapalı |
+| Notlardan iş öner | Notlarda geçen ama listede olmayan bir işi önerir. | Kapalı |
+| Yazarken öner | **Çalışma ekle**’de yazılana uyan GitLab işini önerir. Kapalıyken de **AI ile incele** çalışır. | Açık |
+| Yeni issue önerisi | Uyan iş yoksa yenisinin başlığını ve etiketlerini hazırlar. | Açık |
+| Yazım düzeltmesi | Günlükteki metnin yazım ve dil bilgisi hatalarını düzeltmeyi önerir. | Açık |
 
 **Nottan görev.** Toplantı ya da proje notunda **AI ile görev çıkar** denince yalnız o not ve projenin açık işlerinin adları sunucuya gider. Dönen her işin yanında dayandığı satır durur, notta karşılığı olmayan iş gösterilmez. Satırda bir gün yazıyorsa son gün olur. İşi başkasının yapacağı yazıyorsa o iş seçili gelmez. Yapay zekâ yoksa **Satırlardan görev seç** aynı işi notun satırlarıyla yapar.
 
@@ -121,6 +126,42 @@ Kapalı gelir. Ayarlar’da sunucunun adresi ve varsa erişim anahtarı girilinc
 | Veri yok veya model kapalı | Hiçbir şey görünmez, temel akışlar çalışır. |
 | Kullanıcı notu mevcut | Özet ayrı satırda durur. Kullanıcının metni değişmez. |
 | İş önerisi geldi ya da nottan iş çıktı | Kullanıcı eklemeden göreve dönüşmez. |
+
+### Günlükte yapay zekâ
+
+Ekranda ne göründüğü [akışlarda](Akislar.md#günlükte-yapay-zekâ), öneri kuralları [karar kaydında](Kararlar.md) (A32–A39).
+
+| Modele gider | Gitmez |
+|---|---|
+| Yazılan çalışmanın metni ve seçili projenin adı | Süre, tarih ve günlüğün öbür satırları |
+| En çok 15 işin numarası, başlığı, atananları ve etiketleri | İşlerin açıklaması, yorumları ve fotoğraflar |
+| Yeni iş de önerilecekse projede kullanılan S1, S2 ve S3 etiketleri | GitLab’ın erişim anahtarı |
+| İlgili en çok beş tercih | Öbür tercihler ve işlem geçmişi |
+
+Bir istekte uyan iş, gerekirse yeni işin başlığı ile etiketleri ve yazım düzeltmesi birlikte sorulur. Her istek sıfırdan başlar, uzayan bir sohbet yoktur. İş başlığında ya da çalışmada yazan talimat veri sayılır. Biçimi bozuk olan ya da gönderilmemiş bir iş numarası içeren yanıt atılır. Modelin yazdığı adres açılmaz, projede olmayan etiket seçilmez.
+
+### Sunucuya giden istekler
+
+| Sunucu | Ne zaman? | Sınır |
+|---|---|---|
+| Model, yazarken | Son tuştan yarım saniye sonra, metin gerçekten değiştiyse | Aynı anda bir istek, aralarında en az 5 saniye, bir dakikada en çok 6. Yalnız en son metin bekler. 8 saniyede gelmeyen yanıt bırakılır. |
+| Model, kullanıcı isteyince | **AI ile incele**, **AI ile bul**, **Yeniden öner** ya da promptu **Dene** | Aynı anda bir istek. Yazarken sorulanın önüne geçer, hatadan sonraki beklemeyi atlamaz. |
+| GitLab | İş aranırken, incelenirken ya da taslak açılırken, proje bilgisi 15 dakikadan eskiyse | Dakikada en çok bir istek, tek sayfa, 50 iş |
+| GitLab | **GitLab’da aç** denip 10 dakika içinde dönülünce | Bir kez, sessizce |
+
+Metin, işler, tercihler ve yönergeler aynıysa yanıt 10 dakika boyunca bellekten gelir. Geçici hatadan sonra 1, 2, sonra 5 dakika beklenir, sunucu daha uzununu isterse o geçerlidir. Bu sayılar şirketin gerçek sınırları değil, başlangıç değerleridir. Hepsi [tek dosyadadır](../app/src/core/assist-limits.ts).
+
+### Tercihler, bağlam ve işlem geçmişi
+
+Üçü **Ayarlar → Yapay zekâ → Gelişmiş ayarlar** altındadır ve ayrı ayrı temizlenir. Hiçbiri görevlere ve günlüğe dokunmaz. Bağlantı kesilince anahtar ve özetler silinir, tercihler ile işlem geçmişi kalır ve yine oradan temizlenir.
+
+| Bölüm | Ne durur? | Nasıl gider? |
+|---|---|---|
+| Tercihler | Onaylanan seçimden kalan birkaç sözcük ile işin numarası ve adı, başlığın başı ya da kısaltmanın yazılışı. Hesap ve proje başına en çok 100 tane. | Tek tek ya da topluca unutulur. 90 gün kullanılmayan kendiliğinden gider, sabitlenen kalır. |
+| Geçici bağlam | Bellekteki öneriler. İsteğin içeriği işlem bitince bırakılır, son istekten yalnız token sayıları kalır. | **Geçici bağlamı temizle** bekleyen incelemeleri de durdurur. Model sunucusunun kendi kayıtlarını silmez. |
+| İşlem geçmişi | Son 30 gündeki isteklerin saati, türü, ekranı, süresi, sonucu ve sayıları ile kullanılan yönergeler. Günlük metni, istek ve yanıt yazılmaz. | **Geçmişi temizle** |
+
+Modelin bağlam kapasitesi sunucu bildiriyorsa oradan alınır. Bildirmiyorsa “bilinmiyor” yazar, kullanıcı girebilir. İstek seçilen eşiği, başta kapasitenin %80’ini aşacaksa önce kişi ve etiket ayrıntıları, sonra en az ilgili tercihler çıkarılır. Yine sığmıyorsa istek gönderilmez. Sunucu token sayısını bildirmediyse sayı “tahmini” diye yazar.
 
 ## Saklama ve geçmiş
 
@@ -135,6 +176,7 @@ Kapalı gelir. Ayarlar’da sunucunun adresi ve varsa erişim anahtarı girilinc
 | Önbellek, pencerenin yeri, hata günlüğü | `sistem/` | Her güncellemede silinir. |
 | GitLab sekmesinin son bilgisi ve fotoğraflar | `sistem/ekip.json` ve `sistem/ekip-fotograflari.json` | Çevrimdışı açılınca görünür. Açıklama ve yorum metni yazılmaz, yalnız kimlerin etiketlendiği durur. Fotoğraflar en çok 8 MB tutar, haftada bir yenilenir. Yedeğe girmez, güncellemede silinir. |
 | GitLab sekmesindeki görünüm, kişi, ölçek ve tarihsizler seçimi | kayıt dosyasının içinde | Sunucu, proje ve hesap başına ayrıdır ([A29](Kararlar.md)). |
+| Yapay zekânın tercihleri, yönergeleri ve işlem geçmişi | kayıt dosyasının içinde | Yedeğe girer, yedeğe dönünce onlar da döner. Geri almak ve geçmişte bir ana dönmek bunları değiştirmez. |
 | Çalışma Günlüğü’nün çıktısı | pano ya da kullanıcının seçtiği `.md` dosyası | Yalnız istenince yazılır, sonradan kendiliğinden güncellenmez. İş numaraları, adresler ve iç kimlikler içinde yoktur. |
 | Markdown kopyası | kullanıcının seçtiği klasörde `Asistan/` | Haftalar, projeler ve notları, Obsidian bağlantılarıyla. Tek yönlüdür, kullanıcının kendi dosyalarına dokunmaz. |
 

@@ -75,6 +75,34 @@ Takvimde boş bir zaman hücresinden veya **Toplantı ekle** düğmesinden giri�
 | **Dışa aktar** | Hafta, ay, seçilen aralık ya da bütün kayıtlar düz Markdown olur ([örnek](../app/test/core/calisma-ornek.md)). Pano ve dosya, önizleme kısaltılmış olsa da dönemin tamamını alır. Obsidian’daki nota kendiliğinden dokunulmaz. |
 | **İstatistikler** | Kayıtlı süre ile net mesai, projeler, en çok zaman alan işler, GitLab’a girilecekler ve yılın yoğunluğu. Kayıtlara dönünce aynı gün ve kaydırma yeri gelir. |
 
+### Günlükte yapay zekâ
+
+![Çalışma ekle satırının altında okunan süre, yanında uyan GitLab işi ve Bağla düğmesi](Uygulama/gunluk-oneri.png)
+
+Ayarlar’da yapay zekâ bağlıysa çalışır ([K40–K45](Kararlar.md)). Bağlı değilse önerinin düğmeleri ve yeri görünmez, günlüğün geri kalanı çalışır.
+
+**Yazarken.** **Çalışma ekle**’de yazmaya yarım saniye ara verince satırın altında en çok bir öneri çıkar. Yanıt beklenirken hiçbir şey görünmez. Satır kaymaz, imleç yerinde kalır, `Enter` öneriyi kabul etmeden kaydeder.
+
+| Satırın altında | Ne zaman? | Basınca |
+|---|---|---|
+| İşin numarası, adı ve kimin olduğu, **Bağla** | Yazılana açıkça tek bir iş uyuyor. | İş satıra seçilir, **Ekle** ile kaydedilir. |
+| “2 yakın iş”, **İncele** | Birden çok iş yakın. | İşler aramada listelenir, hangisi olduğunu kullanıcı seçer. |
+| “Yeni issue önerisi”, **İncele** | Değerlendirme bitti, güçlü bir iş çıkmadı. | Başlığı ve üç etiketi olan [taslak](Uygulama/gunluk-taslak.png) açılır. |
+| Düzeltilmiş metin, **Uygula** | Daha öncelikli bir öneri yok. | Yazılan metin düzelir. |
+
+| Eylem | Sonuç |
+|---|---|
+| `×` | Öneri kapanır, aynı metinde yeniden gelmez. |
+| **GitLab işi** | İş; numarası, adresi ya da adından bir parçayla elle bulunur. Yapay zekâ kapalıyken de çalışır. Elle seçilen işi öneri değiştirmez. |
+| Taslakta **GitLab’da aç** | Projenin yeni iş formu tarayıcıda, yalnız başlığı yazılı olarak açılır. **Etiketleri kopyala** S1, S2 ve S3’ü panoya alır. Formu kullanıcı gönderir. Dönünce hiçbir kayıt değişmez, yeni iş aramadan seçilir. |
+| **Yeni issue aç** | Aynı formu boş açar. Yapay zekâ kapalıyken de çalışır. |
+| **AI ile incele** | [İnceleme paneli](Uygulama/gunluk-inceleme.png) özetin yerinde açılır ve seçili kayda bakar. **Sonraki** öbür kayda geçer. Listede bir satıra basınca o kayıt seçilir, seçili satıra basınca düzenleme açılır. |
+| Panelde **Bağla** | Kayıt işe bağlanır. Aynı işin başka günleri de listelenir, yalnız işaretlenenler bağlanır. Süreler, tarihler ve GitLab kutuları değişmez. |
+| Panelde **Değiştir** ve **Bağı kaldır** | Kayıtlı bağ yalnız böyle değişir. |
+| **Metin** sekmesinde **Uygula** | Önceki ve önerilen metin alt alta görünür. Yalnız günlükteki metin düzelir, görevin adı kalır. |
+| Hızlı ekle’de **AI ile bul** | Yazılan görev için var olan bir iş aranır. Hızlı ekle kendiliğinden öneri göstermez. |
+| **Ayarlar → Yapay zekâ → Ayarları aç** | **Yazarken öner**, **Yeni issue önerisi** ve **Yazım düzeltmesi** ayrı ayrı kapatılır. **Gelişmiş ayarlar**’da promptlar, hatırlanan tercihler, bağlam ve işlem geçmişi durur. |
+
 ### GitLab sekmesi
 
 ![Ekip planında kişilerin altında işlerin son gününe uzanan çubukları, kırmızı gecikenler ve sarı bugün çizgisi](Uygulama/ekip-plani.png)
@@ -138,7 +166,7 @@ Uygulamada **Örnek verilerle gez** dört projeli bir haftayı bugünün tarihiy
 | S14 | Bir görevi **Sadece bitir** ile, başka birini süresiz bitir | İlki günlüğe yazılmaz, ikincisi süresini bekleyen bir satır olur. |
 | S15 | Açık göreve aynı gün iki kez, ertesi gün bir kez süre yaz | İki satır olur, aynı günün süresi güncellenir. Görev açık kalır. |
 | S16 | Geçmiş günleri topluca doldur, programı kapatıp aç | İşin adı yeter, görev ya da GitLab işi oluşmaz. Yazılanlar durur. |
-| S17 | Mesaisiz, izinli, tatil ve uzun mesaili günler | İpucu saatler toplama girmez. İzinli ve tatil günü eksik çıkarmaz. Mola netten düşer. |
+| S17 | Mesaisiz, izinli, tatil ve uzun mesaili günler | İpucu saatler boş günün başlığında da görünür, izinli ve tatil gününde görünmez, toplama girmez. İzinli ve tatil günü eksik çıkarmaz. Mola netten düşer. |
 | S18 | İşaretlenen satırın süresini artır, **GitLab’a girilecekler**’i süz | Satır farkı yazar ve yeniden bakılmasını ister, bekleyen süreye katılmaz. |
 | S19 | Aynı GitLab işine iki gün süre yaz | Her günün süresi ve işareti kendisinindir. |
 | S20 | On günü panoya ve dosyaya aktar | İkisi de [beklenen metinle](../app/test/core/calisma-ornek.md) aynıdır. |
@@ -163,6 +191,25 @@ Uygulamada **Örnek verilerle gez** dört projeli bir haftayı bugünün tarihiy
 | S33 | Bugünün üstünde tekerleği çevir, çizelgeyi bir işin üstünden tutup çek | Bugün imlecin altında kalır, geri çevrilince aynı aralığa dönülür. Çizelge kayar, iş değişmez, ayrıntısı açılmaz. |
 | S34 | Uzun adlı bir işe bütün ölçeklerde bak, üzerine gel | Ad hiçbir ölçekte çubuktan taşmaz, yanında S3 etiketi yazar. Kutuda tam adı ve ayrıntısı görünür, pencerenin kenarlarında da içeride kalır. |
 
+## Günlükte yapay zekânın kabul kontrolü
+
+[Örnek işlerle](../app/test/oneri-ornek.ts), sahte modele ve sahte GitLab’a bağlı gerçek pencerede denenir: [gunluk-ai](../app/test/e2e/gunluk-ai.test.ts) ve [ai-ayar](../app/test/e2e/ai-ayar.test.ts). İstekler ve beklemeler, denemenin ilerlettiği bir saatle sayılır: [oneri](../app/test/main/oneri.test.ts) ve [is-havuzu](../app/test/main/is-havuzu.test.ts). Kurallar: [eslestirme](../app/test/core/eslestirme.test.ts), [oneri](../app/test/core/oneri.test.ts), [havuz](../app/test/core/havuz.test.ts), [ai-hafiza](../app/test/core/ai-hafiza.test.ts) ve [ai-gecmis](../app/test/core/ai-gecmis.test.ts).
+
+| No | Deneme | Beklenen sonuç |
+|---|---|---|
+| S35 | Aralıksız 20 tuşa bas, sonra dur | Yarım saniye dolmadan istek çıkmaz, dolunca modele en çok bir istek gider. GitLab’a istek gitmez. |
+| S36 | Süreyi değiştir, metne dön, aynı metni iki pencerede yaz | Yeni istek çıkmaz, iki pencere aynı yanıtı kullanır. |
+| S37 | İki dakika boyunca yaz, sil ve yeniden yaz | Aynı anda tek istek olur. İstekler arasında en az 5 saniye geçer, bir dakikada en çok 6 istek çıkar. |
+| S38 | Model yanıt vermeden **Ekle**’ye bas, vazgeç ya da işi elle seç | Kayıt anında yapılır. Geç gelen yanıt hiçbir şeyi değiştirmez, yeni iş önerilmez. |
+| S39 | Modeli beklet, kapat, bozuk yanıt ya da listede olmayan bir numara döndür | İstek yinelenmez, yanlış iş bağlanmaz. Sonraki istek 1, 2, sonra 5 dakika bekler. |
+| S40 | Başkasının işine tam uyan, sonra yalnız etiketi ortak olan bir çalışma yaz | Yalnız ilki önerilir. İkisi de Planım’a düşmez. |
+| S41 | Taslaktan forma geç ve dön, sonra 10 kez pencere değiştir | Adreste yalnız başlık vardır. İlk dönüşte GitLab’dan tek sayfa okunur, sonrakilerde istek çıkmaz. Bildirim, bağ ve yeni öneri oluşmaz. |
+| S42 | İki güne yazılmış aynı işi incele | Öbür gün seçilmedikçe bağlanmaz. Süreler, tarihler ve kutular ayrı kalır. |
+| S43 | Süresiyle bitirilen görevin metnini günlükte düzelt | Günlükteki metin değişir, görevin adı durur. |
+| S44 | Yapay zekâyı kapat, GitLab’ı erişilemez yap | Yapay zekâ düğmeleri ve yerleri kalkar. Kayıt, görev bitirme, dışa aktarma, elle bağlama ve form çalışır. |
+| S45 | Yönergeyi değiştir, 100 tercihi sabitle, hesabı değiştir, geçici bağlamı temizle | Eski yanıt kullanılmaz, tercihler başka hesaba geçmez. Sabitlenenler, görevler ve günlük durur. |
+| S46 | Öneriyi ve paneli dar pencerede, açık renklerle ve yalnız klavyeyle kullan | Satır kaymaz, imleç yazılan yerde kalır. Düğmelerin adı, seçimi ve kapatması klavyeyle erişilir. |
+
 ## Uygulamada ayrıca doğrulananlar
 
 | Kontrol | Sonuç |
@@ -171,8 +218,8 @@ Uygulamada **Örnek verilerle gez** dört projeli bir haftayı bugünün tarihiy
 | 10 dakika önce tek bildirim | Pencere kapalıyken, gerçek saatle denendi. Uyarı dakikasında bir kez geldi. |
 | Kapanıp açılınca kalıcılık | Süreç zorla sonlandırıldıktan sonra da son kayıt yerindeydi. |
 | Çok günlük odak | Gün ve hafta değişince odak ve adımlar korunur. |
-| GitLab’a ve Rocket.Chat’e yazılmaması | Sahte sunucularda yalnız GET istekleri görüldü. GitLab’dan alınan iş burada bitirilince, değiştirilince ve silinince hiç istek çıkmadı. Günlükte süre yazılınca, kutu işaretlenince ve satır bir işe bağlanınca da çıkmadı. GitLab sekmesinden çıkan isteklerin hepsi GET’ti. |
+| GitLab’a ve Rocket.Chat’e yazılmaması | Sahte sunucularda yalnız GET istekleri görüldü. GitLab’dan alınan iş burada bitirilince, değiştirilince ve silinince hiç istek çıkmadı. Günlükte süre yazılınca, kutu işaretlenince ve satır bir işe bağlanınca da çıkmadı. GitLab sekmesinden ve günlükteki aramadan çıkan isteklerin hepsi GET’ti. |
 | Ekibin önerilere karışmaması | S28–S30 dışında denemelerin kendisi de sınandı. Kodun bir kopyasında ekip bilgisi bilerek önerilere bağlandı, atama denetimi kaldırıldı, eski hesabın cevabı kabul edildi. Her birinde en az bir deneme düştü. Gerçek sunucuyla henüz denenmedi. |
-| Onaysız iş oluşmaması | GitLab’dan, yapay zekâdan ve nottan gelenler yalnız öneri olur. Gerçek modelle henüz denenmedi. |
+| Onaysız iş oluşmaması | GitLab’dan, yapay zekâdan ve nottan gelenler yalnız öneri olur. Günlükte önerilen iş de **Bağla** denmeden kayda geçmedi. Gerçek modelle henüz denenmedi. |
 | Rocket.Chat mesajının gelmesi | Sahte sunucuda denendi: okunan, silinmiş ve erişilemeyen mesaj, yanlış anahtar, ulaşılamayan sunucu. Gerçek sunucuyla henüz denenmedi. |
 | Üstüne kurarak güncelleme | 1.3.1, 1.3.0 açıkken üstüne kuruldu, sonra bir kez daha kuruldu. Kayıtlar, ayarlar ve GitLab anahtarı aynen durdu, eski sürümden dosya kalmadı. Kaldırınca da kayıtlar yerindeydi. |
