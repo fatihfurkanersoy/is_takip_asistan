@@ -1,7 +1,7 @@
 // Arayüz ile ana süreç arasında geçen bilgiler.
 import type { AiLog, Tokens } from './ai-log.ts';
 import type { Pref } from './ai-memory.ts';
-import type { PromptId } from './ai-prompts.ts';
+import type { PromptId, PromptTexts } from './ai-prompts.ts';
 import type { Command } from './commands.ts';
 import type { Day } from './dates.ts';
 import type { Group, Labels, PoolIssue } from './match.ts';
@@ -126,6 +126,18 @@ export interface AiContext {
   answers: number;
 }
 export interface Trial { lines: string[]; tokens: Tokens | null; ms: number }
+/** Modele gidecek istek, gönderilmeden. Gerçek isteği kuran koddan gelir. */
+export interface PromptPreview {
+  system: string; user: string;
+  /** Mesajlar dışında gövdede kalan her şey: model, sıcaklık, yanıt sınırı ve tanıyorsa yanıtın şeması. */
+  body: string;
+  /** Metinde dolan yerler ve ne ile dolduğu. */
+  filled: [name: string, value: string][];
+  /** Tahmini boy ve ayrılan yer. `known` değilse modelin sınırı bilinmiyordur, yer varsayımdır ya da yoktur. Sığmayan istek gönderilmez. */
+  tokens: number; room: number | null; known: boolean; fits: boolean;
+  /** Sığsın diye çıkarılan veri. */
+  cuts: string[];
+}
 
 /** Ayarlar ekranının gösterdiği, kayıtlara girmeyen canlı bilgiler. */
 export interface Status {
@@ -240,7 +252,9 @@ export interface Api {
   /** Bekleyen incelemeleri ve bellekteki önerileri bırakır. Tercihler, geçmiş ve kayıtlar durur. */
   clearAiContext(): AiContext;
   /** Kaydedilmemiş yönergeyi örnek metinle dener. Kayıt, tercih ya da iş oluşturmaz. */
-  tryPrompt(id: PromptId, prompt: string, sample: string): Promise<Trial>;
+  tryPrompt(id: PromptId, texts: PromptTexts, sample: string): Promise<Trial>;
+  /** Aynı örneğin modele gidecek hâli, istek göndermeden. `together`: günlükte birlikte sorulan bölümlerle. */
+  previewPrompt(id: PromptId, texts: PromptTexts, sample: string, together: boolean): PromptPreview;
   /** Markdown kopyasının yazılacağı klasörü seçtirir. Vazgeçilirse hiçbir şey değişmez. */
   pickMirror(): Promise<void>;
 

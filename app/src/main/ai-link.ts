@@ -2,7 +2,7 @@
 // Yalnız kayıtları okur; ürettiği cümle ve öneriler çekirdekteki kurallardan geçmeden yazılmaz.
 import { aiRoots } from '../core/ai-address.ts';
 import type { AiEnd, AiPlace } from '../core/ai-log.ts';
-import type { PromptId } from '../core/ai-prompts.ts';
+import { systemOf, type PromptId } from '../core/ai-prompts.ts';
 import { guessTokens } from '../core/assist.ts';
 import { dayAt } from '../core/dates.ts';
 import { closedRows, parseAnswer, questions, tidy, type Question } from '../core/brief.ts';
@@ -10,9 +10,10 @@ import { Refusal } from '../core/commands.ts';
 import { newId } from '../core/ids.ts';
 import type { Id } from '../core/model.ts';
 import { noteQuestions, type NoteTask } from '../core/notes.ts';
-import { noLink, type LinkStatus } from '../core/protocol.ts';
+import { noLink, type LinkStatus, type Trial } from '../core/protocol.ts';
 import { AiBook } from './ai-book.ts';
-import { AiError, BAD_KEY, callAi, chatAnswer, chatBodies, NO_SERVER, type Prompt, type Server } from './ai-client.ts';
+import { AiError, BAD_KEY, callAi, chatAnswer, chatBodies, longAnswer, NO_SERVER, probeBody, type Prompt, type Server } from './ai-client.ts';
+import { PROBLEMS } from './assist-queue.ts';
 import { isToken, NOT_KEPT, ServerKey, type Fetch, type Vault } from './outside.ts';
 import type { Records } from './records.ts';
 
@@ -44,6 +45,8 @@ export class AiLink {
   #ran = -Infinity;
   /** Yedekten dönünce artar, önceki kayıtlar için sorulanların yanıtı yazılmaz. */
   #epoch = 0;
+  /** Son bağlantı denemesinin yanıtı, yalnız “Örnekle dene” gösterir. */
+  #said = '';
 
   constructor(options: Options) {
     this.#o = options;
@@ -145,11 +148,18 @@ export class AiLink {
     return models.map((m) => m.id);
   }
   /** Modele tek sözcük yazdırır. Yanıt geliyorsa adres, anahtar ve model doğrudur. */
-  async #probe(server: Server, model: string): Promise<string> {
-    const messages = [{ role: 'user', content: 'Yalnız “tamam” yaz.' }];
-    const { choices } = (await this.#call(server, 'chat/completions', { model, messages, max_tokens: 20, stream: false })) as { choices?: unknown };
-    if (!Array.isArray(choices)) throw new AiError(NO_SERVER, 404);
+  async #probe(server: Server, model: string, text = systemOf(this.#settings, ['probe'])): Promise<string> {
+    const data = (await this.#call(server, 'chat/completions', probeBody(model, text))) as { choices?: unknown };
+    if (!Array.isArray(data.choices)) throw new AiError(NO_SERVER, 404);
+    this.#said = chatAnswer(data).text;
     return model;
+  }
+  /** Bağlantı denemesinin kaydedilmemiş metniyle sınar. Hiçbir şey yazmaz. */
+  async tryProbe(text: string): Promise<Trial> {
+    const server = await this.access(), started = performance.now();
+    if (!server) throw new Refusal('Önce Ayarlar’dan yapay zekâyı bağla.');
+    await this.#probe(server, this.#settings.model, text);
+    return { lines: [this.#said.trim().slice(0, 200) || 'Sunucu yanıt verdi, metin boş'], tokens: null, ms: Math.round(performance.now() - started) };
   }
 
   // Çalışma
@@ -182,7 +192,8 @@ export class AiLink {
         own.setMeta('ai', { ...this.#memory, at: this.#o.now() } satisfies Memory);
         return this.#report({ busy: false, at: this.#memory.at, problem: null, note: 'Model yanıt veriyor, özetlenecek yeni bir şey yok' });
       }
-      for (const q of pending) {
+      const fitting = pending.filter((q) => this.#answerRoom(q));
+      for (const q of fitting) {
         const answer = parseAnswer(await this.#ask(server, model, q, 'plan')), at = this.#o.now();
         // Cevap beklenirken ayar değiştiyse ya da yedekten dönüldüyse sonuç atılır.
         const { on, url: place, model: current, ...allowed } = this.#settings;
@@ -191,7 +202,7 @@ export class AiLink {
         own.external(tidy(own.state, allowed));
         own.setMeta('ai', { at, keys: { ...this.#memory.keys, [q.id]: q.key } } satisfies Memory);
       }
-      this.#report({ busy: false, at: this.#memory.at, problem: null });
+      this.#report({ busy: false, at: this.#memory.at, problem: fitting.length < pending.length ? PROBLEMS.big : null });
     } catch (error) {
       if (!(error instanceof Refusal)) this.#o.log?.('yapay zekâ', error);
       const lost = error instanceof AiError && error.aboutKey;
@@ -205,7 +216,7 @@ export class AiLink {
     if (!on || !model) throw new Refusal('Önce Ayarlar’dan yapay zekâyı bağla.');
     if (!note) throw new Refusal('Bu not artık yok.');
     const server = await this.#server(url), found: NoteTask[] = [];
-    for (const q of noteQuestions(state, note, this.#settings.prompts)) {
+    for (const q of noteQuestions(state, note, this.#settings)) {
       const tasks = q.read(parseAnswer(await this.#ask(server, model, { ...q, job: 'notes' }, 'notes')));
       if (!tasks) throw new Refusal('Model beklenen biçimde yanıt vermedi. Yeniden dene ya da satırlardan seç.');
       found.push(...tasks);
@@ -213,12 +224,18 @@ export class AiLink {
     return found;
   }
 
+  /** Yanıta kalan yer. Null: soru modelin bilinen sınırına sığmıyor, gönderilmez. */
+  #answerRoom({ system, user }: Pick<Prompt, 'system' | 'user'>) {
+    return longAnswer(this.#book.capacity.capacity, guessTokens(system + user));
+  }
   /** Her soru işlem geçmişine kısa bir satır bırakır. Sorunun ve yanıtın metni yazılmaz. */
   async #ask(server: Server, model: string, q: Prompt & { job: PromptId; records: number }, place: AiPlace): Promise<string> {
-    const { now } = this.#o, at = now(), started = performance.now(), { shaped, plain } = chatBodies(model, q, 2000), { prompts } = this.#settings;
+    const { now } = this.#o, at = now(), started = performance.now(), settings = this.#settings, most = this.#answerRoom(q);
+    if (most === null) throw new Refusal(PROBLEMS.big);
+    const { shaped, plain } = chatBodies(model, q, most);
     const write = (end: AiEnd, tokens = null as ReturnType<typeof chatAnswer>['tokens']) => this.#book.add({
       at, job: q.job, place, end, ms: Math.round(performance.now() - started), parts: [q.job], scanned: 0, sent: 0, labels: 0, prefs: 0, records: q.records, shortened: false, tokens, iid: null,
-    }, prompts);
+    }, settings);
     let shape: 'schema' | 'plain' = 'schema';
     try {
       const { text, tokens } = chatAnswer(await this.#call(server, 'chat/completions', shaped, plain, () => (shape = 'plain')));

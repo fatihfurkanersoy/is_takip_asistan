@@ -1,4 +1,4 @@
-import { noPrompts, PROMPT_MAX, type Prompts } from './ai-prompts.ts';
+import { noPrompts, PROMPT_MAX, type SavedPrompts } from './ai-prompts.ts';
 import { LIMITS } from './assist-limits.ts';
 import type { Norm } from './work-stats.ts';
 
@@ -37,8 +37,8 @@ export interface Settings {
   ai: AiSettings;
   mirror: { on: boolean; folder: string };
 }
-/** Eski kurulum ve yedeklerde yalnız ilk altısı vardır, eksik alanın yerine varsayılan geçer. */
-export interface AiSettings {
+/** Eski kurulum ve yedeklerde yalnız ilk altısı vardır, eksik alanın yerine varsayılan geçer. Düzenlenmemiş yönerge boştur. */
+export interface AiSettings extends SavedPrompts {
   on: boolean; url: string; model: string; status: boolean; tasks: boolean; day: boolean;
   /** Çalışma ekle’de yazarken öneri. Kapalıyken de kullanıcı isteyince inceleme çalışır. */
   typing: boolean;
@@ -57,8 +57,6 @@ export interface AiSettings {
   shorten: boolean;
   /** Kısaltmanın başladığı doluluk, yüzde. */
   shortenAt: number;
-  /** Düzenlenen yönergeler. Boşsa varsayılan kullanılır. */
-  prompts: Prompts;
 }
 /** İç içe bölümlerde yalnız değişen alan gönderilebilir. */
 export type SettingsPatch = { [K in keyof Settings]?: Settings[K] extends object ? Partial<Settings[K]> : Settings[K] };
@@ -83,7 +81,8 @@ export const defaultSettings: Settings = {
   rocket: { on: false, url: '', name: '' },
   ai: {
     on: false, url: 'http://localhost:11434/v1', model: '', status: true, tasks: false, day: true,
-    typing: true, fill: true, drafts: true, wording: true, remember: true, examples: LIMITS.examples, forget: LIMITS.forgetDays, capacity: 0, shorten: true, shortenAt: 80, prompts: noPrompts(),
+    typing: true, fill: true, drafts: true, wording: true, remember: true, examples: LIMITS.examples, forget: LIMITS.forgetDays, capacity: 0, shorten: true, shortenAt: 80,
+    prompts: noPrompts(), promptStarts: noPrompts(), promptEnds: noPrompts(),
   },
   mirror: { on: false, folder: '' },
 };
@@ -102,7 +101,7 @@ export const CAPACITY = { least: 2048, most: 10_000_000 } as const;
 const INNER: Record<string, Record<string, (v: never) => boolean>> = {
   norm: { minutes: between(0, 1440), days: (v: string) => /^[0-6]{0,7}$/.test(v), saturday: between(1, 1440) },
   ai: { examples: between(0, LIMITS.examples), forget: between(0, 365), capacity: (v: number) => v === 0 || between(CAPACITY.least, CAPACITY.most)(v), shortenAt: between(50, 95) },
-  prompts: Object.fromEntries(Object.keys(noPrompts()).map((id) => [id, (v: string) => v.length <= PROMPT_MAX])),
+  ...Object.fromEntries((['prompts', 'promptStarts', 'promptEnds'] as const).map((k) => [k, Object.fromEntries(Object.keys(noPrompts()).map((id) => [id, (v: string) => v.length <= PROMPT_MAX]))])),
 };
 
 function merge<T extends object>(base: T, saved: unknown, rules: Record<string, ((v: never) => boolean) | undefined> = {}): T {

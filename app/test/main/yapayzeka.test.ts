@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { Refusal } from '../../src/core/commands.ts';
+import { DEFAULTS, withTexts } from '../../src/core/ai-prompts.ts';
 import { diffStates } from '../../src/core/model.ts';
 import { AiLink } from '../../src/main/ai-link.ts';
 import type { Fetch } from '../../src/main/outside.ts';
@@ -251,6 +252,36 @@ test('kapatınca yazdıkları silinir', async () => {
   records.saveSettings({ ai: { on: false } });
   yz.apply();
   assert.deepEqual(Object.values(records.own.state.activities), []);
+});
+
+test('bağlantı denemesinin metni de düzenlenir; denemek hiçbir şey yazmaz', async () => {
+  const { records, yz } = kur();
+  await assert.rejects(yz.tryProbe('Merhaba de.'), itiraz(/yapay zekâyı bağla/));
+  await yz.connect(m.url);
+  records.saveSettings({ ai: { status: false, day: false, tasks: false } });
+  m.istekler = [];
+  await yz.run(true);
+  assert.deepEqual(sorular()[0]!.govde!.messages, [{ role: 'user', content: 'Yalnız “tamam” yaz.' }]);
+  m.cevap = () => ' Merhaba! ';
+  const once = [structuredClone(records.own.state), records.settings.ai];
+  assert.deepEqual((await yz.tryProbe('Merhaba de.')).lines, ['Merhaba!']);
+  assert.deepEqual([sorular()[1]!.govde!.messages, records.own.state, records.settings.ai], [[{ role: 'user', content: 'Merhaba de.' }], ...once]);
+  records.saveSettings({ ai: withTexts(records.settings.ai, 'probe', { start: '', own: 'Evet yaz.', end: '' }) });
+  await yz.run(true);
+  assert.equal(sorular()[2]!.govde!.messages[0]!.content, 'Evet yaz.');
+});
+
+test('modelin bilinen sınırına sığmayan özet gönderilmez, sığanlar yine sorulur; yanıt kalan yeri aşmaz', async () => {
+  const { records, yz, adim } = kur();
+  await yz.connect(m.url);
+  records.saveSettings({ ai: { status: true, day: true, tasks: false, capacity: 2048, ...withTexts(records.settings.ai, 'day', { ...DEFAULTS.day, own: 'y'.repeat(3990), end: 'x'.repeat(3990) }) } });
+  adim(0); adim(1);
+  m.cevap = () => '{"cumle":"Sınır doğrulandı."}';
+  m.istekler = [];
+  await yz.run();
+  assert.ok(sorular().length && sorular().every((x) => !x.govde!.messages[0]!.content.includes('yyy')), 'yalnız sığanlar gider');
+  assert.deepEqual([cumleler(records).length > 0, yz.status.problem], [true, 'Bu istek modelin sınırına sığmıyor.']);
+  for (const { govde } of sorular()) assert.ok((govde!.max_tokens as number) <= 2048 - Math.ceil((govde!.messages[0]!.content.length + govde!.messages[1]!.content.length) / 3), `${govde!.max_tokens}`);
 });
 
 // Nottan görev

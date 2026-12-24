@@ -5,6 +5,8 @@ import type { ServerResponse } from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { setTimeout as bekle } from 'node:timers/promises';
+import { DEFAULTS, systemOf, type PromptId } from '../../src/core/ai-prompts.ts';
+import { EXAMPLES } from '../../src/core/assist.ts';
 import { Refusal, type Command } from '../../src/core/commands.ts';
 import { knownIssues } from '../../src/core/gitlab.ts';
 import type { Advice, Ask } from '../../src/core/protocol.ts';
@@ -768,7 +770,8 @@ test('geçmişte metin, istek, yanıt ve anahtar yoktur; yalnız gerçek istekle
   const { rows, last } = defter.log;
   assert.deepEqual([rows.length, rows[0]!.end, rows[0]!.job, rows[0]!.tokens, last], [1, 'seen', 'issue', { input: 812, output: 64, guessed: false }, { input: 812, output: 64, guessed: false, at: rows[0]!.at }]);
   const ham = JSON.stringify(records.own.getMeta('aiLog'));
-  for (const gizli of ['pil ölçer kartını', 'KTR |', 'Kablo demeti', ANAHTAR, 'calisma']) assert.ok(!ham.includes(gizli), gizli);
+  for (const gizli of ['pil ölçer kartını', 'KTR |', 'Kablo demeti', ANAHTAR, '\\"calisma\\":', '\\"isler\\":']) assert.ok(!ham.includes(gizli), gizli);
+  assert.deepEqual(Object.values(defter.log.texts), [systemOf(undefined, ['match', 'issue', 'text'])], 'yalnız yönergelerin kendisi, bir kez');
   saat.simdi += 31 * 24 * 60 * DK;
   assert.deepEqual([defter.log.rows, defter.log.texts], [[], {}], 'otuz günden eskisi düşer');
 });
@@ -843,7 +846,7 @@ test('bağlam sınırı: kullanıcının yazdığı, sunucunun söylediği, bili
 
 test('Örnekle dene: her yönerge denenir; kayıt, tercih, iş ve öneri oluşmaz', async () => {
   const { oneri, records, defter, havuz } = await kur(), once = structuredClone(records.own.state);
-  const dene = async (id: Parameters<Assist['tryPrompt']>[0], cevap: string, ornek = YAKIN) => { m.cevap = () => cevap; return (await oneri.tryPrompt(id, 'Kısa yaz.', ornek)).lines; };
+  const dene = async (id: Parameters<Assist['tryPrompt']>[0], cevap: string, ornek = YAKIN) => { m.cevap = () => cevap; return (await oneri.tryPrompt(id, { ...DEFAULTS[id], own: 'Kısa yaz.' }, ornek)).lines; };
   assert.deepEqual(await dene('match', JSON.stringify({ eslesme: 'guclu', is: 18 })), ['#18 · KTR | Kablo demeti çizimi']);
   assert.deepEqual(await dene('issue', JSON.stringify({ baslik: 'KTR | Kablo demeti düzeni', s1: 'S1::Donanım', s2: null, s3: null })), ['KTR | Kablo demeti düzeni', 'S1::Donanım']);
   assert.deepEqual(await dene('text', JSON.stringify({ metin: 'Kablo demetindeki çizim' }), 'Kablo demetinde ki çizim'), ['Kablo demetindeki çizim']);
@@ -854,7 +857,64 @@ test('Örnekle dene: her yönerge denenir; kayıt, tercih, iş ve öneri oluşma
   assert.ok(sorular().every((x) => x.govde!.messages[0]!.content.includes('Kısa yaz.')));
   assert.deepEqual([records.own.state, defter.prefs(havuz.look().scope), new Set(defter.log.rows.map((r) => r.place)), records.settings.ai.prompts.match], [once, [], new Set(['settings']), '']);
   m.cevap = () => 'bozuk';
-  await assert.rejects(oneri.tryPrompt('text', 'Kısa yaz.', YAKIN), (e) => e instanceof Refusal && e.message === 'Model beklenen biçimde yanıt vermedi.');
+  await assert.rejects(oneri.tryPrompt('text', { ...DEFAULTS.text, own: 'Kısa yaz.' }, YAKIN), (e) => e instanceof Refusal && e.message === 'Model beklenen biçimde yanıt vermedi.');
+});
+
+/** Gönderilen istek, önizlemenin gösterdiği biçimde. */
+const giden = (i = -1) => { const { messages, ...kalan } = sorular().at(i)!.govde!; return [messages[0]!.content, messages[1]!.content, kalan]; };
+const gorunen = (p: ReturnType<Assist['previewPrompt']>) => [p.system, p.user, JSON.parse(p.body)];
+
+test('Modele gidecek metin: denemenin ve günlüğün gönderdiği istekle aynıdır, gösterirken istek gitmez', async () => {
+  const { oneri, yaz, iste } = await kur(), CEVAP: Partial<Record<PromptId, string>> = { status: '{"cumle": "Çizildi."}', day: '{"cumle": "Çizdin."}', notes: '{"isler": []}', ideas: '{"is": null, "kaynak": 1}' };
+  for (const id of ['match', 'issue', 'text', 'status', 'day', 'notes', 'ideas'] as const) {
+    const metin = { start: `${DEFAULTS[id].start}\nEk başlangıç.`, own: 'Kısa yaz.', end: `${DEFAULTS[id].end}\nEk bitiş.` }, once = sorular().length, onizleme = oneri.previewPrompt(id, metin, YAKIN, false);
+    assert.equal(sorular().length, once, 'önizleme sormaz');
+    m.cevap = () => CEVAP[id] ?? yanit();
+    await oneri.tryPrompt(id, metin, YAKIN);
+    assert.deepEqual(gorunen(onizleme), giden(), id);
+    assert.ok(onizleme.system.includes('Ek başlangıç.') && onizleme.system.endsWith('Ek bitiş.'), id);
+    assert.deepEqual([onizleme.fits, onizleme.known, onizleme.cuts], [true, false, []]);
+  }
+  // Günlükte üçü tek istekte sorulur. Yazarken giden de önizlemedeki metindir.
+  m.cevap = () => yanit();
+  await yaz(YENI);
+  assert.deepEqual(gorunen(oneri.previewPrompt('match', DEFAULTS.match, YENI, true)), giden());
+  assert.deepEqual(gorunen(oneri.previewPrompt('text', DEFAULTS.text, YENI, true)), giden());
+  await iste(YAKIN);
+  assert.deepEqual(gorunen(oneri.previewPrompt('issue', DEFAULTS.issue, YAKIN, true)), giden());
+  const { filled } = oneri.previewPrompt('match', DEFAULTS.match, YAKIN, true);
+  assert.deepEqual(filled.map(([ad]) => ad), ['{{biçim}}', 'calisma', 'isler', 'etiketler']);
+  assert.deepEqual([filled[1]![1], filled[2]![1]], [YAKIN, `${veri().isler!.length} iş`]);
+});
+
+test('Modele gidecek metin: kapalı bağlantıda ve iş okunmamışken de görünür; şemayı tanımayan sunucuda şemasız görünür', async () => {
+  const { oneri, defter, records } = await kur({ gitlab: false, ai: false });
+  const p = oneri.previewPrompt('match', DEFAULTS.match, '', false);
+  assert.equal(p.system, systemOf(undefined, ['match']));
+  const { calisma, isler } = JSON.parse(p.user) as { calisma: string; isler: { baslik: string }[] };
+  assert.deepEqual([calisma, isler[0]!.baslik], ['XYZ proje toplantısı', EXAMPLES[0]!.title], 'uydurma işlerle');
+  assert.match(p.filled[2]![1], /uydurma iş/);
+  assert.ok(JSON.parse(p.body).response_format);
+  defter.setShape(records.settings.ai.url, records.settings.ai.model, 'plain');
+  assert.equal(JSON.parse(oneri.previewPrompt('match', DEFAULTS.match, '', false).body).response_format, undefined);
+  assert.deepEqual([oneri.previewPrompt('probe', { start: '', own: 'Merhaba de.', end: '' }, '', false).user, m.istekler.length], ['Merhaba de.', 0]);
+  await assert.rejects(oneri.tryPrompt('match', DEFAULTS.match, YAKIN), /yapay zekâyı bağla/);
+});
+
+test('sığmayan yönerge kesilmez: önizleme söyler, istek gitmez; veri kısalırsa neyin çıktığı yazar', async () => {
+  const { oneri, ayarla } = await kur(), uzun = { ...DEFAULTS.match, own: 'uzun '.repeat(780).trim() };
+  assert.deepEqual([oneri.previewPrompt('match', uzun, YAKIN, false).fits, oneri.previewPrompt('match', uzun, YAKIN, false).known], [true, false]);
+  ayarla({ capacity: 2048 });
+  const dar = oneri.previewPrompt('match', uzun, YAKIN, false);
+  assert.deepEqual([dar.fits, dar.known, dar.room], [false, true, 2048 - LIMITS.answer]);
+  assert.ok(dar.system.includes(uzun.own) && dar.tokens > dar.room!, 'yönerge olduğu gibi görünür');
+  await assert.rejects(oneri.tryPrompt('match', uzun, YAKIN), (e) => e instanceof Refusal && e.message === 'Bu istek modelin sınırına sığmıyor.');
+  await assert.rejects(oneri.tryPrompt('status', { ...DEFAULTS.status, own: 'uzun '.repeat(1600) }, YAKIN), /sınırına sığmıyor/);
+  assert.equal(sorular().length, 0);
+  ayarla({ capacity: 2200 });
+  const kisa = oneri.previewPrompt('issue', DEFAULTS.issue, YENI, true);
+  assert.deepEqual([kisa.fits, kisa.cuts], [true, ['işlerin kişileri ve etiketleri']]);
+  assert.equal(kisa.system, systemOf(undefined, ['match', 'issue', 'text']), 'yönergeler kısalmaz');
 });
 
 // Yedekten dönüş

@@ -776,10 +776,23 @@ body{overflow:hidden;user-select:none;-webkit-user-select:none}
 .iz .promptnav button{justify-content:flex-start;min-height:42px;padding:7px 12px;border-radius:9px;font-size:13.5px;font-weight:500;text-align:left;color:var(--sub)}
 .iz .promptnav button:hover{color:var(--ink);background:var(--hover)}
 .iz .promptnav [aria-current]{color:var(--ink);background:var(--tint)}
-.iz .prompttext{width:100%;min-height:170px;padding:14px 16px;line-height:1.6;resize:vertical;user-select:text}
+.iz .prompteditor h3{font-size:14px;font-weight:600}
+.iz .prompteditor h4{margin:4px 0 -4px;font-size:12.5px;font-weight:600;color:var(--sub)}
+.iz .promptpart,.iz .promptview{display:grid;grid-template-columns:minmax(0,1fr);gap:9px}
+.iz .promptpart .partname{gap:7px;font-size:14px;font-weight:600;color:var(--ink);--sz:14px}
+.iz .partname .ic{color:var(--sub);transition:transform .12s}
+.iz .partname[aria-expanded=false] .ic{transform:rotate(-90deg)}
+.iz .partline{overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;line-clamp:2;-webkit-box-orient:vertical;padding-left:21px}
+.iz .prompttext{width:100%;min-height:210px;field-sizing:content;max-height:60vh;padding:14px 16px;line-height:1.6;resize:vertical;user-select:text}
+.iz .prompttext.side{min-height:120px}
+.iz .promptview{padding-top:15px;border-top:1px solid var(--line)}
+.iz .promptfilled{display:grid;gap:4px;margin:0;font-size:12.5px;color:var(--sub)}
+.iz .promptfilled>div{display:grid;grid-template-columns:90px minmax(0,1fr);gap:12px}
+.iz .promptfilled dt{color:var(--soft)}
+.iz .promptfilled dd{margin:0;overflow-wrap:anywhere;user-select:text}
 .iz .promptry{display:grid;gap:9px}
 .iz .promptry b{font-size:13.5px;font-weight:600}
-.iz .promptry .field{flex:1;min-width:0;min-height:39px}
+.iz .promptry .field{flex:1 1 260px;min-width:0;min-height:39px}
 .iz .promptry .ghost{min-height:39px}
 .iz .promptout{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:4px 16px;min-height:22px;font-size:13.5px}
 .iz .promptout ul{display:grid;gap:3px;margin:0;padding:0;list-style:none;color:var(--hi);overflow-wrap:anywhere;user-select:text}

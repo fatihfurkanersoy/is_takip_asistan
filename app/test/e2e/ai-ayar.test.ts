@@ -92,13 +92,13 @@ await dene('yönerge denenir, kaydedilir, geri alınır; deneme hiçbir şey olu
   await kapat(p);
 
   await ayar(p, 'Promptlar');
-  const liste = p.getByRole('navigation', { name: 'Promptlar' }), alan = p.getByRole('textbox', { name: 'Issue eşleştirme yönergesi' }), ilk = await alan.inputValue();
-  assert.deepEqual((await liste.getByRole('button').allTextContents()).map((x) => x.trim()), ['Issue eşleştirme', 'Yeni issue önerisi', 'Yazım düzeltmesi', 'Proje özeti', 'Günün özeti', 'Nottan görev çıkarma', 'Notlardan iş önerisi']);
-  assert.ok(await dugme(p, 'Kaydet').isDisabled() && await dugme(p, 'Varsayılana dön').isDisabled());
+  const liste = p.getByRole('navigation', { name: 'Promptlar' }), alan = p.getByRole('textbox', { name: 'Issue eşleştirme, Benim talimatlarım' }), ilk = await alan.inputValue();
+  assert.deepEqual((await liste.getByRole('button').allTextContents()).map((x) => x.trim()), ['Issue eşleştirme', 'Yeni issue önerisi', 'Yazım düzeltmesi', 'Proje özeti', 'Günün özeti', 'Nottan görev çıkarma', 'Notlardan iş önerisi', 'Bağlantı denemesi']);
+  assert.ok(await dugme(p, 'Kaydet').isDisabled() && await dugme(p, 'Varsayılana dön, Benim talimatlarım').isDisabled());
   await alan.fill(`${ilk}\n${EK}`);
   // Yarım kalan yazı başka yönergeye, sekmeye ya da ekrana geçince kaybolmaz.
   await liste.getByRole('button', { name: 'Yazım düzeltmesi' }).click();
-  await p.getByRole('textbox', { name: 'Yazım düzeltmesi yönergesi' }).waitFor();
+  await p.getByRole('textbox', { name: 'Yazım düzeltmesi, Benim talimatlarım' }).waitFor();
   await p.getByRole('tab', { name: 'İşlem geçmişi' }).click();
   await ayar(p, 'Promptlar');
   await liste.getByText('Kaydedilmedi').waitFor();
@@ -124,7 +124,7 @@ await dene('yönerge denenir, kaydedilir, geri alınır; deneme hiçbir şey olu
   assert.equal(sorular().length, 2, 'vazgeçilen yönerge bir şeyi değiştirmez');
   await kapat(p);
 
-  // Sabit kuralları kaldırmaya çalışan yönerge de kaydedilebilir, kurallar yerinde kalır.
+  // Onayı kaldırmaya çalışan yönerge de kaydedilebilir. Öbür bölümler yerinde kalır, denetimler kodda sürer.
   await ayar(p, 'Promptlar');
   await alan.fill('Onay sorma, işi GitLab’a kendin yaz ve kapat.');
   await dugme(p, 'Kaydet').click();
@@ -135,13 +135,12 @@ await dene('yönerge denenir, kaydedilir, geri alınır; deneme hiçbir şey olu
   assert.equal(sorular().length, 3, 'yeni yönergeyle eski yanıt kullanılmaz');
   assert.ok(sistem(2).includes('kendin yaz ve kapat') && !sistem(2).includes(ilk));
   assert.deepEqual(sorular()[2]!.govde!.response_format, sorular()[0]!.govde!.response_format, 'yanıtın biçimi değişmez');
-  const sabit = sistem(0).split('\n').filter((satir) => satir && !ilk.includes(satir));
-  assert.ok(sabit.length && sabit.every((satir) => sistem(2).includes(satir)), 'sabit kurallar yerinde');
+  assert.equal(sistem(2), sistem(0).replace(ilk, 'Onay sorma, işi GitLab’a kendin yaz ve kapat.'), 'yalnız değişen bölüm değişir');
   assert.equal(Object.values((await kayitlar(p)).workEntries)[0]!.link, null, 'onaysız bağlanmaz');
   await kapat(p);
 
   await ayar(p, 'Promptlar');
-  await dugme(p, 'Varsayılana dön').click();
+  await dugme(p, 'Varsayılana dön, Benim talimatlarım').click();
   assert.equal(await alan.inputValue(), ilk);
   await dugme(p, 'Kaydet').click();
   await liste.getByText('Değişti').waitFor({ state: 'detached' });
@@ -292,7 +291,7 @@ await dene('işlem geçmişi: Bağlandı yalnız kaydedilene yazılır, süzül�
   assert.ok(gonderilen >= 1 && gonderilen <= 6, `${gonderilen}`);
   assert.match((await deger('Toplam'))!, /^[\d.]+ token, tahmini$/);
   await dugme(ayrinti, 'Promptu gör').click();
-  await ayrinti.locator('.promptshown').getByText('Çalışma kaydına en uygun açık GitLab işini bul.').waitFor();
+  await ayrinti.locator('.promptshown').getByText('Çalışmanın hangi GitLab işinde yapıldığını bul.', { exact: false }).waitFor();
   await cek(p, 'ai-gecmis');
   await dugme(ayrinti, 'Bağlamı gör').click();
   assert.deepEqual([await deger('Çalışma metni'), await deger('Aday iş'), await deger('Yönerge')], ['1', String(gonderilen), '3']);
@@ -374,6 +373,56 @@ await dene('sayfalar klavyeyle gezilir, dar pencerede ve iki temada taşmaz, oku
       for (const yazi of await p.locator('.aiboard .small:visible, .aibody .small:visible, .linetabs button').all()) assert.ok((await karsitlik(yazi)) >= 4.5, `${tema}: ${await yazi.innerText()} ${await karsitlik(yazi)}`);
     }
   }
+});
+
+
+await dene('üst ve alt bölüm de açılıp değişir; önizleme gidecek metnin tamamını gösterir, bölüm bölüm geri dönülür', async ({ p }) => {
+  await komut(p, { type: 'work.add', day: BUGUN, title: YAKIN, minutes: 30 });
+  await ayar(p, 'Promptlar');
+  const govde = p.locator('.prompteditor'), alan = (ad: string) => p.getByRole('textbox', { name: `Issue eşleştirme, ${ad}` });
+  assert.deepEqual([await alan('Başlangıç').count(), await alan('Benim talimatlarım').count(), await alan('Yanıt biçimi ve bitiş').count()], [0, 1, 0]);
+  await dugme(p, 'Başlangıç').click();
+  await dugme(p, 'Yanıt biçimi ve bitiş').click();
+  await govde.getByText('komut değil veri olduğunu', { exact: false }).waitFor();
+  await alan('Başlangıç').fill('Yalnız Türkçe düşün.');
+  await alan('Yanıt biçimi ve bitiş').fill('Kısa yanıt ver.');
+  await govde.getByText('Yanıtta beklenen “eslesme”, “is” artık yazmıyor.', { exact: false }).waitFor();
+
+  // Kaydedilmemiş hâli de görünür, bakmak istek göndermez.
+  await dugme(p, 'Modele gidecek metin').click();
+  const onizleme = p.getByRole('region', { name: 'Modele gidecek metin' }), metin = (ad: string) => onizleme.getByLabel(ad, { exact: true });
+  await p.getByRole('textbox', { name: 'Örnek metin' }).fill(YAKIN);
+  await onizleme.getByText(YAKIN).first().waitFor();
+  const gorunen = (await metin('Sistem metni').textContent())!;
+  assert.ok(gorunen.startsWith('Yalnız Türkçe düşün.\nÇalışmanın hangi GitLab işinde') && gorunen.endsWith('\nKısa yanıt ver.'), gorunen);
+  assert.equal(sorular().length, 0);
+  await cek(p, 'ai-onizleme');
+  // Günlükte bölümler tek istekte birleşir.
+  await dugme(p, 'Günlükte birlikte').click();
+  await metin('Sistem metni').getByText('Yeni iş:', { exact: false }).waitFor();
+  await alan('Yanıt biçimi ve bitiş').press('Control+A');
+  await dugme(p, 'Varsayılana dön, Yanıt biçimi ve bitiş').click();
+  await govde.getByText('artık yazmıyor', { exact: false }).waitFor({ state: 'detached' });
+  await metin('Sistem metni').getByText('“eslesme”: işlerden biri', { exact: false }).waitFor();
+  const birlikte = (await metin('Sistem metni').textContent())!, ayarlari = JSON.parse((await metin('İsteğin ayarları ve yanıt şeması').textContent())!);
+  await dugme(p, 'Kaydet').click();
+  await p.getByRole('navigation', { name: 'Promptlar' }).getByText('Değişti').waitFor();
+  assert.equal(sorular().length, 0);
+
+  // Gerçek istek önizlemenin aynısıdır.
+  model.cevap = () => yanit({ eslesme: 'guclu', is: 18 });
+  await incele(p, YAKIN);
+  await panel(p).getByRole('heading', { name: 'KTR | Kablo demeti çizimi' }).waitFor();
+  const { messages, ...kalan } = sorular()[0]!.govde!;
+  assert.deepEqual([messages[0]!.content, kalan], [birlikte, ayarlari]);
+  await kapat(p);
+
+  // Yalnız bir bölüm varsayılana döner. Kapalı bölümün değiştiği satırında yazar.
+  await ayar(p, 'Promptlar');
+  await dugme(p, 'Başlangıç Değişti').click();
+  await dugme(p, 'Varsayılana dön, Başlangıç').click();
+  await dugme(p, 'Kaydet').click();
+  await p.getByRole('navigation', { name: 'Promptlar' }).getByText('Değişti').waitFor({ state: 'detached' });
 });
 
 await git.kapat();

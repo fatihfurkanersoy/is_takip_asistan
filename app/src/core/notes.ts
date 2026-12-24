@@ -1,5 +1,5 @@
 // Nottan görev çıkarma. Adayları yapay zekâ ya da notun kendi satırları verir, kullanıcı seçmeden hiçbiri eklenmez.
-import { promptOf, type Prompts } from './ai-prompts.ts';
+import { systemOf, type PromptBook } from './ai-prompts.ts';
 import { grounded, related } from './brief.ts';
 import type { Day } from './dates.ts';
 import type { NotePage, State } from './model.ts';
@@ -62,14 +62,9 @@ const schema = {
     },
   },
 };
-const RULES = [
-  'Yeni fikir üretme, sayı ve tarih ekleme. Her işe Türkçe, kısa bir ad ver (en çok 9 kelime) ve geçtiği satırın numarasını yaz.',
-  'Satırda işi kimin yapacağı yazıyorsa adını “kim” alanına koy, yoksa null yap. İş yoksa boş liste ver.',
-  'Örnek: {"isler": [{"is": "Fan eğrisini yeniden ölç", "satir": 2, "kim": null}, {"is": "Kablo siparişini ver", "satir": 5, "kim": "Eda"}]}',
-].join('\n');
 
 /** Modele sorulacaklar. Uzun not parçalara bölünür, satır numaraları sürer. */
-export function noteQuestions(s: State, note: NotePage, prompts?: Partial<Prompts>): NoteQuestion[] {
+export function noteQuestions(s: State, note: NotePage, book?: PromptBook): NoteQuestion[] {
   const all = lines(note.text), parts: string[][] = [[]];
   let size = 0;
   all.forEach((line, i) => {
@@ -82,7 +77,7 @@ export function noteQuestions(s: State, note: NotePage, prompts?: Partial<Prompt
     size += row.length + 1;
   });
   const known = Object.values(s.tasks).filter((t) => t.projectId === note.projectId && !t.doneAt).slice(-20).map((t) => `- ${t.title}`);
-  const isFresh = fresh(s, note), system = `${promptOf(prompts, 'notes')}\n${RULES}`;
+  const isFresh = fresh(s, note), system = systemOf(book, ['notes']);
   return parts.filter((p) => p.length).map((part) => ({
     system, schema, records: part.length, user: ['Not:', ...part, ...(known.length ? ['Listede zaten olan işler:', ...known] : [])].join('\n'),
     read(answer) {

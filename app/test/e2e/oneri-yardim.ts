@@ -42,8 +42,17 @@ export async function kurulu({ gitlab = true, ai = true, ekipli = true, ...acili
   ekibiKur(git, oneriIsleri());
   model.sifirla();
   model.cevap = () => yanit();
-  const u = await ac({ ornek: false, saat: `${BUGUN}T18:00:05`, ...acilis }), { p } = u;
-  await u.app.evaluate(({ shell, clipboard }) => {
+  const u = await ac({ ornek: false, saat: `${BUGUN}T18:00:05`, ...acilis });
+  try {
+    return { ...u, ktr: await bagla(u, { gitlab, ai, ekipli }) };
+  } catch (hata) {
+    // Kurulum yarıda kalırsa pencere açık kalıp denemeleri bekletmesin.
+    await u.kapat();
+    throw hata;
+  }
+}
+async function bagla({ app, p }: Uygulama, { gitlab, ai, ekipli }: Secim): Promise<string> {
+  await app.evaluate(({ shell, clipboard }) => {
     const g = globalThis as { acilan?: string[]; pano?: string[] }, acilan: string[] = (g.acilan = []), pano: string[] = (g.pano = []);
     shell.openExternal = async (url) => void acilan.push(url);
     clipboard.writeText = (async (x: string) => void pano.push(x)) as never;
@@ -57,7 +66,7 @@ export async function kurulu({ gitlab = true, ai = true, ekipli = true, ...acili
     await p.locator('.gl-read').getByText('Son okuma').waitFor();
   }
   git.istekler.length = model.istekler.length = 0;
-  return { ...u, ktr };
+  return ktr;
 }
 /** Tarayıcıda açılan adresler ve panoya yazılanlar. */
 export const acilanlar = (u: Uygulama) => u.app.evaluate(() => (globalThis as { acilan?: string[] }).acilan!);

@@ -1,7 +1,7 @@
 // Öneri isteklerinin modele gittiği tek kuyruk. Pencerelerin hepsi buradan geçer: aynı anda tek istek, yazarken bütçe,
 // geçici hatada bekleme, aynı içerik için tek çağrı. Ne sorulduğunu ve yanıttan ne çıkacağını assist-link.ts bilir.
 import type { AiEnd, AiPlace, Tokens } from '../core/ai-log.ts';
-import type { PromptId, Prompts } from '../core/ai-prompts.ts';
+import type { PromptBook, PromptId } from '../core/ai-prompts.ts';
 import { guessTokens } from '../core/assist.ts';
 import { LIMITS } from '../core/assist-limits.ts';
 import type { Id } from '../core/model.ts';
@@ -33,10 +33,12 @@ export interface Outcome {
 }
 export interface Spec {
   key: string; prompt: Prompt; tokens: number;
+  /** Yanıtın en çok kaç token olabileceği. Yazılmazsa `LIMITS.answer`. */
+  most?: number;
   /** Ham yanıt kabul edilebilir mi? */
   check: (raw: string) => boolean;
   /** Geçmişe yazılacak satır. Metin içermez. */
-  row: { job: (raw: string) => { job: PromptId; end: AiEnd; iid: number | null }; place: AiPlace; parts: PromptId[]; prompts: Partial<Prompts>; scanned: number; sent: number; labels: number; prefs: number; shortened: boolean };
+  row: { job: (raw: string) => { job: PromptId; end: AiEnd; iid: number | null }; place: AiPlace; parts: PromptId[]; prompts: PromptBook; scanned: number; sent: number; labels: number; prefs: number; shortened: boolean };
 }
 interface Job extends Spec {
   /** Kullanıcı mı istedi? Yalnız yazarken sorulanlar bütçeye girer. */
@@ -204,7 +206,7 @@ export class AssistQueue {
     try {
       const server = await access();
       if (server && !control.signal.aborted) {
-        const bodies = chatBodies(model, job.prompt, LIMITS.answer);
+        const bodies = chatBodies(model, job.prompt, job.most ?? LIMITS.answer);
         sent = true;
         // Aynı istek başka biçimle yinelenmez. Biçim tanınmadıysa öğrenilir, sonraki istek sade gider.
         const answer = chatAnswer(await callAi(this.#o.fetch ?? globalThis.fetch, server, 'chat/completions', { body: shape === 'plain' ? bodies.plain : bodies.shaped, signal: control.signal }));

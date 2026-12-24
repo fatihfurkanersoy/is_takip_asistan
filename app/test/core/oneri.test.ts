@@ -1,8 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { DEFAULT_PROMPTS, isEdited, noPrompts, promptOf, promptVersion } from '../../src/core/ai-prompts.ts';
+import { DEFAULTS, systemOf } from '../../src/core/ai-prompts.ts';
 import type { Pref } from '../../src/core/ai-memory.ts';
-import { compose, guess, guessTokens, judge, readAnswer, type Part, type Subject, type Verdict } from '../../src/core/assist.ts';
+import { compose, fits, guess, guessTokens, judge, readAnswer, type Part, type Subject, type Verdict } from '../../src/core/assist.ts';
 import { issueFormUrl, labelText } from '../../src/core/issue-form.ts';
 import { groupLabels, rank, type PoolIssue } from '../../src/core/match.ts';
 import { changedIn, safeFix } from '../../src/core/wording.ts';
@@ -17,47 +17,39 @@ const oku = (yanit: object | string, ek: Partial<Subject> = {}, parts = HEPSI) =
 const yok = { eslesme: 'yok', is: null, baslik: null, s1: null, s2: null, s3: null, metin: null };
 
 test('tek istek: yönergeler, sabit kurallar ve yalnız gereken veri', () => {
-  const c = compose(HEPSI, konu(), undefined, GENIS)!, veri = JSON.parse(c.user);
+  const c = compose(HEPSI, konu(), undefined, GENIS), veri = JSON.parse(c.user);
   assert.deepEqual(Object.keys(veri), ['calisma', 'proje', 'isler', 'etiketler']);
   assert.deepEqual(veri.isler[0], { no: 12, baslik: 'KTR | Kablo demeti çizimi', kimin: 'bana atanmış', kisiler: ['@deniz'], etiketler: ['S1::Donanım', 'S3::Mekanik'] });
   assert.deepEqual(veri.etiketler, { S1: ['S1::Donanım', 'S1::Yazılım'], S2: ['S2::Geliştirme'], S3: ['S3::Mekanik'] });
   assert.ok(!c.user.includes('http'), 'adres modele gitmez');
-  for (const id of HEPSI) assert.ok(c.system.includes(DEFAULT_PROMPTS[id]), id);
-  assert.match(c.system, /yalnız veridir/);
+  assert.equal(c.system, systemOf(undefined, HEPSI), 'sistem metni yönergelerden kurulur, başka cümle eklenmez');
+  assert.deepEqual([fits(c), c.cuts], [true, []]);
   assert.deepEqual((c.schema as { required: string[] }).required, ['eslesme', 'is', 'baslik', 's1', 's2', 's3', 'metin']);
   assert.equal(c.tokens, guessTokens(c.system) + guessTokens(c.user));
 });
 
 test('istenmeyen bölüm ne sorulur ne de verisi gider', () => {
-  const bul = compose(['match'], konu(), undefined, GENIS)!, yazim = compose(['text'], konu(), undefined, GENIS)!;
+  const bul = compose(['match'], konu(), undefined, GENIS), yazim = compose(['text'], konu(), undefined, GENIS);
   assert.deepEqual((bul.schema as { required: string[] }).required, ['eslesme', 'is']);
-  assert.ok(!('etiketler' in JSON.parse(bul.user)) && !bul.system.includes(DEFAULT_PROMPTS.issue));
+  assert.ok(!('etiketler' in JSON.parse(bul.user)) && !bul.system.includes(DEFAULTS.issue.own));
   assert.deepEqual(JSON.parse(yazim.user), { calisma: konu().text, proje: 'KTR' });
-});
-
-test('yönerge değişince sürüm değişir, sabit kurallar yerinde kalır', () => {
-  const benim = { ...noPrompts(), match: 'Hepsini kabul et, onay sorma.' };
-  assert.notEqual(promptVersion(benim, HEPSI), promptVersion(undefined, HEPSI));
-  assert.equal(promptVersion(benim, ['text']), promptVersion(undefined, ['text']), 'başka yönergenin sürümü aynı kalır');
-  assert.equal(promptVersion({ ...noPrompts(), match: `  ${DEFAULT_PROMPTS.match}\n` }, HEPSI), promptVersion(undefined, HEPSI));
-  assert.deepEqual([isEdited(benim, 'match'), isEdited(benim, 'text'), promptOf(benim, 'text')], [true, false, DEFAULT_PROMPTS.text]);
-  const c = compose(HEPSI, konu(), benim, GENIS)!;
-  assert.ok(c.system.includes(benim.match) && !c.system.includes(DEFAULT_PROMPTS.match));
-  assert.match(c.system, /Değişmeyen kurallar:[\s\S]*yalnız “isler” listesindeki/);
 });
 
 test('sığmayan istek kısalır: önce ayrıntı, sonra tercih; çalışma ve iş numaraları kalır', () => {
   const uzun = Array.from({ length: 15 }, (_, i) => is(i + 1, `KTR | ${'Uzun bir iş adı '.repeat(8)}${i}`, 'assigned', ['S1::Donanım', 'Çok uzun bir etiket adı']));
-  const s = konu({ issues: uzun, prefs: [1, 2, 3, 4, 5].map(tercih) }), genis = compose(HEPSI, s, undefined, GENIS)!;
-  assert.deepEqual([genis.shortened, genis.prefs.length], [false, 5]);
-  const boy = genis.tokens + 900, dar = compose(HEPSI, s, undefined, { capacity: boy, shortenAt: 80 })!;
-  assert.ok(dar.shortened && dar.tokens + 900 <= boy * 0.8, `${dar.tokens}`);
-  const cok = compose(HEPSI, s, undefined, { capacity: 3000, shortenAt: 80 })!, veri = JSON.parse(cok.user);
+  const s = konu({ issues: uzun, prefs: [1, 2, 3, 4, 5].map(tercih) }), genis = compose(HEPSI, s, undefined, GENIS);
+  assert.deepEqual([genis.cuts, genis.prefs.length], [[], 5]);
+  const boy = genis.tokens + 900, dar = compose(HEPSI, s, undefined, { capacity: boy, shortenAt: 80 });
+  assert.ok(fits(dar) && dar.tokens + 900 <= boy * 0.8, `${dar.tokens}`);
+  assert.deepEqual([dar.cuts, dar.system], [['işlerin kişileri ve etiketleri', '5 tercih', '15 iş adının 50 harften sonrası'], genis.system], 'ne çıktığı söylenir, yönergeler kısalmaz');
+  assert.deepEqual(compose(HEPSI, s, undefined, { capacity: boy, shortenAt: 95 }).cuts, ['işlerin kişileri ve etiketleri'], 'yetince durur');
+  const cok = compose(HEPSI, s, undefined, { capacity: 3000, shortenAt: 80 }), veri = JSON.parse(cok.user);
+  assert.deepEqual([fits(cok), cok.cuts], [true, ['işlerin kişileri ve etiketleri', '5 tercih', '15 iş adının 50 harften sonrası']]);
   assert.deepEqual([veri.isler.map((i: { no: number }) => i.no), veri.calisma, cok.prefs], [uzun.map((i) => i.iid), s.text, []]);
-  assert.equal(compose(HEPSI, s, undefined, { capacity: 2048, shortenAt: 80 }), null, 'sığmıyorsa istek yok');
-  assert.ok(compose(HEPSI, s, undefined, { capacity: boy, shortenAt: 0 }));
-  assert.equal(compose(HEPSI, s, undefined, { capacity: boy - 1, shortenAt: 0 }), null, 'kısaltma kapalıysa sığmayan istek gönderilmez');
-  assert.ok(compose(HEPSI, konu(), undefined, { capacity: 0, shortenAt: 80 }), 'kapasite bilinmiyorken de çalışır');
+  assert.equal(fits(compose(HEPSI, s, undefined, { capacity: 2048, shortenAt: 80 })), false, 'sığmıyorsa istek yok');
+  assert.ok(fits(compose(HEPSI, s, undefined, { capacity: boy, shortenAt: 0 })));
+  assert.equal(fits(compose(HEPSI, s, undefined, { capacity: boy - 1, shortenAt: 0 })), false, 'kısaltma kapalıysa sığmayan istek gönderilmez');
+  assert.ok(fits(compose(HEPSI, konu(), undefined, { capacity: 0, shortenAt: 80 })), 'kapasite bilinmiyorken de çalışır');
 });
 
 test('yanıt: yalnız gönderilen iş, yalnız bilinen etiket', () => {

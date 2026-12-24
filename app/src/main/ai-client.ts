@@ -94,6 +94,16 @@ export function chatBodies(model: string, { system, user, schema }: Prompt, most
   const plain = { model, messages: [{ role: 'system', content: system }, { role: 'user', content: user }], temperature: 0.2, max_tokens: most, stream: false };
   return { plain, shaped: { ...plain, reasoning_effort: 'none', response_format: { type: 'json_schema', json_schema: { name: 'yanit', strict: true, schema } } } };
 }
+/** Bağlantı denemesi: tek sözcük yazdırır, şema ve sistem metni taşımaz. */
+export const probeBody = (model: string, content: string) => ({ model, messages: [{ role: 'user', content }], max_tokens: 20, stream: false });
+/** Özet ve nottan görev çıkarmada yanıta ayrılan en çok ve en az token. Düşünerek yanıtlayan modele de yer kalır. */
+const LONG_ANSWER = 2000;
+export const LEAST_ANSWER = 200;
+/** Sınırı bilinen modelde yanıt kalan yeri aşmaz. En az yer de kalmıyorsa null: istek gönderilmez, çünkü bazı sunucular sığmayan yönergeyi haber vermeden keser. */
+export function longAnswer(capacity: number | null, tokens: number): number | null {
+  const most = capacity ? Math.min(LONG_ANSWER, capacity - tokens) : LONG_ANSWER;
+  return most < LEAST_ANSWER ? null : most;
+}
 const count = (x: unknown) => (typeof x === 'number' && Number.isFinite(x) && x >= 0 ? Math.round(x) : null);
 /** Yanıtın metni ve varsa sunucunun ölçtüğü tüketim. */
 export function chatAnswer(data: unknown): { text: string; tokens: Tokens | null } {

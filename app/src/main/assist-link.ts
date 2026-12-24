@@ -3,8 +3,8 @@
 import { createHash } from 'node:crypto';
 import { issuePref, relevant, titlePref, wordPrefs, type NewPref, type Pref } from '../core/ai-memory.ts';
 import type { AiEnd, AiPlace } from '../core/ai-log.ts';
-import { promptVersion, type PromptId, type Prompts } from '../core/ai-prompts.ts';
-import { compose, guess, guessTokens, judge, readAnswer, undecided, type Answer, type Composed, type Part, type Subject, type Verdict } from '../core/assist.ts';
+import { PROMPT_SAMPLES, promptVersion, SHAPE, shapeOf, systemOf, withTexts, type PromptBook, type PromptId, type PromptTexts } from '../core/ai-prompts.ts';
+import { compose, EXAMPLES, fits, guess, guessTokens, judge, readAnswer, undecided, type Answer, type Part, type Subject, type Verdict } from '../core/assist.ts';
 import { LIMITS } from '../core/assist-limits.ts';
 import { parseAnswer, trialQuestion } from '../core/brief.ts';
 import { Refusal } from '../core/commands.ts';
@@ -16,8 +16,9 @@ import { bareIssue, clearMatch, endingOf, GROUPS, groupLabels, isAskable, isMean
 import type { Id, WorkLink } from '../core/model.ts';
 import { noteQuestions } from '../core/notes.ts';
 import type { FullPool } from '../core/pool.ts';
-import type { Advice, AdviceBy, AdviceEnd, AiContext, Ask, DraftCheck, FindHow, FoundIssues, Trial } from '../core/protocol.ts';
+import type { Advice, AdviceBy, AdviceEnd, AiContext, Ask, DraftCheck, FindHow, FoundIssues, PromptPreview, Trial } from '../core/protocol.ts';
 import { clean } from '../core/text.ts';
+import { chatBodies, LEAST_ANSWER, longAnswer, probeBody, type Prompt } from './ai-client.ts';
 import { AssistQueue, kindOf, newSeat, PROBLEMS, type Outcome, type QueueOptions, type Seat, type Spec } from './assist-queue.ts';
 import type { IssuePool } from './issue-pool.ts';
 import type { Records } from './records.ts';
@@ -31,6 +32,11 @@ interface Options extends QueueOptions {
 interface Form extends Seat { later: Promise<Advice | null> | null }
 /** Verilmiş öneri. Kullanıcı kabul edince neyin önerildiği buradan doğrulanır, bellekte kalır. */
 interface Given { row: Id | null; scope: string; place: AiPlace; text: string; projectId: Id | null; issues: PoolIssue[]; sent: number[]; fix: string | null; words: NewPref[]; scanned: number }
+/** Denenen ya da önizlenen istek. `room` bilinmiyorsa null; `most` yanıta ayrılan token; `lines` yanıtın kullanıcıya gösterilen hâli, okunamıyorsa null. */
+interface Sampled {
+  parts: PromptId[]; prompt: Prompt; filled: PromptPreview['filled']; tokens: number; room: number | null; cuts: string[]; most: number;
+  lines: (raw: string) => string[] | null;
+}
 interface Findings { row?: Id | null; verdict?: Verdict; answer?: Answer | null; sent?: number[]; by?: AdviceBy; problem?: string | null; took?: Advice['took'] }
 
 const GIVEN = 60, SHOWN = 8;
@@ -211,14 +217,17 @@ export class Assist {
     return { id, issue, near, draft, text, problem, sure, by, read: pool.read, took };
   }
 
-  #spec(parts: Part[], subject: Subject, ranked: Ranked[], pool: FullPool, place: AiPlace, prompts: Partial<Prompts> = this.#ai.prompts): (Spec & { parts: Part[]; used: Id[] }) | 'big' {
-    const { url, model } = this.#ai, composed: Composed | null = compose(parts, subject, prompts, { capacity: this.#capacity.capacity ?? 0, shortenAt: this.#ai.shorten ? this.#ai.shortenAt : 0 });
-    if (!composed) return 'big';
+  get #room() {
+    return { capacity: this.#o.book.capacity.capacity ?? 0, shortenAt: this.#ai.shorten ? this.#ai.shortenAt : 0 };
+  }
+  #spec(parts: Part[], subject: Subject, ranked: Ranked[], pool: FullPool, place: AiPlace): (Spec & { parts: Part[]; used: Id[] }) | 'big' {
+    const { url, model } = this.#ai, prompts: PromptBook = this.#ai, composed = compose(parts, subject, prompts, this.#room);
+    if (!fits(composed)) return 'big';
     const read = (raw: string) => readAnswer(raw, parts, subject);
     return {
       parts, used: composed.prefs.map((p) => p.id), key: digest(pool.scope, url, model, promptVersion(prompts, parts), composed.system, composed.user), prompt: composed, tokens: composed.tokens, check: (raw) => read(raw) !== null,
       row: {
-        place, parts, prompts, scanned: scannedIn(pool, place), sent: parts.includes('match') ? subject.issues.length : 0, labels: composed.labels, prefs: composed.prefs.length, shortened: composed.shortened,
+        place, parts, prompts, scanned: scannedIn(pool, place), sent: parts.includes('match') ? subject.issues.length : 0, labels: composed.labels, prefs: composed.prefs.length, shortened: composed.cuts.length > 0,
         job(raw) {
           const a = read(raw)!, v = a.match ? judge(a, ranked) : undecided, found = v.issue || v.near.length;
           const job: PromptId = found ? 'match' : a.title && parts.includes('issue') ? 'issue' : a.text ? 'text' : parts[0]!;
@@ -251,7 +260,7 @@ export class Assist {
       else {
         book.add({
           at: clock.now(), job: 'match', place: given.place, end: 'linked', ms: 0, parts: ['match'], scanned: given.scanned, sent: 0, labels: 0, prefs: 0, records: 1, shortened: false, tokens: null, iid: offered.iid,
-        }, this.#ai.prompts);
+        }, this.#ai);
       }
     }
     if (issue?.title) book.learn(now.scope, [issuePref(saved.title, issue)]);
@@ -306,67 +315,84 @@ export class Assist {
 
   // Ayarlar
 
-  get #capacity(): Pick<AiContext, 'capacity' | 'from'> {
-    const { capacity, url, model } = this.#ai, told = this.#o.book.sizeOf(url, model);
-    return capacity ? { capacity, from: 'user' } : { capacity: told, from: told ? 'server' : null };
-  }
   context(): AiContext {
-    return { ...this.#capacity, last: this.#o.book.log.last, answers: this.#queue.answers };
+    return { ...this.#o.book.capacity, last: this.#o.book.log.last, answers: this.#queue.answers };
   }
   /** Kaydedilmemiş yönergeyi dener. Aynı kuyruktan geçer; kayıt, tercih ve iş oluşturmaz. */
-  async tryPrompt(id: PromptId, prompt: string, sample: string): Promise<Trial> {
-    const text = normalText(sample), prompts = { ...this.#ai.prompts, [id]: prompt }, epoch = this.#epoch;
+  async tryPrompt(id: PromptId, texts: PromptTexts, sample: string): Promise<Trial> {
+    const epoch = this.#epoch, prompts = withTexts(this.#ai, id, texts), { url, model } = this.#ai;
     if (!this.#usable) throw new Refusal(CONNECT);
-    if (!isMeaningful(text)) throw new Refusal('Denemek için kısa bir örnek yaz.');
-    const trial = this.#trial(id, text, prompts);
-    if (typeof trial === 'string') throw new Refusal(trial);
+    const { parts, prompt, tokens, room, most, lines } = this.#sampled(id, sample, prompts);
+    if (room !== null && tokens > room) throw new Refusal(PROBLEMS.big);
+    // Not sorusu bulduğu işi ikinci okumada yinelenmiş sayar, sonuç bir kez okunur.
+    let shown: string[] | null = null;
+    const read = (raw: string) => (shown ??= lines(raw)), spec: Spec = {
+      key: digest('deneme', url, model, prompt.system, prompt.user), prompt, tokens, most, check: (raw) => read(raw) !== null,
+      row: { job: () => ({ job: id, end: 'ready', iid: null }), place: 'settings', parts, prompts, scanned: 0, sent: 0, labels: 0, prefs: 0, shortened: false },
+    };
     const outcome = await this.#seated('deneme', true, (seat, free) => {
-      const asking = this.#queue.request(trial.spec, seat, true);
+      const asking = this.#queue.request(spec, seat, true);
       free();
       return asking;
     });
     if (!outcome || epoch !== this.#epoch) throw new Refusal('Deneme bırakıldı.');
     if (outcome.text === null) throw new Refusal(outcome.problem ?? PROBLEMS.timeout);
-    return { lines: trial.lines(outcome.text), tokens: outcome.tokens, ms: outcome.ms };
+    return { lines: read(outcome.text)!, tokens: outcome.tokens, ms: outcome.ms };
   }
-  #trial(id: PromptId, text: string, prompts: Partial<Prompts>): { spec: Spec; lines: (raw: string) => string[] } | string {
-    const { pool, records, clock } = this.#o, { state } = records.own, now = pool.look();
+  /** Aynı örneğin modele gidecek hâli. İstek göndermez, kapalı bağlantıda da çalışır. */
+  previewPrompt(id: PromptId, texts: PromptTexts, sample: string, together: boolean): PromptPreview {
+    const { url, model } = this.#ai, book = withTexts(this.#ai, id, texts), { prompt, filled, tokens, room, cuts, most } = this.#sampled(id, sample, book, together);
+    const { plain, shaped } = chatBodies(model, prompt, most), { messages, ...body }: { messages: unknown } & object = id === 'probe' ? probeBody(model, prompt.user) : this.#o.book.shapeOf(url, model) === 'plain' ? plain : shaped;
+    return { system: prompt.system, user: prompt.user, body: JSON.stringify(body, null, 2), filled, tokens, room, known: this.#o.book.capacity.from !== null, fits: room === null || tokens <= room, cuts };
+  }
+  /** Örneğin isteği. Gerçek isteği kuran işlevlerden geçer: `compose`, `trialQuestion` ve `noteQuestions`. */
+  #sampled(id: PromptId, sample: string, book: PromptBook, together = false): Sampled {
+    const { pool, records, clock } = this.#o, { state } = records.own, now = pool.look(), text = normalText(sample) || PROMPT_SAMPLES[id], { capacity } = this.#o.book.capacity;
+    const shape: PromptPreview['filled'][number] = [SHAPE, shapeOf([id])], room = capacity ? capacity - LEAST_ANSWER : null;
+    if (id === 'probe') {
+      const user = systemOf(book, [id]);
+      return { parts: [id], prompt: { system: '', user, schema: {} }, filled: [], tokens: guessTokens(user), room, cuts: [], most: 0, lines: (raw) => [raw] };
+    }
     if (id === 'match' || id === 'issue' || id === 'text') {
-      const ranked = this.#rank(text, now, { projectId: null, place: 'add' }, []), issues = shortlist(ranked).map((r) => r.issue);
-      if (id === 'match' && !issues.length) return 'Denemek için GitLab’dan okunmuş bir iş gerekiyor.';
-      const subject: Subject = { text, project: null, issues: id === 'text' ? [] : issues, labels: groupLabels(now.issues), prefs: [] }, spec = this.#spec([id], subject, ranked, now, 'settings', prompts);
-      if (spec === 'big') return PROBLEMS.big;
+      if (!isMeaningful(text)) throw new Refusal('Denemek için kısa bir örnek yaz.');
+      const { drafts, wording } = this.#ai, parts: Part[] = together ? ['match', ...(drafts || id === 'issue' ? ['issue' as const] : []), ...(wording || id === 'text' ? ['text' as const] : [])] : [id];
+      // GitLab’dan okunmuş yakın bir iş yoksa uydurma birkaç işle denenir.
+      const about = { projectId: null, place: 'add' } as const, real = shortlist(this.#rank(text, now, about, [])), made = !real.length ? shortlist(this.#rank(text, { ...now, issues: EXAMPLES }, about, [])) : [];
+      const issues = real.length ? real.map((r) => r.issue) : made.length ? made.map((r) => r.issue) : EXAMPLES, labels = groupLabels(now.issues.length ? now.issues : EXAMPLES);
+      const subject: Subject = { text, project: null, issues: parts.includes('match') ? issues : [], labels, prefs: [] }, { system, user, schema, tokens, room: most, cuts } = compose(parts, subject, book, this.#room);
       const name = (i: PoolIssue) => `#${i.iid} · ${i.title}`;
-      return { spec, lines(raw) {
-        const a = readAnswer(raw, [id], subject)!, said = issues.find((i) => i.iid === a.iid);
-        if (id === 'text') return [a.text ?? 'Düzeltilecek bir şey yok'];
-        if (id === 'issue') return [a.title ?? 'Başlık önerilmedi', ...GROUPS.flatMap((g) => a.labels[g] ?? [])];
-        return a.match === 'none' ? ['Uygun iş yok'] : a.match === 'unsure' ? ['Emin değil', ...(said ? [name(said)] : [])] : [name(said!)];
+      return {
+        parts, prompt: { system, user, schema }, tokens, room: most, cuts, most: LIMITS.answer,
+        filled: [
+          [SHAPE, shapeOf(parts)], ['calisma', text], ...(parts.includes('match') ? [['isler', real.length ? `${issues.length} iş` : `${issues.length} uydurma iş, GitLab’da yakını bulunamadı`] as [string, string]] : []),
+          ...(parts.includes('issue') ? [['etiketler', GROUPS.map((g) => `${g} ${labels[g].length}`).join(' · ')] as [string, string]] : []),
+        ],
+        lines(raw) {
+          const a = readAnswer(raw, parts, subject), said = issues.find((i) => i.iid === a?.iid);
+          if (!a) return null;
+          if (id === 'text') return [a.text ?? 'Düzeltilecek bir şey yok'];
+          if (id === 'issue') return [a.title ?? 'Başlık önerilmedi', ...GROUPS.flatMap((g) => a.labels[g] ?? [])];
+          return a.match === 'none' ? ['Uygun iş yok'] : a.match === 'unsure' ? ['Emin değil', ...(said ? [name(said)] : [])] : [name(said!)];
+        },
+      };
+    }
+    const at = clock.now(), about = { parts: [id], filled: [shape, ['kayıt', text] as [string, string]], room, cuts: [] };
+    const sized = (q: Prompt) => { const tokens = guessTokens(q.system + q.user); return { prompt: { system: q.system, user: q.user, schema: q.schema }, tokens, most: longAnswer(capacity, tokens) ?? LEAST_ANSWER }; };
+    if (id === 'notes') {
+      const [q] = noteQuestions(state, { id: '', projectId: '', title: '', text, day: dayAt(at), meetingId: null, createdAt: at }, book);
+      if (!q) throw new Refusal('Denemek için kısa bir örnek yaz.');
+      return { ...about, ...sized(q), lines(raw) {
+        const found = q.read(parseAnswer(raw));
+        return found && (found.length ? found.map((t) => t.title) : ['İş bulunamadı']);
       } };
     }
-    const at = clock.now();
-    const q = id === 'notes'
-      ? { ...noteQuestions(state, { id: '', projectId: '', title: '', text, day: dayAt(at), meetingId: null, createdAt: at }, prompts)[0]!, lines(raw: string) {
-        const found = this.read(parseAnswer(raw));
-        return found && (found.length ? found.map((t) => t.title) : ['İş bulunamadı']);
-      } }
-      : { ...trialQuestion(id, text, prompts), lines(raw: string) { const line = this.read(raw); return line === null ? null : [line]; } };
-    const { system, user, schema } = q, { url, model } = this.#ai, prompt = { system, user, schema };
-    // Not sorusu bulduğu işi ikinci okumada yinelenmiş sayar, sonuç bir kez okunur.
-    let shown: string[] | null = null;
-    const read = (raw: string) => (shown ??= q.lines(raw));
-    return {
-      lines: (raw) => read(raw)!,
-      spec: {
-        key: digest('deneme', url, model, system, user), prompt, tokens: guessTokens(system + user), check: (raw) => read(raw) !== null,
-        row: { job: () => ({ job: id, end: 'ready', iid: null }), place: 'settings', parts: [id], prompts, scanned: 0, sent: 0, labels: 0, prefs: 0, shortened: false },
-      },
-    };
+    const q = trialQuestion(id, text, book);
+    return { ...about, ...sized(q), lines(raw) { const line = q.read(raw); return line === null ? null : [line]; } };
   }
 
   #sign() {
-    const { on, url, model, typing, fill, drafts, wording, remember, examples, forget, capacity, shorten, shortenAt, prompts } = this.#ai, { gitlab } = this.#o.records.settings;
-    return JSON.stringify([on, url, model, typing, fill, drafts, wording, remember, examples, forget, capacity, shorten, shortenAt, prompts.match, prompts.issue, prompts.text, gitlab.on, gitlab.url, gitlab.project, this.#o.records.demo]);
+    const { on, url, model, typing, fill, drafts, wording, remember, examples, forget, capacity, shorten, shortenAt } = this.#ai, { gitlab } = this.#o.records.settings;
+    return JSON.stringify([on, url, model, typing, fill, drafts, wording, remember, examples, forget, capacity, shorten, shortenAt, promptVersion(this.#ai, ['match', 'issue', 'text']), gitlab.on, gitlab.url, gitlab.project, this.#o.records.demo]);
   }
   /** Ayar değişince. Öneriyi etkilemeyen bir ayarsa süren iş bozulmaz. */
   apply() {

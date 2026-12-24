@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { app, BrowserWindow, clipboard, dialog, ipcMain, shell } from 'electron';
+import { DEFAULTS } from '../core/ai-prompts.ts';
 import { Refusal } from '../core/commands.ts';
 import { dayAt, isDay, type Day } from '../core/dates.ts';
 import { labelText } from '../core/issue-form.ts';
@@ -188,7 +189,8 @@ export function serveApi(records: Records, desktop: Desktop, links: Links) {
       assist.clear();
       return assist.context();
     },
-    tryPrompt: (id, prompt, sample) => assist.tryPrompt(id, prompt, sample),
+    tryPrompt: (id, texts, sample) => (id === 'probe' ? links.ai.tryProbe(texts.own.trim() || DEFAULTS.probe.own) : assist.tryPrompt(id, texts, sample)),
+    previewPrompt: (id, texts, sample, together) => assist.previewPrompt(id, texts, sample, together),
     async pickMirror() {
       const { canceled, filePaths } = await dialog.showOpenDialog(win!, {
         title: 'Markdown kopyası hangi klasöre yazılsın?', defaultPath: records.settings.mirror.folder || app.getPath('documents'),

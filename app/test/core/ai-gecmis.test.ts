@@ -33,7 +33,7 @@ test('ayarlar: eski kayıtta olmayan alanlar varsayılanı alır, geçersiz değ
   const eski = readSettings({ format: 2, ai: { on: true, url: 'http://localhost:1/v1', model: 'm', status: false, tasks: true, day: true } });
   assert.deepEqual([eski.ai.on, eski.ai.status, eski.ai.typing, eski.ai.drafts, eski.ai.wording, eski.ai.remember, eski.ai.examples, eski.ai.forget, eski.ai.capacity, eski.ai.shortenAt], [true, false, true, true, true, true, 5, 90, 0, 80]);
   assert.deepEqual(eski.ai.prompts, noPrompts());
-  const s = patchSettings(defaultSettings, { ai: { examples: 9, capacity: 200_000, shortenAt: 12, forget: -1, prompts: { ...noPrompts(), match: 'Kısa bak.', text: 'x'.repeat(2001) } } });
+  const s = patchSettings(defaultSettings, { ai: { examples: 9, capacity: 200_000, shortenAt: 12, forget: -1, prompts: { ...noPrompts(), match: 'Kısa bak.', text: 'x'.repeat(4001) } } });
   assert.deepEqual([s.ai.examples, s.ai.capacity, s.ai.shortenAt, s.ai.forget, s.ai.prompts.match, s.ai.prompts.text], [5, 200_000, 80, 90, 'Kısa bak.', '']);
   assert.equal(patchSettings(defaultSettings, { ai: { capacity: 100 } }).ai.capacity, 0);
 });

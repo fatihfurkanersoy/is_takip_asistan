@@ -2,9 +2,10 @@
 // Üçü ayrı anahtarlarda durur, biri temizlenince öbürleri ve kullanıcının kayıtları etkilenmez.
 import { expire, keepScope, learn, readMemory, touch, type NewPref, type Pref } from '../core/ai-memory.ts';
 import { readLog, trimLog, type AiEnd, type AiLog, type AiRow, type Tokens } from '../core/ai-log.ts';
-import { PROMPT_NAMES, promptOf, promptVersion, type Prompts } from '../core/ai-prompts.ts';
+import { promptVersion, systemOf, type PromptBook } from '../core/ai-prompts.ts';
 import { newId } from '../core/ids.ts';
 import type { Id } from '../core/model.ts';
+import type { AiContext } from '../core/protocol.ts';
 import type { Records } from './records.ts';
 
 const MEMORY = 'aiMemory', LOG = 'aiLog', SERVER = 'aiServer';
@@ -65,9 +66,8 @@ export class AiBook {
     this.#own.setMeta(LOG, trimLog(log, this.#now()));
   }
   /** Modele giden her istek için bir satır. Yönergenin metni sürümüyle bir kez saklanır, doldurulmuş hâli saklanmaz. */
-  add(row: NewRow, prompts: Partial<Prompts>): Id {
-    const id = newId(this.#now()), version = promptVersion(prompts, row.parts), { rows, texts, last } = this.log;
-    const text = texts[version] ?? row.parts.map((p) => `${PROMPT_NAMES[p]}\n${promptOf(prompts, p)}`).join('\n\n');
+  add(row: NewRow, prompts: PromptBook): Id {
+    const id = newId(this.#now()), version = promptVersion(prompts, row.parts), { rows, texts, last } = this.log, text = texts[version] ?? systemOf(prompts, row.parts);
     this.#write({ rows: [{ ...row, id, version }, ...rows], texts: { ...texts, [version]: text }, last: row.tokens ? { ...row.tokens, at: row.at } : last });
     return id;
   }
@@ -90,6 +90,11 @@ export class AiBook {
   /** Sunucunun söylediği bağlam sınırı. Söylemediyse null, tahmin edilmez. */
   sizeOf(url: string, model: string): number | null {
     return this.#facts(url).sizes[model] ?? null;
+  }
+  /** Modelin bağlamı: kullanıcı yazdıysa onunki, yoksa sunucunun söylediği. */
+  get capacity(): Pick<AiContext, 'capacity' | 'from'> {
+    const { capacity, url, model } = this.#records.settings.ai, told = this.sizeOf(url, model);
+    return capacity ? { capacity, from: 'user' } : { capacity: told, from: told ? 'server' : null };
   }
   setSizes(url: string, sizes: Record<string, number>) {
     this.#own.setMeta(SERVER, { ...this.#facts(url), sizes });
