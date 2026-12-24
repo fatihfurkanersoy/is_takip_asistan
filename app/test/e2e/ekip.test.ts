@@ -2,7 +2,9 @@
 import assert from 'node:assert/strict';
 import type { Locator, Page } from 'playwright-core';
 import { dugme, grup, kayitlar, otur } from './yardim.ts';
-import { ayrinti, baglan, cek, cizelge, cubuk, dene, git, herkes, kisiler, kutu, liste, sayilar, sec, sekme } from './ekip-yardim.ts';
+import { uyeler, type OrnekKisi } from '../ekip-ornek.ts';
+import { ekipIsi } from '../sahte-gitlab.ts';
+import { ayrinti, baglan, cek, cizelge, cubuk, dene, git, herkes, kisiler, kutu, liste, sayilar, sec, sekme, yenile } from './ekip-yardim.ts';
 
 const EKIP = [
   ['Deniz Yılmaz Kara', '6 iş, 1 geciken', '#47 #38@ #52 #2@ #1 #56@'], ['Ahmet', '3 iş, 1 geciken', '#47@ #49 #2@'],
@@ -353,6 +355,46 @@ await dene('Kişiler ve Filtreler menüleri hemen uygulanır, açık kalır, iki
   assert.deepEqual([await liste(p), await etiket(p, /^Kişiler/)], ['#47 #49 #2 #1 #42', 'Kişiler (2)'], 'kişi seçimine dokunmaz, öbür ilgili kişiler de okunur');
   await otur(p);
   assert.match(await p.locator('[data-iid="47"]').innerText(), /Deniz[\s\S]*@ahmet/);
+});
+
+await dene('işi olmayan üye menüde ve çizelgede yoktur, yorumda anılınca gelir, seçilmişse işi bitince de durur', async ({ p }) => {
+  git.uyeler = [...uyeler, ...['Selin', 'Can', 'Naz', 'Efe', 'Ada', 'Ege'].map((name, i): OrnekKisi => ({ id: 105 + i, username: name.toLowerCase(), name, avatar_url: null }))];
+  await baglan(p);
+  await sekme(p);
+  await dugme(p, 'Bana özel').click();
+  const menu = kisiler(p), adlar = () => menu.locator('.gl-pick .gl-about b').allInnerTexts(), ac = () => dugme(p, /^Kişiler/).click();
+  const DORT = ['Deniz Yılmaz Kara', 'Ahmet', 'Osman', 'Eda', 'Atanmamış'];
+  await ac();
+  assert.deepEqual([await adlar(), await menu.locator('input:not([type=checkbox])').count(), await cizelge(p)], [DORT, 0, EKIP], 'on üyeden dördünün işi var');
+  await p.keyboard.press('Escape');
+
+  const oneriler = Object.keys((await kayitlar(p)).suggestions), konu = git.isler.find((i) => i.iid === 42)!;
+  const degistir = (saat: string, ek: object) => Object.assign(konu, ekipIsi(git, { ...(konu as any), updated_at: `2026-12-23T${saat}:00Z`, ...ek }));
+  git.yorumlar[42] = [{ id: 900, system: false, body: '@selin bakabilir misin?' }];
+  degistir('06:30', {});
+  await yenile(p);
+  assert.deepEqual(await cizelge(p), [...EKIP.slice(0, 4), ['Selin', '1 iş', '#42@'], EKIP[4]]);
+  await sec(p, 'Eda', 'Selin');
+  assert.deepEqual((await cizelge(p)).map((x) => x[0]), ['Eda', 'Selin']);
+
+  // İşi kapanınca seçim durur, boş satırla görünür ve menüden çıkarılabilir.
+  degistir('06:40', { state: 'closed' });
+  await yenile(p);
+  assert.deepEqual([(await cizelge(p)).at(-1), await etiket(p, /^Kişiler/)], [['Selin', '0 iş', ''], 'Kişiler (2)']);
+  await ac();
+  assert.deepEqual(await adlar(), [...DORT.slice(0, 4), 'Selin', 'Atanmamış']);
+  const selin = menu.locator('.gl-pick', { hasText: 'Selin' });
+  await selin.click();
+  assert.deepEqual([(await cizelge(p)).map((x) => x[0]), await selin.locator('input').isChecked()], [['Eda'], false]);
+  await selin.click();
+  assert.deepEqual((await cizelge(p)).map((x) => x[0]), ['Eda', 'Selin'], 'menü kapanmadan geri seçilebilir');
+  await selin.click();
+  await p.keyboard.press('Escape');
+  await menu.waitFor({ state: 'hidden' });
+  await ac();
+  assert.deepEqual(await adlar(), DORT);
+  await p.keyboard.press('Escape');
+  assert.deepEqual(Object.keys((await kayitlar(p)).suggestions), oneriler, 'ekipten kişisel öneri üretilmez');
 });
 
 await dene('ayrıntı klavyeyle ve fareyle açılır, yalnız okunur; kişi satırı daralır', async ({ p, app }) => {

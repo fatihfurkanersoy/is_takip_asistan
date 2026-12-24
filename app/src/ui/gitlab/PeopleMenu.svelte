@@ -1,6 +1,6 @@
 <script lang="ts">
   // Kişiler: her tıklama hemen uygulanır, menü açık kalır. Dışarı basınca ya da Esc ile kapanır.
-  import { chosen, type Person, type Who } from '../../core/team.ts';
+  import { chosen, visiblePeople, type Person, type Who } from '../../core/team.ts';
   import { fold } from '../../core/text.ts';
   import Icon from '../parts/Icon.svelte';
   import Avatar from './Avatar.svelte';
@@ -8,8 +8,10 @@
   /** Bundan kalabalık ekipte arama da çıkar. */
   const MANY = 8;
   let menu: HTMLElement, open = $state(false), query = $state('');
-  const people = $derived(team.team?.people ?? []);
   const picked = $derived(chosen(team.people, team.team?.me ?? null));
+  /** Açılırken seçili olanlar. İşi olmayanın kutusu boşaltılınca adı kaybolup satırları oynatmasın, geri seçilebilsin. */
+  let held = $state.raw<Who[]>([]);
+  const people = $derived(team.team ? visiblePeople(team.team, picked && [...picked, ...held]) : []);
   const found = $derived(people.filter((p) => fold(`${p.name} @${p.username}`).includes(fold(query.trim()))));
   const has = (who: Who) => !picked || picked.includes(who);
 
@@ -40,7 +42,7 @@
 </button>
 <div
   bind:this={menu} id="gl-kisiler" popover="auto" class="gl-pop gl-people" role="dialog" aria-label="Kişiler" tabindex="-1" onkeydown={key}
-  onbeforetoggle={(e) => { if (e.newState === 'open') { open = true; query = ''; } }} ontoggle={toggled}>
+  onbeforetoggle={(e) => { if (e.newState === 'open') { open = true; query = ''; held = picked ?? []; } }} ontoggle={toggled}>
   {#if open}
     <div class="pair">
       <h3>Kişiler</h3>
@@ -48,7 +50,7 @@
     </div>
     {#if people.length > MANY}<input class="field" bind:value={query} aria-label="Kişi ara" placeholder="Ad ya da kullanıcı adı" autocomplete="off" spellcheck="false">{/if}
     <div class="gl-picks">
-      {#each found as p (p.id)}{@render row(p.id, p)}{:else}<p class="small muted">Bu adla kimse yok.</p>{/each}
+      {#each found as p (p.id)}{@render row(p.id, p)}{:else}<p class="small muted">{people.length ? 'Bu adla açık işi olan kimse yok.' : 'Açık işi olan kimse yok.'}</p>{/each}
     </div>
     <div class="gl-last">{@render row('none', null)}</div>
   {/if}

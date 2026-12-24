@@ -25,7 +25,7 @@
   const warnings = $derived(!held ? [] : [
     status.problem && `${status.problem} Görünen bilgi ${clockOf(held.at)} okumasından.`,
     held.me === null && 'GitLab bu anahtarın kimin olduğunu söylemiyor. O yüzden Bana özel boş, kimse “Ben” diye işaretlenmedi.',
-    held.gaps.members && 'Projenin üye listesi okunamadı. Yalnız sen ve iş atananlar görünüyor, etiketlenenler eksik olabilir.',
+    held.gaps.members && 'Projenin üye listesi okunamadı. Yalnız sen ve iş atananlar biliniyor, etiketlenenler eksik olabilir.',
     !status.reading && held.gaps.notes && `${held.gaps.notes} işin yorumları okunamadı. O işlerde etiketlenenler eksik olabilir.`,
   ].filter((x) => x));
   const connect = () => {
