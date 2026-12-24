@@ -32,12 +32,13 @@
 <div
   bind:this={row} class={['workrow', mark, { selected }]} aria-current={selected || undefined} data-work={id} data-flash={a.flash === id || undefined} {@attach flash(id)}
   oncontextmenu={(e) => openMenu(e, entry.title, workMenu(entry, onedit))}>
-  <MarkBox {mark} label="GitLab’a girdim, {entry.title}" onclick={toggle} />
+  <MarkBox {mark} taken={!!entry.source} label="GitLab’a girdim, {entry.title}" onclick={toggle} />
   <SpanCell {entry} />
   <div class="workcopy">
     <button type="button" class="namebtn" title={review && !selected ? 'Bu kaydı incele' : entry.note ? `Not: ${entry.note}` : 'Ayrıntısını düzenle'} onclick={press}>
       <span>{entry.title}</span>{#if entry.note}<span class="stamp" aria-label="Notu var"><Icon name="list" /></span>{/if}
     </button>
+    {#if entry.source}<span class="fromgit" title="GitLab’daki süre kayıtlarından alındı, yeniden girmen gerekmez">GitLab’dan</span>{/if}
     {#if entry.link}<IssueChip link={entry.link} />{/if}
   </div>
   {#if project}

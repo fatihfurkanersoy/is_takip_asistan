@@ -5,6 +5,7 @@ import { addDays, type Day } from '../core/dates.ts';
 import type { RawIssue, RawMerge, RawPush, Reading } from '../core/gitlab.ts';
 import type { ProjectLabel } from '../core/label-projects.ts';
 import type { RawPerson, RawTeamIssue, TeamReading } from '../core/team.ts';
+import type { RawTime, TimesAnswer } from '../core/timelogs.ts';
 import { wikiPages, type RawPage, type WikiPage, type WikiPlace } from '../core/wiki.ts';
 import { BAD_CERTIFICATE, failure, isToken, type Fetch } from './outside.ts';
 
@@ -23,6 +24,7 @@ export class GitLabError extends Refusal {
 }
 const BAD_TOKEN = 'Erişim anahtarı geçersiz ya da süresi dolmuş.';
 const REDIRECTS = 'Bu adres başka yere yönlendiriyor. Tarayıcıda açılan son adresi yapıştır.';
+const NO_TIMES = 'GitLab süre kayıtlarını vermedi. Bu anahtar onları göremiyor olabilir.';
 const NO_REPLY = 'GitLab’a ulaşılamadı.', NOT_GITLAB = 'Bu adreste GitLab bulunamadı.', CUT = 'GitLab listenin tamamını göndermedi.';
 const TIMEOUT = 20_000, PAGE = 100, CHUNK = 50;
 /** Bana atanmış işlerden en çok bu kadar sayfa okunur. Listede görünmeyen önerilerden bir okumada en çok bu kadarı numarasıyla sorulur. */
@@ -31,6 +33,16 @@ const MINE_PAGES = 5, RECHECK = 4 * CHUNK;
 const LAST_PAGE = 500;
 /** GitLab yüklenen fotoğrafı 200 KB ile sınırlar. Ekranda en çok 60 piksel görünür, büyük ekranda net kalsın diye 192 istenir. */
 const PICTURE = 200 * 1024, PICTURE_WIDTH = 192;
+/** İki ayın süreleri bir iki sayfadır. */
+const TIME_PAGES = 100;
+/**
+ * Kişinin projeye yazdığı süreler. Yalnız GitLab 15.0’da da bulunan alanlar istenir: sürüm bir alanı tanımıyorsa sorgunun tamamı geri çevrilir.
+ * Sunucunun saydığı toplam bu yüzden ayrı sorulur.
+ */
+const TIMES_OF = 'timelogs(username: $user, projectId: $project, startDate: $from, endDate: $to, ', TIMES_ASK = 'query($user: String!, $project: ProjectID!, $from: Time!, $to: Time!';
+const TIMES = `${TIMES_ASK}, $after: String) { ${TIMES_OF}first: 100, after: $after) { pageInfo { hasNextPage endCursor } nodes {
+  id spentAt timeSpent summary user { username } issue { iid title webUrl labels { nodes { title } } } mergeRequest { iid } } } }`;
+const TIMES_COUNT = `${TIMES_ASK}) { ${TIMES_OF}first: 1) { count } }`;
 const isForbidden = (error: unknown) => error instanceof GitLabError && [400, 403, 404].includes(error.status);
 
 export interface PersonalReading {
@@ -262,6 +274,49 @@ export class GitLab {
     return data.filter(isRow).map(toTeamIssue).filter((i) => i !== null);
   }
 
+  // Geçmiş süreler. Yalnız kullanıcı isteyince okunur (past-times.ts).
+
+  /** Kullanıcının bu projedeki işlere `from` ile `to` arasında yazdığı süreler. Sunucunun sürümü bunu vermiyorsa null. Bir sayfa eksikse hata verir, yarım liste dönmez. */
+  async times(project: string, username: string, from: Day, to: Day): Promise<TimesAnswer | null> {
+    const { data: found } = await this.#get(`projects/${encodeURIComponent(project)}`), id = number(row(found).id);
+    if (!Number.isInteger(id) || id < 1) throw new GitLabError(NOT_GITLAB);
+    const place = { user: username, project: `gid://gitlab/Project/${id}`, from, to }, times = new Map<number, RawTime>(), seen = new Set<string>();
+    let unread = 0, after: string | null = null;
+    for (let page = 1; ; page++) {
+      const answer: Row | null = await this.#ask(TIMES, { ...place, after });
+      if (!answer) return null;
+      const { nodes, pageInfo } = answer, { hasNextPage, endCursor } = row(pageInfo);
+      if (!Array.isArray(nodes) || typeof hasNextPage !== 'boolean') throw new GitLabError(NO_TIMES);
+      for (const time of nodes.map(toTime)) {
+        if (time) times.set(time.id, time);
+        else unread++;
+      }
+      if (!hasNextPage) break;
+      after = text(endCursor);
+      if (!after || seen.has(after) || page >= TIME_PAGES) throw new GitLabError(CUT);
+      seen.add(after);
+    }
+    const total = await this.#ask(TIMES_COUNT, place).then((x) => x?.count, () => null);
+    return { times: [...times.values()], unread, total: typeof total === 'number' ? total : null };
+  }
+  /** GraphQL sorusu da GET ile gider, GitLab bu yolla hiçbir şeyi değiştirmez. Sürüm soruyu tanımıyorsa null. */
+  async #ask(query: string, variables: Record<string, string | null>): Promise<Row | null> {
+    const url = new URL(`${this.#access.url}/api/graphql`);
+    url.search = new URLSearchParams({ query: query.replace(/\s+/g, ' '), variables: JSON.stringify(variables) }).toString();
+    let answer: Row;
+    try {
+      const reply = await this.#send(url, { 'PRIVATE-TOKEN': this.#access.token, accept: 'application/json' });
+      answer = row(await reply.json().catch(() => { throw new GitLabError(NOT_GITLAB); }));
+    } catch (error) {
+      if (error instanceof GitLabError && error.status === 404) return null;
+      throw error;
+    }
+    const times = row(answer.data).timelogs, problems = Array.isArray(answer.errors) ? answer.errors.map((e) => text(row(e).message)) : [];
+    if (isRow(times)) return times;
+    if (problems.some((p) => /doesn't exist on type|doesn't accept argument|isn't a defined/i.test(p))) return null;
+    throw new GitLabError(NO_TIMES);
+  }
+
   // Ekip okuması. Yalnız GitLab sekmesi içindir, sonucu kişisel kayıtlara hiç verilmez.
 
   /** Projenin açık işlerinin tamamı, üyeleri ve oturumdaki kullanıcı. */
@@ -372,6 +427,16 @@ const toTeamIssue = (x: Row): RawTeamIssue | null => {
     assignees: ownersOf(x) ?? [], notes: typeof x.user_notes_count === 'number' ? x.user_notes_count : null,
   } : null;
 };
+/** Numarası, günü ya da süresi okunamayan satır null olur ve sayılır. */
+function toTime(x: unknown): RawTime | null {
+  const t = row(x), id = Number(/\/(\d+)$/.exec(text(t.id))?.[1]), { iid, title, webUrl: url, labels } = row(t.issue), number = Number(iid);
+  if (!Number.isSafeInteger(id) || typeof t.timeSpent !== 'number' || !Number.isFinite(t.timeSpent) || !text(t.spentAt)) return null;
+  const nodes = row(labels).nodes, address = webUrl(url);
+  return {
+    id, at: text(t.spentAt), seconds: t.timeSpent, username: text(row(t.user).username), summary: text(t.summary), merge: isRow(t.mergeRequest),
+    issue: Number.isInteger(number) && number > 0 && address ? { iid: number, title: text(title), url: address, labels: Array.isArray(nodes) ? nodes.map((l) => text(row(l).title)).filter(Boolean) : [] } : null,
+  };
+}
 const toPage = (x: Row): RawPage => ({ slug: text(x.slug), title: text(x.title) });
 const toMerge = (x: Row): RawMerge => ({
   id: number(x.id), title: text(x.title), description: textOrNull(x.description), merged_at: textOrNull(x.merged_at),

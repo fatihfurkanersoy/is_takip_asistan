@@ -54,8 +54,11 @@
         </Row>
       {/each}
       {#if nameless}<Row title="Önünde ad olmayan {nameless} iş" hint="Projesini önerinin yanındaki “Proje seç” ile ver" />{/if}
-      <Row title="Etiketlerden proje ekle" hint="S3 etiketlerindeki adlarla projelerini topluca açar ya da var olanlara bağlar">
+      <Row title="Etiketlerden proje ekle" hint="S3 etiketlerindeki adlarla, hepsi birden">
         <button type="button" class="ghost" data-opens="projects" onclick={() => (a.gitlabPage = 'projects')}>Aç</button>
+      </Row>
+      <Row title="Geçmiş süreleri al" hint="Son iki ayda yazdıkların, onayınla günlüğe girer">
+        <button type="button" class="ghost" data-opens="times" onclick={() => (a.gitlabPage = 'times')}>Aç</button>
       </Row>
       <!-- Yapay zekâ bağlıysa bu iki ayar onun sayfasındadır. -->
       {#if !aiOn()}

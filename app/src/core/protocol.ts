@@ -10,6 +10,7 @@ import type { Change, Id, State } from './model.ts';
 import type { NoteTask } from './notes.ts';
 import type { Settings, SettingsPatch } from './settings.ts';
 import type { Team, TeamChoice } from './team.ts';
+import type { TimePick, TimesReading } from './timelogs.ts';
 import type { WikiPage } from './wiki.ts';
 
 export interface UndoLabel { text: string; about: string }
@@ -217,6 +218,10 @@ export interface Api {
   projectLabels(): Promise<ProjectLabel[]>;
   /** Modelin etiketlerden çıkardığı proje adları. Hiçbir şey eklemez. */
   nameLabels(labels: string[]): Promise<LabelName[]>;
+  /** Kullanıcının son iki ayda bağlı projeye yazdığı süreler. GitLab’ın sürümü vermiyorsa null. Günlüğe bir şey yazmaz. `again`, az önce okunmuş olsa da yeniden okutur. */
+  pastTimes(again: boolean): Promise<TimesReading | null>;
+  /** Önizlemede seçilen süreleri günlüğe alır. */
+  takeTimes(picks: TimePick[]): RunResult;
   /** Wiki’nin sayfaları. Wiki bağlı GitLab’da değilse null döner. */
   wikiPages(address: string): Promise<WikiPage[] | null>;
   /** GitLab sekmesi açılınca. Eldeki bilgi hemen gelir; yoksa ya da eskidiyse okuma ayrıca başlar, sonucu `team` haberiyle gelir. */

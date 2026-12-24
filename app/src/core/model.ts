@@ -90,6 +90,8 @@ export interface WorkDay {
 }
 /** Çalışmanın GitLab’daki işi. İşin durumu ve süresi GitLab’ın bilgisidir, burada tutulmaz. */
 export type WorkLink = Pick<IssueLink, 'project' | 'iid' | 'url'>;
+/** GitLab’daki süre kayıtlarından alınan satırın kaynağı: sunucu, kayıtların numaraları, oradaki gün ve dakika. Aynı kayıt ikinci kez alınmaz. */
+export interface WorkSource { site: string; ids: number[]; day: Day; minutes: number }
 /** Çalışma günlüğünün bir satırı: bir günde yapılan iş. Görevi silinse de satır ve süresi durur. */
 export interface WorkEntry {
   id: Id; day: Day;
@@ -105,8 +107,10 @@ export interface WorkEntry {
   /** Toplantıdan gelen satırın toplantısı ve o toplantının günü. Aynı gün ikinci kez yazılmaz. */
   meetingId: Id | null; meetingDay: Day | null;
   link: WorkLink | null; note: string;
-  /** “Bu çalışmayı GitLab’a girdim” dendiği an ve o andaki süre. Kullanıcının beyanıdır, GitLab’dan okunmaz. */
+  /** “Bu çalışmayı GitLab’a girdim” dendiği an ve o andaki süre. Kullanıcının beyanıdır; GitLab’dan alınan satırda kendiliğinden dolar. */
   markedAt: number | null; markedMinutes: number | null;
+  /** Yalnız geçmiş süreler içeri alınırken dolar. Elle yazılan satırda boştur. */
+  source: WorkSource | null;
   pos: number; createdAt: number; updatedAt: number;
 }
 export interface AppRow { id: 'app'; focus: Id | null }
@@ -145,7 +149,7 @@ export const TABLES: { readonly [K in TableName]: Readonly<Record<keyof Tables[K
   workDays: { id: 'text', kind: 'text', start: 'int?', end: 'int?', rest: 'int?', updatedAt: 'int' },
   workEntries: {
     id: 'text', day: 'text', title: 'text', minutes: 'int?', projectId: 'text?', projectName: 'text?', taskId: 'text?', meetingId: 'text?', meetingDay: 'text?',
-    link: 'json?', note: 'text', markedAt: 'int?', markedMinutes: 'int?', pos: 'real', createdAt: 'int', updatedAt: 'int',
+    link: 'json?', note: 'text', markedAt: 'int?', markedMinutes: 'int?', source: 'json?', pos: 'real', createdAt: 'int', updatedAt: 'int',
   },
   app: { id: 'text', focus: 'text?' },
 };

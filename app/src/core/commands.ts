@@ -1,7 +1,7 @@
 import { addDays, dayName, fmtFar, fmtRange, instant, isDay, weekOf, type Day } from './dates.ts';
 import {
   allSteps, byPos, COLORS, Draft, ICONS, same,
-  type Change, type DayKind, type Id, type IssueLink, type ProjectIcon, type Repeat, type State, type StepGroup, type TableName, type Tables, type Task, type WorkEntry, type WorkLink,
+  type Change, type DayKind, type Id, type IssueLink, type ProjectIcon, type Repeat, type State, type StepGroup, type TableName, type Tables, type Task, type WorkEntry, type WorkLink, type WorkSource,
 } from './model.ts';
 import { moveSeries, occursOn } from './calendar.ts';
 import { freshColor, freshIcon } from './color.ts';
@@ -9,6 +9,7 @@ import { placeOffers, sameIssue, sameName, splitTitle } from './gitlab.ts';
 import { planned } from './plan.ts';
 import { MESSAGE_MAX, messageLink, messageName } from './rocket.ts';
 import { capitalize, clean, cleanLines, fold } from './text.ts';
+import type { WorkImport } from './timelogs.ts';
 import { wikiAddress } from './wiki.ts';
 import { hoursProblem, joinNotes, markOf, shortSpan, spanProblem, WORK_NOTE_MAX } from './work.ts';
 
@@ -119,6 +120,8 @@ export type Command =
     }
   /** Seçilen kayıtların GitLab işi. Birkaç günün kaydı tek işlemde bağlanır; tarihleri, süreleri ve kutuları değişmez. */
   | { type: 'work.link'; ids: Id[]; link: WorkLink | null }
+  /** GitLab’daki geçmiş sürelerden seçilenler, hepsi tek işlemde. Aynı süre kaydı ikinci kez yazılmaz; zaten GitLab’da oldukları için girilmesi de istenmez. */
+  | { type: 'work.import'; rows: WorkImport[] }
   /** “Bu çalışmayı GitLab’a girdim” kutusu. O andaki süre de saklanır. */
   | { type: 'work.mark'; id: Id; done: boolean }
   | { type: 'work.remove'; id: Id }
@@ -290,7 +293,7 @@ function boxed(e: WorkEntry, done: boolean | undefined, ctx: Context): Partial<W
 }
 function newWork(d: Draft, ctx: Context, fields: Pick<WorkEntry, 'day' | 'title' | 'minutes'> & Partial<WorkEntry>): WorkEntry {
   return {
-    id: ctx.id(), projectId: null, projectName: null, taskId: null, meetingId: null, meetingDay: null, link: null, note: '', markedAt: null, markedMinutes: null,
+    id: ctx.id(), projectId: null, projectName: null, taskId: null, meetingId: null, meetingDay: null, link: null, note: '', markedAt: null, markedMinutes: null, source: null,
     pos: bottom(worksOn(d, fields.day)), createdAt: ctx.now, updatedAt: ctx.now, ...fields,
   };
 }
@@ -314,6 +317,8 @@ function logTask(d: Draft, ctx: Context, t: Task, c: { day: Day; minutes: number
   if (there) d.patch('workEntries', there.id, { link, updatedAt: ctx.now });
   return { ...done, text: `${done.text} #${link.iid} bağlandı.` };
 }
+/** Birleşen iki satırın GitLab’daki kayıtları da birlikte sayılır, hiçbiri yeniden alınmaz. */
+const bothSources = (a: WorkSource | null, b: WorkSource | null) => (a && b && a.site === b.site ? { ...a, ids: [...new Set([...a.ids, ...b.ids])], minutes: a.minutes + b.minutes } : (a ?? b));
 /** Aynı görevin aynı gündeki iki satırı birleşir. GitLab’a girildiği söylenen süreler de toplanır, girilen saat ikinci kez istenmez. */
 function mergeWork(d: Draft, ctx: Context, into: WorkEntry, e: WorkEntry, edited: Partial<WorkEntry>, { merge, mergedNote }: { merge?: Merge; mergedNote?: string }) {
   const adding = merge === 'add', marked = [into, e].filter((x) => x.markedAt !== null), both = joinNotes(into.note, e.note);
@@ -321,7 +326,7 @@ function mergeWork(d: Draft, ctx: Context, into: WorkEntry, e: WorkEntry, edited
   if (adding && (into.minutes === null || e.minutes === null)) throw new Refusal('Süresi bilinmeyen kayıt toplanamaz.');
   const minutes = adding ? spent(into.minutes! + e.minutes!) : e.minutes, one = into.markedAt === null ? e : into;
   d.patch('workEntries', into.id, {
-    ...edited, minutes, note: mergedNote === undefined ? both : workNote(mergedNote), updatedAt: ctx.now,
+    ...edited, minutes, note: mergedNote === undefined ? both : workNote(mergedNote), source: bothSources(into.source, e.source), updatedAt: ctx.now,
     ...(adding
       ? {
           markedAt: marked.length ? Math.max(...marked.map((x) => x.markedAt!)) : null,
@@ -813,6 +818,25 @@ const handlers: Handlers = {
     if (!all.length) throw new Refusal('Önce bir kayıt seç.');
     for (const e of all) if (!same(e.link, link)) d.patch('workEntries', e.id, { link, updatedAt: ctx.now });
     return { text: link ? `#${link.iid} ${all.length > 1 ? `${all.length} kayda ` : ''}bağlandı` : 'GitLab bağlantısı kaldırıldı', about: all[0]!.title, quiet: true, created: all[0]!.id };
+  },
+  'work.import'(d, c, ctx) {
+    if (!c.rows?.length) throw new Refusal('Önce bir satır seç.');
+    let added = 0, renewed = 0;
+    for (const row of c.rows) {
+      const { site, ids } = row.source, there = row.id === null ? null : need(d, 'workEntries', row.id);
+      if (!site || !ids.length || !ids.every(Number.isSafeInteger)) throw new Refusal('Bu süre kaydının kaynağı okunamadı.');
+      if (d.all('workEntries').some((e) => e.id !== there?.id && e.source?.site === site && e.source.ids.some((id) => ids.includes(id)))) continue;
+      const minutes = spent(row.minutes), taken = { minutes, source: { site, ids, day: worked(row.source.day, ctx), minutes: row.source.minutes }, markedAt: ctx.now, markedMinutes: minutes, updatedAt: ctx.now };
+      if (there) {
+        d.patch('workEntries', there.id, taken);
+        renewed++;
+      } else {
+        d.put('workEntries', newWork(d, ctx, { day: worked(row.day, ctx), title: titled(row.title), note: workNote(row.note), link: bare(row.link), ...projectOf(d, row.projectId), ...taken }));
+        added++;
+      }
+    }
+    const parts = [...(added ? [`${added} kayıt GitLab’dan günlüğe alındı`] : []), ...(renewed ? [`${renewed} kaydın süresi yenilendi`] : [])];
+    return { text: parts.length ? `${parts.join(', ')}.` : 'Bu süreler zaten günlükte, bir şey değişmedi.' };
   },
   'work.mark'(d, c, ctx) {
     const e = need(d, 'workEntries', c.id);

@@ -29,7 +29,7 @@ test('yalnız GET gönderilir, anahtar başlıkta gider, adreste görünmez', as
   assert.deepEqual([...new Set(s.istekler.map((x) => x.yontem))], ['GET']);
   assert.ok(s.istekler.every((x) => x.anahtar === ANAHTAR && !x.yol.includes(ANAHTAR)));
   // Kaynakta da yazma yolu bulunmaz.
-  for (const [dosya, kapi] of [['gitlab.ts', 1], ['gitlab-link.ts', 0], ['team-link.ts', 0]] as const) {
+  for (const [dosya, kapi] of [['gitlab.ts', 1], ['gitlab-link.ts', 0], ['team-link.ts', 0], ['past-times.ts', 0]] as const) {
     const metin = fs.readFileSync(path.join(import.meta.dirname, '../../src/main', dosya), 'utf8');
     assert.doesNotMatch(metin, /POST|PUT|PATCH|DELETE|\bbody:/);
     assert.deepEqual(metin.match(/\bmethod: .+?,|#fetch\(/g) ?? [], kapi ? ['#fetch(', "method: 'GET',"] : [], `${dosya}: ağa çıkan tek yer, tek yöntem`);

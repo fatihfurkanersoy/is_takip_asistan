@@ -83,6 +83,11 @@ function findProject(projects: Project[], hints: (string | null)[]): Project | n
 export const projectOfIssue = (projects: Project[], title: string, labels: string[]) => findProject(projects, [splitTitle(title).prefix]) ?? findProject(projects, labels);
 export const sameName = (a: string, b: string) => key(a) === key(b);
 const calledBy = (p: Project, name: string) => [p.name, ...p.labels, ...p.repos.map((r) => lastPart(r, '/'))].some((n) => sameName(n, name));
+/** İşin projesi ve başlığı. Projenin adı başta ayrıca yazıyorsa düşer, yanında zaten görünür. */
+export function placeIssue(projects: Project[], title: string, labels: string[]): { project: Project | null; title: string } {
+  const { prefix, rest } = splitTitle(title), project = projectOfIssue(projects, title, labels);
+  return { project, title: project && prefix && calledBy(project, prefix) ? capitalize(rest) : clean(title, 200) };
+}
 
 /** Projesi bilinmeyen öneriler: proje eklenince ya da adı ve etiketi değişince, sonraki okumayı beklemeden yerini bulur. */
 export function placeOffers(d: Draft) {
@@ -263,11 +268,9 @@ export function absorb(s: State, r: Reading, ctx: Context): Change[] {
 }
 
 function suggest(s: State, issue: RawIssue, id: Id, old: Suggestion | undefined, ctx: Context): Suggestion {
-  const { prefix, rest } = splitTitle(issue.title), project = projectOfIssue(Object.values(s.projects), issue.title, issue.labels);
-  const steps = stepsFrom(issue.description, ctx);
+  const { project, title } = placeIssue(Object.values(s.projects), issue.title, issue.labels), steps = stepsFrom(issue.description, ctx);
   return {
-    id, kind: 'task', source: 'gitlab', projectId: project?.id ?? null, taskId: null,
-    title: project && prefix && calledBy(project, prefix) ? capitalize(rest) : clean(issue.title, 200),
+    id, kind: 'task', source: 'gitlab', projectId: project?.id ?? null, taskId: null, title,
     reason: [`#${issue.iid}`, issue.milestone?.title].filter(Boolean).join(' · '), due: dueOf(issue), link: toLink(issue),
     // Adımlar aynıysa eski kimlikleriyle kalır, böylece her okumada yeniden yazılmaz.
     steps: old && same(outline(old.steps), outline(steps)) ? old.steps : steps, state: 'open', createdAt: timeOf(issue.created_at) || (old?.createdAt ?? ctx.now),

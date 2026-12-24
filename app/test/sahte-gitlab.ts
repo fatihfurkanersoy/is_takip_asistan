@@ -6,6 +6,16 @@ import { deniz, ornekIsler, ornekYorumlar, uyeler, type OrnekIs, type OrnekKisi,
 
 export const ANAHTAR = 'glpat-deneme';
 type Kayit = Record<string, unknown>;
+/** Bir işe yazılmış süre. Saniyedir, düzeltmede eksidir. `kim` yazılmazsa Deniz’indir. */
+export interface SahteSure {
+  id: number; iid?: number; at: string; sn: number; kim?: string; ozet?: string;
+  /** Birleştirme isteğine yazılmış. */
+  mr?: number;
+  /** Sayılır ama anahtar göremediği için listede çıkmaz. */
+  gizli?: boolean;
+  /** Yanıtın içinde satırı boş gelir. */
+  bozuk?: boolean;
+}
 export interface Sahte {
   url: string;
   /** Gelen her istek: yöntem ve adres. */
@@ -19,6 +29,10 @@ export interface Sahte {
   uyeler: OrnekKisi[] | null;
   /** Projenin etiketleri: adı ve açık iş sayısı. Null ise anahtar listeyi göremez. */
   etiketler: { name: string; open_issues_count?: number }[] | null;
+  /** 7 numaralı projedeki süre kayıtları. Null ise sunucunun sürümü bunları vermez. */
+  sureler: SahteSure[] | null;
+  /** Sunucunun sürümü. 15.0 süreleri verir ama toplam sayılarını söylemez. */
+  surum: '15.0' | '16.0';
   /** İşin numarası → yorumları ve sistem notları. */
   yorumlar: Record<number, OrnekYorum[]>;
   /** Fotoğrafın yolu → içeriği. */
@@ -35,7 +49,7 @@ export interface Sahte {
 export async function sahteGitLab(): Promise<Sahte> {
   const s: Sahte = {
     url: '', istekler: [], isler: [], birlesenler: [], olaylar: [], projeler: { 7: 'ekip/isler', 8: 'gomulu/ecu' }, wikiler: {},
-    hesaplar: { [ANAHTAR]: deniz }, uyeler: [], etiketler: [], yorumlar: {}, fotograflar: {}, enCok: 0, gecikme: 0, araya: null,
+    hesaplar: { [ANAHTAR]: deniz }, uyeler: [], etiketler: [], sureler: [], surum: '16.0', yorumlar: {}, fotograflar: {}, enCok: 0, gecikme: 0, araya: null,
     kapat: () => new Promise((r) => { sunucu.closeAllConnections(); sunucu.close(() => r()); }),
   };
   let acik = 0;
@@ -68,6 +82,7 @@ export async function sahteGitLab(): Promise<Sahte> {
       const sayfalar = s.wikiler[decodeURIComponent(wiki[1]!)];
       return sayfalar ? gonder(sayfalar) : gonder({ message: '404 Not Found' }, 404);
     }
+    if (u.pathname === '/api/graphql') return gonder(sureSorgusu(s, u.searchParams));
     if (u.pathname === '/api/v4/user' && ben) return gonder(ben);
     const proje = /^\/api\/v4\/projects\/([^/]+)(\/issues(?:\/(\d+)\/notes)?|\/members\/all|\/labels)?$/.exec(u.pathname);
     if (proje) {
@@ -92,6 +107,32 @@ export async function sahteGitLab(): Promise<Sahte> {
   await new Promise<void>((r) => sunucu.listen(0, '127.0.0.1', r));
   s.url = `http://127.0.0.1:${(sunucu.address() as AddressInfo).port}`;
   return s;
+}
+
+const TIMELOG = ['id', 'spentAt', 'timeSpent', 'user', 'issue', 'mergeRequest', 'note', 'summary'], ALT = ['nodes', 'edges', 'pageInfo', 'hasNextPage', 'endCursor', 'username', 'iid', 'title', 'webUrl', 'labels'];
+/** GitLab 15.0’ın süre sorgusu gibi: tanımadığı bir alan sorgunun tamamını geri çevirir, yanıtın kodu yine 200’dür. */
+function sureSorgusu(s: Sahte, soru: URLSearchParams): Kayit {
+  const metin = soru.get('query') ?? '', v = JSON.parse(soru.get('variables') ?? '{}') as Record<string, string | null>, hata = (message: string) => ({ errors: [{ message, locations: [{ line: 1, column: 1 }] }] });
+  if (!/^query\b/.test(metin)) return hata('Mutations are forbidden over GET');
+  if (!s.sureler) return hata("Field 'timelogs' doesn't exist on type 'Query'");
+  const govde = /timelogs\(([^)]*)\) \{(.*)\} \}$/s.exec(metin), bilinen = [...TIMELOG, ...ALT, ...(s.surum === '15.0' ? [] : ['count', 'totalSpentTime', 'project'])];
+  if (!govde) return hata('Parse error on "}"');
+  const yabanci = govde[2]!.replace(/\([^)]*\)/g, '').match(/\w+/g)!.find((x) => !bilinen.includes(x));
+  if (yabanci) return hata(`Field '${yabanci}' doesn't exist on type '${yabanci === 'count' ? 'TimelogConnection' : 'Timelog'}'`);
+  if (s.surum === '15.0' && /\bsort:/.test(govde[1]!)) return hata("Field 'timelogs' doesn't accept argument 'sort'");
+  if (/startDate/.test(govde[1]!) && /startTime/.test(govde[1]!)) return { data: { timelogs: null }, errors: [{ message: 'Provide either a start date or time, but not both', path: ['timelogs'] }] };
+  // Sunucunun günü UTC’dir. Süzgeç kişiye, projeye ve güne göredir.
+  const uyan = v.project === 'gid://gitlab/Project/7' ? s.sureler.filter((t) => (t.kim ?? 'deniz') === v.user && Date.parse(t.at) >= Date.parse(`${v.from}T00:00:00Z`) && Date.parse(t.at) <= Date.parse(`${v.to}T23:59:59Z`)) : [];
+  const bas = v.after ? Number(atob(v.after)) : 0, boy = Number(/first: (\d+)/.exec(govde[1]!)![1]), gorunen = uyan.filter((t) => !t.gizli), sayfa = gorunen.slice(bas, bas + boy);
+  const dugum = (t: SahteSure) => {
+    const i = s.isler.find((x) => x?.project_id === 7 && x.iid === t.iid);
+    return t.bozuk ? null : {
+      id: `gid://gitlab/Timelog/${t.id}`, spentAt: t.at, timeSpent: t.sn, summary: t.ozet ?? null, user: { username: t.kim ?? 'deniz' }, mergeRequest: t.mr ? { iid: String(t.mr) } : null,
+      issue: i ? { iid: String(i.iid), title: i.title, webUrl: i.web_url, labels: { nodes: (i.labels as string[]).map((title) => ({ title })) } } : null,
+    };
+  };
+  const nodes = sayfa.map(dugum), son = bas + boy < gorunen.length;
+  return { data: { timelogs: { count: uyan.length, pageInfo: { hasNextPage: son, endCursor: sayfa.length ? btoa(String(bas + boy)) : null }, nodes } } };
 }
 
 /** GitLab’ın döndürdüğü biçimde bir iş. Anahtarın sahibine atanmıştır. */

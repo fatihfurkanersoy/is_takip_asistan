@@ -117,7 +117,7 @@ export function demoState(ctx: Context): State {
     add('workEntries', {
       id: ctx.id(), day: past(n), title, minutes, projectId: p.id, projectName: p.name, taskId: null, meetingId: null, meetingDay: null,
       link: iid ? { project: issue(iid).project, iid, url: issue(iid).url } : null, note: '',
-      markedAt: marked === null ? null : stamp(n), markedMinutes: marked, pos: ++pos, createdAt: stamp(n), updatedAt: stamp(n),
+      markedAt: marked === null ? null : stamp(n), markedMinutes: marked, source: null, pos: ++pos, createdAt: stamp(n), updatedAt: stamp(n),
     });
   hours(1, 510, 1110, 60);
   work(1, motor, 'Yük altında paket kaybı ölçümü', 240, null, 142);

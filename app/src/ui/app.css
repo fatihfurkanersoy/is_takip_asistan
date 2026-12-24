@@ -36,10 +36,10 @@ body{overflow:hidden;user-select:none;-webkit-user-select:none}
 .iz .picks{display:grid;max-height:40vh;overflow:hidden auto}
 .iz .pickrow{display:flex;align-items:center;gap:11px;min-height:38px;padding:5px 2px;font-size:13.5px;color:var(--ink);cursor:pointer;--sz:13px}
 .iz .pickrow+.pickrow{border-top:1px solid var(--hair)}
-.iz :is(.pickrow,.labelrow) input[type=checkbox]{appearance:none;flex:none;display:grid;place-items:center;width:17px;height:17px;margin:0;border:1.5px solid var(--soft);border-radius:5px;cursor:pointer}
-.iz .pickrow:hover input,.iz .labelrow input[type=checkbox]:hover{border-color:var(--hi)}
-.iz :is(.pickrow,.labelrow) input[type=checkbox]:checked{background:var(--strong);border-color:var(--strong)}
-.iz :is(.pickrow,.labelrow) input[type=checkbox]:checked:after{content:"";width:9px;height:5px;border:solid var(--on-strong);border-width:0 0 2px 2px;transform:translateY(-1px) rotate(-45deg)}
+.iz :is(.pickrow,.labelrow,.timerow) input[type=checkbox]{appearance:none;flex:none;display:grid;place-items:center;width:17px;height:17px;margin:0;border:1.5px solid var(--soft);border-radius:5px;cursor:pointer}
+.iz .pickrow:hover input,.iz :is(.labelrow,.timerow) input[type=checkbox]:hover{border-color:var(--hi)}
+.iz :is(.pickrow,.labelrow,.timerow) input[type=checkbox]:checked{background:var(--strong);border-color:var(--strong)}
+.iz :is(.pickrow,.labelrow,.timerow) input[type=checkbox]:checked:after{content:"";width:9px;height:5px;border:solid var(--on-strong);border-width:0 0 2px 2px;transform:translateY(-1px) rotate(-45deg)}
 .iz .solid:disabled{opacity:.45}
 /* Yalnız ekran okuyucunun okuduğu yazı. */
 .iz .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
@@ -229,6 +229,7 @@ body{overflow:hidden;user-select:none;-webkit-user-select:none}
 .iz .markbox.done i:after{content:"";width:10px;height:5px;border:solid var(--on-strong);border-width:0 0 2px 2px;transform:translateY(-1px) rotate(-45deg)}
 .iz .markbox.changed i{background:var(--late);border-color:var(--late)}
 .iz .markbox.changed i:after{content:"";width:9px;height:2px;border-radius:1px;background:var(--ground)}
+.iz .fromgit{flex:none;margin-left:auto;font-size:11.5px;color:var(--soft)}
 .iz .marknote{grid-column:3/-1;display:flex;align-items:baseline;gap:8px;padding:0 0 5px;font-size:12.5px;line-height:1.4;color:var(--late);--sz:12px}
 .iz .marknote .ic{transform:translateY(2px)}
 .iz .late{color:var(--late)}
@@ -880,6 +881,28 @@ body{overflow:hidden;user-select:none;-webkit-user-select:none}
   .iz .labelrow :is(.labelname,select){grid-column:2}
   .iz .labelrow>.icon{grid-column:3;grid-row:1}
   .iz .labelto{display:none}
+}
+/* Geçmiş süreler: kutu, gün, süre, iş ve projesi */
+.iz .timerows{display:grid;gap:18px}
+.iz .timehead{gap:2px 14px;padding-bottom:7px;border-bottom:1px solid var(--line)}
+.iz .timehead h3{display:flex;align-items:center;gap:8px;margin:0;font-size:14px;font-weight:600}
+.iz .timehead .link{color:var(--hi);font-size:12.5px}
+.iz .timehead p{flex-basis:100%;margin:0}
+.iz .timerows ul{margin:0;padding:0;list-style:none}
+.iz .timerow{display:grid;grid-template-columns:17px 74px 76px minmax(0,1fr) minmax(0,150px);align-items:center;gap:3px 12px;min-height:38px;padding:5px 2px;font-size:13px}
+.iz .timerow+.timerow{border-top:1px solid var(--hair)}
+.iz .timerow[data-off]>:not(input){opacity:.6}
+.iz .timerow:hover>:not(input){opacity:1}
+.iz .timeday{color:var(--sub);white-space:nowrap;font-variant-numeric:tabular-nums}
+.iz .timeday i{font-style:normal;color:var(--soft)}
+.iz .timespan{font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+.iz .timename{display:grid;gap:1px;min-width:0}
+.iz .timename>.row{gap:8px;min-width:0;font-weight:540}
+.iz .timename>.small{color:var(--soft)}
+.iz .timerow .tag{display:flex;align-items:center;justify-self:start;max-width:100%;min-width:0;gap:6px;padding:3px 7px;border-radius:7px;--sz:13px;font-size:11.5px;font-weight:560;color:var(--pc);background:color-mix(in srgb,var(--pc) 13%,var(--surface))}
+@container iz (max-width:710px){
+  .iz .timerow{grid-template-columns:17px auto minmax(0,1fr) auto;padding-block:8px}
+  .iz .timerow .timename{grid-column:2/-1;grid-row:2}
 }
 .iz .past{display:flex;align-items:center;gap:14px;min-height:39px;font-size:13.5px}
 .iz .past+.past{border-top:1px solid var(--hair)}

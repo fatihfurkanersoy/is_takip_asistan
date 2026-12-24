@@ -180,7 +180,7 @@ export const workOf = (s: State, taskId: string, day: Day) => Object.values(s.wo
 // GitLab işareti
 
 export type Mark = 'open' | 'done' | 'changed';
-type Marked = Pick<WorkEntry, 'minutes' | 'markedAt' | 'markedMinutes'>;
+type Marked = Pick<WorkEntry, 'minutes' | 'markedAt' | 'markedMinutes'> & Partial<Pick<WorkEntry, 'source'>>;
 /** Süre işaretlendiği andakine dönerse işaret yeniden geçerlidir. */
 export const markOf = (e: Marked): Mark => (e.markedAt === null ? 'open' : e.markedMinutes === e.minutes ? 'done' : 'changed');
 
@@ -189,7 +189,7 @@ export function markNote(e: Marked): string | null {
   if (markOf(e) !== 'changed') return null;
   const { minutes, markedMinutes: was } = e;
   return [
-    was === null ? 'Süresizken işaretledin' : `${shortSpan(was)} olarak işaretledin`, minutes === null ? 'Şimdi süresi yok' : `Şimdi ${shortSpan(minutes)}`,
+    was === null ? 'Süresizken işaretledin' : e.source?.minutes === was ? `GitLab’da ${shortSpan(was)}` : `${shortSpan(was)} olarak işaretledin`, minutes === null ? 'Şimdi süresi yok' : `Şimdi ${shortSpan(minutes)}`,
     was === null || minutes === null ? 'Süre değişti' : signedSpan(minutes - was), 'GitLab’ı kontrol et',
   ].join(' · ');
 }

@@ -11,6 +11,7 @@ import { IssuePool } from './issue-pool.ts';
 import { log } from './log.ts';
 import { Mirror } from './mirror.ts';
 import type { Fetch } from './outside.ts';
+import { PastTimes } from './past-times.ts';
 import type { Records } from './records.ts';
 import { RocketLink } from './rocket-link.ts';
 import { TeamLink, type TeamNews } from './team-link.ts';
@@ -27,6 +28,7 @@ export class Links {
   onTeam: (news: TeamNews) => void = () => {};
   readonly gitlab: GitLabLink;
   readonly team: TeamLink;
+  readonly times: PastTimes;
   readonly rocket: RocketLink;
   readonly ai: AiLink;
   readonly book: AiBook;
@@ -41,7 +43,9 @@ export class Links {
       this.team.reset();
       this.pool.reset();
       this.assist.reset();
+      this.times.reset();
     }, onRead: () => this.pool.tick() });
+    this.times = new PastTimes({ records, client: () => this.gitlab.client(), now });
     // Ekip okumasına kayıtlar verilmez, yalnız bağlantının yeri ve ekranın seçimleri verilir.
     this.team = new TeamLink({
       place: () => records.settings.gitlab, client: () => this.gitlab.client(), folder: system, now, log, onNews: (news) => this.onTeam(news),

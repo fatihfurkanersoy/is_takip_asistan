@@ -7,6 +7,7 @@ import { attendedIn, focused, offers, planned, planView, toAttend } from '../../
 import { noLink, type Place, type Push, type RunResult, type SetupStep, type Status, type UndoInfo } from '../../core/protocol.ts';
 import { defaultSettings, type Settings, type SettingsPatch } from '../../core/settings.ts';
 import type { Who } from '../../core/team.ts';
+import type { TimePick } from '../../core/timelogs.ts';
 import { NEAR, periodOf, shiftPeriod, type Period, type Span } from '../../core/work-period.ts';
 import { api } from './bridge.ts';
 import type { IconName } from '../design/cizim.ts';
@@ -64,7 +65,7 @@ export interface LogView {
 export interface LogReview { id: Id | null; tab: 'issue' | 'text' }
 /** Ayarlar’ın içindeki yapay zekâ sayfaları. */
 export type AiPage = 'home' | 'prompts' | 'memory' | 'log';
-export type GitLabPage = 'projects';
+export type GitLabPage = 'projects' | 'times';
 export type StatsView = { span: Span; at: Day | null } | ({ span: 'range' } & Period);
 export const LOG_START: LogView = { span: 'days', at: null, more: 0, waiting: false, exporting: false, stats: null, review: null, top: 0 };
 /** GitLab sekmesinde kalınan yer. Uygulama kapanınca unutulur; görünüm, kişiler, ölçek ve tarihsizler ekip için ayrıca saklanır. */
@@ -255,6 +256,10 @@ class Asistan {
   }
   run(command: Command) {
     return this.#attempt(() => api.run(command), true, LOGS.includes(command.type));
+  }
+  /** GitLab’daki geçmiş sürelerden seçilenler. Satırları ana süreç kendi okumasından kurar. */
+  takeTimes(picks: TimePick[]) {
+    return this.#attempt(() => api.takeTimes(picks), true);
   }
   undo() {
     return this.#attempt(() => api.undo(), false);

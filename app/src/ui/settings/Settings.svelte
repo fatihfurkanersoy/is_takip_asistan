@@ -30,7 +30,7 @@
 
 {#snippet flag(name: Flag, label: string)}<Switch on={s[name]} {label} onchange={(on) => a.set({ [name]: on })} />{/snippet}
 
-{#if a.aiPage && !a.demo}<AiPage />{:else if a.gitlabPage && !a.demo}<GitLabPage />{:else}
+{#if a.aiPage && !a.demo}<AiPage />{:else if a.gitlabPage && !a.demo}<GitLabPage page={a.gitlabPage} />{:else}
 <h1>Ayarlar</h1>
 <div class="board">
   <div class="stack">
