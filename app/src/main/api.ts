@@ -139,6 +139,8 @@ export function serveApi(records: Records, desktop: Desktop, links: Links) {
     connectGitLab: (address, token) => links.gitlab.connect(address, token),
     leaveGitLab: () => links.gitlab.leave(),
     readGitLab: () => links.gitlab.read(),
+    projectLabels: () => links.gitlab.labels(),
+    nameLabels: (labels) => links.ai.nameLabels(labels),
     wikiPages: (address) => links.gitlab.wiki(address),
     // Örnek veriler gezilirken gerçek ekip gösterilmez.
     openTeam: async () => (records.demo ? { status: noTeam, team: null, faces: {}, choice: START_CHOICE } : links.team.open()),

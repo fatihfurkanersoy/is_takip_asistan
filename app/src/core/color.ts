@@ -1,4 +1,4 @@
-import { COLORS } from './model.ts';
+import { COLORS, ICONS, type ProjectIcon } from './model.ts';
 
 /** Rengin OKLab’deki yeri. İki noktanın uzaklığı gözün gördüğü farka yakındır. */
 function lab(hex: string) {
@@ -25,3 +25,5 @@ export function freshColor(used: readonly string[]): string {
   const alike = (color: string) => used.filter((u) => distance(color, u) < CLOSE).length;
   return COLORS.reduce<string>((best, color) => (alike(color) < alike(best) ? color : best), COLORS[0]);
 }
+/** Yeni projeye önerilen simge: listede daha kullanılmamış ilki, hepsi kullanılıyorsa sıradaki. */
+export const freshIcon = (used: readonly ProjectIcon[]): ProjectIcon => ICONS.find((x) => !used.includes(x)) ?? ICONS[used.length % ICONS.length]!;

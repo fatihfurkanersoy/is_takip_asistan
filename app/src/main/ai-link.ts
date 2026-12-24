@@ -8,6 +8,7 @@ import { dayAt } from '../core/dates.ts';
 import { closedRows, parseAnswer, questions, tidy, type Question } from '../core/brief.ts';
 import { Refusal } from '../core/commands.ts';
 import { newId } from '../core/ids.ts';
+import { ASK_MAX, labelQuestions, type LabelName } from '../core/label-projects.ts';
 import type { Id } from '../core/model.ts';
 import { noteQuestions, type NoteTask } from '../core/notes.ts';
 import { noLink, type LinkStatus, type Trial } from '../core/protocol.ts';
@@ -220,6 +221,25 @@ export class AiLink {
       const tasks = q.read(parseAnswer(await this.#ask(server, model, { ...q, job: 'notes' }, 'notes')));
       if (!tasks) throw new Refusal('Model beklenen biçimde yanıt vermedi. Yeniden dene ya da satırlardan seç.');
       found.push(...tasks);
+    }
+    return found;
+  }
+
+  /** Kullanıcı isteyince etiketlerden proje adlarını hazırlar. Kayıtlara dokunmaz, ne ekleneceğini kullanıcı seçer. */
+  async nameLabels(labels: string[]): Promise<LabelName[]> {
+    const { on, url, model } = this.#settings, asked = labels.filter((x) => typeof x === 'string').slice(0, ASK_MAX), found: LabelName[] = [];
+    if (!on || !model) throw new Refusal('Önce yapay zekâyı bağla.');
+    const server = await this.#server(url), projects = Object.values(this.#o.records.own.state.projects).map((p) => p.name);
+    for (const q of labelQuestions(asked, projects, this.#settings)) {
+      try {
+        const names = q.read(parseAnswer(await this.#ask(server, model, { ...q, job: 'projects' }, 'settings')));
+        if (!names) throw new Refusal('Model beklenen biçimde yanıt vermedi. Yeniden dene ya da adları kendin düzelt.');
+        found.push(...names);
+      } catch (error) {
+        // Önceki istekte hazırlananlar kullanılır, kalan etiketlerin adı olduğu gibi durur.
+        if (!found.length) throw error;
+        break;
+      }
     }
     return found;
   }

@@ -4,6 +4,7 @@ import { Refusal } from '../core/commands.ts';
 import { addDays, dayAt, diffDays, isDay } from '../core/dates.ts';
 import { absorb, forget, linkedIssues, offeredIssues, parseAddress, pathOf, siteOf, type RawIssue } from '../core/gitlab.ts';
 import { newId } from '../core/ids.ts';
+import { isSource, type ProjectLabel } from '../core/label-projects.ts';
 import { noLink, type LinkStatus } from '../core/protocol.ts';
 import { donePercent } from '../core/team.ts';
 import { wikiPlace, type WikiPage } from '../core/wiki.ts';
@@ -137,6 +138,12 @@ export class GitLabLink {
     this.#report(noLink);
   }
 
+  /** Bağlı projenin S3 etiketleri. Yalnız kullanıcı proje eklerken okunur. */
+  async labels(): Promise<ProjectLabel[]> {
+    const git = await this.client();
+    if (!git) throw new Refusal('Önce GitLab’a bağlan.');
+    return (await git.labels(this.#settings.project)).filter((x) => isSource(x.name));
+  }
   /** Projeye bağlanan wiki’nin sayfaları. Wiki bağlı sunucuda değilse null. */
   async wiki(address: string): Promise<WikiPage[] | null> {
     const { on, url } = this.#settings, place = on ? wikiPlace(address, url) : null;

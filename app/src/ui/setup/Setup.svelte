@@ -9,6 +9,7 @@
   import AiForm from '../settings/AiForm.svelte';
   import GitLabForm from '../settings/GitLabForm.svelte';
   import Row from '../settings/Row.svelte';
+  import LabelProjects from './LabelProjects.svelte';
   let { step }: { step: SetupStep } = $props();
 
   const id = $props.id();
@@ -32,11 +33,8 @@
   });
 </script>
 
-{#snippet feet(done: boolean)}
-  <div class="row wrap setupfoot">
-    {#if done}<button type="button" class="solid" onclick={() => next(step)}>{last ? 'Bitir' : 'Devam'}</button>
-    {:else}<button type="button" class="ghost" onclick={() => next(step)}>{last ? 'Atla ve bitir' : 'Bu adımı atla'}</button>{/if}
-  </div>
+{#snippet onward(done: boolean, plain = false)}
+  <button type="button" class={done && !plain ? 'solid' : 'ghost'} onclick={() => next(step)}>{done ? (last ? 'Bitir' : 'Devam') : last ? 'Atla ve bitir' : 'Bu adımı atla'}</button>
 {/snippet}
 
 <div class="pair wrap setuphead">
@@ -63,16 +61,14 @@
       {#if git}
         <Row title={a.settings.gitlab.project} warn={!!a.status.gitlab.problem} hint={a.status.gitlab.problem ?? 'Bağlı. Sana atanan işler Planım’da öneri olarak çıkar.'} />
       {:else}<GitLabForm onconnect={() => next('gitlab')} />{/if}
-      {@render feet(git)}
+      <div class="row wrap setupfoot">{@render onward(git)}</div>
     {:else if step === 'ai'}
       {#if ai}
         <Row title={a.settings.ai.model} warn={!!a.status.ai.problem} hint={a.status.ai.problem ?? 'Bağlı. Neyin açık olacağı Ayarlar’daki Yapay zekâ sayfasında.'} />
       {:else}<AiForm onconnect={() => next('ai')} />{/if}
-      {@render feet(ai)}
+      <div class="row wrap setupfoot">{@render onward(ai)}</div>
     {:else}
-      <p class="small">İşlerini ve notlarını projelere ayırırsın.</p>
-      <div class="row"><button type="button" class="ghost" onclick={() => a.show({ type: 'project', id: null })}><Icon name="plus" />Proje ekle</button></div>
-      {@render feet(steps[at]?.done ?? false)}
+      <LabelProjects onadd={() => next('projects')}>{@render onward(steps[at]?.done ?? false, true)}</LabelProjects>
     {/if}
   </section>
 </div>

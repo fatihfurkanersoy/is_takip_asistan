@@ -7,6 +7,7 @@
   import Norm from '../worklog/Norm.svelte';
   import AiPage from './AiPage.svelte';
   import AiPanel from './AiPanel.svelte';
+  import GitLabPage from './GitLabPage.svelte';
   import GitLabPanel from './GitLabPanel.svelte';
   import RecordsPanel from './RecordsPanel.svelte';
   import RocketPanel from './RocketPanel.svelte';
@@ -17,18 +18,19 @@
   const keys = (hotkey: string) => hotkey.replace('Control', 'Ctrl').replace('Space', 'Boşluk').replaceAll('+', ' ');
   const valueOf = (event: Event) => (event.currentTarget as HTMLSelectElement).value;
   type Flag = { [K in keyof Settings]: Settings[K] extends boolean ? K : never }[keyof Settings];
-  // Yapay zekâ sayfasından dönünce odak onu açan düğmeye geçer.
-  let inside = untrack(() => !!a.aiPage);
+  // İçteki sayfadan dönünce odak onu açan düğmeye geçer.
+  const page = $derived(a.aiPage ? 'ai' : a.gitlabPage);
+  let inside = untrack(() => page);
   $effect(() => {
-    const now = !!a.aiPage;
-    if (inside && !now) void tick().then(() => document.querySelector<HTMLElement>('[data-opens=ai]')?.focus());
-    inside = now;
+    const from = inside;
+    inside = page;
+    if (from && !page) void tick().then(() => document.querySelector<HTMLElement>(`[data-opens=${from}]`)?.focus());
   });
 </script>
 
 {#snippet flag(name: Flag, label: string)}<Switch on={s[name]} {label} onchange={(on) => a.set({ [name]: on })} />{/snippet}
 
-{#if a.aiPage && !a.demo}<AiPage />{:else}
+{#if a.aiPage && !a.demo}<AiPage />{:else if a.gitlabPage && !a.demo}<GitLabPage />{:else}
 <h1>Ayarlar</h1>
 <div class="board">
   <div class="stack">

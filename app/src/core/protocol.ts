@@ -4,6 +4,7 @@ import type { Pref } from './ai-memory.ts';
 import type { PromptId, PromptTexts } from './ai-prompts.ts';
 import type { Command } from './commands.ts';
 import type { Day } from './dates.ts';
+import type { LabelName, ProjectLabel } from './label-projects.ts';
 import type { Group, Labels, PoolIssue } from './match.ts';
 import type { Change, Id, State } from './model.ts';
 import type { NoteTask } from './notes.ts';
@@ -212,6 +213,10 @@ export interface Api {
   connectGitLab(address: string, token: string): Promise<void>;
   leaveGitLab(): Promise<void>;
   readGitLab(): Promise<void>;
+  /** Bağlı projenin S3 etiketleri. Kayıtlara yazılmaz, önizleme tablosu bunlardan kurulur. */
+  projectLabels(): Promise<ProjectLabel[]>;
+  /** Modelin etiketlerden çıkardığı proje adları. Hiçbir şey eklemez. */
+  nameLabels(labels: string[]): Promise<LabelName[]>;
   /** Wiki’nin sayfaları. Wiki bağlı GitLab’da değilse null döner. */
   wikiPages(address: string): Promise<WikiPage[] | null>;
   /** GitLab sekmesi açılınca. Eldeki bilgi hemen gelir; yoksa ya da eskidiyse okuma ayrıca başlar, sonucu `team` haberiyle gelir. */

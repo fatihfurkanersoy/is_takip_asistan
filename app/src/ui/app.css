@@ -36,10 +36,10 @@ body{overflow:hidden;user-select:none;-webkit-user-select:none}
 .iz .picks{display:grid;max-height:40vh;overflow:hidden auto}
 .iz .pickrow{display:flex;align-items:center;gap:11px;min-height:38px;padding:5px 2px;font-size:13.5px;color:var(--ink);cursor:pointer;--sz:13px}
 .iz .pickrow+.pickrow{border-top:1px solid var(--hair)}
-.iz .pickrow input{appearance:none;flex:none;display:grid;place-items:center;width:17px;height:17px;margin:0;border:1.5px solid var(--soft);border-radius:5px;cursor:pointer}
-.iz .pickrow:hover input{border-color:var(--hi)}
-.iz .pickrow input:checked{background:var(--strong);border-color:var(--strong)}
-.iz .pickrow input:checked:after{content:"";width:9px;height:5px;border:solid var(--on-strong);border-width:0 0 2px 2px;transform:translateY(-1px) rotate(-45deg)}
+.iz :is(.pickrow,.labelrow) input[type=checkbox]{appearance:none;flex:none;display:grid;place-items:center;width:17px;height:17px;margin:0;border:1.5px solid var(--soft);border-radius:5px;cursor:pointer}
+.iz .pickrow:hover input,.iz .labelrow input[type=checkbox]:hover{border-color:var(--hi)}
+.iz :is(.pickrow,.labelrow) input[type=checkbox]:checked{background:var(--strong);border-color:var(--strong)}
+.iz :is(.pickrow,.labelrow) input[type=checkbox]:checked:after{content:"";width:9px;height:5px;border:solid var(--on-strong);border-width:0 0 2px 2px;transform:translateY(-1px) rotate(-45deg)}
 .iz .solid:disabled{opacity:.45}
 /* Yalnız ekran okuyucunun okuduğu yazı. */
 .iz .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
@@ -858,6 +858,29 @@ body{overflow:hidden;user-select:none;-webkit-user-select:none}
 .iz .setupbody h2{outline:none}
 .iz .setupbody>.fields{max-width:640px}
 .iz .setupfoot{padding-top:15px;border-top:1px solid var(--line)}
+.iz .spacedform{display:grid;gap:13px}
+.iz .spacedform>.small{max-width:760px;color:var(--sub);line-height:1.45}
+.iz .labeltools{gap:6px 18px;--sz:13px}
+.iz .labeltools .link{color:var(--hi);font-size:12.5px}
+/* Kaynak → proje adı. Sütunlar satırdan satıra aynı hizadadır. */
+.iz .labelrows{display:grid;margin:0;padding:0;list-style:none;border-block:1px solid var(--line)}
+.iz .labelrow{display:grid;grid-template-columns:17px minmax(0,1fr) 14px minmax(0,1.2fr) 168px 28px;align-items:center;gap:6px 12px;min-height:48px;padding:5px 2px;--sz:13px}
+.iz .labelrow:not(:has(select)){grid-template-columns:17px minmax(0,1fr) 14px minmax(0,1.4fr) 28px}
+.iz .labelrow+.labelrow{border-top:1px solid var(--hair)}
+.iz .labelrow .field{width:100%;min-width:0;padding-block:7px;font-size:13px}
+.iz .labelfrom{display:grid;min-width:0}
+.iz .labelfrom b{font-size:13px;font-weight:560}
+.iz .labelfrom .small,.iz .labelto{color:var(--soft)}
+.iz .labelname{display:grid;gap:3px;min-width:0}
+.iz .labelname .fixed{border-color:transparent;padding-inline:0;background:none}
+.iz .labelrow[data-off] :is(.labelfrom,.labelto,.labelname){opacity:.55}
+.iz .labelrow[data-off] .labelname:focus-within{opacity:1}
+@container iz (max-width:710px){
+  .iz .labelrow,.iz .labelrow:not(:has(select)){grid-template-columns:17px minmax(0,1fr) 28px;padding-block:9px}
+  .iz .labelrow :is(.labelname,select){grid-column:2}
+  .iz .labelrow>.icon{grid-column:3;grid-row:1}
+  .iz .labelto{display:none}
+}
 .iz .past{display:flex;align-items:center;gap:14px;min-height:39px;font-size:13.5px}
 .iz .past+.past{border-top:1px solid var(--hair)}
 .iz .past .mini{opacity:0;flex:none}

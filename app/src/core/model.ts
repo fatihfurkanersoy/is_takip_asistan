@@ -288,7 +288,11 @@ export function heal(s: State): Change[] {
   }
   for (const n of Object.values(s.notes)) if (n.meetingId && !s.meetings[n.meetingId]) d.patch('notes', n.id, { meetingId: null });
   for (const t of ['messages', 'activities'] as const) for (const x of Object.values(s[t])) if (gone(x.projectId)) d.remove(t, x.id);
-  for (const x of Object.values(s.suggestions)) if (gone(x.projectId) || (x.taskId && !s.tasks[x.taskId])) d.remove('suggestions', x.id);
+  // Projesi kalmayan GitLab önerisi projesiz bekler, geçildiği de unutulmaz. Yapay zekânınki o proje için hazırlanmıştı, gider.
+  for (const x of Object.values(s.suggestions)) {
+    if ((x.taskId && !s.tasks[x.taskId]) || (gone(x.projectId) && x.source !== 'gitlab')) d.remove('suggestions', x.id);
+    else if (gone(x.projectId)) d.patch('suggestions', x.id, { projectId: null });
+  }
   // Çalışma satırı hiçbir bağla birlikte gitmez, yalnız bağı kopar.
   for (const x of Object.values(s.workEntries)) {
     if (gone(x.projectId)) d.patch('workEntries', x.id, { projectId: null });

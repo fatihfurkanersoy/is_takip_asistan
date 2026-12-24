@@ -64,6 +64,7 @@ export interface LogView {
 export interface LogReview { id: Id | null; tab: 'issue' | 'text' }
 /** Ayarlar’ın içindeki yapay zekâ sayfaları. */
 export type AiPage = 'home' | 'prompts' | 'memory' | 'log';
+export type GitLabPage = 'projects';
 export type StatsView = { span: Span; at: Day | null } | ({ span: 'range' } & Period);
 export const LOG_START: LogView = { span: 'days', at: null, more: 0, waiting: false, exporting: false, stats: null, review: null, top: 0 };
 /** GitLab sekmesinde kalınan yer. Uygulama kapanınca unutulur; görünüm, kişiler, ölçek ve tarihsizler ekip için ayrıca saklanır. */
@@ -129,6 +130,8 @@ class Asistan {
   gitlab = $state.raw<TeamPlace>(TEAM_START);
   /** Ayarlar’da açık olan yapay zekâ sayfası. Boşsa ayarların kendisi görünür. */
   aiPage = $state<AiPage | null>(null);
+  /** Ayarlar’da GitLab’ın açık olan sayfası. */
+  gitlabPage = $state<GitLabPage | null>(null);
   /** İlk kurulumda kalınan adım. Doluyken Planım’ın yerinde kurulum durur. */
   setup = $state<SetupStep | null>(null);
   /** Açık süre formu. Aynı anda tek form açıktır. */
@@ -285,7 +288,7 @@ class Asistan {
   }
   reset() {
     this.nav = 'today';
-    this.projectId = this.picked = this.dialog = this.menu = this.entry = this.logging = this.aiPage = null;
+    this.projectId = this.picked = this.dialog = this.menu = this.entry = this.logging = this.aiPage = this.gitlabPage = null;
     this.zoom = false;
     this.month = true;
     this.tab = 'tasks';
@@ -294,7 +297,7 @@ class Asistan {
   }
   go(nav: Nav, projectId: Id | null = null) {
     this.#move(() => {
-      this.dialog = this.entry = this.logging = this.aiPage = null;
+      this.dialog = this.entry = this.logging = this.aiPage = this.gitlabPage = null;
       this.nav = nav;
       this.projectId = projectId;
       if (nav === 'today') this.zoom = false;

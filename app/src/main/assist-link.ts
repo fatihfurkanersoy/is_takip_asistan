@@ -13,6 +13,7 @@ import { parseIssue, sameIssue } from '../core/gitlab.ts';
 import { newId } from '../core/ids.ts';
 import { issueFormUrl } from '../core/issue-form.ts';
 import { bareIssue, clearMatch, endingOf, GROUPS, groupLabels, isAskable, isMeaningful, isSolid, issueIn, normalText, rank, searchIssues, shortlist, usualLead, type PoolIssue, type Ranked } from '../core/match.ts';
+import { labelQuestions } from '../core/label-projects.ts';
 import type { Id, WorkLink } from '../core/model.ts';
 import { noteQuestions } from '../core/notes.ts';
 import type { FullPool } from '../core/pool.ts';
@@ -408,6 +409,10 @@ export class Assist {
         const found = q.read(parseAnswer(raw));
         return found && (found.length ? found.map((t) => t.title) : ['İş bulunamadı']);
       } };
+    }
+    if (id === 'projects') {
+      const q = labelQuestions([text], [], book)[0]!;
+      return { ...about, ...sized(q), lines: (raw) => q.read(parseAnswer(raw))?.map((x) => x.name ?? 'Proje değil') ?? null };
     }
     const q = trialQuestion(id, text, book);
     return { ...about, ...sized(q), lines(raw) { const line = q.read(raw); return line === null ? null : [line]; } };

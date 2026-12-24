@@ -2,7 +2,7 @@
 // Kullanıcı her bölümü değiştirebilir. İş numarası, yetki, yanıt biçimi ve onay denetimleri kodda sürer (assist.ts, brief.ts, notes.ts);
 // hiçbir yönerge onları kaldıramaz.
 
-export const PROMPT_IDS = ['match', 'issue', 'text', 'status', 'day', 'notes', 'ideas', 'probe'] as const;
+export const PROMPT_IDS = ['match', 'issue', 'text', 'status', 'day', 'notes', 'ideas', 'projects', 'probe'] as const;
 export type PromptId = (typeof PROMPT_IDS)[number];
 /** Boş metin varsayılan demektir. */
 export type Prompts = Record<PromptId, string>;
@@ -19,12 +19,12 @@ export const PROMPT_MAX = 4000;
 
 export const PROMPT_NAMES: Record<PromptId, string> = {
   match: 'Issue eşleştirme', issue: 'Yeni issue önerisi', text: 'Yazım düzeltmesi', status: 'Proje özeti', day: 'Günün özeti', notes: 'Nottan görev çıkarma', ideas: 'Notlardan iş önerisi',
-  probe: 'Bağlantı denemesi',
+  projects: 'Etiketten proje adı', probe: 'Bağlantı denemesi',
 };
 /** “Örnekle dene” ve önizleme için, alan boş bırakılırsa. */
 export const PROMPT_SAMPLES: Prompts = {
   match: 'XYZ proje toplantısı', issue: 'Ölçüm altyapısını geliştirdim', text: 'Test masasında ki vidaları değiştirdm', status: 'Kart revizyonu bitti, ölçüm kaldı',
-  day: 'Raporu yazdım, kabloları değiştirdim', notes: 'Eda raporu cumaya kadar gönderecek', ideas: 'Yedek konnektör sipariş edilecek', probe: '',
+  day: 'Raporu yazdım, kabloları değiştirdim', notes: 'Eda raporu cumaya kadar gönderecek', ideas: 'Yedek konnektör sipariş edilecek', projects: 'S3::Motor_ECU', probe: '',
 };
 
 /** Bir isteğin yanıtında bulunan alanlar. Metindeki `{{biçim}}` bunlarla dolar: birlikte sorulan işlerin alanları tek nesnede birleşir. */
@@ -35,6 +35,7 @@ const FIELDS: Record<PromptId, Record<string, string>> = {
   status: { cumle: 'metin' }, day: { cumle: 'metin' },
   notes: { isler: '[{"is": metin, "satir": sayı, "kim": metin | null}]' },
   ideas: { is: 'metin | null', kaynak: 'sayı' },
+  projects: { projeler: '[{"no": sayı, "ad": metin | null}]' },
   probe: {},
 };
 export const SHAPE = '{{biçim}}';
@@ -110,6 +111,16 @@ export const DEFAULTS: Record<PromptId, PromptTexts> = {
       'Yazılanlarda açıkça yapılacağı söylenen ama “Listede zaten olan işler” içinde olmayan tek bir iş varsa kısa adını ve kaynağının numarasını ver.',
       '“Yedek konnektör sipariş edilecek” bir iştir. “Konnektörler geldi” iş değildir.'),
     end: lines('Emin değilsen “is” alanını null yap. Yeni fikir üretme, sayı ve tarih ekleme. Türkçe yaz, en çok 7 kelime.', GIVE, 'Örnek: {"is": "Kablo siparişini takip et", "kaynak": 2}'),
+  },
+  projects: {
+    start: RECORDS,
+    own: lines(
+      'GitLab etiketlerinden hangilerinin bir proje ya da ürün adı olduğunu ayır. “S3::Motor_ECU” için ad “Motor ECU” olur.',
+      '“Test”, “Toplantı”, “Dokümantasyon” ve “Hata” gibi etiketler işin türünü söyler, proje değildir.',
+      'Etiket “Var olan projeler” içindeki bir projeyi anlatıyorsa o projenin adını aynen yaz.'),
+    end: lines(
+      'Her etiketin numarasını “no”, proje adını “ad” alanına yaz; proje değilse “ad” null olsun. Etikette olmayan sözcük ekleme, kodları ve sayıları değiştirme.',
+      GIVE, 'Örnek: {"projeler": [{"no": 1, "ad": "Motor ECU"}, {"no": 2, "ad": null}]}'),
   },
   // Sunucu model listesi vermiyorsa ya da kullanıcı bağlantıyı sınıyorsa gider. Yanıtın içine bakılmaz.
   probe: { start: '', own: 'Yalnız “tamam” yaz.', end: '' },

@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount, untrack } from 'svelte';
-  import { freshColor } from '../../core/color.ts';
+  import { freshColor, freshIcon } from '../../core/color.ts';
   import { COLORS, ICON_NAMES, ICONS, type Id } from '../../core/model.ts';
   import { a } from '../lib/app.svelte.ts';
   import Icon from '../parts/Icon.svelte';
@@ -8,10 +8,9 @@
   const old = untrack(() => a.project(id));
   // Yeni projede henüz kullanılmayan bir renk ve simge seçili gelir.
   const used = untrack(() => Object.values(a.state.projects));
-  const freshIcon = () => ICONS.find((x) => !used.some((p) => p.icon === x)) ?? ICONS[used.length % ICONS.length]!;
   let name = $state(untrack(() => old?.name ?? called));
   let color = $state<string>(old?.color ?? freshColor(used.map((p) => p.color)));
-  let icon = $state(old?.icon ?? freshIcon());
+  let icon = $state(old?.icon ?? freshIcon(used.map((p) => p.icon)));
   // Projenin rengi listede yoksa (önceki sürümden) o da seçenek olarak durur, kullanıcı istemeden değişmez.
   const swatches: readonly string[] = old && !COLORS.some((c) => c === old.color) ? [old.color, ...COLORS] : COLORS;
   let labels = $state(old?.labels.join(', ') ?? '');

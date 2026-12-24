@@ -13,7 +13,7 @@ import { an, gun, PZT } from '../core/yardim.ts';
 import { bellek } from './kasa.ts';
 
 const s = await sahteGitLab(), temizlik: (() => void)[] = [];
-beforeEach(() => Object.assign(s, { hesaplar: { [ANAHTAR]: deniz }, istekler: [], isler: [], birlesenler: [], olaylar: [], wikiler: {}, araya: null }));
+beforeEach(() => Object.assign(s, { hesaplar: { [ANAHTAR]: deniz }, istekler: [], isler: [], birlesenler: [], olaylar: [], wikiler: {}, etiketler: [], araya: null }));
 after(async () => {
   temizlik.forEach((is) => is());
   await s.kapat();
@@ -473,4 +473,23 @@ test('numarasıyla sorulan işlerin sayısı sınırlıdır, sığmayana sonraki
   s.istekler = [];
   await git.read();
   assert.deepEqual([kalan(), hali(records, 200), hali(records, 880), sayfalar().slice(5)], [0, 'open', 'open', [['1', 50], ['1', 50]]]);
+});
+
+test('projenin S3 etiketleri bütün sayfalarıyla okunur, kayıtlara yazılmaz', async () => {
+  const { records, git } = kur();
+  await assert.rejects(git.labels(), itiraz(/Önce GitLab’a bağlan/));
+  assert.deepEqual(s.istekler, []);
+  s.etiketler = [{ name: 'S1::Yazılım', open_issues_count: 9 }, { name: 'Acil', open_issues_count: 2 }, ...Array.from({ length: 130 }, (_, i) => ({ name: `S3::Kart ${i}`, open_issues_count: i })), { name: 'S3::Sayısız' }];
+  await git.connect(`${s.url}/ekip/isler`, ANAHTAR);
+  s.istekler = [];
+  const once = records.own.state, okunan = await git.labels();
+  assert.deepEqual([okunan.length, okunan[0], okunan[129], okunan.at(-1)], [131, { name: 'S3::Kart 0', open: 0 }, { name: 'S3::Kart 129', open: 129 }, { name: 'S3::Sayısız', open: null }]);
+  assert.equal(records.own.state, once);
+  assert.deepEqual(s.istekler.map((x) => [x.yontem, new URL(x.yol, s.url).searchParams.get('page')]), [['GET', '1'], ['GET', '2']]);
+  // Sayfalardan biri gelmezse yarım liste tamammış gibi dönmez.
+  s.araya = (yol, yanit) => yol.includes('page=2') && !!yanit.writeHead(502).end();
+  await assert.rejects(git.labels(), itiraz(/yanıt vermiyor/));
+  s.araya = null;
+  s.etiketler = null;
+  await assert.rejects(git.labels(), itiraz(/okuma izni yok/));
 });

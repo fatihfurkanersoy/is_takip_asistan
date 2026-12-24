@@ -3,6 +3,7 @@
 import { Refusal } from '../core/commands.ts';
 import { addDays, type Day } from '../core/dates.ts';
 import type { RawIssue, RawMerge, RawPush, Reading } from '../core/gitlab.ts';
+import type { ProjectLabel } from '../core/label-projects.ts';
 import type { RawPerson, RawTeamIssue, TeamReading } from '../core/team.ts';
 import { wikiPages, type RawPage, type WikiPage, type WikiPlace } from '../core/wiki.ts';
 import { BAD_CERTIFICATE, failure, isToken, type Fetch } from './outside.ts';
@@ -147,6 +148,12 @@ export class GitLab {
   /** Bu oturumda öğrenilmiş kullanıcı. İstek göndermez. */
   get known(): RawPerson | null {
     return this.#me;
+  }
+
+  /** Projenin bütün etiketleri ve her birini taşıyan açık işler. Grubundan gelen etiketler de içindedir. */
+  async labels(project: string): Promise<ProjectLabel[]> {
+    const parse = (x: Row) => ({ id: number(x.id), name: text(x.name), open: typeof x.open_issues_count === 'number' ? x.open_issues_count : null });
+    return (await this.#all(`projects/${encodeURIComponent(project)}/labels`, { with_counts: 'true' }, parse, (x) => x.id)).map(({ name, open }) => ({ name, open })).filter((x) => x.name);
   }
 
   /** Wiki sayfalarının adları. İçerikleri istenmez. */

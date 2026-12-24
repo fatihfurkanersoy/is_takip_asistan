@@ -1,0 +1,264 @@
+// İlk açılış: GitLab, lokal AI ve projeler adım adım. Her adım atlanır, bağlantı düşerse yeniden denenir, biten kurulum geri gelmez.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import type { Page } from 'playwright-core';
+import { ANAHTAR, ekibiKur, sahteGitLab, sahteIs } from '../sahte-gitlab.ts';
+import { olana } from '../bekle.ts';
+import { sahteModel } from '../sahte-model.ts';
+import { ac, cikti, dugme, kayitlar, komut, pencere, type Acilis, type Uygulama } from './yardim.ts';
+
+const git = await sahteGitLab(), model = await sahteModel();
+const ETIKETLER = [['S3::Motor_ECU', 12], ['S3::Batarya', 7], ['S3::Test', 31], ['S3::RS-485 köprüsü', 1], ['S1::Yazılım', 40]].map(([name, n]) => ({ name: name as string, open_issues_count: n as number }));
+/** Sunucular her denemede baştan başlar. */
+function sunucular() {
+  ekibiKur(git, []);
+  Object.assign(git, { etiketler: ETIKETLER, araya: null, istekler: [], isler: [sahteIs(git, 31, 'Isıl test', { labels: ['S3::Motor_ECU'] }), sahteIs(git, 32, 'Hücre ölçümü', { labels: ['S3::Batarya'] })] });
+  model.sifirla();
+}
+async function dene(ad: string, is: (u: Uygulama) => Promise<void>, secim: Acilis = {}) {
+  await test(ad, async () => {
+    sunucular();
+    const u = await ac({ ornek: false, ilk: true, ...secim });
+    try {
+      await is(u);
+      assert.deepEqual(u.hatalar, []);
+      assert.deepEqual(git.istekler.filter((x) => x.yontem !== 'GET'), [], 'GitLab’a yazan istek yok');
+    } catch (hata) {
+      await u.p.screenshot({ path: path.join(cikti, `kurulum-takilan-${ad.slice(0, 12)}.png`) }).catch(() => {});
+      throw hata;
+    } finally {
+      await u.kapat();
+    }
+  });
+}
+const adim = (p: Page) => p.locator('.setupnav [aria-current=step]').innerText().then((x) => x.replace(/^\d+\s*/, '').replace(/,? *tamam$/, '').trim());
+const baslik = (p: Page, name: string) => p.getByRole('heading', { name, exact: true }).waitFor();
+const adimaGec = (p: Page, name: string) => p.locator('.setupnav').getByRole('button', { name: new RegExp(name) }).click();
+const planim = (p: Page) => p.locator('[data-group=day]').waitFor();
+const tablo = (p: Page) => p.locator('.labelrow').evaluateAll((all) => all.map((li) => {
+  const ad = li.querySelector<HTMLInputElement>('.labelname input');
+  return [li.querySelector('.labelfrom b')?.textContent ?? null, ad ? ad.value : `→ ${li.querySelector('.fixed')!.textContent}`, li.querySelector<HTMLInputElement>('input[type=checkbox]')!.checked];
+}));
+const satir = (p: Page, etiket: string) => p.locator('.labelrow', { hasText: etiket });
+const projeler = async (p: Page) => Object.values((await kayitlar(p)).projects).sort((x, y) => x.pos - y.pos).map((x) => [x.name, x.labels]);
+const bagla = (p: Page, alan: string) => p.locator('form', { has: p.getByLabel(alan) }).getByRole('button', { name: 'Bağlan', exact: true }).click();
+async function gitlabaBaglan(p: Page) {
+  await p.getByLabel('İş listesinin adresi').fill(`${git.url}/ekip/isler`);
+  await p.getByLabel('Erişim anahtarı', { exact: true }).fill(ANAHTAR);
+  await bagla(p, 'İş listesinin adresi');
+}
+async function modeleBaglan(p: Page) {
+  await p.getByLabel('Sunucu adresi').fill(model.url);
+  await bagla(p, 'Sunucu adresi');
+}
+const oneriler = (p: Page) => p.locator('.line.offer').evaluateAll((all) => all.map((x) => [x.querySelector('.namebtn')!.textContent, x.querySelector('.tag')!.textContent]).sort());
+
+await dene('GitLab, lokal AI ve projeler sırayla gelir, etiketler tek düğmeyle projeye döner', async (u) => {
+  const { p } = u;
+  assert.deepEqual(await p.locator('.setupnav button').allInnerTexts().then((x) => x.map((y) => y.replace(/^\d+\s*/, ''))), ['GitLab bağlantısı', 'Lokal AI bağlantısı', 'Projeler']);
+  assert.equal(await adim(p), 'GitLab bağlantısı');
+  await gitlabaBaglan(p);
+  await baslik(p, 'Lokal AI bağlantısı');
+  assert.equal(await p.evaluate(() => document.activeElement?.textContent), 'Lokal AI bağlantısı', 'odak yeni adımın başlığına geçer');
+  await modeleBaglan(p);
+  await baslik(p, 'Projeler');
+  await p.locator('.labelrow').first().waitFor();
+  assert.deepEqual(await tablo(p), [['S3::Motor_ECU', 'Motor ECU', true], ['S3::Batarya', 'Batarya', true], ['S3::RS-485 köprüsü', 'RS-485 köprüsü', true], ['S3::Test', 'Test', false]]);
+  assert.deepEqual(await projeler(p), [], 'onaydan önce proje yok');
+
+  // Elle değiştirilen satıra model dokunmaz; iş türü olanın seçimi kalkar.
+  await p.getByLabel('Proje adı, S3::Batarya').fill('Hücre kartı');
+  model.cevap = (x) => (x.startsWith('Etiketler:') ? '{"projeler":[{"no":1,"ad":"Motor ECU"},{"no":2,"ad":null},{"no":3,"ad":null}]}' : '{}');
+  await dugme(p, 'AI ile doldur').click();
+  await p.getByText('1 proje, 2 iş türü ayrıldı.').waitFor();
+  const soru = model.istekler.at(-1)!.govde!.messages.at(-1)!.content;
+  assert.deepEqual(soru.split('\n').slice(1, 4), ['1. S3::Motor_ECU', '2. S3::RS-485 köprüsü', '3. S3::Test'], 'değiştirilen satır sorulmaz');
+  assert.deepEqual(await tablo(p), [['S3::Motor_ECU', 'Motor ECU', true], ['S3::Batarya', 'Hücre kartı', true], ['S3::RS-485 köprüsü', 'RS-485 köprüsü', false], ['S3::Test', 'Test', false]]);
+  await dugme(p, 'Çıkar, S3::Test').click();
+  await dugme(p, 'Satır ekle').click();
+  await p.keyboard.type('Ev otomasyonu');
+  await dugme(p, '3 satırı ekle').click();
+
+  await planim(p);
+  await p.getByText('3 proje eklendi.').waitFor();
+  assert.deepEqual(await projeler(p), [['Motor ECU', ['S3::Motor_ECU']], ['Hücre kartı', ['S3::Batarya']], ['Ev otomasyonu', []]]);
+  // Bekleyen öneriler etiketlerinden projelerini bulur, görev kendiliğinden oluşmaz.
+  await p.locator('.offer', { hasText: 'Hücre ölçümü' }).getByText('Hücre kartı').waitFor();
+  assert.deepEqual(await oneriler(p), [['Hücre ölçümü', 'Hücre kartı'], ['Isıl test', 'Motor ECU']]);
+  assert.deepEqual(Object.keys((await kayitlar(p)).tasks), []);
+  // Hepsi tek adımda geri alınır. Öneriler kaybolmaz, projesiz bekler.
+  await p.keyboard.press('Control+z');
+  await p.locator('.offer', { hasText: 'Hücre ölçümü' }).getByText('Proje seç').waitFor();
+  assert.deepEqual([await projeler(p), await oneriler(p)], [[], [['Hücre ölçümü', 'Proje seç'], ['Isıl test', 'Proje seç']]]);
+});
+
+await dene('bağlantı düşerse yeniden denenir ya da atlanır, sonra Ayarlar’dan tamamlanır', async (u) => {
+  const { p } = u;
+  git.araya = (_, y) => !!y.writeHead(502).end();
+  await gitlabaBaglan(p);
+  await p.locator('.setupbody [role=alert]').getByText(/yanıt vermiyor/).waitFor();
+  assert.equal(await adim(p), 'GitLab bağlantısı');
+  git.araya = null;
+  await dugme(p, 'Yeniden dene').click();
+  await baslik(p, 'Lokal AI bağlantısı');
+
+  model.modeller = [];
+  await modeleBaglan(p);
+  await p.locator('.setupbody [role=alert]').getByText(/model yok/).waitFor();
+  await dugme(p, 'Bu adımı atla').click();
+  await baslik(p, 'Projeler');
+
+  // Model yokken de adlar etiketten okunur; etiketler okunamazsa nedeni yazar.
+  await p.locator('.labelrow').first().waitFor();
+  assert.equal(await dugme(p, 'AI ile doldur').count(), 0);
+  git.etiketler = null;
+  await dugme(p, 'Etiketleri yeniden oku').click();
+  await p.locator('.setupbody [role=alert]').getByText(/okuma izni yok/).waitFor();
+  assert.equal(await p.locator('.labelrow').count(), 4, 'okunmuş satırlar durur');
+  await dugme(p, 'Atla ve bitir').click();
+  await planim(p);
+  assert.deepEqual(await projeler(p), []);
+
+  // Atlanan bağlantı Ayarlar’dadır.
+  model.sifirla();
+  git.etiketler = ETIKETLER;
+  await dugme(p, 'Ayarlar').click();
+  await modeleBaglan(p);
+  await dugme(p, 'Ayarlara dön').click();
+  await p.locator('[data-opens=projects]').click();
+  await baslik(p, 'Etiketlerden proje ekle');
+  await dugme(p, 'AI ile doldur').waitFor();
+  await p.keyboard.press('Escape');
+  await p.waitForFunction(() => document.activeElement?.matches('[data-opens=projects]'));
+});
+
+await test('atlanan adımlar bir şey yazmaz, yarım kalan kurulum kaldığı adımdan sürer, biten bir daha açılmaz', async () => {
+  sunucular();
+  const klasor = fs.mkdtempSync(path.join(os.tmpdir(), 'asistan-kurulum-')), secim = { ornek: false, ilk: true, klasor } as const;
+  let u = await ac(secim);
+  try {
+    await dugme(u.p, 'Bu adımı atla').click();
+    await baslik(u.p, 'Lokal AI bağlantısı');
+    await u.kapat();
+
+    u = await ac(secim);
+    assert.equal(await adim(u.p), 'Lokal AI bağlantısı');
+    await dugme(u.p, 'Bu adımı atla').click();
+    await baslik(u.p, 'Projeler');
+    await dugme(u.p, 'Atla ve bitir').click();
+    await planim(u.p);
+    const bos = await kayitlar(u.p);
+    assert.deepEqual([bos.projects, bos.tasks, bos.workEntries], [{}, {}, {}]);
+    assert.deepEqual([git.istekler, model.istekler], [[], []], 'atlanınca hiçbir sunucuya gidilmez');
+    await u.kapat();
+
+    // Bitmiş kurulum, kayıtlar boş olsa da ve projelerin hepsi silinse de geri gelmez.
+    u = await ac(secim);
+    await planim(u.p);
+    const id = await komut(u.p, { type: 'project.add', name: 'Fan', color: '#ff7b61', icon: 'chip' });
+    await komut(u.p, { type: 'project.remove', id });
+    await u.kapat();
+    u = await ac(secim);
+    await planim(u.p);
+    assert.deepEqual([await u.p.locator('.setupnav').count(), u.hatalar], [0, []]);
+  } finally {
+    await u.kapat();
+    fs.rmSync(klasor, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+  }
+});
+
+await test('eski bir hesap boş olsa da güncellemeden sonra kurulum açılmaz', async () => {
+  const klasor = fs.mkdtempSync(path.join(os.tmpdir(), 'asistan-eski-'));
+  // 1.6.2’nin hiç kayıt girilmemiş hâli: dosya var, yedek ve kurulumun izi yok.
+  let u = await ac({ ornek: false, klasor });
+  try {
+    await planim(u.p);
+    await u.kapat();
+    const surum = path.join(klasor, 'sistem', 'surum');
+    fs.rmSync(path.join(klasor, 'yedekler'), { recursive: true, force: true });
+    fs.writeFileSync(surum, '1.0.0');
+    u = await ac({ ornek: false, ilk: true, klasor });
+    await planim(u.p);
+    assert.notEqual(fs.readFileSync(surum, 'utf8'), '1.0.0', 'açılış güncelleme sayıldı');
+    assert.deepEqual([await u.p.locator('.setupnav').count(), u.hatalar], [0, []]);
+  } finally {
+    await u.kapat();
+    fs.rmSync(klasor, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+  }
+});
+
+await dene('tepsiden dönünce kurulum baştan başlamaz, bitmişse açılmaz', async (u) => {
+  const acik = () => u.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().some((w) => w.webContents.getURL().endsWith('index.html')));
+  const kapat = () => u.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().endsWith('index.html'))!.close());
+  const don = async () => {
+    await u.app.evaluate(({ app }) => app.emit('second-instance', {}, []));
+    u.p = await pencere(u, 'index.html');
+    await u.p.waitForSelector('.iz .mast');
+  };
+  await dugme(u.p, 'Bu adımı atla').click();
+  await baslik(u.p, 'Lokal AI bağlantısı');
+  // Yarım yazılmış adres kaybolmasın diye pencere kurulum açıkken bellekte kalır.
+  await u.p.getByLabel('Sunucu adresi').fill('https://yz.sirket.test');
+  await kapat();
+  await new Promise((r) => setTimeout(r, 900));
+  assert.ok(await acik());
+  await don();
+  assert.deepEqual([await adim(u.p), await u.p.getByLabel('Sunucu adresi').inputValue()], ['Lokal AI bağlantısı', 'https://yz.sirket.test']);
+  await dugme(u.p, 'Kurulumu geç').click();
+  await planim(u.p);
+  await kapat();
+  await olana(async () => !(await acik()), 'pencere bırakılmadı');
+  await don();
+  await planim(u.p);
+  assert.equal(await u.p.locator('.setupnav').count(), 0);
+}, { ortam: { ASISTAN_BIRAK: '300' } });
+
+await dene('örnek verilerle gezilir, GitLab olmadan elle proje açılır', async (u) => {
+  const { p } = u;
+  await dugme(p, 'Bu adımı atla').click();
+  await baslik(p, 'Lokal AI bağlantısı');
+  await dugme(p, 'Örnek verilerle gez').click();
+  await planim(p);
+  assert.equal(await p.locator('.setupnav').count(), 0);
+  await dugme(p, 'Kendi kayıtlarıma dön').click();
+  await p.locator('.setupnav').waitFor();
+  assert.equal(await adim(p), 'Lokal AI bağlantısı', 'örnekten dönünce kaldığı adımdadır');
+
+  await adimaGec(p, 'Projeler');
+  await p.getByText('GitLab bağlı değil, projelerini elle yaz.').waitFor();
+  await p.getByLabel(/^Proje adı/).fill('Fan sürücüsü');
+  await dugme(p, 'Satır ekle').click();
+  await p.keyboard.type('fan sürücüsü');
+  await p.keyboard.press('Enter');
+  await planim(p);
+  assert.deepEqual(await projeler(p), [['Fan sürücüsü', []]], 'aynı ad iki kez yazılsa da tek proje');
+  assert.deepEqual(git.istekler, []);
+});
+
+await dene('Ayarlar’daki tabloda satır var olan projeye bağlanır, ikinci kez eklemek kopya açmaz', async (u) => {
+  const { p } = u;
+  await komut(p, { type: 'project.add', name: 'Batarya', color: '#ffd052', icon: 'battery' });
+  await dugme(p, 'Ayarlar').click();
+  await gitlabaBaglan(p);
+  await p.locator('[data-opens=projects]').click();
+  await p.locator('.labelrow').first().waitFor();
+  assert.deepEqual(await tablo(p), [['S3::Motor_ECU', 'Motor ECU', true], ['S3::Batarya', '→ Batarya', true], ['S3::RS-485 köprüsü', 'RS-485 köprüsü', true], ['S3::Test', 'Test', false]]);
+  // Etiket başka bir projeye bağlanır, var olan bir adı yazmak da ikinci proje açmaz.
+  await satir(p, 'S3::RS-485').getByRole('combobox').selectOption({ label: 'Batarya' });
+  await p.getByLabel('Proje adı, S3::Test').fill('batarya');
+  await satir(p, 'S3::Test').getByText('Bu adda proje var, etiket ona bağlanır.').waitFor();
+  await dugme(p, '4 satırı ekle').click();
+  await p.getByText('1 proje eklendi, 3 etiket var olan projeye bağlandı.').waitFor();
+  const sonuc = [['Batarya', ['S3::Batarya', 'S3::RS-485 köprüsü', 'S3::Test']], ['Motor ECU', ['S3::Motor_ECU']]];
+  assert.deepEqual(await projeler(p), sonuc);
+  await p.getByText('Eklenecek yeni S3 etiketi kalmadı.').waitFor();
+  await dugme(p, 'Etiketleri yeniden oku').click();
+  await p.getByText('4 etiket zaten bir projeye bağlı').waitFor();
+  assert.deepEqual([await p.locator('.labelrow').count(), await projeler(p)], [0, sonuc]);
+}, { ilk: false });
+
+await git.kapat();
+await model.kapat();

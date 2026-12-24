@@ -6,6 +6,7 @@ import path from 'node:path';
 import { Refusal } from '../../src/core/commands.ts';
 import { DEFAULTS, withTexts } from '../../src/core/ai-prompts.ts';
 import { diffStates } from '../../src/core/model.ts';
+import { AiBook } from '../../src/main/ai-book.ts';
 import { AiLink } from '../../src/main/ai-link.ts';
 import type { Fetch } from '../../src/main/outside.ts';
 import { Records } from '../../src/main/records.ts';
@@ -364,4 +365,33 @@ test('nottan görev çıkarılamazsa nedeni söylenir', async () => {
   await assert.rejects(yz.tasksOf('yok'), itiraz(/artık yok/));
   m.anahtar = 'gizli';
   await assert.rejects(yz.tasksOf(not), itiraz(/anahtarı istiyor/));
+});
+
+test('etiketlerden proje adı istenince modele yalnız etiketler ve proje adları gider, kayıt değişmez', async () => {
+  const { yz, records } = kur(), etiketler = ['S3::Zirkon_ECU', 'S3::Test'];
+  await assert.rejects(yz.nameLabels(etiketler), itiraz(/yapay zekâyı bağla/));
+  assert.deepEqual(m.istekler, [], 'bağlı değilken istek gitmez');
+  await yz.connect(m.url);
+  m.cevap = () => '{"projeler":[{"no":1,"ad":"Zirkon ECU"},{"no":2,"ad":null}]}';
+  const once = records.own.state;
+  assert.deepEqual(await yz.nameLabels(etiketler), [{ label: 'S3::Zirkon_ECU', name: 'Zirkon ECU' }, { label: 'S3::Test', name: null }]);
+  assert.equal(records.own.state, once);
+  const [soru] = sorular(), metin = soru!.govde!.messages[1]!.content;
+  assert.equal(metin, `Etiketler:\n1. S3::Zirkon_ECU\n2. S3::Test\nVar olan projeler:\n${Object.values(once.projects).map((p) => `- ${p.name}`).join('\n')}`);
+  // İşlem geçmişinde ne olduğu yazar, etiketlerin kendisi yazmaz.
+  const gecmis = JSON.stringify(records.own.getMeta('aiLog')), [satir] = new AiBook(records, () => an(PZT, '11:00')).log.rows;
+  assert.deepEqual([satir?.job, satir?.place, satir?.end, satir?.records], ['projects', 'settings', 'ready', 2]);
+  assert.ok(gecmis.length > 100 && !gecmis.includes('Zirkon'));
+});
+
+test('modelin yanıtı bozuksa nedeni söylenir, sonraki istek düşerse önce hazırlananlar kullanılır', async () => {
+  const { yz } = kur(), cok = Array.from({ length: 50 }, (_, i) => `S3::Kart ${i}`);
+  await yz.connect(m.url);
+  m.cevap = () => 'Bunlar proje olabilir.';
+  await assert.rejects(yz.nameLabels(['S3::Motor ECU']), itiraz(/beklenen biçimde/));
+  m.cevap = () => (sorular().length < 3 ? '{"projeler":[{"no":1,"ad":"Kart 0"}]}' : 'bozuk');
+  assert.deepEqual(await yz.nameLabels(cok), [{ label: 'S3::Kart 0', name: 'Kart 0' }]);
+  assert.equal(sorular().length, 3);
+  m.araya = (_, yanit) => !!yanit.writeHead(500).end();
+  await assert.rejects(yz.nameLabels(cok), Refusal);
 });

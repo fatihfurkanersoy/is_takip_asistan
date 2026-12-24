@@ -4,6 +4,7 @@ import {
   type Change, type DayKind, type Id, type IssueLink, type ProjectIcon, type Repeat, type State, type StepGroup, type TableName, type Tables, type Task, type WorkEntry, type WorkLink,
 } from './model.ts';
 import { moveSeries, occursOn } from './calendar.ts';
+import { freshColor, freshIcon } from './color.ts';
 import { placeOffers, sameIssue, sameName, splitTitle } from './gitlab.ts';
 import { planned } from './plan.ts';
 import { MESSAGE_MAX, messageLink, messageName } from './rocket.ts';
@@ -22,6 +23,8 @@ export type Command =
   | { type: 'project.edit'; id: Id; name?: string; color?: string; icon?: ProjectIcon; labels?: string[]; repos?: string[]; wiki?: string | null }
   /** GitLab işlerinin başlığının önündeki ad bu projenin olur. */
   | { type: 'project.label'; id: Id; label: string }
+  /** Önizlemede seçilen satırlar, tek işlemde. Bu adda proje varsa ya da etiket zaten eşlenmişse ikincisi açılmaz. */
+  | { type: 'project.import'; rows: { name: string; label: string | null; projectId: Id | null }[] }
   | { type: 'project.note'; id: Id; text: string }
   | { type: 'project.move'; id: Id; before: Id | null }
   | { type: 'project.archive'; id: Id; archived: boolean }
@@ -242,6 +245,11 @@ function checkRepeat(repeat: unknown) {
 function uniqueName(d: Draft, name: string, self: Id | null) {
   if (d.all('projects').some((p) => p.id !== self && fold(p.name) === fold(name))) throw new Refusal('Bu adda bir proje zaten var.');
 }
+/** Ad tek projenindir. İkisinde birden dursa işin hangisine ait olduğu yine bilinemezdi. */
+function moveLabel(d: Draft, id: Id, label: string) {
+  for (const x of d.all('projects')) if (x.labels.some((l) => sameName(l, label))) d.patch('projects', x.id, { labels: x.labels.filter((l) => !sameName(l, label)) });
+  d.patch('projects', id, { labels: [...need(d, 'projects', id).labels, label] });
+}
 const color = (c: unknown) => (typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c) ? c.toLowerCase() : COLORS[0]);
 const icon = (i: ProjectIcon): ProjectIcon => (ICONS.includes(i) ? i : 'layers');
 const words = (list: string[]) => [...new Set(list.map((x) => clean(x, 200)).filter(Boolean))];
@@ -353,11 +361,31 @@ const handlers: Handlers = {
   },
   'project.label'(d, c) {
     const p = need(d, 'projects', c.id), label = titled(c.label, 60);
-    // Ad tek projenindir. İkisinde birden dursa işin hangisine ait olduğu yine bilinemezdi.
-    for (const x of d.all('projects')) if (x.labels.some((l) => sameName(l, label))) d.patch('projects', x.id, { labels: x.labels.filter((l) => !sameName(l, label)) });
-    d.patch('projects', p.id, { labels: [...need(d, 'projects', p.id).labels, label] });
+    moveLabel(d, p.id, label);
     placeOffers(d);
     return { text: `“${label}” bundan sonra ${p.name} projesi sayılacak` };
+  },
+  'project.import'(d, c, ctx) {
+    if (!c.rows?.length) throw new Refusal('Önce bir satır seç.');
+    let added = 0, tied = 0;
+    for (const row of c.rows) {
+      const all = d.all('projects'), name = titled(row.name, 60), label = row.label === null ? '' : clean(row.label, 200);
+      const owner = all.find((p) => p.labels.some((l) => label && sameName(l, label)));
+      if (owner && (row.projectId === null || row.projectId === owner.id)) continue;
+      let id = row.projectId === null ? (all.find((p) => fold(p.name) === fold(name))?.id ?? null) : need(d, 'projects', row.projectId).id;
+      if (!id) {
+        id = ctx.id();
+        added++;
+        d.put('projects', {
+          id, name, color: freshColor(all.map((p) => p.color)), icon: freshIcon(all.map((p) => p.icon)), pos: bottom(all), note: null, labels: [], repos: [],
+          wiki: null, archivedAt: null, createdAt: ctx.now,
+        });
+      } else if (label) tied++;
+      if (label) moveLabel(d, id, label);
+    }
+    placeOffers(d);
+    const parts = [...(added ? [`${added} proje eklendi`] : []), ...(tied ? [`${tied} etiket var olan projeye bağlandı`] : [])];
+    return { text: parts.length ? `${parts.join(', ')}.` : 'Bu projeler zaten vardı, bir şey değişmedi.' };
   },
   'project.note'(d, c, ctx) {
     const p = need(d, 'projects', c.id), text = clean(c.text, 200);
