@@ -62,6 +62,91 @@ await dene('karta tıklayınca toplantı takvimde açılır', { ornek: false, sa
   assert.ok(await kapandi(u, 'reminder.html'));
 });
 
+/** Ana sürecin saatini açılıştaki hâlinden bu kadar ileri alır. Ertelenen uyarının süresi gerçekten beklenmez. */
+const ileri = (u: Uygulama, dakika: number) => u.app.evaluate((_, ms) => {
+  const g = globalThis as { gercekSaat?: () => number }, simdi = (g.gercekSaat ??= Date.now);
+  Date.now = () => simdi() + ms;
+}, dakika * 60_000);
+/** Uyarılara kayıt değişince de bakılır, dakika başı beklenmez. */
+const baksin = (u: Uygulama) => komut(u.p, { type: 'task.add', title: 'Bir iş', projectId: null });
+const cagir = (p: Page, ad: string, ...girdi: unknown[]) => p.evaluate(([ad, girdi]) => (window as any).asistan.call(ad, ...girdi), [ad, girdi] as const);
+
+await test('Windows’un gösteremediği bildirimin yerine çıkan kart gerçek uyarı gibi yanıtlanır', async () => {
+  const klasor = fs.mkdtempSync(path.join(os.tmpdir(), 'asistan-bildirim-')), secenek = { ornek: false, klasor, saat: '2026-12-21T09:55:00' };
+  // Kullanıcının tepsisine ve kısayollarına dokunulmaz, gerçek bildirim de gösterilmez.
+  const once = await ac(secenek);
+  await cagir(once.p, 'settings', { remind: 'system', tray: false, hotkey: '' });
+  await once.kapat();
+  const u = await ac({ ...secenek, ortam: { ASISTAN_MASAUSTU: '1' } }), { p } = u;
+  const bozuk = (nasil: 'haber' | 'hata') => u.app.evaluate(({ Notification }, nasil) => {
+    const g = globalThis as { denenen?: string[] };
+    g.denenen ??= [];
+    Notification.prototype.show = function (this: InstanceType<typeof Notification>) {
+      g.denenen!.push(this.title);
+      if (nasil === 'hata') throw Error('bildirim yok');
+      setImmediate(() => this.emit('failed', {}, 'bildirim yok'));
+    };
+  }, nasil);
+  try {
+    await bozuk('haber');
+    await toplanti(p, 'Şema incelemesi', 600);
+    let kart = await pencere(u, 'reminder.html');
+    await kart.getByText('Şema incelemesi').click();
+    await p.getByRole('heading', { name: 'Takvim' }).waitFor();
+    await p.getByRole('heading', { name: 'Şema incelemesi' }).waitFor();
+    assert.ok(await kapandi(u, 'reminder.html'), 'başlık toplantıyı açar');
+
+    await toplanti(p, 'Kart revizyonu', 601);
+    kart = await pencere(u, 'reminder.html');
+    await dugme(kart, '5 dk sonra').click();
+    assert.ok(await kapandi(u, 'reminder.html'));
+    await baksin(u);
+    assert.equal(u.app.windows().length, 1, 'süre dolmadan çıkmaz');
+    await ileri(u, 6);
+    await baksin(u);
+    kart = await pencere(u, 'reminder.html');
+    await kart.getByText('Kart revizyonu').waitFor();
+    await dugme(kart, 'Tamam').click();
+    assert.ok(await kapandi(u, 'reminder.html'));
+    await ileri(u, 12);
+    await baksin(u);
+    assert.equal(u.app.windows().length, 1, 'erteleme bir kez uyarır');
+
+    // Bildirim hiç kurulamazsa da uyarı kaybolmaz. Ayar karta çevrilince aynı kart ikinci kez görünmez.
+    await bozuk('hata');
+    await toplanti(p, 'Lehim denetimi', 610);
+    kart = await pencere(u, 'reminder.html');
+    await kart.getByText('Lehim denetimi').waitFor();
+    await cagir(p, 'settings', { remind: 'card' });
+    await kart.waitForTimeout(150);
+    assert.deepEqual(await kart.locator('.ping b').allTextContents(), ['Lehim denetimi']);
+    await cagir(p, 'settings', { remind: 'system' });
+
+    // Deneme kartının arkasında toplantı yoktur: ertelenmez, hiçbir yeri açmaz, gerçek uyarıya dokunmaz.
+    await cagir(p, 'tryReminder');
+    await kart.getByText('Deneme toplantısı').waitFor();
+    await kart.locator('.ping', { hasText: 'Deneme toplantısı' }).getByRole('button', { name: '5 dk sonra' }).click();
+    await kart.getByText('Deneme toplantısı').waitFor({ state: 'detached' });
+    await dugme(p, 'Planım').click();
+    await cagir(p, 'tryReminder');
+    await kart.getByText('Deneme toplantısı').click();
+    await kart.getByText('Deneme toplantısı').waitFor({ state: 'detached' });
+    assert.equal(await p.getByRole('heading', { name: 'Takvim' }).count(), 0);
+    assert.deepEqual(await kart.locator('.ping b').allTextContents(), ['Lehim denetimi']);
+    await dugme(kart, 'Tamam').click();
+    assert.ok(await kapandi(u, 'reminder.html'));
+    await ileri(u, 20);
+    await baksin(u);
+    assert.equal(u.app.windows().length, 1);
+    const denenen = await u.app.evaluate(() => (globalThis as { denenen?: string[] }).denenen);
+    assert.deepEqual(denenen, ['Şema incelemesi', 'Kart revizyonu', 'Kart revizyonu', 'Lehim denetimi', 'Deneme toplantısı', 'Deneme toplantısı']);
+    assert.deepEqual(u.hatalar, []);
+  } finally {
+    await u.kapat();
+    fs.rmSync(klasor, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+  }
+});
+
 await dene('pencere kapanınca uygulama tepside kalır, bunu bir kez söyler', { ornek: false }, async (u) => {
   const kapat = () => u.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().endsWith('index.html'))!.close());
   await kapat();

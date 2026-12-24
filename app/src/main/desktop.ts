@@ -28,6 +28,8 @@ export class Desktop {
   #tray: Tray | null = null;
   /** Hatırlatma dışındaki kartlar: açıklama ve deneme. */
   #extra: Card[] = [];
+  /** Windows’un gösteremediği uyarılar. Kendi kartımızda çıkar, gerçek uyarı gibi ertelenir ve toplantıyı açar. */
+  #failed = new Set<string>();
   #place: Place | null = null;
   #loaded = false;
   /** Bırakılan ana pencerenin kaldığı yer. Pencere yeniden kurulunca arayüze geri verilir. */
@@ -87,7 +89,8 @@ export class Desktop {
   };
   /** Dakika başında ve kayıtlar değişince. */
   check() {
-    const fresh = this.#watch.check();
+    const fresh = this.#watch.check(), open = new Set(this.#watch.open.map((r) => r.key));
+    for (const key of this.#failed) if (!open.has(key)) this.#failed.delete(key);
     if (this.#settings.remind === 'system') for (const r of fresh) this.#notify(this.#card(r));
     this.#showCards();
     this.#refreshTray();
@@ -308,7 +311,7 @@ export class Desktop {
     return { kind: 'meeting', key, title, project: project?.name ?? '', color: project?.color ?? PLAIN, day, start, duration, place };
   }
   get cards(): CardView {
-    const meetings = this.#settings.remind === 'card' ? this.#watch.open.map((r) => this.#card(r)) : [];
+    const meetings = this.#watch.open.filter((r) => this.#settings.remind === 'card' || this.#failed.has(r.key)).map((r) => this.#card(r));
     return { cards: [...this.#extra, ...meetings], shift, accent: this.#settings.accent, sound: this.#settings.sound };
   }
   #showCards() {
@@ -327,6 +330,7 @@ export class Desktop {
     if (!card) return;
     const own = !this.#extra.includes(card);
     this.#extra = this.#extra.filter((c) => c !== card);
+    this.#failed.delete(key);
     if (action === 'later' && own) this.#watch.snooze(key);
     else this.#watch.dismiss(key);
     this.#showCards();
@@ -344,21 +348,29 @@ export class Desktop {
   #notify(card: Meeting) {
     if (quiet) return;
     const left = Math.round((new Date(`${card.day}T${clock(card.start)}`).getTime() - now()) / 60_000);
-    const n = new Notification({
-      title: card.title, silent: !this.#settings.sound,
-      body: [`${clock(card.start)}, ${left > 0 ? `${left} dk sonra` : 'başladı'}`, card.place, card.project].filter(Boolean).join(' · '),
-    });
-    // Tıklanana kadar bellekte tutulmazsa Windows tıklamayı iletmez.
-    this.#notices.add(n);
-    n.on('click', () => this.open(card.key === SAMPLE ? null : { day: card.day, meeting: card.key.split('/')[0]! }));
-    n.on('close', () => this.#notices.delete(n));
-    n.on('failed', (_, error) => {
-      // Windows bildirimi gösteremiyorsa uyarı kaybolmasın, kendi kartımız çıkar.
+    let n: Notification | undefined;
+    // Windows bildirimi gösteremiyorsa uyarı kaybolmasın, kendi kartımız çıkar.
+    const failed = (error: unknown) => {
       log('bildirim', error);
-      this.#notices.delete(n);
-      this.#extra = [...this.#extra.filter((c) => c.key !== card.key), card];
+      if (n) this.#notices.delete(n);
+      if (card.key === SAMPLE) this.#extra = [...this.#extra.filter((c) => c.key !== SAMPLE), card];
+      else this.#failed.add(card.key);
       this.#showCards();
-    });
-    n.show();
+    };
+    try {
+      n = new Notification({
+        title: card.title, silent: !this.#settings.sound,
+        body: [`${clock(card.start)}, ${left > 0 ? `${left} dk sonra` : 'başladı'}`, card.place, card.project].filter(Boolean).join(' · '),
+      });
+      const shown = n;
+      // Tıklanana kadar bellekte tutulmazsa Windows tıklamayı iletmez.
+      this.#notices.add(shown);
+      shown.on('click', () => this.open(card.key === SAMPLE ? null : { day: card.day, meeting: card.key.split('/')[0]! }));
+      shown.on('close', () => this.#notices.delete(shown));
+      shown.on('failed', (_, error) => failed(error));
+      shown.show();
+    } catch (error) {
+      failed(error);
+    }
   }
 }
