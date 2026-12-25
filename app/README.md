@@ -20,7 +20,7 @@ Node.js 24 ya da yenisi gerekir, 26.15 ile denendi. Komutlar bu klasörde çalı
 
 `npm run paket` “Can’t open output file” diye durursa virüs tarayıcı yeni yazılan dosyayı o an tutuyordur. Komutu yeniden çalıştır.
 
-**Yeni sürüm yayımlamak.** `npm version --no-git-tag-version 1.7.0` ile numarayı değiştir, `npm run test:paket` geçince commit’le. Önceki sürümün üstüne kurmayı GitHub da dener, kayıt kaybolursa yayımlamaz. Sonra `git tag -a v1.7.0` ve `git push origin main v1.7.0`. GitHub [aynı kodu dener, paketler](../.github/workflows/surum.yml) ve [Releases](https://github.com/fatihfurkanersoy/is_takip_asistan/releases) bölümüne koyar. Etiketin açıklamasındaki satırlar “Yenilikler” olur. Pencere denemeleri orada çalışmaz.
+**Yeni sürüm yayımlamak.** `npm version --no-git-tag-version 1.7.1` ile numarayı değiştir, `npm run test:paket` geçince commit’le. Önceki sürümün üstüne kurmayı GitHub da dener, kayıt kaybolursa yayımlamaz. Sonra `git tag -a v1.7.1` ve `git push origin main v1.7.1`. GitHub [aynı kodu dener, paketler](../.github/workflows/surum.yml) ve [Releases](https://github.com/fatihfurkanersoy/is_takip_asistan/releases) bölümüne koyar. Etiketin açıklamasındaki satırlar “Yenilikler” olur. Pencere denemeleri orada çalışmaz.
 
 ## Nerede ne var?
 

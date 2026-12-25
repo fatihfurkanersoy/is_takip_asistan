@@ -27,7 +27,7 @@
 
 ### Planım
 
-[Planım](Tasarim/Ekranlar/plan.png) · [Gecikenler](Uygulama/gecikenler.png) · [Bekleyenler](Tasarim/Ekranlar/bekleyenler.png) · [Hızlı ekle](Tasarim/Ekranlar/hizli-ekle.png)
+[Planım](Tasarim/Ekranlar/plan.png) · [Gecikenler](Uygulama/gecikenler.png) · [Bekleyenler](Tasarim/Ekranlar/bekleyenler.png) · [Hızlı ekle](Uygulama/hizli-ekle.png)
 
 - Haftanın açık görevleri üç gruba ayrılır. En üstte, varsa, günü geçen işler **Gecikenler**’de durur ve kaç gün geciktikleri yazar. Altında seçili güne atanmış işler, onun altında haftanın diğer günlerine atanmış ve günü henüz belirlenmemiş işler vardır. Bir iş yalnız bir grupta yer alır.
 - Aynı proje başlığının görevleri tek blokta, başlığın adı altında durur. Başlık satırı tutulunca hepsi birlikte taşınır. Blokta tek görev varsa başlığın adı görevin altında yazar.
@@ -42,6 +42,8 @@
 - Arama simgesi veya `Ctrl K` ile proje, iş, adım, toplantı, not, bekleyen ve mesaj bulunur. `Esc` açık paneli kapatır.
 
 ### Hızlı ekle
+
+![Görevin adı yazılınca kendiliğinden dolan proje, son gün ve GitLab işi; üçünün de yanında “otomatik” yazıyor](Uygulama/hizli-ekle.png)
 
 Yeni görevde GitLab bağlıysa form yazdıkça dolar (K50, A39). Programın içinde de başka programdayken açılan küçük pencerede de aynıdır. Kaydedilene kadar görev oluşmaz.
 

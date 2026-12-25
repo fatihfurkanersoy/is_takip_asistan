@@ -2,7 +2,7 @@
 
 [Başlangıç](README.md) · [Kararlar](Kararlar.md) · [Teknoloji kaydı](Teknoloji.md)
 
-Bu sayfa 1.6.2’yi ve ondan sonra eklenen, henüz yayımlanmamış davranışları anlatır.
+Bu sayfa 1.7.0 sürümünü anlatır.
 
 ## Bilgiler arasındaki ilişkiler
 

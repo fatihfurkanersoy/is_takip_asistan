@@ -154,6 +154,6 @@
 - Günü geçen iş 1.4.0’a kadar “Haftanın diğer işleri”ndeydi, önceki haftalardan kalanın günü ekranda görünmüyordu. 1.4.1’de Gecikenler’e ayrıldı (K28).
 - 1.5.0’ın ekip planında tek kişi ekranın yarısını kaplıyor, sığmayan ad çubuğun dışına yazılıyordu. 1.5.1’de kullanıcının geri bildirimiyle satırlar, kişi sütunu ve yazılar küçüldü, ad çubukta kaldı, renkler çok az matlaştı (K34, A28, A30, A31).
 - 1.6.1’e kadar takvim haftayla açılıyordu, günlükte kutu satırın sonundaydı, ekipte işi olmayan üyeler de satır alıyordu. 1.6.2’de kullanıcının isteğiyle değişti (A04, K29, A27).
-- 1.6.2’ye kadar Hızlı ekle plan gününü ve son günü ayrı soruyor, işi yalnız düğmeyle arıyordu. Şimdi tek tarih var, uyan iş kendiliğinden seçiliyor (K50, K51).
-- 1.6.2’ye kadar öneri yalnız yapay zekâ bağlıyken çıkıyor, “toplantı” gibi türler hiç sayılmıyordu. Şimdi model olmadan da çalışıyor, tür ürünün adıyla birlikte sayılıyor (K48, A33).
+- 1.6.2’ye kadar Hızlı ekle plan gününü ve son günü ayrı soruyor, işi yalnız düğmeyle arıyordu. 1.7.0’da tek tarih kaldı, uyan iş kendiliğinden seçiliyor (K50, K51).
+- 1.6.2’ye kadar öneri yalnız yapay zekâ bağlıyken çıkıyor, “toplantı” gibi türler hiç sayılmıyordu. 1.7.0’da model olmadan da çalışıyor, tür ürünün adıyla birlikte sayılıyor (K48, A33).
 - Uygulamaya GPT başlamıştı. Kullanıcı işi Claude’a verdi, kod baştan yazıldı. GPT’nin başlangıcı Git geçmişinde `0981ba0` kaydında duruyor.
