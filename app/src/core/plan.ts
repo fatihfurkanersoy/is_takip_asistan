@@ -11,9 +11,11 @@ export interface PlanView { open: PlannedTask[]; late: PlannedTask[]; day: Plann
 export function planned(t: Task, today: Day): PlannedTask {
   const now = weekOf(today);
   if (t.doneAt || !t.week || t.week > now) return { ...t, carried: 0, late: null };
+  // Asistan’ın koyduğu gün geçince iş haftanın esnek işlerine döner. Gecikmeyi yalnız kullanıcının verdiği tarih saydırır.
+  const own = t.day && t.day < today && t.day === t.autoDue ? null : t.day;
   // Günü bugün ya da ileri olan iş, son günü geçmiş olsa da gecikmiş sayılmaz: kullanıcı onu yeniden planlamıştır.
-  const day = t.day ?? t.due;
-  return { ...t, week: now, carried: diffDays(t.week, now) / 7, late: day && day < today ? { days: diffDays(day, today), due: !t.day } : null };
+  const day = own ?? t.due;
+  return { ...t, week: now, day: own, carried: diffDays(t.week, now) / 7, late: day && day < today ? { days: diffDays(day, today), due: !own } : null };
 }
 
 /**
@@ -35,20 +37,20 @@ export interface Wish {
   /** Bağlanan işin GitLab’daki kendi teslimi. */
   issueDue?: Day | null | undefined;
 }
-/** Yeni görevin formda görünen tek tarihi ile haftalık listedeki yeri. `auto`: tarihi kullanıcı belirtmedi, uygulama koydu. */
-export interface Slot { due: Day | null; day: Day | null; week: Day; auto: boolean }
+/** Yeni görevin haftalık listedeki yeri. Formda tek tarih görünür: kullanıcının verdiği `due`, vermediyse Asistan’ın koyduğu `autoDue`. İkisi birden dolmaz. */
+export interface Slot { due: Day | null; autoDue: Day | null; day: Day | null; week: Day }
 /**
  * Elle seçilen ya da kaldırılan tarih cümledekinden, cümledeki de formun açıldığı yerden önce gelir.
- * Görev bir güne ancak son günü bugünse ya da o gün belirtildiyse konur: gizli bir plan, görünen son günden önce gecikme saydırırdı.
+ * Görev bir güne ancak tarihi bugünse ya da o gün belirtildiyse konur: gizli bir plan, görünen son günden önce gecikme saydırırdı.
  */
 export function slotOf(today: Day, { own, said, day, week, issueDue }: Wish): Slot {
   const now = weekOf(today), spoken = !!(said?.day || said?.week);
   // Geçmiş bir günde ya da haftada açılan form, bugünkü gibi davranır.
   const on = spoken ? said!.day : day && day >= today ? day : null, from = on ?? (spoken ? said!.week! : week), list = from && weekOf(from) > now ? weekOf(from) : now;
-  const given = own ?? said?.due ?? on, due = given === '' ? null : (given ?? (list > now ? addDays(list, SATURDAY) : defaultDue(today, issueDue)));
-  const planned = !due ? null : said?.day && said.day <= due ? said.day : due === today || due === on ? due : null;
+  const given = own ?? said?.due ?? on ?? null, due = given || null, autoDue = given === null ? (list > now ? addDays(list, SATURDAY) : defaultDue(today, issueDue)) : null, shown = due ?? autoDue;
+  const planned = !shown ? null : said?.day && said.day <= shown ? said.day : shown === today || shown === on ? shown : null;
   // Son günü listenin haftasından önceyse görev o güne yetişsin diye daha erken görünür.
-  return { due, day: planned, week: planned ? weekOf(planned) : due && due < list ? (weekOf(due) > now ? weekOf(due) : now) : list, auto: given === undefined || given === null };
+  return { due, autoDue, day: planned, week: planned ? weekOf(planned) : due && due < list ? (weekOf(due) > now ? weekOf(due) : now) : list };
 }
 
 /** Rafa kaldırılan projenin kayıtları durur, planda görünmez. */
@@ -69,7 +71,7 @@ const rankOf = (t: Pick<Task, 'day' | 'due'>) => t.due ?? (t.day ? `8 ${t.day}` 
 export function firstPlace(tasks: readonly Task[], moved: readonly Pick<Task, 'id' | 'week' | 'day' | 'due'>[], today: Day): Id | null {
   const rows = tasks.filter((t) => !moved.some((m) => m.id === t.id)).sort(byPos), views = moved.map((m) => planned({ ...m, doneAt: null } as Task, today));
   const group = groupOf(views[0]!, today), mine = views.map(rankOf).sort()[0]!;
-  const near = group === 'none' ? [] : rows.filter((t) => !t.doneAt && groupOf(planned(t, today), today) === group);
+  const near = group === 'none' ? [] : rows.map((t) => planned(t, today)).filter((t) => !t.doneAt && groupOf(t, today) === group), last = near.at(-1)?.id;
   // Önümde durması gereken her iş 2, arkamda durması gereken 2, eşitim ise 1 çelişkidir.
   let cost = 0, best = 0, place = 0;
   near.forEach((t, i) => {
@@ -78,7 +80,7 @@ export function firstPlace(tasks: readonly Task[], moved: readonly Pick<Task, 'i
     if (cost <= best) [best, place] = [cost, i + 1];
   });
   if (!near.length) return rows[0]?.id ?? null;
-  return near[place]?.id ?? rows[rows.indexOf(near.at(-1)!) + 1]?.id ?? null;
+  return near[place]?.id ?? rows[rows.findIndex((t) => t.id === last) + 1]?.id ?? null;
 }
 
 export function planView(s: State, day: Day, today: Day): PlanView {
@@ -101,7 +103,7 @@ export interface OtherTasks {
   ahead: PlannedTask[];
   /** Haftası belli olmayanlar. Haftası belli, günü esnek olan plansız sayılmaz. */
   loose: PlannedTask[];
-  /** Bu haftanın son günü olmayan işleri. */
+  /** Bu haftanın son günü olmayan işleri. Tarihini Asistan’ın koydukları zaten haftalık listededir, burada yinelenmez. */
   undated: PlannedTask[];
 }
 export function otherTasks(s: State, today: Day): OtherTasks {
@@ -110,7 +112,7 @@ export function otherTasks(s: State, today: Day): OtherTasks {
   return {
     ahead: open.filter((t) => t.week && t.week > now).sort((a, b) => a.week!.localeCompare(b.week!) || when(a).localeCompare(when(b))),
     loose: open.filter((t) => !t.week).sort((a, b) => (a.due ?? '9').localeCompare(b.due ?? '9')),
-    undated: open.filter((t) => t.week === now && !t.due),
+    undated: open.filter((t) => t.week === now && !t.due && !t.autoDue),
   };
 }
 

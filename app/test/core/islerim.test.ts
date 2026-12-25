@@ -65,8 +65,8 @@ test('aynı işin aynı günkü teslimi bir kez sayılır, görevlerine ulaşıl
     gorev('Kart doğrulama', '2026-12-25'), gorev('Tarihsiz görev', null, bag(1)),
   );
   assert.deepEqual(takvim(s, '2026-12-01', '2026-12-31'), [
-    '12-15 Daha erken bitecek', '12-20 #47', '12-23 #38', '12-25 #52 (Aynı gün, ikinci, Aynı gün, birinci)', '12-25 Kart doğrulama', '12-29 #2', '12-31 #1',
-  ], 'adı aynı olan bağsız görev birleşmez, tarihsiz iş hiçbir güne konmaz');
+    '12-15 Daha erken bitecek', '12-20 #47', '12-23 #38', '12-25 #52 (Aynı gün, ikinci, Aynı gün, birinci)', '12-25 Kart doğrulama', '12-29 #2', '12-31 #1 (Tarihsiz görev)',
+  ], 'adı aynı olan bağsız görev birleşmez, son günü olmayan görev ayrı bir teslim değildir, işinden ulaşılır');
   assert.deepEqual(takvim(s, '2027-01-01', '2027-01-31'), ['01-01 #56'], 'ocak yalnız ocağın işlerini alır');
 });
 

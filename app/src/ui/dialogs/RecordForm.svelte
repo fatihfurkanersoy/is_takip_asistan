@@ -278,7 +278,7 @@
     let r: RunResult | null;
     if (dialog.type === 'add') {
       if (kind === 'task') {
-        r = await a.run({ type: 'task.add', title, projectId, sectionId, newSection, week: spot.week, day: spot.day, due: spot.due, link: issue, ...(offer && { steps: offer.steps }) });
+        r = await a.run({ type: 'task.add', title, projectId, sectionId, newSection, ...spot, link: issue, ...(offer && { steps: offer.steps }) });
       }
       else if (kind === 'wait') r = await a.run({ type: 'wait.add', title, projectId });
       else r = await a.run({ type: 'meeting.add', title, projectId, day, start: at, duration, place, repeat, until });
@@ -341,7 +341,7 @@
 {#snippet lastDay(value: Day | '')}
   <div class="duecell">
     <label>
-      <span>Son gün{#if !editing && own.due === undefined}{#if quick?.due || quick?.day || quick?.week}<i class="from" data-kind="day"></i>{:else if slot.auto}{@render self()}{/if}{/if}</span>
+      <span>Son gün{#if !editing && own.due === undefined}{#if quick?.due || quick?.day || quick?.week}<i class="from" data-kind="day"></i>{:else if slot.autoDue}<i class="self" aria-hidden="true" title="Tarih vermedin, Asistan koydu. İş gecikmiş sayılmaz, takvime teslim olarak girmez. Değiştirirsen senin son günün olur.">otomatik, esnek</i>{/if}{/if}</span>
       <input bind:this={dueInput} class="field" type="date" {value} onchange={(e) => set('due', valueOf(e))}>
     </label>
     {#if value}<button type="button" class="link" title="Görev, son günü olmadan haftanın işlerinde durur" onclick={clearDue}><Icon name="x" />Tarihi kaldır</button>{/if}
@@ -403,7 +403,7 @@
         {/if}
       {/if}
       {#if !editing}
-        {@render lastDay(slot.due ?? '')}
+        {@render lastDay(slot.due ?? slot.autoDue ?? '')}
       {:else}
         <label>
           <span>Plan</span>

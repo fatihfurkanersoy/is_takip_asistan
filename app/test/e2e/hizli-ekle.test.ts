@@ -20,7 +20,8 @@ const dolan = (p: Page) => form(p).locator('span:has(> .self)').evaluateAll((x) 
 const ac = async (p: Page) => { await dugme(p, 'Hızlı ekle').click(); await baslik(p).waitFor(); };
 const dolunca = (p: Page, iid: number) => olana(async () => (await is(p).inputValue()).startsWith(`#${iid} `), `#${iid} seçildi`);
 const gorevler = async (p: Page) => Object.values((await kayitlar(p)).tasks);
-const yeri = (t: Task | undefined) => t && [t.link?.iid ?? null, t.due, t.day, t.week];
+/** Kayıttaki işi, tarihi, günü ve haftası. Asistan’ın koyduğu tarih son gün değildir, “~” ile yazar. */
+const yeri = (t: Task | undefined) => t && [t.link?.iid ?? null, t.due ?? (t.autoDue && `~${t.autoDue}`), t.day, t.week];
 const gorev = async (p: Page, title: string) => (await gorevler(p)).find((t) => t.title === title);
 async function kaydet(p: Page) {
   await p.keyboard.press('Enter');
@@ -44,9 +45,9 @@ await dene('tek tarih: işin teslimi bu haftaysa bugün, değilse bu cumartesi; 
     else await bekle(450);
     assert.deepEqual([await secili(p), await sonGun(p).inputValue()], [iid ? 'KTR' : 'Projesiz', gun], ad);
     await kaydet(p);
-    assert.deepEqual(yeri(await gorev(p, ad)), [iid, gun, gun === '2025-12-15' ? gun : null, '2025-12-15'], ad);
+    assert.deepEqual(yeri(await gorev(p, ad)), [iid, `~${gun}`, gun === '2025-12-15' ? gun : null, '2025-12-15'], ad);
   }
-  // Son günü bugün olan Bugün’de, öbürleri haftanın işlerinde; hiçbiri gecikmiş değil.
+  // Tarihi bugün olan Bugün’de, öbürleri haftanın işlerinde; hiçbiri gecikmiş değil.
   assert.deepEqual([await grup(p, 'day').locator('.line').count(), await grup(p, 'pool').locator('.line').count(), await grup(p, 'late').count()], [2, 4, 0]);
   await cek(p, 'hizli-tek-tarih');
   assert.deepEqual(git.isler.map((i) => i.due_date), ['2025-12-16', '2025-12-18', '2025-12-22', '2025-12-30', null]);
@@ -59,7 +60,7 @@ await dene('pazar günü geçmiş cumartesi yerine bugün gelir, teslimi geçmi�
     if (iid) await dolunca(p, iid);
     assert.equal(await sonGun(p).inputValue(), '2025-12-21', ad);
     await kaydet(p);
-    assert.deepEqual(yeri(await gorev(p, ad)), [iid, '2025-12-21', '2025-12-21', '2025-12-15'], ad);
+    assert.deepEqual(yeri(await gorev(p, ad)), [iid, '~2025-12-21', '2025-12-21', '2025-12-15'], ad);
   }
 }, { saat: '2025-12-21T10:00:05', ekipli: false, isler: teslimli('2025-12-10', '2025-12-24') });
 
@@ -70,7 +71,7 @@ await dene('yıl dönerken hafta bölünmez: 31 Aralık’ta cumartesi 3 Ocak’
     await dolunca(p, iid);
     assert.equal(await sonGun(p).inputValue(), gun, ad);
     await kaydet(p);
-    assert.deepEqual(yeri(await gorev(p, ad)), [iid, gun, gun === '2025-12-31' ? gun : null, '2025-12-29'], ad);
+    assert.deepEqual(yeri(await gorev(p, ad)), [iid, `~${gun}`, gun === '2025-12-31' ? gun : null, '2025-12-29'], ad);
   }
 }, { saat: '2025-12-31T09:00:05', ekipli: false, isler: teslimli('2026-01-02', '2026-01-05') });
 
@@ -189,7 +190,7 @@ await dene('yakın iki iş ve kapalı iş kendiliğinden seçilmez; seçilen yak
   await dugme(bulunan, /^Bağla, #61 /).click();
   assert.deepEqual([await sonGun(p).inputValue(), await bulunan.count()], [BUGUN, 0]);
   await kaydet(p);
-  assert.deepEqual((await gorevler(p)).map(yeri), [[61, BUGUN, BUGUN, '2026-12-21']]);
+  assert.deepEqual((await gorevler(p)).map(yeri), [[61, `~${BUGUN}`, BUGUN, '2026-12-21']]);
   await ac(p);
   await p.keyboard.type('KTR besleme filtresinin seçimini yap');
   await bekle(900);
@@ -203,7 +204,7 @@ await dene('yanıt beklenmeden kaydedilir: tarih yine kurala uyar, sonradan gele
   await olana(() => susan.sayi() === 1, 'modele soruldu');
   await kaydet(p);
   const once = await gorevler(p);
-  assert.deepEqual(once.map(yeri), [[null, '2026-12-26', null, '2026-12-21']]);
+  assert.deepEqual(once.map(yeri), [[null, '~2026-12-26', null, '2026-12-21']]);
   susan.birak(yanit({ eslesme: 'guclu', is: 18 }));
   await bekle(300);
   assert.deepEqual(await gorevler(p), once);
@@ -211,11 +212,11 @@ await dene('yanıt beklenmeden kaydedilir: tarih yine kurala uyar, sonradan gele
   await ac(p);
   await baslik(p).fill('#53 ölçümü tekrarla');
   await kaydet(p);
-  assert.deepEqual(yeri(await gorev(p, 'Ölçümü tekrarla')), [53, BUGUN, BUGUN, '2026-12-21'], 'teslimi geçmiş iş bugüne');
+  assert.deepEqual(yeri(await gorev(p, 'Ölçümü tekrarla')), [53, `~${BUGUN}`, BUGUN, '2026-12-21'], 'teslimi geçmiş iş bugüne');
   await ac(p);
   await baslik(p).fill('#31 ölçümünü yaz');
   await kaydet(p);
-  assert.deepEqual(yeri(await gorev(p, 'Ölçümünü yaz')), [31, '2026-12-26', null, '2026-12-21']);
+  assert.deepEqual(yeri(await gorev(p, 'Ölçümünü yaz')), [31, '~2026-12-26', null, '2026-12-21']);
   assert.deepEqual(okumalar(), []);
 });
 
@@ -245,7 +246,7 @@ await dene('model kapalıyken okunmuş işlerden dolar, bağlantı kesilince dol
   await is(p).waitFor({ state: 'detached' });
   assert.deepEqual([await secili(p), await sonGun(p).inputValue()], ['Projesiz', '2026-12-26']);
   await kaydet(p);
-  assert.deepEqual((await gorevler(p)).map((t) => [t.link, t.projectId, t.due]), [[null, null, '2026-12-26']]);
+  assert.deepEqual((await gorevler(p)).map((t) => [t.link, t.projectId, t.due, t.autoDue]), [[null, null, null, '2026-12-26']]);
 }, { ai: false });
 
 await dene('ayar kapalıyken yazarken sorulmaz, düğme doldurur; tarih kuralı sürer ve günlüğün önerisi etkilenmez', async ({ p }) => {
@@ -285,7 +286,7 @@ await dene('AI ile doldur: uyan yoksa nedenini söyler, taslak ve düzeltme sunm
   assert.equal(sorular().length, 1, 'düğme, yazarken alınan yanıtı yeniden istemez');
   await is(p).fill('#18');
   await kaydet(p);
-  assert.deepEqual((await gorevler(p)).map(yeri), [[18, '2026-12-26', null, '2026-12-21']]);
+  assert.deepEqual((await gorevler(p)).map(yeri), [[18, '~2026-12-26', null, '2026-12-21']]);
 });
 
 await dene('küçük pencere aynı davranır: kendiliğinden dolar, tarih kalkar, kaydeder ve kapanır', async (u) => {

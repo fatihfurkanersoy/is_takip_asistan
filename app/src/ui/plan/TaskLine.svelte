@@ -38,6 +38,7 @@
   const info = $derived(
     when ?? (late || done || assigned || falls ? '' : task.carried ? (task.carried === 1 ? 'Geçen haftadan' : `${task.carried} haftadır`) : task.day ? dayShort(task.day) : due ? '' : 'Esnek'),
   );
+  const hint = $derived(info === 'Esnek' ? 'Son günü yok, gecikmiş sayılmaz' : undefined);
   const section = $derived(inside ? undefined : a.state.sections[task.sectionId ?? '']);
   /** Görevin kendi işi, yoksa başlığının işi. */
   const issue = $derived(task.link ?? section?.link);
@@ -61,7 +62,7 @@
     {#if done}
       <span class="plain">{task.title}</span>
     {:else}
-      <button type="button" class="namebtn" aria-label="Odaklan, {task.title}" onclick={() => a.open(task.id)}><span>{task.title}</span><Stamp {task} />{#if info && !due && !late && !issue && !section}<span class="aloneinfo">{info}</span>{/if}</button>
+      <button type="button" class="namebtn" aria-label="Odaklan, {task.title}" onclick={() => a.open(task.id)}><span>{task.title}</span><Stamp {task} />{#if info && !due && !late && !issue && !section}<span class="aloneinfo" title={hint}>{info}</span>{/if}</button>
     {/if}
     {#if late || due || issue || section}
       <span class="lineinfo" data-tone={tone}>
@@ -70,7 +71,7 @@
           <span class={['duedate', { after: late }]} title="Son günü {fmtDay(due)} {dayName(due)}">{#if !late}<Icon name="flag" />{/if}{due === a.today ? 'Son gün bugün' : `Son gün ${fmtNear(due, a.today)}`}</span>
         {/if}
         {#if issue}<IssueChip link={issue} plain />{/if}
-        {#if info}<span class={{ warn: task.carried > 1 }}>{info}</span>{/if}
+        {#if info}<span class={{ warn: task.carried > 1 }} title={hint}>{info}</span>{/if}
         {#if section}<span class="under ell" title="Başlık: {section.title}">{section.title}</span>{/if}
       </span>
     {/if}

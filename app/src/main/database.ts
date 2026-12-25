@@ -60,7 +60,9 @@ const MIGRATIONS: ((db: DatabaseSync) => void)[] = [
     addMissing(db, 'workEntries', 'source');
   },
   // 1.8.0: planlı açık işler bir kez teslim sırasına girer. Yalnız kendi aralarında yer değiştirirler; tarihleri ve aynı gün biten işlerin sırası değişmez.
+  // Asistan’ın koyduğu tarih ayrı saklanır. Var olan görevlerde kimin koyduğu bilinmez, hepsi kullanıcının son günü sayılır.
   (db) => {
+    addMissing(db, 'tasks', 'autoDue');
     const open = 'FROM tasks WHERE doneAt IS NULL AND week IS NOT NULL ORDER BY', move = db.prepare('UPDATE tasks SET pos = ? WHERE id = ?');
     const places = db.prepare(`SELECT pos ${open} pos, id`).all();
     db.prepare(`SELECT id ${open} coalesce(due, '8 ' || day, '9'), pos, id`).all().forEach((r, i) => move.run(places[i]!.pos!, r.id!));

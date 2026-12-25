@@ -55,7 +55,7 @@ export function demoState(ctx: Context): State {
   });
   const task = (p: P, title: string, more: Partial<Tables['tasks']> = {}) =>
     add('tasks', {
-      id: ctx.id(), projectId: p.id, sectionId: p.first, title, week, day: null, due: null, dueSetAt: null, doneAt: null, pos: ++pos, memo: null,
+      id: ctx.id(), projectId: p.id, sectionId: p.first, title, week, day: null, due: null, dueSetAt: null, autoDue: null, doneAt: null, pos: ++pos, memo: null,
       steps: [], link: null, createdAt: at(-5), ...more,
     });
   task(motor, 'Dünkü testin raporunu yaz', {

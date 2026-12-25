@@ -22,7 +22,7 @@ export function spokenDue(d: Delivery): string {
 /** GitLab işi tarayıcıda açılır, görev bulunduğu listede gösterilir. */
 export const openDue = (d: Delivery) => (d.mine ? openLink(d.mine.issue.url) : a.reveal('task', d.tasks[0]!.id));
 export const menuDue = (event: MouseEvent, d: Delivery) => { if (!d.mine) openMenu(event, d.tasks[0]!.title, taskMenu(d.tasks[0]!)); };
-/** İşle aynı gün biten görev kendi listesinde gösterilir. Birden çoksa hangisi olduğu sorulur. */
+/** İşin görevi kendi listesinde gösterilir. Birden çoksa hangisi olduğu sorulur. */
 export function openTasks(event: MouseEvent, d: Delivery) {
   if (d.tasks.length === 1) return a.reveal('task', d.tasks[0]!.id);
   openMenu(event, `#${d.mine!.issue.iid} işine bağlı görevler`, d.tasks.map((t) => ({ icon: 'flag', label: t.title, run: () => a.reveal('task', t.id) })));

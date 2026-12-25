@@ -77,7 +77,7 @@ for (const [sema, ad] of [['sema-1.2.0.sql', '1.2.0'], ['sema-1.3.0.sql', '1.3.0
   test(`${ad}’ın kayıtları yükselir: günlük boş başlar, yeni kurulumla aynı şemadadır`, () => {
     const dir = eski(sema), { s } = ac(dir, { updating: true });
     assert.deepEqual([s.state.workDays, s.state.workEntries], [{}, {}], 'eskiden biten işe süre uydurulmaz');
-    assert.deepEqual(Object.values(s.state.tasks).map((t) => [t.title, !!t.doneAt, t.dueSetAt]), [['Biten iş', true, null], ['Açık iş', false, null]], 'son günler eskisi gibi GitLab’ı izler');
+    assert.deepEqual(Object.values(s.state.tasks).map((t) => [t.title, !!t.doneAt, t.dueSetAt, t.autoDue]), [['Biten iş', true, null, null], ['Açık iş', false, null, null]], 'son günler eskisi gibi GitLab’ı izler');
     s.run({ type: 'work.finish', id: 't2', day: PZT, minutes: 90 });
     s.undo();
     assert.deepEqual([s.state.workEntries, s.state.tasks.t2!.doneAt], [{}, null]);

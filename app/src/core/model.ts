@@ -46,6 +46,8 @@ export interface Task {
   week: Day | null; day: Day | null; due: Day | null;
   /** Son günün Asistan’da belirlendiği ya da kaldırıldığı an. Boşsa son gün, bağlı işin GitLab’daki teslimini izler. */
   dueSetAt: number | null;
+  /** Kullanıcı tarih vermeden ekledi: Asistan’ın koyduğu gün. İşi haftada tutar, son gün sayılmaz ve gecikme saydırmaz. Kullanıcı bir gün ya da son gün verince boşalır. */
+  autoDue: Day | null;
   doneAt: number | null; pos: number; memo: Note | null; steps: StepGroup[]; link: IssueLink | null; createdAt: number;
 }
 export interface Wait { id: Id; projectId: Id | null; title: string; since: number; doneAt: number | null }
@@ -131,7 +133,7 @@ export const TABLES: { readonly [K in TableName]: Readonly<Record<keyof Tables[K
   },
   sections: { id: 'text', projectId: 'text', title: 'text', pos: 'real', link: 'json?' },
   tasks: {
-    id: 'text', projectId: 'text?', sectionId: 'text?', title: 'text', week: 'text?', day: 'text?', due: 'text?', dueSetAt: 'int?',
+    id: 'text', projectId: 'text?', sectionId: 'text?', title: 'text', week: 'text?', day: 'text?', due: 'text?', dueSetAt: 'int?', autoDue: 'text?',
     doneAt: 'int?', pos: 'real', memo: 'json?', steps: 'json', link: 'json?', createdAt: 'int',
   },
   waits: { id: 'text', projectId: 'text?', title: 'text', since: 'int', doneAt: 'int?' },

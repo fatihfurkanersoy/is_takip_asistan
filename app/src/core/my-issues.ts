@@ -3,7 +3,7 @@
 import { keysIn, linkKey, projectOfIssue, splitTitle } from './gitlab.ts';
 import type { Day } from './dates.ts';
 import { byPos, type Id, type State, type Task } from './model.ts';
-import { dueBetween } from './plan.ts';
+import { dueBetween, shelved } from './plan.ts';
 import { byDue, type Team, type TeamIssue } from './team.ts';
 import { capitalize } from './text.ts';
 
@@ -49,19 +49,19 @@ export interface Delivery {
   id: string; day: Day;
   /** Boşsa teslim yalnız görevindir. */
   mine: MyIssue | null;
-  /** İşin aynı gün biten görevleri ya da görevin kendisi. */
+  /** İşin aynı gün biten ve son günü olmayan görevleri ya da görevin kendisi. */
   tasks: Task[];
 }
 /**
  * İki gün arasındaki teslimler, tarih sırasıyla; aynı günde önce GitLab işleri. İşin tarihi yalnız kendi son günüdür.
- * İşe bağlı görev aynı gün bitiyorsa ortak teslim bir kez sayılır, başka gün bitiyorsa ikisi de kendi gününde durur. Adı benzeyenler birleşmez.
+ * İşe bağlı görev aynı gün bitiyorsa ortak teslim bir kez sayılır, başka gün bitiyorsa ikisi de kendi gününde durur. Son günü olmayan göreve işinden ulaşılır. Adı benzeyenler birleşmez.
  */
 export function deliveries(s: State, mine: readonly MyIssue[], from: Day, to: Day): Delivery[] {
   const local = dueBetween(s, from, to), shared = new Set<Id>(), out: Delivery[] = [];
   for (const m of mine) {
     const day = m.issue.due;
     if (!day || day < from || day > to) continue;
-    const tasks = local.filter((t) => t.due === day && m.tasks.some((x) => x.id === t.id));
+    const tasks = m.tasks.filter((t) => (t.due ?? day) === day && !shelved(s, t.projectId));
     for (const t of tasks) shared.add(t.id);
     out.push({ id: `gl:${m.issue.iid}`, day, mine: m, tasks });
   }

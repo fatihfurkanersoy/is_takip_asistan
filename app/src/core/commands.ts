@@ -40,6 +40,8 @@ export type Command =
       type: 'task.add'; title: string; projectId: Id | null; sectionId?: Id | null; week?: Day | null; day?: Day | null;
       /** Boş da olsa verilen son gün kullanıcınındır, GitLab’daki teslim onun yerine geçmez. */
       due?: Day | null; link?: IssueLink | null; steps?: StepGroup[]; before?: Id | null;
+      /** Kullanıcı tarih vermediyse Asistan’ın koyduğu gün. Son gün verildiyse geçersizdir. */
+      autoDue?: Day | null;
       /** Görevle birlikte açılacak başlık. Projede bu adda başlık varsa o kullanılır. */
       newSection?: string;
     }
@@ -453,11 +455,12 @@ const handlers: Handlers = {
 
   'task.add'(d, c, ctx) {
     const title = titled(c.title), id = ctx.id(), now = weekOf(ctx.today);
-    const projectId = projectOrNull(d, c.projectId), day = datedOrNull(c.day);
+    const projectId = projectOrNull(d, c.projectId), day = datedOrNull(c.day), due = datedOrNull(c.due);
     const week = day ? weekOf(day) : c.week === null ? null : c.week === undefined ? now : weekOf(dated(c.week));
     d.put('tasks', {
-      id, projectId, sectionId: c.newSection ? sectionNamed(d, c.newSection, projectId, ctx) : sectionIn(d, c.sectionId, projectId), title, week, day, due: datedOrNull(c.due), dueSetAt: c.due === undefined ? null : ctx.now, doneAt: null,
-      pos: place(d, 'tasks', id, c.before === undefined ? firstPlace(d.all('tasks'), [{ id, week, day, due: datedOrNull(c.due) }], ctx.today) : c.before), memo: null, steps: c.steps ?? [], link: c.link ?? null,
+      id, projectId, sectionId: c.newSection ? sectionNamed(d, c.newSection, projectId, ctx) : sectionIn(d, c.sectionId, projectId), title, week, day, due, dueSetAt: c.due === undefined ? null : ctx.now,
+      autoDue: due ? null : datedOrNull(c.autoDue), doneAt: null,
+      pos: place(d, 'tasks', id, c.before === undefined ? firstPlace(d.all('tasks'), [{ id, week, day, due }], ctx.today) : c.before), memo: null, steps: c.steps ?? [], link: c.link ?? null,
       createdAt: ctx.now,
     });
     claim(d, c.link ?? null);
@@ -466,7 +469,7 @@ const handlers: Handlers = {
   'task.edit'(d, c, ctx) {
     const t = need(d, 'tasks', c.id), next = { ...t }, due = c.due === undefined ? t.due : datedOrNull(c.due);
     if (c.title !== undefined) next.title = titled(c.title);
-    if (due !== t.due) Object.assign(next, { due, dueSetAt: ctx.now });
+    if (due !== t.due) Object.assign(next, { due, dueSetAt: ctx.now, autoDue: null });
     if (c.projectId !== undefined) next.projectId = projectOrNull(d, c.projectId);
     next.sectionId = sectionIn(d, c.sectionId === undefined ? t.sectionId : c.sectionId, next.projectId);
     if (c.newSection) next.sectionId = sectionNamed(d, c.newSection, next.projectId, ctx);
@@ -498,9 +501,9 @@ const handlers: Handlers = {
     // Başka gruba geçen işin yeri belirtilmediyse orada teslimine göre yerleşir. Aynı grupta kalan, elle konduğu yerde durur.
     const to = all.map((x) => ({ ...x, week, day })), moves = c.day !== undefined || c.week !== undefined, group = (x: Task) => groupOf(planned(x, ctx.today), ctx.today);
     const before = c.before === undefined && moves && week && group(to[0]!) !== group(t) ? firstPlace(d.all('tasks'), to, ctx.today) : c.before;
-    for (const { id } of all) {
-      // Yalnız sırası değişen işin haftası yeniden yazılmaz, kaç haftadır devrettiği unutulmaz.
-      if (moves) d.patch('tasks', id, { week, day });
+    for (const { id, day: was } of all) {
+      // Yalnız sırası değişen işin haftası yeniden yazılmaz, kaç haftadır devrettiği unutulmaz. Kullanıcı güne koyduysa gün artık onundur.
+      if (moves) d.patch('tasks', id, { week, day, ...(day && day !== was && { autoDue: null }) });
       if (c.sectionId !== undefined) putIn(d, id, c.sectionId);
       if (before !== undefined) d.patch('tasks', id, { pos: place(d, 'tasks', id, before) });
     }

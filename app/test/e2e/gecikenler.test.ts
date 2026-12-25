@@ -1,4 +1,7 @@
 // K28: günü geçen iş haftanın diğer işlerine karışmaz, Bugün’ün üstünde kaç gün geciktiğiyle durur.
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { Page } from 'playwright-core';
@@ -155,3 +158,55 @@ await dene('pencere açıkken gece yarısı geçince dünün işleri gecikenlere
   assert.deepEqual([await adlar(p, 'late'), await sayi(p)], [[RAPOR, DAL, SEMA], [0, 3]]);
   assert.match(await alti(p, RAPOR), /^1 gün gecikti/);
 }, { saat: '2026-12-21T23:59:48' }, async () => {});
+
+await test('K56 tarih verilmeden eklenen iş yeni haftaya sakin geçer, aynı günü kullanıcı seçtiyse gecikir', async () => {
+  const klasor = fs.mkdtempSync(path.join(os.tmpdir(), 'asistan-esnek-')), KABLO = 'Sensör kablosunu değiştir', RAPORU = 'Ölçüm raporunu gönder';
+  const ekle = async (p: Page, ad: string, sonGun?: string) => {
+    await dugme(p, 'Hızlı ekle').click();
+    const form = p.getByRole('form', { name: 'Hızlı ekle' });
+    await form.getByRole('textbox', { name: 'Başlık' }).fill(ad);
+    assert.equal(await form.getByLabel('Son gün').inputValue(), '2026-12-26');
+    assert.equal(await form.locator('.duecell .self').innerText(), 'otomatik, esnek');
+    if (sonGun) {
+      // Tarayıcı aynı değer yazılınca değişiklik bildirmez, önce başka gün seçilir.
+      for (const gun of ['2026-12-25', sonGun]) await form.getByLabel('Son gün').fill(gun);
+      assert.equal(await form.locator('.duecell .self').count(), 0, 'seçilen tarih kullanıcınındır');
+    }
+    await p.keyboard.press('Enter');
+    await form.waitFor({ state: 'detached' });
+    await satir(p, ad).waitFor();
+  };
+  const takvimde = async (p: Page) => {
+    await dugme(p, 'Takvim').first().click();
+    await p.locator('.month').waitFor();
+    const adi = await p.locator('.duepanel').first().locator('.dueopen').allInnerTexts();
+    await dugme(p, 'Planım').first().click();
+    return adi.map((x) => x.trim());
+  };
+  let u = await ac({ klasor, ornek: false, saat: '2026-12-24T09:50:05' });
+  try {
+    await ekle(u.p, KABLO);
+    await ekle(u.p, RAPORU, '2026-12-26');
+    assert.deepEqual(await adlar(u.p, 'pool'), [RAPORU, KABLO], 'teslimi olan iş önce gelir');
+    assert.deepEqual([await satir(u.p, KABLO).locator('.aloneinfo').innerText(), await alti(u.p, RAPORU)], ['Esnek', 'Son gün 26 Ara']);
+    assert.deepEqual(await takvimde(u.p), [RAPORU]);
+    await temiz(u);
+    await u.kapat();
+
+    u = await ac({ klasor, ornek: false, saat: '2026-12-28T09:00:05' });
+    assert.deepEqual([await adlar(u.p, 'late'), await adlar(u.p, 'pool')], [[RAPORU], [KABLO]]);
+    assert.deepEqual([await satir(u.p, KABLO).locator('.aloneinfo').innerText(), await alti(u.p, RAPORU)], ['Geçen haftadan', '2 gün gecikti']);
+    assert.deepEqual(await takvimde(u.p), [RAPORU]);
+    // Güne alınca gün kullanıcınındır, geri alınınca yine esnektir.
+    await dugme(u.p, `Bugüne al, ${KABLO}`).click();
+    await grup(u.p, 'day').getByText(KABLO).waitFor();
+    assert.equal(gorev(await kayitlar(u.p), KABLO).autoDue, null);
+    await u.p.keyboard.press('Control+z');
+    await grup(u.p, 'pool').getByText(KABLO).waitFor();
+    assert.equal(gorev(await kayitlar(u.p), KABLO).autoDue, '2026-12-26');
+    await temiz(u);
+  } finally {
+    await u.kapat();
+    fs.rmSync(klasor, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+  }
+});
