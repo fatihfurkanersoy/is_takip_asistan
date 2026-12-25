@@ -34,8 +34,8 @@ export const LIMITS = {
   stale: 15 * MINUTE,
   /** Havuzun okumaları arasındaki en kısa ara, son değişenlerin tek sayfası ve özellikle istenen aramanın sayfası. */
   readGap: MINUTE, readPage: 50, searchPage: 20,
-  /** Arka planda okunan açık iş listesi en çok bu kadar sayfadır, sayfada 100 iş vardır. */
-  listPages: 5,
+  /** Arka planda okunan açık iş listesi en çok bu kadar sayfadır, sayfada 100 iş vardır. Son kapananlar tek sayfadır. */
+  listPages: 5, closedPage: 100,
   /** Kullanıcı ek okumayı en çok bu kadar bekler, sonra eldeki bilgiyle sürer. Eşleştirmenin iki saniyesinden okumaya düşen pay daha kısadır. */
   readWait: 4 * SECOND, readShare: 800,
   /** Yeni iş formundan dönüşün sayıldığı süre. */

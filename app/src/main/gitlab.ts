@@ -267,9 +267,9 @@ export class GitLab {
     return data.filter(isRow).map(toTeamIssue).filter((i) => i !== null);
   }
 
-  /** En son değişen işler, kapalılar da içinde: tek istek, tek sayfa. Projenin tam listesi değildir. */
-  async recent(project: string, count: number): Promise<RawTeamIssue[]> {
-    const { data } = await this.#get(issuesOf(project), { scope: 'all', order_by: 'updated_at', sort: 'desc', per_page: count, page: 1 });
+  /** En son değişen işler: tek istek, tek sayfa. Projenin tam listesi değildir. `closed` verilirse yalnız kapalılar, verilmezse hepsi. */
+  async recent(project: string, count: number, closed = false): Promise<RawTeamIssue[]> {
+    const { data } = await this.#get(issuesOf(project), { ...(closed && { state: 'closed' }), scope: 'all', order_by: 'updated_at', sort: 'desc', per_page: count, page: 1 });
     if (!Array.isArray(data)) throw new GitLabError(NOT_GITLAB);
     return data.filter(isRow).map(toTeamIssue).filter((i) => i !== null);
   }

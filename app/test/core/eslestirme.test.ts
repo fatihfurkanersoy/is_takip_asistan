@@ -5,7 +5,7 @@ import { clearMatch, groupLabels, groupOf, isAskable, isMeaningful, isPartial, i
 import type { Pref } from '../../src/core/ai-memory.ts';
 import type { Project } from '../../src/core/model.ts';
 import { deniz, type OrnekIs } from '../ekip-ornek.ts';
-import { gorevOrnekleri, isler, kapaliOrnekler, ornekler, projeler, type Ornek } from '../eslesme-ornek.ts';
+import { gorevOrnekleri, isler, kapaliOrnekler, ornekler, projeler, uzunIsler, uzunKapaliOrnekler, uzunOrnekler, uzunProjeler, type Ornek } from '../eslesme-ornek.ts';
 import { EKIP, KENDI, oneriIsleri, YAKIN, YENI } from '../oneri-ornek.ts';
 
 const bag = (i: OrnekIs): Tie => (i.assignees.includes(deniz) ? 'assigned' : i.description?.includes('@deniz') ? 'mentioned' : 'team');
@@ -181,6 +181,29 @@ test('örnek metinlerde doğru iş modele ulaşır; yerelde ve en yanıltıcı m
   assert.ok(gunluk.yerelde >= 24, `${gunluk.yerelde} iş modelsiz bulundu`);
   assert.deepEqual([gorev.var, gorev.ulasan, gorev.yanlis], [18, 18, 0], JSON.stringify(gorev));
   assert.ok(gorev.yerelde >= 16, `${gorev.yerelde} görevin işi modelsiz bulundu`);
+});
+
+test('uzun başlıklı ekip işi ve kapanmış iş, başlığın küçük bir bölümü yazılsa da modele gider; seçerse önerilir ama kendiliğinden bağlanmaz', () => {
+  const p: Pool = { scope: '', issues: uzunIsler, at: 0 }, sirala = (metin: string, closed: boolean, projectId: string | null = null) => rank(metin, p, { projects: uzunProjeler, projectId, prefs: [], closed });
+  for (const [liste, closed] of [[uzunOrnekler, false], [uzunOrnekler, true], [uzunKapaliOrnekler, true]] as const) for (const { metin, dogru } of liste) {
+    const r = sirala(metin, closed), aday = shortlist(r), giden = aday.map((x) => x.issue.iid);
+    assert.ok(aday.length <= 15, metin);
+    if (dogru) assert.deepEqual([giden.includes(dogru), judge({ match: 'strong', iid: dogru }, r).issue?.iid], [true, dogru], `${metin}: ${giden}`);
+    // En yanıltıcı modelle bile, benzediği için gönderilen iş kendiliğinden seçilmez.
+    for (const { issue, akin } of aday) if (akin) assert.equal(judge({ match: 'strong', iid: issue.iid }, r).sure, false, `${metin} #${issue.iid}`);
+    // Model yokken bu işlerden biri tek başına önerilmez.
+    if (r.find((x) => x.issue.iid === dogru)?.akin) assert.notEqual(guess(r).issue?.iid, dogru, metin);
+  }
+  // Boş yere önce benzeyen işler, sonra kullanıcının son işleri girer.
+  const sira = shortlist(sirala('kontrol kartı titreşim testi', false)).map((r) => r.issue.iid);
+  assert.deepEqual([sira.slice(0, 3).sort((a, b) => a - b), sira[3]! >= 100, sira.length], [[1, 3, 8], true, 15]);
+  // Yeni göreve kapanmış iş yine gönderilmez.
+  assert.ok(!shortlist(sirala('konnektör seçimi', false)).some((r) => r.issue.done));
+  // Yazılanın çoğu başka bir şeyi anlatıyorsa model emin olsa da iş, açılıp bakılan seçenektir.
+  const uzak = judge({ match: 'strong', iid: 3 }, sirala('titreşim masası için tedarikçiyle fiyat görüşmesi', false));
+  assert.deepEqual([uzak.issue, uzak.near.map((i) => i.iid)], [null, [3]]);
+  // Formda başka proje seçiliyse o işler hiç gitmez.
+  assert.ok(!shortlist(sirala('titreşim verisi topladım', false, 'def')).some((r) => r.issue.iid === 3));
 });
 
 test('GitLab’da aranacak sözcükler: en belirleyici iki tanesi, eki olmadan; genel sözcük en sonda', () => {

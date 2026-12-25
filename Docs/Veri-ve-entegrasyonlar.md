@@ -61,7 +61,7 @@ Kullanıcının ekip yapısında iş planlama ve geliştirme farklı depolarda y
 | Erişim izni kalktı | Eldeki bilgiyi siler, nedenini yazar. |
 | Bağlantı kesildi; sunucu, proje ya da hesap değişti | Ekip bilgisini ve fotoğrafları siler, yoldaki cevapları atar ([A26](Kararlar.md)). |
 
-**İş araması ne okur?** Günlük, Hızlı ekle ve süre formu; kişisel okumanın, GitLab sekmesinin ve görevlerdeki bağların zaten bildiği işlere bakar. Sekme hiç açılmadıysa projenin açık işleri arka planda okunur ([sıklığı](#sunucuya-giden-istekler)). Yazmak hiçbir okuma başlatmaz. Bilgi 15 dakikadan eskiyse ve kullanıcı bir işi arıyor, inceliyor ya da taslak açıyorsa projenin en son değişen 50 işi tek istekle yenilenir. **GitLab’da ara** ve **Eski işlerde de ara** kapalı işlere de bakar. Bu okumalar projenin tamamı olmayabilir: içinde görünmeyen iş kapanmış sayılmaz, GitLab sekmesinin bilgisi de yenilenmiş gösterilmez. Sonuç bellekte durur, öneri ya da görev oluşturmaz.
+**İş araması ne okur?** Günlük, Hızlı ekle ve süre formu; kişisel okumanın, GitLab sekmesinin ve görevlerdeki bağların zaten bildiği işlere bakar. Sekme hiç açılmadıysa projenin açık işleri, her durumda da son kapanan işler arka planda okunur ([sıklığı](#sunucuya-giden-istekler)). Yazmak hiçbir okuma başlatmaz. Bilgi 15 dakikadan eskiyse ve kullanıcı bir işi arıyor, inceliyor ya da taslak açıyorsa projenin en son değişen 50 işi tek istekle yenilenir. **GitLab’da ara** ve **Eski işlerde de ara** kapalı işlere de bakar. Bu okumalar projenin tamamı olmayabilir: içinde görünmeyen iş kapanmış sayılmaz, GitLab sekmesinin bilgisi de yenilenmiş gösterilmez. Sonuç bellekte durur, öneri ya da görev oluşturmaz.
 
 **Wiki nasıl bağlanır?** Proje ekranındaki Bağlantılar bölümünde **Wiki bağla** denir ve wiki’nin adresi yapıştırılır. GitLab bağlıysa ve wiki aynı sunucudaysa sayfaların adı listelenir, tıklanan sayfa tarayıcıda açılır. Ortak bir wiki’de bir klasörün adresi verilirse yalnız o klasör listelenir. Başka bir site ya da `obsidian://` adresi tek bağlantı olarak durur.
 
@@ -161,6 +161,7 @@ Bir istekte uyan iş, gerekirse yeni işin başlığı ile etiketleri ve yazım 
 | Model, yazarken | Son tuştan 0,2–0,5 saniye sonra, metin gerçekten değiştiyse ve eldeki bilgi yetmediyse | Aynı anda bir istek, yalnız en son metin bekler. Son yanıtı yarım saniyeden kısa süren sunucuda aralarında en az 0,25 saniye, dakikada en çok 30. Yavaşsa ya da hızı bilinmiyorsa en az 5 saniye, dakikada en çok 6. |
 | Model, kullanıcı isteyince | **AI ile incele**, **AI ile doldur**, **AI ile bul**, **Yeniden öner** ya da promptu **Dene** | Aynı anda bir istek. Yazarken sorulanın önüne geçer, hatadan sonraki beklemeyi atlamaz. |
 | GitLab, arka planda | Asistan öndeyken, öneriler açıksa ve GitLab sekmesi yeni okumadıysa | 15 dakikada bir, projenin açık işleri, en çok 5 sayfa, 500 iş |
+| GitLab, arka planda | Asistan öndeyken, öneriler açıksa | 15 dakikada bir, son kapananlar, tek sayfa, 100 iş |
 | GitLab | İş aranırken, incelenirken ya da taslak açılırken, proje bilgisi 15 dakikadan eskiyse | Dakikada en çok bir istek, tek sayfa, 50 iş |
 | GitLab | **GitLab’da aç** denip 10 dakika içinde dönülünce | Bir kez, sessizce |
 | GitLab | **GitLab’da ara** ya da **Eski işlerde de ara** denince | En çok iki istek, 20’şer iş |

@@ -174,7 +174,10 @@ test('okurken hesap değişirse eski hesabın sonucu yenisine geçmez', async ()
   assert.deepEqual([havuz.look().scope, nolar(havuz)], [`${s.url}/ekip/isler#104`, [33]]);
 });
 
-// Arka planda açık liste
+// Arka planda açık liste ve son kapananlar
+
+/** Açık listeyi ve son kapananları isteyen sorguların sayısı. */
+const okunan = () => (['opened', 'closed'] as const).map((d) => s.istekler.filter((x) => new URL(x.yol, s.url).searchParams.get('state') === d).length);
 
 /** Kayıtların tamamı: durum, sürüm ve geçmişin boyu. */
 const kayitlar = ({ own }: Records) => structuredClone({ durum: own.state, rev: own.rev, gecmis: own.history().length });
@@ -185,17 +188,36 @@ test('GitLab sekmesi hiç açılmasa da ekip işi bulunur; Planım’a, kayıtla
   havuz.tick();
   havuz.tick();
   await durul();
-  assert.equal(s.istekler.length, 1);
-  const q = new URL(s.istekler[0]!.yol, s.url).searchParams;
-  assert.deepEqual([...q].sort(), [['order_by', 'updated_at'], ['page', '1'], ['per_page', '100'], ['scope', 'all'], ['sort', 'desc'], ['state', 'opened']]);
-  assert.deepEqual([nolar(havuz), havuz.look().read, havuz.look().issues.find((i) => i.iid === 53)!.done], [[12, 18, 25, 31, 33, 40], 'project', 'finished']);
+  assert.equal(s.istekler.length, 2);
+  for (const [n, durum] of ['opened', 'closed'].entries()) {
+    const q = new URL(s.istekler[n]!.yol, s.url).searchParams;
+    assert.deepEqual([...q].sort(), [['order_by', 'updated_at'], ['page', '1'], ['per_page', '100'], ['scope', 'all'], ['sort', 'desc'], ['state', durum]]);
+  }
+  assert.deepEqual([nolar(havuz), havuz.look().read, [53, 51].map((n) => havuz.look().issues.find((i) => i.iid === n)!.done)], [[12, 18, 25, 31, 33, 40], 'project', ['finished', 'closed']]);
   assert.deepEqual([kayitlar(records), knownIssues(records.own.state).map((x) => x.link!.iid).sort()], [once, [12, 18, 53]]);
   assert.deepEqual([ekip.peek().team, fs.existsSync(path.join(klasor, 'sistem/ekip.json'))], [null, false]);
   // Pencere öndeyken on beş dakikada bir yenilenir, arkadayken sunucu boşuna yorulmaz.
-  const dakikalar = async (n: number) => { for (let i = 0; i < n; i++) { await saat.ilerle(DK); havuz.tick(); await durul(); } return s.istekler.length; };
-  assert.equal(await dakikalar(40), 1, 'pencere önde değil');
+  const dakikalar = async (n: number) => { for (let i = 0; i < n; i++) { await saat.ilerle(DK); havuz.tick(); await durul(); } return okunan(); };
+  assert.deepEqual(await dakikalar(40), [1, 1], 'pencere önde değil');
   havuz.focus();
-  assert.deepEqual([await dakikalar(1), await dakikalar(14), await dakikalar(1)], [2, 2, 3]);
+  assert.deepEqual([await dakikalar(1), await dakikalar(14), await dakikalar(1)], [[2, 2], [2, 2], [3, 3]]);
+});
+
+test('açık liste hep güncelken kapanan iş de bilinir; GitLab sekmesinin okuması son kapananların yerini tutmaz', async () => {
+  const { havuz, ekip, saat, durul } = await kur(), durum = (iid: number) => havuz.look().issues.find((i) => i.iid === iid)?.done;
+  havuz.focus();
+  havuz.tick();
+  await durul();
+  assert.equal(durum(51), 'closed');
+  // Eda’nın işi kapanıyor. Olağan kullanımda kullanıcı düğmeye bassa da bilgi güncel sayılır, ayrı bir okuma başlamaz.
+  Object.assign(s.isler.find((i) => i.iid === 33)!, { state: 'closed', updated_at: `${BUGUN}T06:55:00Z` });
+  for (let i = 0; i < 16; i++) { await saat.ilerle(DK); havuz.tick(); await durul(); await havuz.fresh(); }
+  assert.deepEqual([durum(33), okunan(), s.istekler.length], ['closed', [2, 2], 4]);
+  // Sekme açık listeyi yeni okuduysa yalnız kapananlar istenir.
+  await ekip.read();
+  s.istekler = [];
+  for (let i = 0; i < 14; i++) { await saat.ilerle(DK); havuz.tick(); await durul(); }
+  assert.deepEqual([okunan(), s.istekler.length], [[0, 1], 1]);
 });
 
 test('çok işli projede en çok beş sayfa okunur, yarım kalan liste görünmeyen işi kapanmış saymaz', async () => {
@@ -203,25 +225,25 @@ test('çok işli projede en çok beş sayfa okunur, yarım kalan liste görünme
   for (let i = 0; i < 620; i++) s.isler.push(ekipIsi(s, ornekIs(200 + i, `İş ${i}`, '2026-12-01', null, [eda], null, { updated_at: `${BUGUN}T07:00:00Z` })));
   havuz.tick();
   await durul();
-  assert.deepEqual([s.istekler.length, havuz.look().read, nolar(havuz).length, nolar(havuz).includes(12)], [5, 'part', 502, true]);
+  assert.deepEqual([okunan(), havuz.look().read, nolar(havuz).length, nolar(havuz).includes(12)], [[5, 1], 'part', 502, true]);
 });
 
-test('sekmenin okuması yeterliyse, öneriler kapalıysa, bağlantı yoksa ve örnek verilerde arka planda okunmaz', async () => {
-  const { havuz, ekip, durul, records, saat } = await kur(), istek = async () => { havuz.tick(); await durul(); return s.istekler.length; };
+test('sekmenin okuması yeterliyse açık liste istenmez; öneriler kapalıysa, bağlantı yoksa ve örnek verilerde arka planda okunmaz', async () => {
+  const { havuz, ekip, durul, records, saat } = await kur(), istek = async () => { havuz.tick(); await durul(); return okunan(); };
   havuz.focus();
   await ekip.read();
   s.istekler = [];
-  assert.equal(await istek(), 0);
+  assert.deepEqual(await istek(), [0, 1]);
   await saat.ilerle(14 * DK);
-  assert.equal(await istek(), 0);
+  assert.deepEqual(await istek(), [0, 1]);
   records.saveSettings({ ai: { typing: false, fill: false } } as never);
   await saat.ilerle(2 * DK);
-  assert.equal(await istek(), 0, 'yazarken öneri istenmiyor');
+  assert.deepEqual(await istek(), [0, 1], 'yazarken öneri istenmiyor');
   records.saveSettings({ ai: { fill: true } } as never);
-  assert.equal(await istek(), 1, 'iki öneriden biri yeter');
+  assert.deepEqual(await istek(), [1, 2], 'iki öneriden biri yeter');
   records.setDemo(true);
   await saat.ilerle(20 * DK);
-  assert.equal(await istek(), 1);
+  assert.deepEqual(await istek(), [1, 2]);
   const bagsiz = await kur({ bagli: false });
   bagsiz.havuz.tick();
   await bagsiz.durul();
@@ -233,11 +255,19 @@ test('açık liste okunamazsa on beş dakikadan önce yinelenmez, bilinenler dur
   s.araya = (_, yanit) => { yanit.writeHead(500).end('{}'); return true; };
   havuz.focus();
   for (let i = 0; i < 15; i++) { havuz.tick(); await durul(); await saat.ilerle(DK); }
-  assert.deepEqual([s.istekler.length, nolar(havuz)], [1, [12, 18]]);
+  assert.deepEqual([s.istekler.length, nolar(havuz)], [1, [12, 18]], 'liste gelmediyse sunucu kapananlar için ayrıca yorulmaz');
   s.araya = null;
   havuz.tick();
   await durul();
-  assert.deepEqual([s.istekler.length, nolar(havuz).includes(31)], [2, true]);
+  assert.deepEqual([okunan(), nolar(havuz).includes(31)], [[2, 1], true]);
+});
+
+test('son kapananlar okunamazsa açık liste yine işe yarar ve yinelenmez', async () => {
+  const { havuz, saat, durul } = await kur();
+  s.araya = (yol, yanit) => { if (!yol.includes('state=closed')) return false; yanit.writeHead(500).end('{}'); return true; };
+  havuz.focus();
+  for (let i = 0; i < 14; i++) { havuz.tick(); await durul(); await saat.ilerle(DK); }
+  assert.deepEqual([okunan(), nolar(havuz).includes(31), havuz.look().read], [[1, 1], true, 'project']);
 });
 
 // Özellikle istenen arama

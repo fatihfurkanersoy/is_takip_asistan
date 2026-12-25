@@ -21,7 +21,7 @@ function ekip(at: number, isler = oneriIsleri()): Team {
 }
 const projeli = yap(emptyState(), { type: 'project.add', name: 'KTR', color: '#ff7b61', icon: 'chip' }).state;
 const oku = (s: State, issues: RawIssue[], linked: RawIssue[] = []) => applyChanges(s, absorb(s, { server: EV.url, project: EV.project, issues, linked, unsure: [], merges: [], pushes: [] }, baglam(BUGUN)));
-const kur = (ek: Partial<Sources>): FullPool => buildPool({ state: projeli, home: EV, at: null, me: null, whole: true, dated: [], ended: [], personal: null, team: null, finished: [], listed: null, pages: [], ...ek });
+const kur = (ek: Partial<Sources>): FullPool => buildPool({ state: projeli, home: EV, at: null, me: null, whole: true, dated: [], ended: [], personal: null, team: null, finished: [], listed: null, pages: [], closed: null, ...ek });
 const bul = (p: FullPool, iid: number) => p.issues.find((i) => i.iid === iid);
 const acik = (p: FullPool) => p.issues.filter((i) => !i.done).map((i) => i.iid).sort((a, b) => a - b);
 const kisiselOkuma = (at: number, isler = oneriIsleri(), linked: RawIssue[] = []) => ({ at, issues: benim(isler), linked });
@@ -95,6 +95,17 @@ test('kapatılmış, açıklamasında %100 yazan ve son tam okumada görünmeyen
   assert.deepEqual([[60, 31, 51].map((n) => bul(yarim, n)!.done), yarim.read], [[null, null, 'closed'], 'part']);
   // Daha yeni bir sayfa işi yeniden açık gösterirse açıktır.
   assert.equal(bul(kur({ pages: sonOkuma(OGLE + DK, [eski]), listed: acikListe(OGLE, true) }), 60)!.done, null);
+});
+
+test('son kapananlar açık işlerin yanında bilinir, listenin güncel olduğunu söylemez; yeniden açılan iş açıktır', () => {
+  const [bir] = oneriIsleri(), eski = { ...bir!, iid: 60, title: 'KTR | Eski deneme', state: 'closed' }, kapanan = (at: number): Sources['closed'] => ({ at, issues: ozet([eski]) });
+  const p = kur({ listed: acikListe(OGLE - DK, true), closed: kapanan(OGLE) });
+  assert.deepEqual([bul(p, 60)!.done, bul(p, 60)!.tie, acik(p), p.at], ['closed', 'assigned', [12, 18, 25, 31, 33, 40], OGLE - DK]);
+  // Kapandığı okunmuş iş, açık listede görünmediği için “görünmüyor” diye yeniden adlandırılmaz.
+  assert.equal(bul(kur({ listed: acikListe(OGLE + DK, true), closed: kapanan(OGLE) }), 60)!.done, 'closed');
+  assert.equal(bul(kur({ listed: acikListe(OGLE + DK, true, [...oneriIsleri(), { ...eski, state: 'opened' }]), closed: kapanan(OGLE) }), 60)!.done, null, 'sonra yeniden açılmış');
+  // Yalnız kapananlar okunduysa projenin açık işleri bilinmiyordur.
+  assert.deepEqual([kur({ closed: kapanan(OGLE) }).at, kur({ closed: kapanan(OGLE) }).known], [null, false]);
 });
 
 test('açık listeyi havuz kendisi okuduysa ekip işi GitLab sekmesi açılmadan bulunur, kişisel bağ da bilinir', () => {

@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import type { Locator, Page } from 'playwright-core';
 import { deniz, ornekIs, osman } from '../ekip-ornek.ts';
-import { EKIP, KENDI, YAKIN, YENI } from '../oneri-ornek.ts';
+import { EKIP, KENDI, oneriIsleri, YAKIN, YENI } from '../oneri-ornek.ts';
 import { ekipIsi } from '../sahte-gitlab.ts';
 import {
   acilanlar, ad, bekle, bozul, BUGUN, cagir, cek, cikipDon, defter, dene, DUN, ekle, form, git, karsitlik, kart, model, okumalar, olana, oneri, pano, serit, sorular, sure, sustur, TASLAK, yanit,
@@ -519,6 +519,20 @@ await dene('GitLab sekmesi hiç açılmadan: ekibin işi yazarken de bulunur, ok
   // Ekip okuması yapılmış sayılmaz, kişisel öneriler de değişmez.
   assert.deepEqual((await kayitlar(p)).suggestions, suggestions);
 }, { ekipli: false });
+
+// Uzun başlığı yazılana ancak kısmen uyan, kapanmış bir iş.
+const KAPANMIS = 'KTR | Konnektör Seçiminin Yapılması ve Numune Siparişlerinin Verilmesi';
+await dene('yakında kapanmış iş yazarken de önerilir: modele durumuyla gider, seçerse yeni iş taslağı yerine o görünür, bağlamak kullanıcıya kalır', async ({ p }) => {
+  model.cevap = (metin) => { const is = (JSON.parse(metin) as { isler: { no: number; baslik: string; durum?: string }[] }).isler.find((x) => x.no === 61); return is?.durum === 'Kapalı' ? yanit({ eslesme: 'guclu', is: 61 }) : yanit(TASLAK); };
+  await ekle(p);
+  await ad(p).fill('Konnektör seçimi için katalog taradım');
+  await dugme(serit(p), `Bağla, #61 ${KAPANMIS}`).waitFor();
+  assert.equal(await serit(p).getByRole('status').textContent(), `Öneri: #61 ${KAPANMIS}, Kapalı`);
+  assert.deepEqual([sorular().length, okumalar().length], [1, 0], 'okumak için ayrıca istek gitmez');
+  await p.keyboard.press('Enter');
+  await satir(p, 'Konnektör seçimi').waitFor();
+  assert.deepEqual((await defter(p)).map((x) => x[2]), [null], 'onaylanmadan bağlanmaz');
+}, { ekipli: false, isler: [...oneriIsleri(), ornekIs(61, KAPANMIS, '2026-11-20', null, [deniz], null, { state: 'closed', updated_at: `${DUN}T09:00:00Z` })] });
 
 await dene('eski ve kapalı işler ancak istenince GitLab’da aranır, durumlarıyla görünür ve kendiliğinden bağlanmaz', async ({ p }) => {
   // Son değişen 50 işin dışında kalan, kapanmış eski bir iş.

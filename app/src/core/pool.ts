@@ -38,6 +38,8 @@ export interface Sources {
   listed: { at: number; whole: boolean; issues: SeenIssue[] } | null;
   /** Tek sayfalık okumalar: son değişenler (`latest`) ya da kullanıcının istediği arama. Kapalılar da içindedir, sayfada olmayan iş bir şey söylemez. */
   pages: { at: number; latest: boolean; issues: SeenIssue[] }[];
+  /** Havuzun kendi okuması: son kapananlar. Açık listenin güncel olduğunu söylemez. */
+  closed: { at: number; issues: SeenIssue[] } | null;
 }
 export interface FullPool extends Pool {
   /** Bağlı proje dışındaki, yalnız elle seçilebilen işler. Modele gitmez. */
@@ -49,7 +51,7 @@ export interface FullPool extends Pool {
 }
 type Found = PoolIssue & { mine: boolean; named: boolean; linked: boolean };
 
-export function buildPool({ state, home, at, me, whole, dated, ended, personal, team, finished, listed, pages }: Sources): FullPool {
+export function buildPool({ state, home, at, me, whole, dated, ended, personal, team, finished, listed, pages, closed }: Sources): FullPool {
   const found = new Map<string, Found>(), projects = Object.values(state.projects), site = home && `${home.url}/${home.project}`;
   const placeOf = (title: string, labels: string[]) => projectOfIssue(projects, title, labels)?.id ?? null;
   const here = (iid: number): WorkLink => ({ project: home!.project, iid, url: `${site}/-/issues/${iid}` });
@@ -115,7 +117,7 @@ export function buildPool({ state, home, at, me, whole, dated, ended, personal, 
       if (listed.whole) settle(new Set(listed.issues.map((i) => i.iid)));
     } });
   }
-  if (home) for (const page of pages) readings.push({ at: page.at, apply: () => putSeen(page.issues) });
+  if (home) for (const page of closed ? [...pages, closed] : pages) readings.push({ at: page.at, apply: () => putSeen(page.issues) });
   for (const r of readings.sort((a, b) => a.at - b.at)) r.apply();
 
   const all = [...found.values()].map(({ mine, named, linked, ...i }): PoolIssue => ({

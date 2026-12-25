@@ -1,5 +1,5 @@
 // Yazılan çalışmaya uyan işin arandığı yerel havuz. Bakmak (`look`) istek göndermez, yazmak hiçbir okuma başlatmaz.
-// Kendi okumaları üçtür: arka planda projenin açık listesi (`tick`), kullanıcı bir iş ararken bilgi eskiyse tek sayfa (`fresh`) ve özellikle istenen arama (`search`).
+// Kendi okumaları üçtür: arka planda projenin açık listesi ile son kapananlar (`tick`), kullanıcı bir iş ararken bilgi eskiyse tek sayfa (`fresh`) ve özellikle istenen arama (`search`).
 // Sonuç bellekte durur: kayıtlara, Planım önerilerine ve ekibin önbelleğine yazılmaz.
 import { LIMITS } from '../core/assist-limits.ts';
 import { searchWords } from '../core/match.ts';
@@ -14,7 +14,7 @@ import type { TeamLink } from './team-link.ts';
 interface Options { records: Records; gitlab: Pick<GitLabLink, 'personal' | 'wait' | 'client'>; team: Pick<TeamLink, 'peek'>; clock: Clock; log?: (where: string, error: unknown) => void }
 interface Home { url: string; project: string }
 /** Bu proje ve hesap için havuzun kendi okudukları. */
-interface Own extends Home, Pick<Sources, 'listed' | 'pages'> { user: number | null }
+interface Own extends Home, Pick<Sources, 'listed' | 'pages' | 'closed'> { user: number | null }
 
 /** Bir okuma: okunanları özetler ve havuzun bölümüne nasıl konacağını söyler. */
 type Read = (git: GitLab, digest: (issues: RawTeamIssue[]) => SeenIssue[]) => Promise<(own: Own, at: number) => Own>;
@@ -31,8 +31,8 @@ export class IssuePool {
   #searching = new Map<string, Promise<Searched>>();
   /** Sunucu → son değişenlerin en son okunduğu an. Arka plandaki liste, kullanıcının beklediği tek sayfayı geciktirmez. */
   #asked = new Map<string, number>();
-  /** Açık listenin en son istendiği an. Hata da verse on beş dakikadan önce yinelenmez. */
-  #listing = -Infinity;
+  /** Açık listenin ve son kapananların en son istendiği an. Hata da verse on beş dakikadan önce yinelenmez. */
+  #tried = { listed: -Infinity, closed: -Infinity };
   #wait = 0;
   #built: { from: unknown[]; pool: FullPool } | null = null;
   /** Hesap ya da proje değişince ve yedekten dönünce artar, süren okumanın sonucu atılır. */
@@ -66,7 +66,7 @@ export class IssuePool {
     const last = home ? records.own.getMeta<LastRead>('gitlab') : undefined;
     const pool = buildPool({
       state: store.state, home, at: last?.at ?? null, me: own?.user ?? personal?.me ?? last?.user ?? null, whole: !last?.partial, dated: last?.dated ?? [], ended: last?.ended ?? [],
-      personal, team: known?.team ?? null, finished: known?.finished ?? [], listed: own?.listed ?? null, pages: own?.pages ?? [],
+      personal, team: known?.team ?? null, finished: known?.finished ?? [], listed: own?.listed ?? null, pages: own?.pages ?? [], closed: own?.closed ?? null,
     });
     this.#built = { from, pool };
     return pool;
@@ -80,17 +80,30 @@ export class IssuePool {
 
   /**
    * Her dakika ve kişisel okumadan sonra çağrılır: projenin açık listesi yoksa ya da eskidiyse okunur, böylece GitLab sekmesi hiç açılmasa da ekip işi bulunur.
-   * Sekmenin okuması yeterliyse, sürüyorsa ya da yazarken öneri istenmiyorsa istek gitmez.
+   * Sekmenin okuması yeterliyse açık liste ayrıca istenmez. Son kapananları başka hiçbir okuma getirmez, onlar kendi saatiyle yenilenir.
+   * Sekme okurken ya da yazarken öneri istenmiyorsa istek gitmez.
    */
   tick() {
-    const { records, clock, team } = this.#o, { ai } = records.settings, home = this.#home, now = clock.now(), { team: seen, listing } = team.peek(), listed = this.#ownOf(home)?.listed;
-    if (!home || !(ai.typing || ai.fill) || this.#work || listing || now < this.#next(home.url) || now < this.#listing + LIMITS.stale) return;
-    if (now - Math.max(seen?.at ?? 0, listed?.at ?? 0) < LIMITS.stale || (!this.#front && (seen || listed))) return;
-    this.#listing = now;
-    this.#start(home, async (git, digest) => {
-      const { issues, whole } = await git.opened(home.project, LIMITS.listPages);
-      return (own, at) => ({ ...own, listed: { at, whole, issues: digest(issues) } });
-    });
+    const { records, clock, team } = this.#o, { ai } = records.settings, home = this.#home, now = clock.now(), { team: seen, listing } = team.peek(), own = this.#ownOf(home);
+    if (!home || !(ai.typing || ai.fill) || this.#work || listing || now < this.#next(home.url)) return;
+    /** Bilgi hiç yoksa her zaman, eskidiyse pencere öndeyken istenir. */
+    const isDue = (what: 'listed' | 'closed', at: number) => now >= this.#tried[what] + LIMITS.stale && now - at >= LIMITS.stale && (this.#front || !at);
+    const reads: Read[] = [];
+    if (isDue('listed', Math.max(seen?.at ?? 0, own?.listed?.at ?? 0))) {
+      this.#tried.listed = now;
+      reads.push(async (git, digest) => {
+        const { issues, whole } = await git.opened(home.project, LIMITS.listPages);
+        return (own, at) => ({ ...own, listed: { at, whole, issues: digest(issues) } });
+      });
+    }
+    if (isDue('closed', own?.closed?.at ?? 0)) {
+      this.#tried.closed = now;
+      reads.push(async (git, digest) => {
+        const issues = await git.recent(home.project, LIMITS.closedPage, true);
+        return (own, at) => ({ ...own, closed: { at, issues: digest(issues) } });
+      });
+    }
+    if (reads.length) void this.#start(home, ...reads);
   }
   /**
    * Kullanıcının açık isteğinden önce: proje bilgisi yoksa ya da eskiyse bir kez tazeler.
@@ -146,8 +159,10 @@ export class IssuePool {
       return (own, at) => ({ ...own, pages: [...own.pages.filter((p) => !p.latest), { at, latest: true, issues: digest(issues) }] });
     });
   }
-  #start(home: Home, read: Read): Promise<unknown> {
-    return (this.#work = this.#fetch(home, read).finally(() => (this.#work = null)));
+  /** Okumalar sırayla yapılır, her birinin sonucu hemen işe yarar. Biri olmazsa sunucu ötekiyle yorulmaz. */
+  #start(home: Home, ...reads: Read[]): Promise<unknown> {
+    const run = async () => { for (const read of reads) if (await this.#fetch(home, read)) return; };
+    return (this.#work = run().finally(() => (this.#work = null)));
   }
   /** Okunanı kendi bölümüne koyar. Okurken bağlantı ya da hesap değiştiyse sonuç atılır. Okunamadıysa nedeni döner. */
   async #fetch(home: Home, read: Read): Promise<string | null> {
@@ -158,7 +173,7 @@ export class IssuePool {
       const me = await git.me(), names = namesOf([...(me ? [me] : []), ...(team.peek().team?.people ?? [])]);
       const put = await read(git, (issues) => issues.map((i) => seenIssue(i, me, names))), now = this.#home;
       if (epoch !== this.#epoch || now?.url !== home.url || now.project !== home.project) return 'Bağlantı değişti.';
-      this.#own = put(this.#ownOf(home) ?? { ...home, user: me?.id ?? null, listed: null, pages: [] }, clock.now());
+      this.#own = put(this.#ownOf(home) ?? { ...home, user: me?.id ?? null, listed: null, pages: [], closed: null }, clock.now());
       return null;
     } catch (error) {
       if (error instanceof GitLabError) {
@@ -214,6 +229,6 @@ export class IssuePool {
     this.#epoch++;
     this.#returning?.();
     this.#returning = this.#mark = this.#own = this.#built = null;
-    this.#listing = -Infinity;
+    this.#tried = { listed: -Infinity, closed: -Infinity };
   }
 }

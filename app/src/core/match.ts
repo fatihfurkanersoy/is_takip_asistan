@@ -189,7 +189,12 @@ export interface Ranked {
   known: boolean;
   /** Modele aday gösterilebilir. Tek başına seçilebileceği anlamına gelmez. */
   fits: boolean;
-  /** Adı geçen ürünün, konusu metinde başka sözcüklerle anlatılmış olabilecek işi. Yer kalırsa modele o da gider. */
+  /**
+   * Metinle özel bir sözcüğü ortak olan, ama yerel kuralların tek başına aday saymadığı iş: uzun başlıklı ekip işi, kapanmış iş.
+   * Yer kalırsa modele gider. Aynı iş olduğuna model karar verir, kendiliğinden hiç bağlanmaz.
+   */
+  akin: boolean;
+  /** Adı geçen ürünün, konusu metinde başka sözcüklerle anlatılmış olabilecek işi. Ondan sonra yer kalırsa modele o da gider. */
   beside: boolean;
   /** Formda seçili projeden başka bir projenin işi. */
   elsewhere: boolean;
@@ -326,10 +331,10 @@ export function rank(text: string, pool: Pool, { projects, projectId, prefs, clo
     const extra = (taught ? 3 : 0) + (projectId && issue.projectId ? (projectId === issue.projectId ? 0.4 : -0.6) : 0)
       + (issue.people.some((p) => people.includes(`@${fold(p.username)}`) || topic.some((w) => w.key === fold(p.name.split(' ')[0]!))) ? 0.4 : 0)
       + (issue.labels.some((l) => !groupOf(l) && keywords(l).some(isMet)) ? 0.3 : 0);
+    const fits = mineToo && !issue.done ? near : enough, trust = elsewhere || part || mixed || (strange.length && special < 3) || !(special || slipped || kin || taught) ? 0 : strange.length ? 1 : 2;
     return [{
-      issue, cover, reach, fit, known: taught, product, near, strong, kin, fits: mineToo && !issue.done ? near : enough, beside: !issue.done && product && more, elsewhere,
+      issue, cover, reach, fit, known: taught, product, near, strong, kin, fits, akin: !fits && near && trust > 0, beside: !issue.done && product && more, elsewhere, trust,
       told: topic.length ? topic.filter((w) => has(whole, w) || (spoken && names.some((m) => has(m, w)))).length / topic.length : 1,
-      trust: elsewhere || part || mixed || (strange.length && special < 3) || !(special || slipped || kin || taught) ? 0 : strange.length ? 1 : 2,
       score: ((met + slip * 0.5 + (kind && bound ? 0.5 + fit / 2 : 0)) * (mineToo ? 1.3 : 1) + (met || taught ? extra : 0)) * (issue.done ? 0.9 : 1),
     }];
   }).sort((a, b) => b.score - a.score || Number(!!a.issue.done) - Number(!!b.issue.done) || Number(isOwn(b.issue)) - Number(isOwn(a.issue)) || b.issue.at - a.issue.at || b.issue.iid - a.issue.iid);
@@ -354,12 +359,12 @@ export function clearMatch(ranked: Ranked[]): Ranked | null {
 }
 /**
  * Modele gidecek en çok on beş aday: kullanıcının yakın işleri ve metnin gösterdiği ekip işleri önce.
- * Kalan yeri adı geçen ürünün öbür işleri ile kullanıcının en son değişen işleri doldurur, anlamca uyanı model seçer.
+ * Kalan yere yazılana benzeyen ekip işleri ve kapanmış işler, sonra adı geçen ürünün öbür işleri ile kullanıcının en son değişen işleri girer. Anlamca uyanı model seçer.
  */
 export function shortlist(ranked: Ranked[], most: number = LIMITS.candidates): Ranked[] {
   const fits = ranked.filter((r) => r.fits), near = fits.filter((r) => isOwn(r.issue)), team = fits.filter((r) => !isOwn(r.issue)), kept = most - Math.min(5, team.length);
-  const rest = ranked.filter((r) => !r.fits && !r.issue.done && (r.beside || (isOwn(r.issue) && !r.elsewhere))).sort((a, b) => Number(b.beside) - Number(a.beside) || b.issue.at - a.issue.at);
-  return [...near.slice(0, kept), ...team, ...near.slice(kept), ...rest].slice(0, most);
+  const akin = ranked.filter((r) => r.akin), rest = ranked.filter((r) => !r.fits && !r.akin && !r.issue.done && (r.beside || (isOwn(r.issue) && !r.elsewhere))).sort((a, b) => Number(b.beside) - Number(a.beside) || b.issue.at - a.issue.at);
+  return [...near.slice(0, kept), ...team, ...near.slice(kept), ...akin, ...rest].slice(0, most);
 }
 
 /** Başlığın önündeki ad, ayracıyla birlikte: “XXX | ”, “XXX — ”, “[XXX] ”. */

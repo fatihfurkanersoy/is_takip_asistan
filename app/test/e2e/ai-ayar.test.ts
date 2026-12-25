@@ -286,7 +286,7 @@ await dene('işlem geçmişi: Bağlandı yalnız kaydedilene yazılır, süzül�
   ], 'vazgeçilen bağ, tuşlar ve bellekten gelen yanıt satır olmaz');
   const ayrinti = p.getByRole('region', { name: 'İşlem ayrıntısı' }), deger = (ad: string) => ayrinti.locator('dl > div', { hasText: ad }).locator('dd').textContent();
   await satir('İncelendi').click();
-  assert.deepEqual([await deger('Yerelde taranan iş'), await deger('Kullanılan tercih')], ['7', '0'], 'günlükte %100 tamamlanan işe de bakılır');
+  assert.deepEqual([await deger('Yerelde taranan iş'), await deger('Kullanılan tercih')], ['8', '0'], 'günlükte %100 tamamlanan ve kapanan işe de bakılır');
   const gonderilen = Number(await deger('Modele gönderilen iş'));
   assert.ok(gonderilen >= 1 && gonderilen <= 6, `${gonderilen}`);
   assert.match((await deger('Toplam'))!, /^[\d.]+ token, tahmini$/);

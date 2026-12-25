@@ -49,3 +49,25 @@ export const gorevOrnekleri: Ornek[] = [
 export const kapaliOrnekler: Ornek[] = [
   { metin: 'XYZ seri port sürücüsünü düzelttim', dogru: 25, tur: 'açık' }, { metin: 'XYK besleme filtresi seçimi', dogru: 26, tur: 'açık' }, { metin: 'KTR konnektör seçimini yaptım', dogru: 27, tur: 'açık' },
 ];
+
+// Uzun başlıklar: iki üç işi bir cümlede toplayan ekip işleri ve kapanmış işler. Yazılan çalışma böyle bir başlığın ancak küçük bir bölümünü karşılar.
+/** On dört alakasız kendi işi, yer kalınca listeyi eskiden bunlar dolduruyordu. */
+const KENDI_ISLERI = ['Kalibrasyon', 'Yıllık eğitim planı', 'Envanter sayımı', 'Sunum şablonu', 'Fikstür çizimi', 'Kablo etiketleme', 'Depo düzeni', 'Lisans yenileme', 'Kılavuz çevirisi', 'Anket sonuçları', 'Yangın tatbikatı', 'Araç bakımı', 'Kütüphane taşıma', 'Bütçe tablosu'];
+export const uzunIsler: PoolIssue[] = [
+  is(1, 'GENEL | Ölçüm Kartı ile Kumanda Paneli Arasındaki Haberleşme Altyapısının Kurulması ve Testlerinin Gerçekleştirilmesi', null), is(2, 'ABC | Besleme Hattı Sürücü Yazılımının Geliştirilmesi ve Tezgâhta Doğrulanması', 'abc'),
+  is(3, 'ABC | Titreşim Verisi Toplama Altyapısının Kurulması ve Raporlanması', 'abc'), is(4, 'DEF | Zamanlama Haritasının Çıkarılması ve Prototip Üzerinde İyileştirilmesi', 'def'),
+  is(5, 'DEF | Isıl Çift Okuma Devresinin Tasarlanması ve Üretime Hazır Hâle Getirilmesi', 'def'), is(6, 'GENEL | Sürekli Tümleştirme Sunucusunun Yenilenmesi ve Derleme Sürelerinin Kısaltılması', null),
+  is(7, 'GENEL | Kod İnceleme Sürecinin Tanımlanması ve Ekibe Duyurulması', null), is(8, 'ABC | Elektronik Kontrol Kartının Titreşim ve Sıcaklık Testlerinin Yapılması', 'abc'),
+  is(9, 'DEF | Yağ Basıncı Sensörünün Yerleşiminin Değiştirilmesi ve Doğrulanması', 'def'), is(10, 'GENEL | Malzeme Stok Listesinin Güncellenmesi ve Eksiklerin Sipariş Edilmesi', null), is(11, 'ABC | Toplantı&Destek', 'abc'), is(12, 'DEF | Toplantı&Destek', 'def'),
+  is(21, 'GENEL | Eski Test Standının Sökülmesi ve Parçalarının Ayıklanması', null, 'team', 'closed'), is(22, 'ABC | Konnektör Seçiminin Yapılması ve Numune Siparişlerinin Verilmesi', 'abc', 'assigned', 'closed'),
+  is(23, 'DEF | Açılış Sırasındaki Gerilim Düşümünün Ölçülmesi ve Giderilmesi', 'def', 'assigned', 'closed'), is(24, 'GENEL | Laboratuvar Güç Kaynaklarının Kalibrasyona Gönderilmesi', null, 'assigned', 'closed'),
+  ...KENDI_ISLERI.map((ad, i) => is(100 + i, ad, null, 'assigned')),
+];
+export const uzunProjeler: Project[] = [proje('abc', 'ABC'), proje('def', 'DEF')];
+export const uzunOrnekler: Ornek[] = [
+  g('kumanda paneli haberleşme testi', 1), g('haberleşme altyapısını kurdum', 1), g('ölçüm kartı ile haberleşmeyi denedim', 1), g('besleme hattı sürücüsü', 2), g('besleme sürücü yazılımına devam', 2), g('titreşim verisi topladım', 3),
+  g('zamanlama haritası çıkardım', 4), g('ısıl çift devresi çizdim', 5), g('derleme sunucusunu yeniledim', 6), g('kod inceleme süreci', 7), g('kontrol kartı titreşim testi', 8), g('yağ basıncı sensörü', 9), g('stok listesini güncelledim', 10),
+  g('ABC toplantısı', 11), g('DEF proje toplantısı', 12), g('dişçiye gittim', null), g('toplantıya katıldım', null), g('araba yıkattım', null), g('rapor yazdım', null),
+];
+/** Yalnız günlükte: kapanmış uzun başlıklı işler. */
+export const uzunKapaliOrnekler: Ornek[] = [g('eski standı söktük', 21), g('konnektör seçimi', 22), g('açılıştaki gerilim düşümünü ölçtüm', 23), g('güç kaynaklarını kalibrasyona yolladım', 24)];

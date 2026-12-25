@@ -150,10 +150,13 @@ export interface Verdict {
 }
 export const undecided: Verdict = { issue: null, near: [], none: false, sure: false };
 const OPTIONS = 3;
+/** Yerel kuralların yetersiz bulduğu iş, model seçtiyse ancak yazılanın en az bu kadarını anlatıyorsa tek öneri olur. Azsa kullanıcının açıp bakacağı seçenektir. */
+const TOLD = 0.5;
 /** Yerelde güçlü duran, kararı bozabilecek iş. Açık iş, açık olmayanın gölgesinde kalmaz. */
 const isRival = (r: Ranked, said?: Ranked) => r !== said && r.trust > 0 && isSolid(r) && (r.kin || r.cover >= 0.7) && (!said || shades(r, said));
 /**
  * Modelin dediği, eldeki en güncel işlerle birlikte tartılır. Metnin desteklemediği iş kesin öneri olmaz: ürünü tutuyorsa ya da kullanıcının kendi işiyse seçenek olur.
+ * Yazılana yalnız benzeyen ekip işini ve kapanmış işi model seçerse o iş önerilir, bağlamak kullanıcıya kalır.
  * Yerelde güçlü duran başka bir iş varsa ikisi de gösterilir, o iş varken “yok” da kabul edilmez.
  */
 export function judge({ match, iid }: Pick<Answer, 'match' | 'iid'>, ranked: Ranked[]): Verdict {
@@ -162,8 +165,8 @@ export function judge({ match, iid }: Pick<Answer, 'match' | 'iid'>, ranked: Ran
   if (match === 'none') return rivals.length ? { ...undecided, near: rivals.slice(0, OPTIONS).map((r) => r.issue) } : { ...undecided, none: true };
   const solid = !!said && isSolid(said), close = rivals.some((r) => !solid || r.score > said!.score * 0.7 || (r.kin && !said!.kin));
   // Tanınmayan bir kod yazılmışsa model de dese kullanıcıya sorulur.
-  if (match === 'strong' && said?.fits && said.trust && !close) return { ...undecided, issue: said.issue, sure: solid && said.trust > 1 && !said.issue.done };
-  const rest = ranked.filter((r) => r !== said && r.fits && r.score > 0), offered = said && (said.fits || said.beside || (isOwn(said.issue) && !rest.length));
+  if (match === 'strong' && said && (said.fits || (said.akin && said.told >= TOLD)) && said.trust && !close) return { ...undecided, issue: said.issue, sure: solid && said.trust > 1 && !said.issue.done };
+  const rest = ranked.filter((r) => r !== said && r.fits && r.score > 0), offered = said && (said.fits || said.akin || said.beside || (isOwn(said.issue) && !rest.length));
   return { ...undecided, near: [...(offered ? [said] : []), ...rest].slice(0, OPTIONS).map((r) => r.issue) };
 }
 /** Model kapalıyken, yanıt vermeyince ya da süresi dolunca eldeki bilginin söylediği. “Uygun iş yok” demez. */
