@@ -71,6 +71,8 @@ export const monthName = (day: Day) => MONTHS[monthOf(day) - 1]!;
 export const dayName = (day: Day) => DAYS[weekday(day)]!;
 export const dayShort = (day: Day) => DAYS_SHORT[weekday(day)]!;
 export const fmtDay = (day: Day) => `${dateOf(day)} ${monthName(day)}`;
+/** “24.12.2026”. Günlüğün başlıklarında ve Obsidian metninde. */
+export const fmtDotted = (day: Day) => day.split('-').reverse().join('.');
 export const fmtShort = (day: Day) => `${dateOf(day)} ${monthName(day).slice(0, 3)}`;
 /** Günü bir yıla yakın ya da daha uzaksa yılıyla yazar: “20 Şubat 2025”. */
 export const fmtFar = (day: Day, today: Day) => (Math.abs(diffDays(day, today)) > 300 ? `${fmtDay(day)} ${yearOf(day)}` : fmtDay(day));

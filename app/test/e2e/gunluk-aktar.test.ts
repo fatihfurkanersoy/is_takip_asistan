@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { ElectronApplication, Page } from 'playwright-core';
 import { CARSAMBA } from '../core/calisma-ornek.ts';
-import { ac, dugme, gunlukAc, kayitlar, kok, komut, otur, temiz, type Uygulama } from './yardim.ts';
+import { ac, boyut, dugme, gunlukAc, kayitlar, kok, komut, otur, temiz, type Uygulama } from './yardim.ts';
 
 const ORNEK = fs.readFileSync(path.join(kok, 'test/core/calisma-ornek.md'), 'utf8').replaceAll('\r\n', '\n');
 interface Sahte { pano: string[]; pencere: number; oneri: string; bozuk: boolean }
@@ -143,11 +143,11 @@ await dene('kaydı olmayan günlükte neden yazılır, süresi değişen kayıt 
   assert.match(await onizleme(p), /\n- \[ \] \(5 saat\) Kart ölçümü .*GitLab kontrolü gerekli, önceki işaret 2 saat/);
 }, { bos: true });
 
-await dene('istatistikler yalnız günlükten açılır, dönünce aynı tarih, süzgeç ve kaydırma yeri durur', async ({ p }) => {
+await dene('istatistikler yalnız günlükten açılır, dönünce aynı tarih, süzgeç ve kaydırma yeri durur', async ({ app, p }) => {
   assert.equal(await p.locator('.mast').getByText('İstatistik').count(), 0);
   await dugme(p, 'Ay').click();
   const yer = () => p.evaluate(() => Math.round(document.querySelector('.scroll')!.scrollTop));
-  await p.evaluate(() => document.querySelector('.scroll')!.scrollTo(0, 900));
+  await p.evaluate(() => document.querySelector('.scroll')!.scrollTo(0, 500));
   await otur(p);
   // Sayfa aşağıdayken basılır: düğme görünmese de klavyeyle erişilir.
   await dugme(p, 'İstatistikler').evaluate((x: HTMLElement) => x.click());
@@ -158,14 +158,16 @@ await dene('istatistikler yalnız günlükten açılır, dönünce aynı tarih, 
   await p.keyboard.press('Escape');
   await p.locator('.worklog').waitFor();
   await otur(p);
-  assert.deepEqual([await yer(), await dugme(p, /^Tarih seç/).textContent()], [900, '1 – 23 Aralık 2026']);
+  assert.deepEqual([await yer(), await dugme(p, /^Tarih seç/).textContent()], [500, '1 – 23 Aralık 2026']);
   assert.equal(await p.evaluate(() => (document.activeElement as HTMLElement).dataset.opens), 'stats', 'odak açan düğmede');
 
   // Aynısı dışa aktarma için de geçerlidir, süzgeç de korunur.
+  await boyut(app, 1240, 380);
   await dugme(p, /^GitLab’a girilecekler/).click();
   await p.evaluate(() => document.querySelector('.scroll')!.scrollTo(0, 300));
   await otur(p);
   const once = await yer();
+  assert.ok(once > 100, `kaydırma ${once}`);
   await dugme(p, 'Dışa aktar').evaluate((x: HTMLElement) => x.click());
   await p.locator('.export').waitFor();
   await dugme(p, 'Kapat').click();

@@ -5,7 +5,7 @@ import { addDays, type Day } from '../../src/core/dates.ts';
 import { applyChanges, emptyState, heal, revert, type State, type WorkEntry } from '../../src/core/model.ts';
 import { byPos } from '../../src/core/model.ts';
 import {
-  dayStatus, dayWork, entriesByDay, hoursProblem, markNote, markOf, readClock, readFields, readRest, readSpan, recordedDays, sameWorks, shortSpan, signedSpan, spanFields, usualOf, waitingOf, withWork,
+  dayStatus, dayWork, entriesByDay, hoursProblem, markNote, markOf, readClock, readFields, readRest, readSpan, recordedDays, sameWorks, shortSpan, signedSpan, spanFields, spanRatio, usualOf, waitingOf, withWork,
   worksBetween,
 } from '../../src/core/work.ts';
 import { bul, ornek, projeId, PZT, sirala as pztSirala, yap as pztYap } from './yardim.ts';
@@ -97,6 +97,7 @@ test('giriş ve çıkış saati birkaç türlü yazılabilir, yanlış saat düz
 test('süre kısa yazılır, farkın işareti okunur', () => {
   assert.deepEqual([120, 150, 45, 0, -60].map(shortSpan), ['2 sa', '2 sa 30 dk', '45 dk', '0 sa', '−1 sa']);
   assert.deepEqual([180, -180, 0].map(signedSpan), ['+3 sa', '−3 sa', '0 sa']);
+  assert.deepEqual([spanRatio(360, 540), spanRatio(0, 300), spanRatio(390, 540), spanRatio(45, 90)], ['6 / 9 sa', '0 / 5 sa', '6 sa 30 dk / 9 sa', '45 dk / 1 sa 30 dk']);
 });
 
 // Mesai

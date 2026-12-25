@@ -23,19 +23,19 @@ const donem = (p: Page) => dugme(p, /^Tarih seç/).textContent();
 const kart = (p: Page, gun: string) => p.locator(`.workday[data-day="${gun}"]`);
 const odak = (p: Page) => p.evaluate(() => (document.activeElement as HTMLElement).ariaLabel || document.activeElement!.textContent!.trim());
 /** Takvimden seçilen gün. Tarayıcının takvimi testte açılmaz, seçimi doğrudan verilir. */
-const tarihSec = (p: Page, gun: string) => p.locator('.logbar input[type=date]').evaluate((x: HTMLInputElement, d) => {
+const tarihSec = (p: Page, gun: string) => p.locator('.loghead input[type=date]').evaluate((x: HTMLInputElement, d) => {
   x.value = d;
   x.dispatchEvent(new Event('change', { bubbles: true }));
 }, gun);
 
 await dene('günler yeniden eskiye sıralanır, dönem değişir, geçmişe erişim sınırlanmaz', async ({ p }) => {
   assert.deepEqual(await gunler(p), Array.from({ length: 10 }, (_, i) => addDays(CARSAMBA, -i)));
-  assert.deepEqual(await p.locator('.weekmark').allTextContents(), ['14 – 20 Aralık 2026']);
+  assert.deepEqual(await p.locator('.weekmark').allTextContents(), ['21 – 27 Aralık 2026', '14 – 20 Aralık 2026']);
   assert.equal(await dugme(p, 'Sonraki 10 gün').isDisabled(), true, 'gelecek günler açılmaz');
   await dugme(p, 'Önceki günleri göster').click();
   await dugme(p, 'Önceki günleri göster').click();
   assert.equal(await donem(p), '24 Kasım – 23 Aralık 2026');
-  assert.deepEqual(await p.locator('.weekmark').allTextContents(), ['14 – 20 Aralık 2026', '7 – 13 Aralık 2026', '30 Kasım – 6 Aralık', '23 – 29 Kasım 2026']);
+  assert.deepEqual(await p.locator('.weekmark').allTextContents(), ['21 – 27 Aralık 2026', '14 – 20 Aralık 2026', '7 – 13 Aralık 2026', '30 Kasım – 6 Aralık 2026', '23 – 29 Kasım 2026']);
   await dugme(p, 'Hafta').click();
   assert.deepEqual(await gunler(p), ['2026-12-23', '2026-12-22', '2026-12-21']);
   await dugme(p, 'Önceki hafta').click();
@@ -44,16 +44,18 @@ await dene('günler yeniden eskiye sıralanır, dönem değişir, geçmişe eri�
   assert.deepEqual([(await gunler(p)).length, await donem(p)], [23, '1 – 23 Aralık 2026']);
   await dugme(p, 'Önceki ay').click();
   assert.deepEqual([(await gunler(p)).length, await donem(p)], [30, '1 – 30 Kasım 2026']);
+  // Seçili döneme yeniden basmak bugünü içerenine döner.
+  await dugme(p, 'Ay').click();
+  assert.equal(await donem(p), '1 – 23 Aralık 2026');
 
   // Yıl sınırı: her kayıt kendi gününde durur.
   await komut(p, { type: 'work.add', day: '2025-12-31', title: 'Yılın son işi', minutes: 60 });
   await komut(p, { type: 'work.add', day: '2026-01-01', title: 'Yılın ilk işi', minutes: 30 });
-  await dugme(p, '10 gün').click();
+  await dugme(p, 'Bugün').click();
   await tarihSec(p, '2026-01-02');
   assert.equal(await donem(p), '24 Aralık 2025 – 2 Ocak 2026');
-  assert.equal(await p.locator('.weektitle span').textContent(), 'Aralık 2025 – Ocak 2026');
   assert.deepEqual([await kart(p, '2025-12-31').locator('.workrow').count(), await kart(p, '2026-01-01').locator('.workrow').count()], [1, 1]);
-  assert.match((await kart(p, '2025-12-31').locator('h2').textContent())!, /31 Aralık 2025/);
+  assert.match((await kart(p, '2025-12-31').locator('h2').textContent())!, /31\.12\.2025/);
   // Yıllar öncesine de yazılır. Gelecek gün seçilemez.
   await tarihSec(p, '2019-03-04');
   await kart(p, '2019-03-04').locator('.addwork').click();
@@ -66,7 +68,8 @@ await dene('günler yeniden eskiye sıralanır, dönem değişir, geçmişe eri�
   assert.equal((await gunler(p))[0], CARSAMBA);
 });
 
-await dene('sağdaki günler listesi seçilen güne götürür, bakılan günü gösterir', async ({ p }) => {
+await dene('sağdaki günler listesi seçilen güne götürür, bakılan günü gösterir', async ({ app, p }) => {
+  await boyut(app, 1240, 620);
   const secili = () => p.locator('.dayrow[aria-current]').getAttribute('aria-label');
   assert.match((await secili())!, /^23 Aralık Çarşamba, 3 sa eksik/);
   await p.locator('.dayrow', { hasText: '15 Ara' }).click();
@@ -80,7 +83,7 @@ await dene('sağdaki günler listesi seçilen güne götürür, bakılan günü 
   await p.evaluate(() => document.querySelector('.scroll')!.scrollTo(0, 2500));
   await otur(p);
   const yan = (await p.locator('.logside').boundingBox())!;
-  assert.ok(yan.y >= 0 && yan.y + yan.height <= 926, `özet ${yan.y} – ${yan.y + yan.height}`);
+  assert.ok(yan.y >= 0 && yan.y + yan.height <= 621, `özet ${yan.y} – ${yan.y + yan.height}`);
 });
 
 await dene('kısayollar: 4 günlüğü açar, oklar dönemi değiştirir, yazarken hiçbiri çalışmaz', async ({ p }) => {
@@ -224,7 +227,8 @@ test('yoğun günlükte ekran akıcı kalır', async () => {
 await dene('günlükteki satırdan görevine geçilir, geri alınan süre günün özetinden de düşer', async ({ p }) => {
   const gorev = await komut(p, { type: 'task.add', title: 'Kart ölçümü', projectId: null, day: CARSAMBA });
   await komut(p, { type: 'work.log', id: gorev, day: CARSAMBA, minutes: 60 });
-  await kart(p, CARSAMBA).getByText('7 sa / 9 sa').waitFor();
+  await kart(p, CARSAMBA).getByText('2 sa eksik').waitFor();
+  await p.locator('.dayrow[aria-current]').getByText('7 / 9 sa').waitFor();
   await kart(p, CARSAMBA).locator('.workrow', { hasText: 'Kart ölçümü' }).click({ button: 'right' });
   await p.getByRole('menuitem', { name: 'Göreve odaklan' }).click();
   await p.locator('.closer').getByText('Kart ölçümü').first().waitFor();

@@ -1,6 +1,6 @@
 // Çalışma günlüğünün Obsidian’a yapıştırılacak düz Markdown hâli. Önizleme, pano ve dosya hep buradan çıkar.
 // Haftaların ve projelerin kendiliğinden yazılan kopyasından (markdown.ts) bağımsızdır, yalnız kullanıcı isteyince üretilir.
-import { addDays, clock, dayName, fmtSpan, monthName, weekOf, yearOf, type Day } from './dates.ts';
+import { addDays, clock, dayName, fmtDotted, fmtSpan, monthName, weekOf, yearOf, type Day } from './dates.ts';
 import type { State, WorkEntry } from './model.ts';
 import { clean } from './text.ts';
 import { dayWork, entriesByDay, markOf, netOf, recordedDays, shortSpan, type DayWork } from './work.ts';
@@ -13,7 +13,6 @@ export interface WorkExport {
 /** Başlıkta yazılı işaretler biçime, bağlantıya ya da ikinci bir göreve dönüşmez. Düz yazıdaki “PRJ_12” ve “#31” olduğu gibi kalır. */
 const MARKS = /[\\`*<]|\[(?=[ x]\]|\[)|\](?=\()|(?<![\p{L}\p{N}])_|_(?![\p{L}\p{N}])|~(?=~)|=(?==)|%(?=%)/giu;
 const plain = (text: string) => clean(text).replace(MARKS, '\\$&');
-const dotted = (day: Day) => day.split('-').reverse().join('.');
 
 /** Günün başlığında yazan mesai: saatler, net süre ve mola. Girilmemiş mesaiye saat uydurulmaz, yerine ne olduğu yazar. */
 function shift({ hours, entries }: DayWork): string[] {
@@ -45,8 +44,8 @@ export function workMarkdown(s: State, from: Day, to: Day, most = Infinity): Wor
       month = day.slice(0, 7);
       week = '';
     }
-    if (monday !== week) blocks.push(`## ${dotted((week = monday))} – ${dotted(addDays(monday, 6))}`);
-    blocks.push(`### ${[dayName(day), dotted(day), ...shift(w)].join(' · ')}`);
+    if (monday !== week) blocks.push(`## ${fmtDotted((week = monday))} – ${fmtDotted(addDays(monday, 6))}`);
+    blocks.push(`### ${[dayName(day), fmtDotted(day), ...shift(w)].join(' · ')}`);
     if (w.entries.length) blocks.push(w.entries.map(line).join('\n'));
   }
   return { text: blocks.length ? `${blocks.join('\n\n')}\n` : '', days: days.length, works: days.reduce((sum, w) => sum + w.entries.length, 0) };

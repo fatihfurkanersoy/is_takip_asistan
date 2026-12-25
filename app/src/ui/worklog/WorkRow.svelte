@@ -39,8 +39,8 @@
       <span>{entry.title}</span>{#if entry.note}<span class="stamp" aria-label="Notu var"><Icon name="list" /></span>{/if}
     </button>
     {#if entry.source}<span class="fromgit" title="GitLab’daki süre kayıtlarından alındı, yeniden girmen gerekmez">GitLab’dan</span>{/if}
-    {#if entry.link}<IssueChip link={entry.link} />{/if}
   </div>
+  {#if entry.link}<IssueChip link={entry.link} plain />{/if}
   {#if project}
     <button type="button" class="tag" style:--pc={colorOf(entry.projectId)} disabled={!a.project(entry.projectId)} onclick={() => a.go('projects', entry.projectId)}>
       <Icon name={iconOf(entry.projectId)} /><span>{project}</span>

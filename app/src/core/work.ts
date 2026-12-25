@@ -17,6 +17,8 @@ export function shortSpan(minutes: number): string {
   const n = Math.abs(minutes), h = Math.floor(n / 60), m = n % 60;
   return (minutes < 0 ? '−' : '') + [(h || !m) && `${h} sa`, m && `${m} dk`].filter(Boolean).join(' ');
 }
+/** “6 / 9 sa”. Dakikası olan süre kendi birimleriyle yazar: “6 sa 30 dk / 9 sa”. */
+export const spanRatio = (part: number, whole: number) => (part % 60 || whole % 60 ? `${shortSpan(part)} / ${shortSpan(whole)}` : `${part / 60} / ${whole / 60} sa`);
 export const signedSpan = (minutes: number) => (minutes > 0 ? '+' : '') + shortSpan(minutes);
 
 /** Yazılan sürenin okunuşu. Boş bırakılan süre geçerlidir, bilinmiyor demektir. */

@@ -1,7 +1,10 @@
 <script lang="ts">
   // Çalışma Günlüğü: günlerin akışı ve onun yerinde açılan dışa aktarma ile istatistikler.
   import { untrack } from 'svelte';
-  import { monthsName } from '../../core/work-period.ts';
+  import { FIRST_DAY } from '../../core/commands.ts';
+  import { isDay } from '../../core/dates.ts';
+  import { markOf, worksBetween } from '../../core/work.ts';
+  import { monthsName, NEAR, periodName, type Span } from '../../core/work-period.ts';
   import { aiOn } from '../lib/advice.svelte.ts';
   import { a, type LogView } from '../lib/app.svelte.ts';
   import Icon from '../parts/Icon.svelte';
@@ -9,8 +12,15 @@
   import LogFlow from './LogFlow.svelte';
   import Stats from './Stats.svelte';
 
+  /** Dönemler: düğmenin ve okların adı. “Bugün”, bugünle biten son günlerdir. */
+  const SPANS: [Span, string, string][] = [['days', 'Bugün', `${NEAR} gün`], ['week', 'Hafta', 'hafta'], ['month', 'Ay', 'ay']];
   const mode = $derived(a.log.stats ? 'stats' : a.log.exporting ? 'export' : 'days');
-  let head: HTMLElement, flow = $state<LogFlow>();
+  const period = $derived(a.period);
+  const span = $derived(SPANS.find(([id]) => id === a.log.span)![2]);
+  const days = $derived(worksBetween(a.state, period.from, period.to));
+  /** Seçili dönemde GitLab’a girilecek kayıtlar. */
+  const count = $derived(days.reduce((sum, d) => sum + d.entries.filter((e) => markOf(e) !== 'done').length, 0));
+  let head: HTMLElement, flow = $state<LogFlow>(), dateInput = $state<HTMLInputElement>();
   const scroller = () => head.closest('.scroll')!;
   /** Günlükte kalınan yer saklanır, kayıtlara dönünce sayfa aynı yerden sürer. */
   const enter = (change: Partial<LogView>) => a.setLog({ ...change, review: null, ...(mode === 'days' && { top: scroller().scrollTop }) });
@@ -18,6 +28,16 @@
   function openStats() {
     const { span, at, more } = a.log;
     enter({ exporting: false, stats: more ? { span: 'range', ...a.period } : { span, at } });
+  }
+
+  function pickDate(value: string) {
+    if (isDay(value) && value >= FIRST_DAY && value <= a.today) flow?.go(value);
+  }
+  /** Seçili döneme yeniden basmak bugünü içerenine döner. */
+  function choose(id: Span) {
+    const now = id === 'days' || id === a.log.span;
+    a.setLog({ span: id, more: 0, ...(now && { at: null }) });
+    if (now) scroller().scrollTo(0, 0);
   }
 
   let was = untrack(() => mode);
@@ -38,16 +58,32 @@
   });
 </script>
 
-<div class="pair wrap loghead" bind:this={head}>
-  <div class="row weektitle"><h1>Çalışma Günlüğü</h1><span>{monthsName(a.statsPeriod)}</span></div>
-  <div class="row">
+<div class="loghead" bind:this={head}>
+  <h1>Çalışma Günlüğü</h1>
+  {#if mode === 'days'}
+    <div class="row period">
+      <button type="button" class="icon" aria-label="Önceki {span}" title="Önceki {span}" onclick={() => a.shiftLog(-1)}><Icon name="left" /></button>
+      <button type="button" class="link" title="Tarih seç" aria-label="Tarih seç, {periodName(period)}" onclick={() => dateInput!.showPicker()}>{periodName(period)}</button>
+      <input bind:this={dateInput} type="date" tabindex="-1" aria-hidden="true" min={FIRST_DAY} max={a.today} value={a.log.at ?? a.today} onchange={(e) => pickDate(e.currentTarget.value)}>
+      <button type="button" class="icon" aria-label="Sonraki {span}" title="Sonraki {span}" disabled={!a.log.at} onclick={() => a.shiftLog(1)}><Icon name="right" /></button>
+    </div>
+    <div class="row views" role="group" aria-label="Dönem">
+      {#each SPANS as [id, name] (id)}<button type="button" class="mini" aria-pressed={a.log.span === id && (id !== 'days' || !a.log.at)} title={id === 'days' ? `Son ${NEAR} gün` : undefined} onclick={() => choose(id)}>{name}</button>{/each}
+    </div>
+  {:else}<span class="weekrange">{monthsName(a.statsPeriod)}</span>{/if}
+  <div class="row logtools">
     {#if mode === 'stats'}
-      <button type="button" class="link" onclick={() => a.leaveLog()}><Icon name="book" />Kayıtlara dön</button>
+      <button type="button" class="link" onclick={() => a.leaveLog()}><Icon name="book" /><span>Kayıtlara dön</span></button>
     {:else}
-      {#if mode === 'days' && aiOn()}<button type="button" class="link" data-opens="review" aria-expanded={!!a.log.review} onclick={() => flow?.review()}><Icon name="spark" />AI ile incele</button>{/if}
-      <button type="button" class="link" data-opens="stats" onclick={openStats}><Icon name="chart" />İstatistikler</button>
-      <button type="button" class="ghost" data-opens="export" aria-expanded={mode === 'export'} onclick={() => (mode === 'export' ? a.leaveLog() : enter({ exporting: true }))}><Icon name="down" />Dışa aktar</button>
+      {#if mode === 'days' && aiOn()}<button type="button" class="link" data-opens="review" title="AI ile incele" aria-expanded={!!a.log.review} onclick={() => flow?.review()}><Icon name="spark" /><span>AI ile incele</span></button>{/if}
+      <button type="button" class="link" data-opens="stats" title="İstatistikler" onclick={openStats}><Icon name="chart" /><span>İstatistikler</span></button>
+      <button type="button" class="link" data-opens="export" title="Dışa aktar" aria-expanded={mode === 'export'} onclick={() => (mode === 'export' ? a.leaveLog() : enter({ exporting: true }))}><Icon name="down" /><span>Dışa aktar</span></button>
+    {/if}
+    {#if mode === 'days'}
+      <button type="button" class="ghost sieve" aria-pressed={a.log.waiting} title={a.log.waiting ? 'Bütün çalışmaları göster' : 'Yalnız GitLab’a girilecekleri göster'} onclick={() => a.setLog({ waiting: !a.log.waiting })}>
+        <Icon name="git" />GitLab’a girilecekler{#if a.log.waiting}<Icon name="x" />{/if}<span class="count">{count}</span>
+      </button>
     {/if}
   </div>
 </div>
-{#if mode === 'stats'}<Stats />{:else if mode === 'export'}<Export />{:else}<LogFlow bind:this={flow} />{/if}
+{#if mode === 'stats'}<Stats />{:else if mode === 'export'}<Export />{:else}<LogFlow bind:this={flow} {days} />{/if}
