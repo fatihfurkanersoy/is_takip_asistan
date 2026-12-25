@@ -83,26 +83,44 @@ Kaynaktaki `light-dark()` çiftlerinin ilk değeri açık zemin içindir. Uygula
 
 ## Uygulamada farklı olanlar
 
-![Uygulamada gerçek saat ölçekli haftalık takvim](../Uygulama/takvim.png)
+![Uygulamada takvim: ayın hücrelerinde toplantılar ve teslimler, altında seçili gün ile iki ayın teslimleri](../Uygulama/takvim.png)
 
 | Yer | Fark | Neden |
 |---|---|---|
-| Üst çubuk | Sağda pencere düğmelerine yer, aramanın solunda Ayarlar. Menüde beş bölüm olduğu için 905 px ve altında ikinci satıra iner. | Taslak üç bölümlü bir sayfaydı, uygulama bir penceredir. |
+| Üst çubuk | 55 px yükseklik. Sağda pencere düğmelerine yer, aramanın solunda Ayarlar. Menüde beş bölüm olduğu için 905 px ve altında ikinci satıra iner. | Taslak üç bölümlü bir sayfaydı, uygulama bir penceredir. |
 | Vurgu rengi | Ayarlar’dan değişir. Odak rengi ondan etkilenmez. | Odağın rengi projeden gelir. |
-| Kalabalık gün | Beşten çok toplantıda takvim paneli uzar. | Taslak paneli 650 px’te kesiyordu, kutular alttaki kartların üstüne biniyordu. |
-| Kaldığın yer | Dört, yedi ya da sekiz proje varsa kartlar dörtlü sıra olur. | Üçlü sırada son kart tek başına kalıyordu. |
+| Kalabalık gün | Toplantılar sığmazsa günün akışı kendi içinde kayar, altındaki GitLab işlerim ekranda kalır. | Taslak paneli 650 px’te kesiyordu, kutular alttaki kartların üstüne biniyordu. |
+| Kaldığın yer | Kartlar sol sütunda ikişerli durur, her biri iki satırdır. | Sağ sütun GitLab işlerine kaldı (K58). |
 | Uzun proje adı | Etikette en çok iki satır | Komşu sütuna taşmamalı. |
 | Klavye | Seçili düğmenin çevresinde çelik mavisi çizgi | Taslak bunu tarayıcıya bırakıyordu. |
-| Takvim | 08:00–21:00 arası iki saatlik çizgilerle tek ekranda. Kutunun soldaki çizgisi gerçek süre, kısa toplantı boş yere doğru büyür. Şimdiki saat çizgisi ve Hafta / Ay seçimi var, takvim ayla açılır (A04). | Taslaktaki ızgara yalnız örnek saatleri gösteriyordu, kısa toplantılar okunmuyordu. |
-| Yazı ve genişlik | Yazı ekrana göre büyür: 1920×1080’de %125, 2560×1440’ta %165. İçerik pencerenin %96’sına yayılır, en çok 2100 px. | Taslağın sabit ölçüleri büyük ekranda küçük kalıyor, içerik ortada toplanıyordu. |
+| Takvim | Ayla açılır, Hafta / Ay seçimi vardır (A04). Haftada 08:00–21:00 arası iki saatlik çizgilerle tek ekranda, teslimler saatlerin üstünde. Kutunun soldaki çizgisi gerçek süre, kısa toplantı boş yere doğru büyür, şimdiki saatin çizgisi vardır. | Taslaktaki ızgara yalnız örnek saatleri gösteriyordu, kısa toplantılar okunmuyordu. |
+| Yazı ve genişlik | Yazı ekrana göre büyür: 1920×1080’de %125, 2560×1440’ta %165. İçerik pencerenin enine yayılır, yanlarda 13–20 px boşluk kalır, en çok 2100 px. | Taslağın sabit ölçüleri büyük ekranda küçük kalıyor, içerik ortada toplanıyordu. |
 | Proje simgeleri | Seçicinin başında motorlar ve işlemciler var, her simgenin adı üstüne gelince görünür. | Taslakta yalnız altı örnek projenin simgesi vardı. |
-| Hızlı ekle | **Plan** yerine tek tarih, **Son gün**. **Proje başlığı**, **GitLab işi** ve toplantıda **Konum** alanları. Anlaşılan proje, gün, saat, konum ve iş ayrı renkte. [Kendiliğinden dolan alanın](../Uygulama/hizli-ekle.png) yanında “otomatik” yazar. | Teslim tarihi girilemiyordu, neyin anlaşıldığı görünmüyordu. |
-| Planım | Aynı başlığın görevleri tek blokta, günün toplantıları listenin başında, haftanın diğer toplantıları sağda. Günü geçen işler Bugün’ün üstünde, tarihlerinin yanında `#FF7F77` kırmızısıyla “2 gün gecikti” yazar. Uzun liste kendi içinde kayar. | Kullanıcı istedi (K17, K18, K22, K28). |
+| Hızlı ekle | **Plan** yerine tek tarih, **Son gün**. **Proje başlığı**, **GitLab işi** ve toplantıda **Konum** alanları. Anlaşılan proje, gün, saat, konum ve iş ayrı renkte. [Kendiliğinden dolan alanın](../Uygulama/hizli-ekle.png) yanında “otomatik”, konan tarihin yanında “esnek” yazar. | Teslim tarihi girilemiyordu, neyin anlaşıldığı görünmüyordu. |
+| Planım | Aynı başlığın görevleri tek blokta, günün toplantıları o gün biten işlerin altında. Tarihi geçen işler Bugün’ün üstünde, altlarında “2 gün gecikti” yazar. Sağda haftanın diğer toplantıları ve GitLab işlerim. Uzun liste kendi içinde kayar. | Kullanıcı istedi (K17, K18, K22, K28, K58). |
 | Proje ayrıntısı | Kaldığın yer alanı ve vurgular projenin renginde, **Notlar** bölümü var. | Kullanıcı istedi (K07, K21). |
 | Projeler | **Proje ekle**, proje ayrıntısında **Başlık ekle** | Taslağın proje listesi sabitti. |
 | Yeni ekranlar | İlk kurulum, karşılama, Geçmiş, Ayarlar, hatırlatma kartı | Aynı renk ve ölçülerle eklendi. |
-| Çalışma Günlüğü | Üst çubukta dördüncü bölüm. Görev satırında saat simgesi, halkanın altında süre formu, sağda günün özeti | Kullanıcı istedi (K24). |
+| Çalışma Günlüğü | Üst çubukta dördüncü bölüm. Görev satırında saat simgesi, halkanın altında günün toplamını da yazan süre formu | Kullanıcı istedi (K24). |
 | GitLab | Üst çubukta beşinci bölüm. Lacivert zeminde mavi ve kırmızı çubuklar, içerik pencerenin enini kullanır. | Kullanıcı ayrı bir tasarımla onayladı (K30). |
+
+### Planım, Günlük ve Takvim
+
+![Planım’da solda haftanın işleri ve proje kartları, sağda ajanda ve GitLab işlerim](../Uygulama/plan.png)
+
+1.8.0’da kullanıcının onayladığı düzene geçti (K57). Taslaktaki renkler kaldı, boşluklar azaldı.
+
+| Yer | Görünüm |
+|---|---|
+| Sütunlar | Planım’da işler ile ajanda 62 / 38, Günlük’te günler ile özet 76 / 24, Takvim’de ayın altındaki paneller 29 / 42 / 29. Planım’ın iki sütunu altta aynı hizada biter. |
+| Görev satırı | İki satır, 41 px. İşin adı 13,5 px, altındaki son gün ve numara 11,5 px. Düğmeler üzerine gelince ya da klavyeyle seçilince çıkar. |
+| Teslimin rengi | Geciken `#FF998B`, bugün biten `#FFCB76`, sonrası `#BBCDE8`. Yanında her zaman tarihi ya da sözü yazar. |
+| GitLab işlerim | Numara, en çok iki satır ad, proje ve gün. Yarım satır görünmez, kalanların sayısı yazar. |
+| Günlük | Gün başlığı 25 px, kayıt satırı 24 px. 1270 × 720’de yedi gün kaydırmadan görünür. Haftaların arasında 2 px çelik mavisi çizgi vardır. |
+| GitLab’a girilen satır | Kutu mat yeşildir. Yalnız işin adı çizilir, çizgi yaklaşık 1,5 px ve %85 opaktır. |
+| Ay | Pencerenin yarısını kaplar, hücre en az 63 px’tir. Toplantı ve teslim 18 px’lik şerittir, yazısı 12 px. |
+| Hafta | Teslimler günün üstünde, en çok dört saatlik yerde. Saatler onlardan etkilenmez. |
+| Dar pencere | 710 px ve altında bütün sütunlar alt alta gelir. 711–1040 px arasında Takvim’in panelleri iki sütundur. |
 
 ### Çalışma Günlüğü
 
@@ -112,15 +130,15 @@ Taslakta yoktur. Düzenini önerilenler arasından kullanıcı seçti (K24), ren
 
 | Yer | Görünüm |
 |---|---|
-| Süre formu | [Satırın altında](../Uygulama/planim-sure.png) açılır. Uzun listede liste formu gösterecek kadar kayar, Kaldığın yer kartları yerinde kalır. |
-| Gün kartları | Tarih çubuğunda 10 gün, Hafta ve Ay seçimi durur. Kayıt, uygulamanın ortak bildirimiyle söylenir. **Günlükte gör** denince satır kısa süre parlar. |
-| Satırlar | Başta GitLab kutusu, yanında süre ve işin adı, sağda proje (K29). Kutusu işaretli işin adı hafifçe çizilir. |
+| Süre formu | [Satırın altında](../Uygulama/planim-sure.png) açılır. Günün şimdiki ve kaydedince olacak toplamı içindedir. Uzun listede liste formu gösterecek kadar kayar, Kaldığın yer kartları yerinde kalır. |
+| Gün kartları | Tarih çubuğunda **Bugün** (son 10 gün), Hafta ve Ay seçimi durur. Kayıt, uygulamanın ortak bildirimiyle söylenir. **Günlükte gör** denince satır kısa süre parlar. |
+| Satırlar | Başta GitLab kutusu, yanında süre ve işin adı, sağda iş numarası ve proje (K29). |
 | Yeni iş | Tek satırda, aynı sütunların altında yazılır. İmleç süreden başlar. Görev, GitLab işi ve not istenince açılır. |
 | Öneri | GitLab bağlıysa yeni işin altında, okunan sürenin yanında [tek satır](../Uygulama/gunluk-oneri.png). Yeri baştan ayrılır, öneri gelince form büyümez. Dar yerde önce işin önündeki ürün adı, sonra adın sonu kısalır, **Bağla** hep görünür. |
 | İnceleme | [Özetin yerinde](../Uygulama/gunluk-inceleme.png), aynı genişlikte. Seçili satırın zemini açılır ve solunda çizgi belirir. Altta kaydın günü, süresi ve sırası durur. |
 | Mesai | İpucu saatler soluktur, boş günün tek satırlık başlığında da yazar. Hızlı seçimler alanı doldurur, kaydetmez. |
 | Dışa aktarma ve istatistikler | Günlüğün yerinde açılır, kapanınca aynı yere dönülür. Grafiğin yanında aynı sayıların tablosu vardır. |
-| Dar pencere | 860 px ve altında özet günlerin altına iner. 640 px ve altında projenin ve GitLab başlığının yalnız simgesi kalır, iş numarası adın altına geçer. |
+| Dar pencere | 860 px ve altında özet günlerin altına iner. 640 px ve altında projenin yalnız simgesi kalır. |
 
 Grafikte kayıtlı süre ile net mesai vurgu renginin iki tonudur. Günler hafta ya da ay olarak toplanınca mesaisi girilmemiş günlerin süresi içi boş çizilir. Durumlar renkle birlikte yazıyla da söylenir.
 
@@ -132,7 +150,7 @@ Taslakta yoktur. Renkleri [gitlab.css](../../app/src/ui/gitlab/gitlab.css) dosya
 
 | Yer | Görünüm |
 |---|---|
-| Ölçüler | 1440 px genişlikte yanlarda 30 px boşluk, 204 px kişi sütunu, 44 px gün başlığı, 30 px yuvarlak fotoğraf, 20 px çubuk, çubuklar arasında 4 px. İşin adı 12 px. Tek işi olan ve daraltılan kişinin satırı daha kısadır. |
+| Ölçüler | 1440 px genişlikte yanlarda 16 px boşluk, 204 px kişi sütunu, 44 px gün başlığı, 30 px yuvarlak fotoğraf, 20 px çubuk, çubuklar arasında 4 px. İşin adı 12 px. Tek işi olan ve daraltılan kişinin satırı daha kısadır. |
 | Renkler | Süren iş `#4783E3 → #2C65CC`, geciken `#DC5046 → #C5362C`, bugün `#FBBF24`. Her durum yazıyla da söylenir, gecikme süresi ayrıca taralıdır. |
 | Yerinde kalanlar | Yana kaydırınca kişi sütunu, aşağı kaydırınca gün başlığı ve alttaki kaydırma çubuğu |
 | Çubuk | İlk ve son günü bütün kaplar. Koyu kutuda numara, yanında işin adı. Ad yalnız çubuğun içindedir, sığmazsa yanında çerçeveli S3 etiketi yazar. Son tarih ve kalan gün sağında, yer yoksa içinde ya da solundadır. Görünen günlerden taşan ucu noktalı çizgiyle kesilir. |
@@ -165,5 +183,5 @@ Taslakta yoktur. Renkleri [gitlab.css](../../app/src/ui/gitlab/gitlab.css) dosya
 2. `app` klasöründe `npm run tasarim` çalıştır. Uygulamanın stili ve `Asistan.html` yeniden yazılır. Unutulursa testler uyarır.
 3. Simge ya da işlemci çizimi değiştiyse [cizim.ts](../../app/src/ui/design/cizim.ts) içindeki karşılığını da değiştir ve `npm run simge` çalıştır.
 4. `Asistan.html` dosyasını aç, [deneme akışlarını](../Akislar.md) kontrol et.
-5. `node scripts/derle.ts && node test/e2e/karsilastir.ts --yaz` uygulamayı taslakla piksel piksel karşılaştırır, bu sayfadaki ve başlangıç sayfasındaki görselleri yeniler.
+5. `node scripts/derle.ts && node test/e2e/karsilastir.ts --yaz` uygulamayı taslakla piksel piksel karşılaştırır ve `Ekranlar/` içindeki taslak görsellerini yeniler. `../Uygulama/` içindekiler, denerken alınan görüntülerdir.
 6. Ekran ve dokümanı aynı değişiklikte güncelle. Örnek saati, tarayıcı depolamasını ve sabit proje listesini ürün gereksinimi olarak taşıma.

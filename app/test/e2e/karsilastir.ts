@@ -1,6 +1,6 @@
 // Uygulamayı onaylanan taslağın kendisiyle, aynı altı projeli haftada piksel piksel karşılaştırır.
 // Çalıştır: node scripts/derle.ts && node test/e2e/karsilastir.ts   → test/e2e/cikti/{taslak,uygulama,fark}-<ad>.png
-// Taslak ya da ekran değiştiyse sonuna --yaz ekle: Docs/Tasarim/Ekranlar ve Docs/Uygulama görselleri de yenilenir.
+// Taslak değiştiyse sonuna --yaz ekle: Docs/Tasarim/Ekranlar görselleri de yenilenir.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -9,12 +9,10 @@ import electronYolu from 'electron';
 import { _electron, type Page } from 'playwright-core';
 import { KOPYA } from '../../scripts/tasarim.ts';
 import { taslakAc } from './taslak.ts';
-import { boyut, cikti, dugme, kok, type Uygulama } from './yardim.ts';
+import { boyut, cikti, dugme, kok } from './yardim.ts';
 
-const EKRANLAR = path.join(kok, '../Docs/Tasarim/Ekranlar'), UYGULAMA = path.join(kok, '../Docs/Uygulama'), yaz = process.argv.includes('--yaz');
-/** Belgelerde uygulamanın kendisi görünen ekranlar. */
-const BELGE: Record<string, string> = { 'odak-hafta': 'plan', takvim: 'takvim' };
-/** Aynı adım hem taslakta hem uygulamada çalışır, düğme adları ikisinde de aynıdır. Takvim 1.2.0’da; Planım, proje sayfası ve Hızlı ekle 1.3.0’da taslaktan bilerek ayrıldı, farkları yüksek çıkar. */
+const EKRANLAR = path.join(kok, '../Docs/Tasarim/Ekranlar'), yaz = process.argv.includes('--yaz');
+/** Aynı adım hem taslakta hem uygulamada çalışır, düğme adları ikisinde de aynıdır. Takvim 1.2.0’da; proje sayfası ve Hızlı ekle 1.3.0’da, üst çubuk ve Planım 1.8.0’da taslaktan bilerek ayrıldı, farkları yüksek çıkar. */
 const yol: Record<string, { en?: number; git?: (p: Page) => Promise<unknown> }> = {
   plan: {},
   bekleyenler: { git: (p) => p.getByRole('button', { name: /^Bekleyenler/ }).click() },
@@ -36,14 +34,6 @@ app.whenReady().then(() => {
   win.showInactive();
 });`);
 const tarayici = await _electron.launch({ executablePath: electronYolu as unknown as string, args: [path.join(gecici, 'index.cjs')] });
-
-/** Pencereyi sayfanın tamamı görünecek kadar uzatıp uygulamanın görselini yazar. 10.00 toplantısının kartı da o sırada açıktır. */
-async function belgeyeKoy(u: Uygulama, ad: string, en: number) {
-  await boyut(u.app, en, await u.p.evaluate(() => Math.ceil(document.querySelector('.page')!.getBoundingClientRect().bottom)));
-  await u.p.waitForTimeout(200);
-  await u.p.screenshot({ path: path.join(UYGULAMA, `${ad}.png`) });
-  await u.app.windows().find((w) => w.url().endsWith('reminder.html'))!.screenshot({ path: path.join(UYGULAMA, 'hatirlatma.png') });
-}
 
 /** Taslağı verilen genişlikte açıp istenen ekrana gider. Kenar boşluğu alınır, dış çerçeve görselde kalır. */
 async function taslakCiz(en: number, git?: (p: Page) => Promise<unknown>) {
@@ -113,7 +103,6 @@ async function karsilastir(ad: string, en: number, git?: (p: Page) => Promise<un
     }, [tasarim.toString('base64'), uygulama.toString('base64')]);
     fs.writeFileSync(path.join(cikti, `fark-${ad}.png`), Buffer.from(fark, 'base64'));
     console.log(ad.padEnd(12), `${en - 2}×${boy}`, `%${oran}`, satirlar);
-    if (yaz && BELGE[ad]) await belgeyeKoy(u, BELGE[ad], en - 2);
   } finally {
     await u.kapat();
   }
