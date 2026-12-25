@@ -220,7 +220,7 @@ await dene('çubuklar açılıştan son güne uzanır, çizelge yalnız kendisi 
 await dene('sığmayan ad çubukta kesilir, yanında S3 etiketi yazar; üzerine gelince tamamı ve ayrıntısı görünür', async ({ p }) => {
   const UZUN = 'Uzun kabloda paket kaybının yeniden üretilmesi ve kök nedeninin bulunması için ölçüm düzeninin hazırlanması ve raporlanması', isi = (iid: number) => git.isler.find((i) => i.iid === iid)!;
   Object.assign(isi(56), { title: UZUN, labels: ['S1_Donanım', 'S3_Yazılım_Geliştirme'] });
-  Object.assign(isi(38), { labels: ['S3_Test'] });
+  Object.assign(isi(38), { labels: ['S3_Test'], created_at: '2026-12-16T12:00:00Z' });
   Object.assign(isi(71), { title: `${UZUN}, ikinci`, labels: [] });
   await baglan(p);
   await dugme(p, 'Bildirimi kapat').click();
