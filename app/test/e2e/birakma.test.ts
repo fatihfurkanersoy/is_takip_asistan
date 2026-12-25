@@ -79,6 +79,11 @@ await dene('günlük bırakılıp açılınca aynı dönem, süzgeç ve istatist
   await p.keyboard.press('4');
   await dugme(p, 'Ay').click();
   await dugme(p, /^GitLab’a girilecekler/).click();
+  await otur(p);
+  assert.equal(await p.evaluate(() => { const s = document.querySelector('.scroll')!; return s.scrollHeight - s.clientHeight; }), 0, 'günler azken sağdaki özet sayfayı kaydırtmaz');
+  // Denemede pencerenin yeri saklanmaz, yeniden açılan pencere daha geniştir. Sayfa ikisinde de kaysın diye yazı büyür.
+  await p.evaluate(() => (window as any).asistan.call('settings', { textSize: 250 }));
+  await otur(p);
   await p.evaluate(() => document.querySelector('.scroll')!.scrollTo(0, 60));
   await otur(p);
   const once = await yazi(p);

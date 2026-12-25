@@ -342,7 +342,7 @@ body{overflow:hidden;user-select:none;-webkit-user-select:none}
 .iz .foundrow b{color:var(--hi);font-variant-numeric:tabular-nums}
 .iz .twin{display:grid;gap:10px;padding:11px 13px;border-radius:9px;font-size:13px;color:var(--ink);background:color-mix(in srgb,var(--late) 13%,var(--surface));box-shadow:0 0 0 1px color-mix(in srgb,var(--late) 34%,var(--surface))}
 /* Boyu, sayfa en üstteyken de pencereye sığar. */
-.iz .logside{position:sticky;top:var(--gap);margin-top:23px;display:flex;flex-direction:column;gap:10px;max-height:calc(var(--view) - 2 * var(--pad) - 54px)}
+.iz .logside{position:sticky;top:var(--gap);margin-top:23px;display:flex;flex-direction:column;gap:10px;max-height:calc(var(--view) - 2 * var(--pad) - 57px)}
 /* Kayıtlı işi inceleme: özetin yerinde, aynı genişlikte. */
 .iz .workrow.selected{margin-inline:-9px;padding-inline:9px;border-radius:5px;background:color-mix(in srgb,var(--steel) 24%,var(--surface));box-shadow:inset 3px 0 var(--hi)}
 .iz .review{display:flex;flex-direction:column;min-height:0;overflow:hidden;scroll-margin-top:var(--gap)}
