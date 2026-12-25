@@ -15,8 +15,8 @@
   --gl-side:204px;
   display:grid;grid-template-columns:minmax(0,1fr);gap:12px;color:var(--gl-ink);letter-spacing:0;font-variant-numeric:tabular-nums
 }
-/* Çizelge pencerenin enini kullanır: 1440 pikselde yanlarda 30 piksel kalır. */
-.iz .page.widest{width:auto;margin-left:0;padding-inline:clamp(16px,2.1cqw,46px)}
+/* Çizelge çok geniş pencerede de bütün eni kullanır, kenar boşluğu öbür ekranlarınkidir. */
+.iz .page.widest{width:auto;margin-left:0;padding-inline:var(--pad)}
 .iz .gl-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .iz .gl :is(ul,dl,dd,h3){margin:0;padding:0;list-style:none}
 .iz .gl button:focus-visible,.iz .gl-rail:focus-visible{outline:2px solid var(--gl-me);outline-offset:2px}
