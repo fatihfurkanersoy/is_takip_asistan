@@ -7,7 +7,7 @@ import path from 'node:path';
 import type { Page } from 'playwright-core';
 import { SAAT, type OrnekIs } from '../ekip-ornek.ts';
 import { ANAHTAR, ekibiKur, sahteGitLab } from '../sahte-gitlab.ts';
-import { ac, cikti, dugme, temiz, type Acilis, type Uygulama } from './yardim.ts';
+import { ac, arkadaOkundu, cikti, dugme, temiz, type Acilis, type Uygulama } from './yardim.ts';
 
 export const git = await sahteGitLab();
 /** Kayıtların klasörü deneme boyunca aynıdır, program kapatılıp yeniden açılabilir. */
@@ -38,12 +38,14 @@ export async function yeniden(u: Uygulama, acilis: Acilis = {}) {
 }
 export const cek = (p: Page, ad: string) => p.screenshot({ path: path.join(cikti, `${ad}.png`) });
 
-export async function baglan(p: Page, anahtar = ANAHTAR) {
+/** `bekle` kapalıyken arkadaki ilk ekip okuması beklenmez. */
+export async function baglan(p: Page, anahtar = ANAHTAR, bekle = true) {
   await dugme(p, 'Ayarlar').click();
   await p.getByLabel('İş listesinin adresi').fill(`${git.url}/ekip/isler/-/issues`);
   await p.getByLabel('Erişim anahtarı', { exact: true }).fill(anahtar);
   await p.keyboard.press('Enter');
   await p.getByText('Son okuma').waitFor();
+  if (bekle) await arkadaOkundu(p, git);
 }
 /** Sekmeyi açar, yorumlar da okununcaya kadar bekler. */
 export async function sekme(p: Page) {

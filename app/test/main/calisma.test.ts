@@ -96,6 +96,25 @@ for (const [sema, ad] of [['sema-1.2.0.sql', '1.2.0'], ['sema-1.3.0.sql', '1.3.0
   });
 }
 
+test('1.8.0’a geçince planlı açık işler bir kez teslim sırasına girer, tarihleri ve plansızların yeri değişmez', () => {
+  const dir = klasor(), db = new DatabaseSync(path.join(dir, 'asistan.db')), PER = '2026-12-24';
+  db.exec(fs.readFileSync(new URL('./sema-1.6.2.sql', import.meta.url), 'utf8'));
+  const koy = db.prepare("INSERT INTO tasks (id, title, week, day, due, doneAt, pos, steps, createdAt) VALUES (?, ?, ?, ?, ?, ?, ?, '[]', 1)");
+  const isler = [
+    ['esnek1', PZT, null, null, null], ['plansiz', null, null, '2026-12-22', null], ['cuma', PZT, null, '2026-12-25', null], ['biten', PZT, null, PZT, an(PZT)],
+    ['carsamba', PZT, CARSAMBA, null, null], ['esnek2', PZT, null, null, null], ['bugun', PZT, PER, PER, null], ['cuma2', PZT, null, '2026-12-25', null],
+  ] as const;
+  isler.forEach(([id, week, day, due, doneAt], i) => koy.run(id, id, week, day, due, doneAt, i + 1));
+  db.close();
+  const { s } = ac(dir, { updating: true }), rows = Object.values(s.state.tasks).sort((a, b) => a.pos - b.pos);
+  assert.deepEqual(rows.map((t) => t.id), ['bugun', 'plansiz', 'cuma', 'biten', 'cuma2', 'carsamba', 'esnek1', 'esnek2'], 'aynı gün bitenler ve esnekler kendi sırasında kalır');
+  assert.deepEqual(isler.map(([id]) => [id, s.state.tasks[id]!.week, s.state.tasks[id]!.day, s.state.tasks[id]!.due]), isler.map(([id, week, day, due]) => [id, week, day, due]));
+  // Bir kez olur: sonradan elle dizilen sıra yeniden açılınca durur.
+  s.run({ type: 'task.plan', id: 'esnek2', before: 'bugun' });
+  s.close();
+  assert.equal(Object.values(ac(dir).s.state.tasks).sort((a, b) => a.pos - b.pos)[0]!.id, 'esnek2');
+});
+
 test('görevi bitirip günlüğe yazmak geçmişte tek satırdır, geri al ve yinele ikisini birlikte yönetir', () => {
   const { s, dir } = ac(), id = gorev(s, 'Saha testine hazırlık');
   s.run({ type: 'focus.set', id });

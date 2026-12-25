@@ -220,9 +220,9 @@ export function deadline(due: Day | null, today: Day): Deadline | null {
     text: left < 0 ? `${-left} gün gecikti` : left ? `${left} gün kaldı` : 'Bugün',
   };
 }
-const isLate = (i: TeamIssue, today: Day) => i.due !== null && i.due < today;
+export const isLate = (i: TeamIssue, today: Day) => i.due !== null && i.due < today;
 /** En eski son tarih önce, tarihsizler sonda. Eşitlikte küçük numara önce gelir. */
-const byDue = (a: TeamIssue, b: TeamIssue) => Number(!a.due) - Number(!b.due) || (a.due ?? '').localeCompare(b.due ?? '') || a.iid - b.iid;
+export const byDue = (a: TeamIssue, b: TeamIssue) => Number(!a.due) - Number(!b.due) || (a.due ?? '').localeCompare(b.due ?? '') || a.iid - b.iid;
 
 // Kişi seçimi
 

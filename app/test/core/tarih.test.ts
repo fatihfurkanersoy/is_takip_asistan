@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  addDays, ago, clock, dayAt, dayName, diffDays, fmtDay, fmtFar, fmtRange, fmtShort, fmtSpan, instant, isDay,
+  addDays, ago, briefly, clock, dayAt, dayName, diffDays, fmtDay, fmtFar, fmtNear, fmtRange, fmtShort, fmtSpan, instant, isDay,
   minutesAt, monthDays, parseClock, waitingSince, weekday, weekName, weekOf,
 } from '../../src/core/dates.ts';
 
@@ -81,6 +81,12 @@ test('son durum zamanı tasarımdaki dille okunur', () => {
 test('yıl yalnız karışabilecek kadar uzak günde yazılır', () => {
   const bugun = '2026-12-21';
   assert.deepEqual(['2027-01-05', '2026-03-01', '2026-02-01', '2027-11-30'].map((g) => fmtFar(g, bugun)), ['5 Ocak', '1 Mart', '1 Şubat 2026', '30 Kasım 2027']);
+});
+
+test('dar yerde gün kısa, son güncelleme saat, dün ya da gün olarak yazar', () => {
+  const bugun = '2026-12-21', simdi = an(bugun, '09:50');
+  assert.deepEqual(['2026-12-26', '2027-01-05', '2026-02-01'].map((g) => fmtNear(g, bugun)), ['26 Ara', '5 Oca', '1 Şub 2026']);
+  assert.deepEqual([['2026-12-21', '09:32'], ['2026-12-20', '23:59'], ['2026-12-19', '08:00'], ['2025-12-19', '08:00']].map(([g, s]) => briefly(an(g!, s!), simdi)), ['09:32', 'Dün', '19 Ara', '19 Ara 2025']);
 });
 
 test('bekleme süresi gün üzerinden sayılır', () => {

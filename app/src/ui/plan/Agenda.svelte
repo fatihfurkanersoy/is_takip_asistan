@@ -4,16 +4,17 @@
   import Arrows from '../parts/Arrows.svelte';
   import Days from '../parts/Days.svelte';
   import Fit from '../parts/Fit.svelte';
+  import Icon from '../parts/Icon.svelte';
   import Schedule from '../parts/Schedule.svelte';
   import Later from './Later.svelte';
 </script>
 
 <div class="panel agenda">
   <div class="pair">
-    <div class="row wrap"><h2>{fmtDay(a.day)}</h2>{#if !a.picked}<span class="weekday">{dayName(a.day)}</span>{/if}</div>
-    <Arrows />
+    <div class="row wrap"><h2>{fmtDay(a.day)}</h2><span class="weekday">{dayName(a.day)}</span></div>
+    <div class="row"><Arrows /><button type="button" class="link" onclick={() => a.go('calendar')}>Takvim <Icon name="out" /></button></div>
   </div>
   <Days />
-  <!-- Altındaki günlük özeti de proje kartları gibi ekranda kalır, toplantılara kalan yer azalabilir. -->
-  <Fit rows={Math.min(a.settings.rows, 0)} row=".event,.laterrow" what="toplantı" least={180}><Schedule /><Later /></Fit>
+  <!-- Ajanda içeriği kadar yer kaplar. Kalabalık günde GitLab listesine de yer kalsın diye fazlası kendi içinde kayar. -->
+  <Fit rows={0} row=".event,.laterrow" what="toplantı"><Schedule /><Later /></Fit>
 </div>

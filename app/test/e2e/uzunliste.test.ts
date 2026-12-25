@@ -26,7 +26,7 @@ const olc = (p: Page) => p.evaluate(() => {
   return {
     tam: satirlar.filter((x) => x.top >= k.top - 1 && x.bottom <= k.bottom + 1).length, hepsi: satirlar.length,
     kart: document.querySelector('.cards .recent')!.getBoundingClientRect().bottom, boy: innerHeight, kayar: kutu.scrollHeight - kutu.clientHeight,
-    akis: document.querySelector('.agenda')!.getBoundingClientRect().bottom, raf: document.querySelector('.shelf')!.getBoundingClientRect().top,
+    sol: document.querySelector('.cards')!.getBoundingClientRect().bottom, sag: document.querySelector('.sidein')!.getBoundingClientRect().bottom,
   };
 });
 
@@ -40,7 +40,7 @@ dene('uzun listede kartlar ekranda kalır, kalan işler listenin içinde kayar',
     }
     await otur(p);
     const x = await olc(p);
-    assert.ok(x.kart <= x.boy && x.akis <= x.raf + 1, JSON.stringify({ odak, ...x }));
+    assert.ok(x.kart <= x.boy && Math.abs(x.sol - x.sag) < 2, JSON.stringify({ odak, ...x }));
     assert.ok(x.kayar > 100 && x.tam >= 5 && x.tam < x.hepsi, JSON.stringify({ odak, ...x }));
   }
   const kalan = p.locator('.weekwork').getByRole('button', { name: /^\d+ iş daha$/ });
@@ -114,7 +114,8 @@ dene('pencere büyüyünce sağdaki toplantılar da açılan yeri kullanır', as
   await otur(p);
   const sonra = await sag();
   assert.ok(sonra.kayar < once.kayar - 100, JSON.stringify({ once, sonra }));
-  assert.ok(Math.abs(sonra.bos - once.bos) < 3, JSON.stringify({ once, sonra }));
+  // Kısılan listenin altında yalnız kalanı yazan düğmenin yeri boş kalır.
+  assert.ok(once.bos < 36 && sonra.bos < 16, JSON.stringify({ once, sonra }));
 });
 
 dene('sağda sığmayan toplantıların sayısı yazar, kaydırınca haftanın sonuna kadar görünür', async ({ p }) => {
@@ -159,7 +160,7 @@ dene('pencerenin hiçbir boyunda liste açılıp kapanmaz, kartlar titremez', as
   await bak(1024, 1840);
   assert.deepEqual(titreyen, []);
   // Yeniden ölçülünce de liste ve sayfa kaydırıldığı yerde kalır.
-  await bak(1240, 620);
+  await bak(1240, 520);
   const yerler = () => p.evaluate(() => ['.weekwork .fitlist', '.scroll'].map((s) => Math.round(document.querySelector(s)!.scrollTop)));
   await p.evaluate(() => { document.querySelector('.weekwork .fitlist')!.scrollTop = 200; document.querySelector('.scroll')!.scrollTop = 150; });
   await p.evaluate(() => (window as any).asistan.call('run', { type: 'task.add', title: 'Sonradan gelen iş', projectId: null, week: '2026-12-21', day: null }));

@@ -73,8 +73,8 @@ await dene('bağlı değilken, boş projede, erişim kalkınca ve ağ yokken ne 
   await u.p.locator('.panel[data-flash]', { hasText: 'GitLab' }).waitFor();
 
   // İlk okuma sürerken söylenir, liste yorumları beklemeden gelir.
-  await baglan(u.p);
   git.gecikme = 250;
+  await baglan(u.p, undefined, false);
   await dugme(u.p, 'GitLab').click();
   await u.p.getByRole('heading', { name: 'Ekibin işleri okunuyor…' }).waitFor();
   await u.p.getByText(/^Yorumlar okunuyor, \d+ iş kaldı$/).waitFor();

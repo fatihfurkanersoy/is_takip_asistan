@@ -48,9 +48,10 @@ await dene('halka yalnız formu açar, vazgeçince hiçbir kayıt değişmez, ad
 
 await dene('bitir ve kaydet görevi ve süresini tek adımda yazar, geri al ikisini birlikte alır', async ({ p, id }) => {
   const once = await kayitlar(p);
+  assert.equal(await ozet(p).count(), 0, 'gün özeti yalnız süre yazarken görünür');
+  await dugme(p, `Tamamla, ${IS}`).click();
   await ozet(p).getByText('4 sa / 9 sa').waitFor();
   await ozet(p).getByText('5 sa eksik').waitFor();
-  await dugme(p, `Tamamla, ${IS}`).click();
   await alan(p, 'Saat').fill('2');
   await form(p).getByText('Çalışma günlüğüne eklenecek').waitFor();
   await ozet(p).getByText('Şu an 4 sa · Kaydedince 6 sa').waitFor();
@@ -60,8 +61,7 @@ await dene('bitir ve kaydet görevi ve süresini tek adımda yazar, geri al ikis
   await dugme(p, 'Bitir ve kaydet').click();
   const bildirim = p.locator('.toast');
   await bildirim.getByText('23 Aralık günlüğüne 2 sa eklendi.').waitFor();
-  await ozet(p).getByText('6 sa / 9 sa').waitFor();
-  await ozet(p).getByText('3 sa eksik').waitFor();
+  await ozet(p).waitFor({ state: 'detached' });
   const sonra = await kayitlar(p), [yeni, ...eski] = gunun(sonra, CARSAMBA);
   assert.ok(sonra.tasks[id]!.doneAt);
   assert.deepEqual([yeni!.title, yeni!.minutes, yeni!.taskId, yeni!.markedAt, eski.length], [IS, 120, id, null, 2]);
@@ -70,7 +70,7 @@ await dene('bitir ve kaydet görevi ve süresini tek adımda yazar, geri al ikis
   await satir(p, IS).waitFor();
   assert.deepEqual(await kayitlar(p), once, 'görev de satır da eski hâlinde');
   await p.keyboard.press('Control+y');
-  await ozet(p).getByText('6 sa / 9 sa').waitFor();
+  await satir(p, IS).waitFor({ state: 'detached' });
   assert.deepEqual(await kayitlar(p), sonra, 'yinele ikisini de geri getirir');
 });
 
@@ -102,8 +102,8 @@ await dene('sadece bitir kayıt oluşturmaz, boş süreyle bitirilen iş süresi
   const s2 = await kayitlar(p);
   assert.ok(s2.tasks[ikinci]!.doneAt);
   assert.deepEqual(gunun(s2, CARSAMBA).filter((e) => e.taskId === ikinci).map((e) => [e.title, e.minutes]), [['Süresini bilmediğim iş', null]]);
-  await ozet(p).getByText('4 sa / 9 sa').waitFor();
-  await ozet(p).getByText('1 süresiz').waitFor();
+  await p.locator('.toast').getByRole('button', { name: 'Günlükte gör' }).click();
+  await p.locator(`[data-day="${CARSAMBA}"]`).getByText('1 süresiz').waitFor();
 });
 
 await dene('saat simgesi görevi bitirmeden yazar: aynı gün tek satır, ertesi gün ayrı satır', async ({ p, id }) => {
@@ -248,7 +248,6 @@ await dene('görev yeniden açılınca, silinince ve başka projeye geçince gü
   assert.deepEqual(await satirim(), [[120, 'Motor ECU', id]]);
   await komut(p, { type: 'task.remove', id });
   assert.deepEqual(await satirim(), [[120, 'Motor ECU', null]]);
-  await ozet(p).getByText('6 sa / 9 sa').waitFor();
 });
 
 await dene('toplantıya katılmak tek başına çalışma sayılmaz, süresi istenince bir kez yazılır', async ({ p, motor }) => {

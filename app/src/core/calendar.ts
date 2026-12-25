@@ -75,14 +75,11 @@ export function meetingsBetween(s: State, from: Day, to: Day): Occurrence[] {
 export const attended = (m: Occurrence) => !!m.attended?.includes(m.day);
 export const meetingsOn = (s: State, day: Day) => meetingsBetween(s, day, day);
 
-/** Haftanın seçili gün dışındaki toplantıları, gün gün. Geçmiş günler gösterilmez. Yarın, gelecek haftada bile olsa listededir. */
+/** Haftanın seçili gün dışındaki günleri ve toplantıları. Geçmiş günler gösterilmez, toplantısı olmayan gün boş durur. Yarın, gelecek haftada bile olsa listededir. */
 export function otherDays(s: State, day: Day, today: Day): { day: Day; meetings: Occurrence[] }[] {
   const week = weekOf(day), end = addDays(week, 6), here = week === weekOf(today), tomorrow = addDays(today, 1);
-  const out = new Map<Day, Occurrence[]>();
-  for (const m of meetingsBetween(s, here ? today : week, here && tomorrow > end ? tomorrow : end)) {
-    if (m.day !== day) out.set(m.day, [...(out.get(m.day) ?? []), m]);
-  }
-  return [...out].map(([day, meetings]) => ({ day, meetings }));
+  const from = here ? today : week, to = here && tomorrow > end ? tomorrow : end, all = Map.groupBy(meetingsBetween(s, from, to), (m) => m.day);
+  return Array.from({ length: diffDays(from, to) + 1 }, (_, i) => addDays(from, i)).filter((x) => x !== day).map((x) => ({ day: x, meetings: all.get(x) ?? [] }));
 }
 
 /** Daha önce yazılmış konumlar, en yenisi önce. */

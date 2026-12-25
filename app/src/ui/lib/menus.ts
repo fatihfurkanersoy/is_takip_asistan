@@ -1,7 +1,7 @@
 // Sağ tık (ve klavyedeki menü tuşu) seçenekleri. Aynı işlemlerin düğmeyle yapılan yolu da vardır.
 import { addDays, weekDays, weekOf, type Day } from '../../core/dates.ts';
 import { byPos, type Id, type Meeting, type Project, type Section, type Step, type StepGroup, type Suggestion, type Task, type Wait, type WorkEntry } from '../../core/model.ts';
-import { planned } from '../../core/plan.ts';
+import { canLeave, planned } from '../../core/plan.ts';
 import { markOf } from '../../core/work.ts';
 import { a, attempt, hasNote, type MenuItem, type OpenMenu } from './app.svelte.ts';
 import { api } from './bridge.ts';
@@ -37,7 +37,7 @@ export function taskMenu(t: Task): MenuItem[] {
   return [
     { icon: 'target', label: a.focus?.id === id ? 'Odağa dön' : 'Odaklan', run: () => void a.open(id) }, edit, ...link(t.link?.url, 'GitLab’da aç'),
     null, { days: weekDays(shown), current: p.day, run: plan },
-    ...(p.day ? [{ icon: 'down', label: 'Günü kaldır', run: () => void a.run({ type: 'task.plan', id, day: null }) } as const] : []),
+    ...(p.day && canLeave(p, p.day) ? [{ icon: 'down', label: 'Günü kaldır', run: () => void a.run({ type: 'task.plan', id, day: null }) } as const] : []),
     ...(p.week !== now ? [{ icon: 'calendar', label: 'Bu haftaya al', run: () => week(now) } as const] : []),
     ...(p.week !== addDays(now, 7) ? [{ icon: 'arrow', label: 'Gelecek haftaya bırak', run: () => week(addDays(now, 7)) } as const] : []),
     ...(p.week ? [{ icon: 'undo', label: 'Plandan çıkar', run: () => week(null) } as const] : []),

@@ -5,14 +5,14 @@ import assert from 'node:assert/strict';
 import type http from 'node:http';
 import path from 'node:path';
 import type { Locator, Page } from 'playwright-core';
-import type { Api, Reply } from '../../src/core/protocol.ts';
 import type { OrnekIs } from '../ekip-ornek.ts';
 import { ANAHTAR, ekibiKur, sahteGitLab } from '../sahte-gitlab.ts';
 import { sahteModel } from '../sahte-model.ts';
 import { oneriIsleri } from '../oneri-ornek.ts';
-import { ac, cikti, dugme, gunun, kayitlar, komut, temiz, type Acilis, type Uygulama } from './yardim.ts';
+import { ac, arkadaOkundu, cagir, cikti, disariyiTut, dugme, gunun, kayitlar, komut, temiz, type Acilis, type Uygulama } from './yardim.ts';
 
 export { olana } from '../bekle.ts';
+export { acilanlar, cagir, pano } from './yardim.ts';
 export const git = await sahteGitLab(), model = await sahteModel();
 export const BUGUN = '2026-12-23', DUN = '2026-12-22';
 /** Modelin vereceği yanıt. Verilmeyen parça için önerisi yoktur. */
@@ -22,7 +22,7 @@ export const TASLAK = { baslik: 'KTR | Yedek pil ölçer kartı tasarımı', s1:
 
 interface Secim extends Acilis {
   gitlab?: boolean; ai?: boolean;
-  /** GitLab sekmesi bir kez açılmış, ekibin işleri okunmuş olsun. */
+  /** GitLab sekmesi bir kez açılmış olsun. Ekibin işleri sekme açılmasa da arkada okunur. */
   ekipli?: boolean;
   /** Sunucudaki işler. Verilmezse önerinin deneme projesi. */
   isler?: OrnekIs[];
@@ -30,15 +30,6 @@ interface Secim extends Acilis {
 /** Modele ve GitLab’a giden istekler. Bağlanırken yapılanlar ve bağlantının “tamam” denemesi sayılmaz. */
 export const sorular = () => model.istekler.filter((x) => x.yol.endsWith('/chat/completions') && !x.govde!.messages.at(-1)!.content.includes('“tamam”'));
 export const okumalar = () => git.istekler;
-
-/** Ana sürecin bir işlevini arayüzün yaptığı gibi çağırır. */
-export async function cagir<T = unknown>(p: Page, ad: keyof Api, ...x: unknown[]): Promise<T> {
-  return p.evaluate(async ([n, y]) => {
-    const r = await (window as unknown as { asistan: { call: (...z: unknown[]) => Promise<Reply<unknown>> } }).asistan.call(n as string, ...(y as unknown[]));
-    if (!r.ok) throw Error(r.message);
-    return r.value;
-  }, [ad, x] as const) as Promise<T>;
-}
 
 /** Bağlı, boş bir uygulama açar. Projeler: KTR kullanıcının, Pompa sürücüsü ekibin ürünü. */
 export async function kurulu({ gitlab = true, ai = true, ekipli = true, isler = oneriIsleri(), ...acilis }: Secim = {}): Promise<Uygulama & { ktr: string }> {
@@ -54,13 +45,9 @@ export async function kurulu({ gitlab = true, ai = true, ekipli = true, isler = 
     throw hata;
   }
 }
-async function bagla({ app, p }: Uygulama, { gitlab, ai, ekipli }: Secim): Promise<string> {
-  await app.evaluate(({ shell, clipboard }) => {
-    const g = globalThis as { acilan?: string[]; pano?: string[] }, acilan: string[] = (g.acilan = []), pano: string[] = (g.pano = []);
-    shell.openExternal = async (url) => void acilan.push(url);
-    clipboard.writeText = (async (x: string) => void pano.push(x)) as never;
-    clipboard.readText = (async () => pano.at(-1) ?? '') as never;
-  });
+async function bagla(u: Uygulama, { gitlab, ai, ekipli }: Secim): Promise<string> {
+  const { p } = u;
+  await disariyiTut(u);
   const ktr = await komut(p, { type: 'project.add', name: 'KTR', color: '#ff7b61', icon: 'chip' });
   if (gitlab) await cagir(p, 'connectGitLab', `${git.url}/ekip/isler`, ANAHTAR);
   if (ai) await cagir(p, 'connectAi', model.url, '', 'kucuk:4b');
@@ -68,12 +55,10 @@ async function bagla({ app, p }: Uygulama, { gitlab, ai, ekipli }: Secim): Promi
     await dugme(p, 'GitLab').click();
     await p.locator('.gl-read').getByText('Son okuma').waitFor();
   }
+  if (gitlab) await arkadaOkundu(p, git);
   git.istekler.length = model.istekler.length = 0;
   return ktr;
 }
-/** Tarayıcıda açılan adresler ve panoya yazılanlar. */
-export const acilanlar = (u: Uygulama) => u.app.evaluate(() => (globalThis as { acilan?: string[] }).acilan!);
-export const pano = (u: Uygulama) => u.app.evaluate(() => (globalThis as { pano?: string[] }).pano!);
 /** Başka programa geçip döner. Deneme penceresi öne gelmediği için haberi elle verilir. */
 export const cikipDon = (u: Uygulama) => u.app.evaluate(async ({ app }) => {
   app.emit('browser-window-blur');

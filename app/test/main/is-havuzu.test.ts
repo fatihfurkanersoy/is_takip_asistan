@@ -250,6 +250,17 @@ test('sekmenin okuması yeterliyse açık liste istenmez; öneriler kapalıysa, 
   assert.equal(s.istekler.length, 0);
 });
 
+test('pencere görünürken ekip okuması önce başlar, havuz aynı listeyi ikinci kez istemez', async () => {
+  const { havuz, ekip, durul, saat } = await kur();
+  havuz.focus();
+  /** Uygulamadaki sıra (links.ts): önce ekip, sonra havuz. */
+  const bak = async () => { s.istekler = []; await ekip.tick(); havuz.tick(); await durul(); return s.istekler.filter((x) => x.yol.includes('scope=all') && x.yol.includes('state=opened')).length; };
+  assert.equal(await bak(), 1);
+  for (let i = 0; i < 14; i++) { await saat.ilerle(DK); assert.equal(await bak(), 0); }
+  await saat.ilerle(DK);
+  assert.equal(await bak(), 1);
+});
+
 test('açık liste okunamazsa on beş dakikadan önce yinelenmez, bilinenler durur', async () => {
   const { havuz, saat, durul } = await kur();
   s.araya = (_, yanit) => { yanit.writeHead(500).end('{}'); return true; };

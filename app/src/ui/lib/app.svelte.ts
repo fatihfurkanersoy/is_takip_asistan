@@ -3,7 +3,7 @@ import { prefersReducedMotion } from 'svelte/motion';
 import { Refusal, type Command } from '../../core/commands.ts';
 import { addDays, clock, dateOf, dayAt, daysInMonth, diffDays, fmtShort, makeDay, minutesAt, monthOf, weekOf, yearOf, type Day } from '../../core/dates.ts';
 import { applyChanges, emptyState, type Change, type Id, type NotePage, type ProjectIcon, type State, type Suggestion, type Task } from '../../core/model.ts';
-import { attendedIn, focused, offers, planned, planView, toAttend } from '../../core/plan.ts';
+import { attendedIn, dayOf, focused, offers, planned, planView, toAttend } from '../../core/plan.ts';
 import { noLink, type Place, type Push, type RunResult, type SetupStep, type Status, type UndoInfo } from '../../core/protocol.ts';
 import { defaultSettings, type Settings, type SettingsPatch } from '../../core/settings.ts';
 import type { Who } from '../../core/team.ts';
@@ -91,7 +91,7 @@ export type MenuItem =
 export interface OpenMenu { x: number; y: number; items: MenuItem[]; label: string; from: HTMLElement | null }
 
 /** Pencere tepside beklerken bırakılıp yeniden kurulunca aynı kalan alanlar. */
-const KEPT = ['nav', 'projectId', 'picked', 'tab', 'zoom', 'showDone', 'allLate', 'allOffers', 'oldOffers', 'skippedOffers', 'month', 'log', 'gitlab'] as const;
+const KEPT = ['nav', 'projectId', 'picked', 'tab', 'zoom', 'showDone', 'allLate', 'allMine', 'allOffers', 'oldOffers', 'skippedOffers', 'month', 'log', 'gitlab'] as const;
 type View = Pick<Asistan, (typeof KEPT)[number]> & { scroll: number[] };
 /** Sayfa ve Planım’ın kendi içinde kayan listesi. */
 const scrollers = () => [...document.querySelectorAll('.scroll, .fitlist')];
@@ -114,13 +114,15 @@ class Asistan {
   /** Seçili gün. Boşsa “bugün” demektir, gece yarısı kendiliğinden ilerler. */
   picked = $state<Day | null>(null);
   day = $derived(this.picked ?? this.today);
-  tab = $state<'tasks' | 'waits'>('tasks');
+  tab = $state<'tasks' | 'waits' | 'rest'>('tasks');
   /** Planım’da liste yerine odaktaki iş açık. */
   zoom = $state(false);
   entry = $state<string | null>(null);
   showDone = $state(false);
   /** Gecikenler çoksa hepsi açık mı? */
   allLate = $state(false);
+  /** Planım’daki GitLab işlerinin tamamı açık. */
+  allMine = $state(false);
   /** Üçten çok öneri varsa hepsi, uzun süredir değişmeyenler de açık mı? */
   allOffers = $state(false);
   oldOffers = $state(false);
@@ -352,8 +354,9 @@ class Asistan {
     else {
       const t = planned(row as Task, this.today);
       this.go('today');
-      this.tab = 'tasks';
-      this.pick(t.late ? this.today : (t.day ?? (t.week === weekOf(this.today) ? this.today : (t.week ?? this.today))));
+      // Haftası belli olmayan iş haftalık listede değildir.
+      this.tab = t.week || t.doneAt ? 'tasks' : 'rest';
+      this.pick(t.late ? this.today : (dayOf(t) ?? (t.week === weekOf(this.today) ? this.today : (t.week ?? this.today))));
       if (t.late) this.allLate = true;
       if (t.doneAt) this.showDone = true;
     }

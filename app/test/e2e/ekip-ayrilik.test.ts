@@ -45,16 +45,16 @@ await dene('ekipte gezinmek önerileri, geçilenleri, görev bağlarını ve say
   await dugme(p, 'Öneriyi geç, Kişisel iş 91').click();
   await dugme(p, '1 geçilen öneri').waitFor();
 
-  // Projenin açık listesi arkada okunur, sekme açılmadan da günlükteki aramaya Deniz’in etiketlendiği işler girer.
-  const aramada = () => p.evaluate(async () => (await (window as any).asistan.call('findIssues', '', 'local')).value.issues.length as number);
-  await olana(async () => (await aramada()) === 8, 'açık liste okundu');
+  // Ekibin işleri arkada okunur, sekme açılmadan da günlükteki aramaya Deniz’in etiketlendiği işler girer.
+  const aramada = () => p.evaluate(async () => (await (window as any).asistan.call('findIssues', '', 'local')).value.issues.map((i: any) => i.iid) as number[]);
+  await olana(async () => (await aramada()).includes(56), 'ekibin işleri okundu');
   const once = await kisisel(p), rev = await surum(p);
   const kimlikler = Object.values(once.durum.suggestions).map((x) => [x.id, x.state]).sort();
   assert.deepEqual(kimlikler, [['gl:is:ekip/isler#1', 'open'], ['gl:is:ekip/isler#47', 'open'], ['gl:is:ekip/isler#52', 'open'], ['gl:is:ekip/isler#90', 'open'], ['gl:is:ekip/isler#91', 'skipped'], ['gl:is:ekip/isler#92', 'taken']]);
   assert.equal(once.sayi.replace(/\s+/g, ' '), 'Öneriler 4');
   assert.equal(once.gorevde.length, 5, 'önerilenler ve geçilen');
-  assert.equal(once.gunlukte.length, 8, 'göreve bağlanan ve etiketlenenler de');
-  assert.ok(once.gunlukte.includes('#61 Not düzeni'));
+  assert.equal(once.gunlukte.length, 8, 'göreve bağlanan ve etiketlenenler de, en çok sekiz satır');
+  assert.ok(once.gunlukte.includes('#61 Not düzeni') && once.gunlukte.includes('#56 Paket kaybı'), 'açıklamada ve yalnız yorumda etiketlendiği');
 
   // Bütün ekip, sonra yalnız Ahmet, onun işinin ayrıntısı, liste, yenileme ve tarihsizler.
   await sekme(p);
@@ -82,8 +82,7 @@ await dene('ekipte gezinmek önerileri, geçilenleri, görev bağlarını ve say
   await p.keyboard.press('Escape');
 
   const sonra = await kisisel(p);
-  assert.deepEqual({ ...sonra, gunlukte: once.gunlukte }, once, 'kayıtlar ve ekranlar aynı');
-  assert.deepEqual(sonra.gunlukte.filter((x) => !once.gunlukte.includes(x)), ['#56 Paket kaybı'], 'günlükteki aramaya yalnız Deniz’in bir yorumda etiketlendiği iş eklenir');
+  assert.deepEqual(sonra, once, 'kayıtlar ve ekranlar aynı, günlükteki aramaya da başkasının işi eklenmez');
   assert.equal(await surum(p), rev, 'tek bir kayıt bile yazılmadı');
 
   // Yeniden açılınca kişisel okuma aynı yanıtı alır, ekip önbellekten gelir.
@@ -189,15 +188,15 @@ await dene('kimlik doğrulanamazsa kimse “Ben” değildir, Bana özel projeyi
 });
 
 await dene('yarıda kesilen ekip okuması tamammış gibi gösterilmez, önerilere dokunmaz', async ({ p }) => {
-  await baglan(p);
-  const once = await kayitlar(p);
-  // İkinci sayfaya gelince bağlantı kopar.
+  // İkinci sayfaya gelince bağlantı kopar. Ekip bağlanır bağlanmaz arkada okunmaya başlar.
   git.araya = (yol, yanit) => {
     if (!yol.includes('scope=all')) return false;
     if (/[?&]page=1(&|$)/.test(yol)) return !!yanit.writeHead(200, { 'content-type': 'application/json', 'x-next-page': '2' }).end(JSON.stringify(git.isler.slice(0, 4)));
     yanit.destroy();
     return true;
   };
+  await baglan(p);
+  const once = await kayitlar(p);
   await dugme(p, 'GitLab').click();
   await p.getByRole('heading', { name: 'İşler okunamadı' }).waitFor();
   assert.deepEqual([await p.locator('.gl-group').count(), await p.locator('.gl-line').count()], [0, 0]);

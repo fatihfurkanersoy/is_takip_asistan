@@ -25,8 +25,8 @@ dene('aynı başlığın görevleri planda başlığıyla tek blok olur', async 
   assert.equal(await satir(p, RAPOR).locator('.under').textContent(), 'CAN haberleşmesi', 'tek görev başlığını kendi satırında söyler');
   await dugme(p, `Bugüne al, ${YUK}`).click();
   await baslik(p, 'day').waitFor();
-  assert.match((await baslik(p, 'day').innerText()).replace(/\s+/g, ' '), /^CAN haberleşmesi 2 Motor ECU/);
-  assert.deepEqual(await adlar(icinde(p, 'day')), [RAPOR, YUK]);
+  assert.match((await baslik(p, 'day').innerText()).replace(/\s+/g, ' '), /^CAN haberleşmesi 2 Günü kaldır Motor ECU$/);
+  assert.deepEqual(await adlar(icinde(p, 'day')), [YUK, RAPOR], 'son günü olan önce gelir');
   assert.equal(await icinde(p, 'day').locator('.under, .tag').count(), 0, 'blok içinde başlık da proje de tekrar yazılmaz');
   const renk = await baslik(p, 'day').evaluate((x) => getComputedStyle(x).getPropertyValue('--pc'));
   assert.equal(renk.trim(), '#ff7b61', 'başlık projenin renginde');
@@ -37,7 +37,7 @@ dene('başlığın tamamı tutulup başka güne taşınır', async ({ p }) => {
   await baslik(p, 'day').dragTo(p.locator('.agenda .day').nth(3));
   await p.getByText('2 iş perşembe gününe alındı.').waitFor();
   assert.deepEqual(await adlar(satirlar(p, 'day')), ['Telemetri dalını birleştir', 'Eda ile şemayı incele']);
-  assert.deepEqual(await adlar(icinde(p, 'pool')), [RAPOR, YUK]);
+  assert.deepEqual(await adlar(icinde(p, 'pool')), [YUK, RAPOR]);
   // Aynı iş düğmeyle de yapılır.
   await dugme(p, 'Bugüne al, CAN haberleşmesi başlığının işleri').click();
   await baslik(p, 'day').waitFor();
@@ -53,7 +53,7 @@ dene('bloğun satırına bırakılan aynı projenin görevi o başlığa girer',
   await baslik(p, 'day').waitFor();
   await satir(p, 'Fan eğrisini ölç').dragTo(satir(p, YUK));
   await icinde(p, 'day').nth(2).waitFor();
-  assert.deepEqual(await adlar(icinde(p, 'day')), [RAPOR, 'Fan eğrisini ölç', YUK]);
+  assert.deepEqual(await adlar(icinde(p, 'day')), ['Fan eğrisini ölç', YUK, RAPOR]);
   // Başka projenin işi bloğu bölmez, önüne geçer.
   await satir(p, 'Eda ile şemayı incele').dragTo(satir(p, YUK));
   await p.waitForFunction(() => document.querySelector('[data-group=day] .line:not(.meet) .namebtn span')?.textContent === 'Eda ile şemayı incele');

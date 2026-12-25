@@ -74,6 +74,8 @@ export const fmtDay = (day: Day) => `${dateOf(day)} ${monthName(day)}`;
 export const fmtShort = (day: Day) => `${dateOf(day)} ${monthName(day).slice(0, 3)}`;
 /** Günü bir yıla yakın ya da daha uzaksa yılıyla yazar: “20 Şubat 2025”. */
 export const fmtFar = (day: Day, today: Day) => (Math.abs(diffDays(day, today)) > 300 ? `${fmtDay(day)} ${yearOf(day)}` : fmtDay(day));
+/** Dar yerler için: “26 Ara”, bir yıla yakın ya da daha uzaksa “26 Ara 2025”. */
+export const fmtNear = (day: Day, today: Day) => (Math.abs(diffDays(day, today)) > 300 ? `${fmtShort(day)} ${yearOf(day)}` : fmtShort(day));
 export function fmtRange(day: Day) {
   const first = weekOf(day), last = addDays(first, 6);
   return `${monthOf(first) === monthOf(last) ? dateOf(first) : fmtDay(first)} – ${fmtDay(last)}`;
@@ -90,6 +92,11 @@ export function ago(at: number, now: number) {
   if (days <= 0) return `Bugün, ${time}`;
   if (days === 1) return `Dün, ${time}`;
   return days < 31 ? `${days} gün önce` : fmtFar(dayAt(at), dayAt(now));
+}
+/** En kısa hâli: bugünse saati, dünse “Dün”, daha eskiyse günü. */
+export function briefly(at: number, now: number) {
+  const day = dayAt(at), today = dayAt(now), days = diffDays(day, today);
+  return days <= 0 ? clock(minutesAt(at)) : days === 1 ? 'Dün' : fmtNear(day, today);
 }
 export function waitingSince(at: number, now: number) {
   const days = diffDays(dayAt(at), dayAt(now));

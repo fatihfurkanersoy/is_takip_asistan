@@ -1,7 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import type { Command } from '../../src/core/commands.ts';
 import type { State } from '../../src/core/model.ts';
-import { answeredWaits, attendedIn, blocks, defaultDue, dueBetween, foremost, landing, openWaits, planned, planView, progress, slotOf, stepped, toAttend, type Wish } from '../../src/core/plan.ts';
+import { answeredWaits, attendedIn, blocks, defaultDue, dueBetween, foremost, landing, openWaits, otherTasks, planned, planView, progress, slotOf, stepped, toAttend, type Wish } from '../../src/core/plan.ts';
 import { meetingsOn, otherDays } from '../../src/core/calendar.ts';
 import { addDays, monthDays, weekday } from '../../src/core/dates.ts';
 import { parseQuick } from '../../src/core/quick.ts';
@@ -160,6 +161,68 @@ test('yeni iş listenin başına gelir', () => {
   assert.equal(planView(s, PZT, PZT).day[0]!.title, 'Acil');
 });
 
+test('K54 yeni iş grubunda teslimine göre yerleşir: önce bugün bitenler, sonra haftanın teslimleri, en son esnek işler', () => {
+  const ekle = (title: string, more: { day?: string; due?: string; week?: string | null } = {}): Command => ({ type: 'task.add', title, projectId: null, ...more });
+  const s = sirala(ornek(), ekle('Bugün biter', { day: PZT, due: PZT }), ekle('Bugün yapılır', { day: PZT }), ekle('Cuma biter', { due: gun(4) }), ekle('Salı biter', { due: gun(1) }), ekle('Esnek'), ekle('Perşembeye konan', { day: gun(3) }));
+  const p = planView(s, PZT, PZT);
+  assert.deepEqual(adlar(p.day), ['Bugün biter', 'Bugün yapılır', 'Dünkü testin raporunu yaz', 'Telemetri dalını birleştir', 'Eda ile şemayı incele'], 'eşit olanların en yenisi üsttedir');
+  assert.deepEqual(adlar(p.pool), ['Salı biter', '40 A koruma testini yap', 'Cuma biter', 'CAN hattını yükte test et', 'Anten seçeneklerini karşılaştır', 'Perşembeye konan', 'Esnek']);
+  // Sıra yalnız yerleşirken belirlenir. Aynı gruba birlikte eklenenler seçildikleri sırada kalır.
+  const [ilk] = [bul(s, 'Esnek')];
+  const elle = sirala(s, { type: 'task.plan', id: ilk.id, before: bul(s, 'Salı biter').id });
+  assert.deepEqual(adlar(planView(elle, PZT, PZT).pool).slice(0, 2), ['Esnek', 'Salı biter'], 'elle konan yer korunur');
+  const sonra = sirala(elle, ekle('Çarşamba biter', { due: gun(2) }), { type: 'task.edit', id: ilk.id, title: 'Esnek iş' });
+  assert.deepEqual(adlar(planView(sonra, PZT, PZT).pool).slice(0, 4), ['Esnek iş', 'Salı biter', 'Çarşamba biter', '40 A koruma testini yap'], 'yeni gelen iş, elle dizileni bozmadan araya girer');
+});
+
+test('K54 iş başka gruba geçince orada teslimine göre yerleşir, son günü değişince yeri de değişir; tarih yazılmaz', () => {
+  const s0 = sirala(ornek(), { type: 'task.add', title: 'Bugün biter', projectId: null, day: PZT, due: PZT });
+  const testi = bul(s0, '40 A koruma testini yap').id, anten = bul(s0, 'Anten seçeneklerini karşılaştır').id, can = bul(s0, 'CAN hattını yükte test et').id;
+  const gunu = sirala(s0, { type: 'task.plan', id: anten, day: PZT }, { type: 'task.plan', id: testi, day: PZT });
+  assert.deepEqual(adlar(planView(gunu, PZT, PZT).day).slice(0, 3), ['Bugün biter', '40 A koruma testini yap', 'Anten seçeneklerini karşılaştır']);
+  assert.equal(gunu.tasks[anten]!.due, null);
+  const erken = yap(s0, { type: 'task.edit', id: can, due: gun(2) }).state;
+  assert.deepEqual(adlar(planView(erken, PZT, PZT).pool).slice(0, 2), ['CAN hattını yükte test et', '40 A koruma testini yap']);
+  const tarihsiz = sirala(erken, { type: 'task.edit', id: can, due: null });
+  assert.deepEqual(adlar(planView(tarihsiz, PZT, PZT).pool), ['40 A koruma testini yap', 'Anten seçeneklerini karşılaştır', 'CAN hattını yükte test et'], 'güne konan iş esnek işten önce gelir');
+  // Aynı grupta günü değişen ya da plandan çıkan iş sırasını korur.
+  const carsamba = sirala(s0, { type: 'task.plan', id: can, before: testi }, { type: 'task.plan', id: can, day: gun(2) });
+  assert.deepEqual(adlar(planView(carsamba, PZT, PZT).pool)[0], 'CAN hattını yükte test et');
+  assert.equal(sirala(s0, { type: 'task.plan', id: can, week: null }).tasks[can]!.pos, s0.tasks[can]!.pos);
+});
+
+test('K54 birlikte taşınan başlık yeni grubuna sırası bozulmadan girer', () => {
+  const s0 = ornek(), baslik = Object.values(s0.sections)[0]!, ekle = (title: string, due: string | null): Command => ({ type: 'task.add', title, projectId: baslik.projectId, sectionId: baslik.id, due });
+  const s = sirala(s0, ekle('İkinci', null), ekle('Birinci', gun(4)), { type: 'task.add', title: 'Bugün biter', projectId: null, day: PZT, due: PZT });
+  const along = [bul(s, 'Birinci').id, bul(s, 'İkinci').id];
+  assert.deepEqual(adlar(planView(sirala(s, { type: 'task.plan', id: along[0]!, along, day: PZT }), PZT, PZT).day).slice(0, 4), ['Bugün biter', 'Birinci', 'İkinci', 'Dünkü testin raporunu yaz']);
+});
+
+test('K54 son günü bugün olan iş, günü yazılmamış olsa da Bugün’dedir; günü boşaltmak onu taşımaz', () => {
+  const s = sirala(ornek(), { type: 'task.add', title: 'Perşembe biter', projectId: null, due: gun(3) }), id = bul(s, 'Perşembe biter').id;
+  const yeri = (day: string, today: string) => { const p = planView(s, day, today); return (['late', 'day', 'pool'] as const).find((k) => p[k].some((t) => t.id === id)); };
+  assert.deepEqual([yeri(PZT, PZT), yeri(gun(3), PZT), yeri(gun(3), gun(3)), yeri(gun(4), gun(3)), yeri(gun(4), gun(4)), yeri(gun(3), gun(4))], ['pool', 'day', 'day', 'pool', 'late', 'day']);
+  assert.equal(s.tasks[id]!.day, null, 'kayda gün yazılmaz');
+  assert.throws(() => yap(s, { type: 'day.clear', day: gun(3) }, baglam(gun(3))), /boşaltılacak iş yok/);
+});
+
+test('K55 diğer işler: gelecek haftalar, planlanmamışlar ve son günü olmayanlar, her iş bir kez', () => {
+  const gor = (s: State, today = PZT) => { const { ahead, loose, undated } = otherTasks(s, today); return [adlar(ahead), adlar(loose), adlar(undated)]; };
+  const s0 = ornek(), [ileri, plansiz, tarihsiz] = gor(s0) as [string[], string[], string[]];
+  assert.deepEqual([ileri.length, plansiz.length], [0, 8]);
+  assert.deepEqual(tarihsiz, ['Dünkü testin raporunu yaz', 'Telemetri dalını birleştir', 'Eda ile şemayı incele', 'Anten seçeneklerini karşılaştır'], 'son günü olan ikisi burada yazmaz');
+  const s = sirala(s0,
+    { type: 'task.add', title: 'Üç hafta sonra', projectId: null, week: gun(21) }, { type: 'task.add', title: 'Gelecek cuma', projectId: null, day: gun(11) },
+    { type: 'task.add', title: 'Gelecek hafta', projectId: null, week: gun(7) }, { type: 'task.add', title: 'Plansız ama tarihli', projectId: null, week: null, due: gun(40) },
+    { type: 'task.done', id: bul(s0, plansiz[0]!).id, done: true }, { type: 'project.archive', id: projeId(s0, 'Batarya'), archived: true });
+  const [ahead, loose, undated] = gor(s) as [string[], string[], string[]];
+  assert.deepEqual(ahead, ['Gelecek cuma', 'Gelecek hafta', 'Üç hafta sonra']);
+  assert.deepEqual([loose[0], loose.length], ['Plansız ama tarihli', 6], 'biten iş ve raftaki proje görünmez');
+  const hepsi = [...ahead, ...loose, ...undated];
+  assert.equal(new Set(hepsi).size, hepsi.length);
+  assert.deepEqual(gor(s, gun(7))[0], ['Üç hafta sonra'], 'haftası gelen iş haftalık listeye geçer');
+});
+
 test('örnek hafta hangi gün açılırsa açılsın aynı dağılımla başlar', () => {
   for (let i = 0; i < 7; i++) {
     const bugun = gun(i), s = demoState({ ...baglam(), today: bugun, now: an(bugun, '09:50') });
@@ -293,11 +356,11 @@ test('günün toplantıları katılınana kadar görev gibi bekler, katılınca 
 
 test('haftanın diğer toplantıları gün gün listelenir, yarın her zaman içindedir', () => {
   const s = ornek(), gunler = (day: string, today: string) => otherDays(s, day, today).map((g) => [g.day, g.meetings.map((m) => m.title).join()]);
-  assert.deepEqual(gunler(PZT, PZT), [[gun(1), 'Akım limiti kontrolü'], [gun(2), 'Anten seçimi'], [gun(3), 'Sürüm planı'], [gun(4), 'Kart revizyonu']]);
-  assert.deepEqual(gunler(gun(2), gun(1)).map((g) => g[0]), [gun(1), gun(3), gun(4)], 'geçmiş gün yok, seçili gün kendi yerinde');
+  assert.deepEqual(gunler(PZT, PZT), [[gun(1), 'Akım limiti kontrolü'], [gun(2), 'Anten seçimi'], [gun(3), 'Sürüm planı'], [gun(4), 'Kart revizyonu'], [gun(5), ''], [gun(6), '']], 'toplantısı olmayan gün de yazar');
+  assert.deepEqual(gunler(gun(2), gun(1)).map((g) => g[0]), [gun(1), gun(3), gun(4), gun(5), gun(6)], 'geçmiş gün yok, seçili gün kendi yerinde');
   const pazartesi = sirala(s, { type: 'meeting.add', title: 'Yeni hafta', projectId: null, day: gun(7), start: 600, duration: 30 });
   assert.deepEqual(otherDays(pazartesi, gun(6), gun(6)).map((g) => g.day), [gun(7)], 'pazar günü yarın, gelecek haftadadır');
-  assert.deepEqual(gunler(PZT, gun(9)).map((g) => g[0]), [gun(1), gun(2), gun(3), gun(4)], 'geçen haftaya bakınca hepsi');
+  assert.deepEqual(gunler(PZT, gun(9)).map((g) => g[0]), [gun(1), gun(2), gun(3), gun(4), gun(5), gun(6)], 'geçen haftaya bakınca hepsi');
 });
 
 // Hızlı ekle'de tek tarih. 15 Aralık 2025 pazartesidir.
@@ -364,9 +427,9 @@ test('elle seçilen ve kaldırılan tarih cümleden, cümledeki tarih formun aç
 test('yeni görev görünen son gününden önce gecikmez, tarihi kaldırılan hiç gecikmez ve listeden düşmez', () => {
   const cumartesi = eklenen(EKLENEN, {}), bugun = eklenen(EKLENEN, { issueDue: '2025-12-18' }), tarihsiz = eklenen(EKLENEN, { own: '', issueDue: '2025-12-18' }), ileri = eklenen(EKLENEN, { own: '2026-01-08' });
   assert.deepEqual([bugun.yeri(EKLENEN), bugun.yeri('2025-12-16'), bugun.gec('2025-12-16')], ['day', 'late', { days: 1, due: false }]);
-  for (let i = 0; i < 6; i++) assert.deepEqual([cumartesi.yeri(addDays(EKLENEN, i)), cumartesi.gec(addDays(EKLENEN, i))], ['pool', null]);
+  for (let i = 0; i < 6; i++) assert.deepEqual([cumartesi.yeri(addDays(EKLENEN, i)), cumartesi.gec(addDays(EKLENEN, i))], [i < 5 ? 'pool' : 'day', null], 'son günü gelince Bugün’dedir');
   assert.deepEqual([cumartesi.yeri('2025-12-21'), cumartesi.gec('2025-12-22')], ['late', { days: 2, due: true }]);
   for (let i = 0; i < 40; i++) assert.deepEqual([tarihsiz.yeri(addDays(EKLENEN, i)), tarihsiz.gec(addDays(EKLENEN, i))], ['pool', null], `${i} gün sonra`);
-  assert.deepEqual([ileri.yeri('2025-12-20'), ileri.yeri('2026-01-08'), ileri.yeri('2026-01-09')], ['pool', 'pool', 'late']);
+  assert.deepEqual([ileri.yeri('2025-12-20'), ileri.yeri('2026-01-08'), ileri.yeri('2026-01-09')], ['pool', 'day', 'late']);
   assert.deepEqual([tarihsiz.kayit.due, tarihsiz.kayit.day, tarihsiz.kayit.week], [null, null, EKLENEN]);
 });

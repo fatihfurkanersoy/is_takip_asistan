@@ -9,6 +9,7 @@
   import { Adviser, aiOn, hasProject, hush, isHushed, settle } from '../lib/advice.svelte.ts';
   import { a } from '../lib/app.svelte.ts';
   import { changeDay, closeLogging, recordOf } from '../lib/logging.ts';
+  import DayLog from './DayLog.svelte';
   import Found from './Found.svelte';
   import Icon from './Icon.svelte';
   import Tip from './Tip.svelte';
@@ -184,6 +185,7 @@
     </span>
   </div>
   <button type="submit" class="solid"><Icon name="check" />{log.finish ? 'Bitir ve kaydet' : 'Süreyi kaydet'}</button>
+  <DayLog {log} />
   <div class="logfoot">
     <p class={['small', { warn: warned && problem }]} role="status"><Icon name={warned && problem ? 'bell' : 'book'} /><span>{(warned && problem) || outcome}</span></p>
     <Tip problem={null} {link} {advice} opened={listing} onlink={pick} onunlink={quiet} onfix={() => {}} onreview={() => (listing = !listing)} onhush={quiet} />

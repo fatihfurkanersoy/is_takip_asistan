@@ -7,7 +7,8 @@ import electronYolu from 'electron';
 import { _electron, type ElectronApplication, type Locator, type Page } from 'playwright-core';
 import type { Command } from '../../src/core/commands.ts';
 import type { State } from '../../src/core/model.ts';
-import type { Boot, Bridge, Reply, RunResult } from '../../src/core/protocol.ts';
+import type { Api, Boot, Bridge, Reply, RunResult, TeamBox } from '../../src/core/protocol.ts';
+import { olana } from '../bekle.ts';
 import { CARSAMBA, kur } from '../core/calisma-ornek.ts';
 
 export const kok = path.resolve(import.meta.dirname, '../..');
@@ -135,6 +136,32 @@ export const kayitlar = (p: Page): Promise<State> => p.evaluate(async () => {
   if (!r.ok) throw Error(r.message);
   return r.value.state;
 });
+/** Ana sürecin bir işlevini arayüzün yaptığı gibi çağırır. */
+export async function cagir<T = unknown>(p: Page, ad: keyof Api, ...x: unknown[]): Promise<T> {
+  return p.evaluate(async ([n, y]) => {
+    const r = await (window as unknown as { asistan: { call: (...z: unknown[]) => Promise<Reply<unknown>> } }).asistan.call(n as string, ...(y as unknown[]));
+    if (!r.ok) throw Error(r.message);
+    return r.value;
+  }, [ad, x] as const) as Promise<T>;
+}
+/** GitLab bağlanınca ekibin işleri Planım ile Takvim için arkada okunur. Bitmesi beklenir ki sonra sayılan istekler denemenin kendisinin olsun. */
+export async function arkadaOkundu(p: Page, git: { istekler: unknown[] }) {
+  await olana(async () => { const { status, team } = await cagir<TeamBox>(p, 'openTeam', false); return !status.reading && !!(team || status.problem); }, 'arkadaki ekip okuması bitti', 8000);
+  for (let n = -1; n !== git.istekler.length;) {
+    n = git.istekler.length;
+    await new Promise((r) => setTimeout(r, 80));
+  }
+}
+/** Tarayıcı açılmaz, pano değişmez. Açılacak adresler ve yazılacak metinler burada birikir. */
+export const disariyiTut = ({ app }: Uygulama) => app.evaluate(({ shell, clipboard }) => {
+  const g = globalThis as { acilan?: string[]; pano?: string[] }, acilan: string[] = (g.acilan = []), pano: string[] = (g.pano = []);
+  shell.openExternal = async (url) => void acilan.push(url);
+  clipboard.writeText = (async (x: string) => void pano.push(x)) as never;
+  clipboard.readText = (async () => pano.at(-1) ?? '') as never;
+});
+/** Tarayıcıda açılan adresler ve panoya yazılanlar. */
+export const acilanlar = (u: Uygulama) => u.app.evaluate(() => (globalThis as { acilan?: string[] }).acilan!);
+export const pano = (u: Uygulama) => u.app.evaluate(() => (globalThis as { pano?: string[] }).pano!);
 /** Günün satırları, ekrandaki sırasıyla. */
 export const gunun = (s: State, gun: string) => Object.values(s.workEntries).filter((e) => e.day === gun).sort((x, y) => x.pos - y.pos);
 /** Çalışma günlüğünün temsili on günüyle açar: 14 – 23 Aralık. */

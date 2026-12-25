@@ -32,7 +32,7 @@ export interface LinkStatus {
 
 export const noLink: LinkStatus = { ready: false, busy: false, at: null, problem: null, note: null };
 
-/** GitLab sekmesindeki ekip okumasının durumu. Kişisel okumadan ayrıdır. */
+/** Ekip okumasının durumu. Kişisel okumadan ayrıdır. */
 export interface TeamStatus {
   /** Bağlantı açık ve anahtarı var. */
   ready: boolean;
@@ -43,7 +43,7 @@ export interface TeamStatus {
   /** Anahtar bu projeyi artık okuyamıyor, eldeki bilgi de silindi. */
   denied: boolean;
 }
-/** GitLab sekmesinin göstereceği her şey. Kayıtlara, aramaya ve önerilere geçmez. */
+/** GitLab sekmesinin, Planım’daki “GitLab işlerim” ile Takvim’in gösterdiği ekip bilgisi. Kayıtlara, aramaya ve önerilere geçmez. */
 export interface TeamBox {
   status: TeamStatus; team: Team | null;
   /** Kişinin numarası → küçük fotoğrafı, `data:` adresi olarak. */
@@ -224,9 +224,9 @@ export interface Api {
   takeTimes(picks: TimePick[]): RunResult;
   /** Wiki’nin sayfaları. Wiki bağlı GitLab’da değilse null döner. */
   wikiPages(address: string): Promise<WikiPage[] | null>;
-  /** GitLab sekmesi açılınca. Eldeki bilgi hemen gelir; yoksa ya da eskidiyse okuma ayrıca başlar, sonucu `team` haberiyle gelir. */
-  openTeam(): Promise<TeamBox>;
-  /** Sekme açıkken her dakika. `now` verilirse (Yenile) süresini beklemez. */
+  /** Pencere kurulunca ve GitLab sekmesi açılınca (`tab`). Eldeki bilgi hemen gelir; yoksa ya da eskidiyse okuma ayrıca başlar, sonucu `team` haberiyle gelir. */
+  openTeam(tab: boolean): Promise<TeamBox>;
+  /** GitLab sekmesi açıkken her dakika. `now` verilirse (Yenile) süresini beklemez. Öbür ekranlar için ana süreç kendisi okur. */
   readTeam(now: boolean): void;
   /** Sekmenin seçimlerini, ait oldukları ekip için saklar. */
   keepTeam(key: string, choice: TeamChoice): void;

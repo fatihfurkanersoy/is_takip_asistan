@@ -145,7 +145,7 @@ export function serveApi(records: Records, desktop: Desktop, links: Links) {
     takeTimes: (picks) => links.times.take(picks),
     wikiPages: (address) => links.gitlab.wiki(address),
     // Örnek veriler gezilirken gerçek ekip gösterilmez.
-    openTeam: async () => (records.demo ? { status: noTeam, team: null, faces: {}, choice: START_CHOICE } : links.team.open()),
+    openTeam: async (tab) => (records.demo ? { status: noTeam, team: null, faces: {}, choice: START_CHOICE } : links.team.open(tab === true)),
     readTeam: (now) => { if (!records.demo) void links.team.read(now === true); },
     keepTeam: (key, choice) => { if (!records.demo) links.team.keep(key, choice); },
     connectRocket: (address, user, token) => links.rocket.connect(address, user, token),

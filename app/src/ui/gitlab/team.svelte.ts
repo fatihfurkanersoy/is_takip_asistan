@@ -1,4 +1,5 @@
-// GitLab sekmesinin durumu. Ekip bilgisi yalnız burada durur: kayıtlara, aramaya ve Planım’ın önerilerine geçmez.
+// GitLab sekmesinin durumu ve ekip bilgisi. Planım’daki “GitLab işlerim” ile Takvim de aynı bilgiye bakar (lib/mine.svelte.ts).
+// Bilgi yalnız burada durur: kayıtlara, aramaya ve Planım’ın önerilerine geçmez.
 import { noTeam, type Push, type TeamStatus } from '../../core/protocol.ts';
 import { dayOf, DAYS_MAX, DAYS_MIN, fmtSpread, homeOf, pinned, reachOf, SCALES, within, type Track } from '../../core/team-plan.ts';
 import { inOrder, isMine, keepKnown, labelsOf, START_CHOICE, teamView, toggleMine, togglePerson, visiblePeople, type Team, type TeamChoice, type TeamIssue, type Who } from '../../core/team.ts';
@@ -57,6 +58,7 @@ class TeamScreen {
         this.team = this.shown = null;
         this.faces = {};
         this.choice = START_CHOICE;
+        void this.enter();
       }
     });
   }
@@ -76,9 +78,9 @@ class TeamScreen {
     if (a.gitlab.key !== team.key) a.gitlab = { ...TEAM_START, key: team.key };
   }
 
-  /** Sekme açılınca. */
-  enter = () => attempt(async () => {
-    this.#take(await api.openTeam());
+  /** Pencere kurulunca ve GitLab sekmesi açılınca (`tab`). */
+  enter = (tab = false) => attempt(async () => {
+    this.#take(await api.openTeam(tab));
     this.ready = true;
   });
   /** Sekme açıkken her dakika sorulur, ne zaman okunacağına ana süreç karar verir. Gizli pencere için sorulmaz. */

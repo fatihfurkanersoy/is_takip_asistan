@@ -132,16 +132,16 @@ dene('takvim 08:00 ile 21:00 arasını kaydırmadan gösterir, kısa toplantı o
 });
 
 dene('pencere genişledikçe içerik de sağa sola açılır', async ({ app, p }) => {
-  /** İçeriğin solundaki ve sağındaki boşluk, bir de yana taşan piksel. */
+  /** İçeriğin solundaki ve sağındaki boşluk, bir de yana taşan piksel. Kaydırma çubuğu sağdaki boşluğun içindedir. */
   const bosluk = () => p.evaluate(() => {
-    const { left, right } = document.querySelector('.page')!.getBoundingClientRect(), kutu = document.querySelector('.scroll')!;
-    return [Math.round(left), Math.round(innerWidth - right), kutu.scrollWidth - kutu.clientWidth];
+    const sayfa = document.querySelector('.page')!, { left, right } = sayfa.getBoundingClientRect(), { paddingLeft, paddingRight } = getComputedStyle(sayfa), kutu = document.querySelector<HTMLElement>('.scroll')!;
+    return [Math.round(left + parseFloat(paddingLeft)), Math.round(innerWidth - right + parseFloat(paddingRight)), kutu.scrollWidth - kutu.offsetWidth];
   });
-  assert.deepEqual(await bosluk(), [20, 20, 0], 'tasarımdaki ölçü değişmez');
+  assert.deepEqual(await bosluk(), [14, 14, 0], 'tasarımdaki ölçü değişmez');
   await boyut(app, 1900, 925);
   for (const ekran of ['Planım', 'Projeler', 'Takvim', 'Çalışma Günlüğü', 'Ayarlar']) {
     await dugme(p, ekran).first().click();
-    assert.deepEqual(await bosluk(), [38, 38, 0], ekran);
+    assert.deepEqual(await bosluk(), [20, 20, 0], ekran);
   }
   await dugme(p, 'Projeler').click();
   const ust = await p.locator('.board .tile').evaluateAll((l) => l.map((x) => Math.round(x.getBoundingClientRect().top)));

@@ -24,6 +24,8 @@ import { aiVault, gitlabVault, rocketVault } from './vault.ts';
 const fetchOutside: Fetch = (url, init) => session.fromPartition('baglanti', { cache: false }).fetch(url, init);
 
 export class Links {
+  /** Ana pencere ekranda mı? Tepside beklerken Planım ile Takvim için okunmaz. */
+  isShown = () => false;
   onStatus = () => {};
   onTeam: (news: TeamNews) => void = () => {};
   readonly gitlab: GitLabLink;
@@ -36,15 +38,17 @@ export class Links {
   readonly pool: IssuePool;
   readonly assist: Assist;
   readonly mirror: Mirror;
+  #records: Records;
 
   constructor(records: Records) {
+    this.#records = records;
     const common = { records, now, log, fetch: fetchOutside, onStatus: () => this.onStatus() }, clock = realClock(now);
     this.gitlab = new GitLabLink({ ...common, vault: gitlabVault, onAccount: () => {
       this.team.reset();
       this.pool.reset();
       this.assist.reset();
       this.times.reset();
-    }, onRead: () => this.pool.tick() });
+    }, onRead: () => this.keepFresh() });
     this.times = new PastTimes({ records, client: () => this.gitlab.client(), now });
     // Ekip okumasına kayıtlar verilmez, yalnız bağlantının yeri ve ekranın seçimleri verilir.
     this.team = new TeamLink({
@@ -66,8 +70,14 @@ export class Links {
     void this.gitlab.tick();
     void this.rocket.tick();
     void this.ai.tick();
-    this.pool.tick();
+    void this.keepFresh();
     this.mirror.tick();
+  }
+  /** Her dakika, kişisel okumadan sonra ve pencereye dönünce. Ekip okuması önce başlar, havuz listeyi ondan alır ve ikinci kez istemez. */
+  async keepFresh() {
+    if (this.isShown() && !this.#records.demo) await this.team.tick();
+    await this.team.peek().listing;
+    this.pool.tick();
   }
   apply() {
     this.gitlab.apply();

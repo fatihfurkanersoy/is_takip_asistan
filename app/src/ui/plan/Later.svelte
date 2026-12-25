@@ -1,7 +1,7 @@
 <script lang="ts">
-  // Haftanın seçili gün dışındaki toplantıları. Yarının toplantısı bugünden görünür.
+  // Haftanın seçili gün dışındaki günleri. Yarının toplantısı bugünden görünür, toplantısı olmayan gün de yazar.
   import { otherDays } from '../../core/calendar.ts';
-  import { addDays, clock, dayName, fmtDay, type Day } from '../../core/dates.ts';
+  import { addDays, clock, dayName, fmtShort, type Day } from '../../core/dates.ts';
   import { a, colorOf, nameOf } from '../lib/app.svelte.ts';
   import { meetingMenu, openMenu } from '../lib/menus.ts';
   import { spoken } from '../lib/options.ts';
@@ -13,14 +13,18 @@
   <div class="later">
     <h3>Haftanın diğer toplantıları</h3>
     {#each days as { day, meetings } (day)}
-      <button type="button" class="laterday" title="O güne geç" onclick={() => a.pick(day)}><b>{nameOfDay(day)}</b> {fmtDay(day)}</button>
-      {#each meetings as m (m.id)}
-        <button
-          type="button" class="laterrow" style:--pc={colorOf(m.projectId)} aria-label={spoken(m)} onclick={() => a.show({ type: 'meeting', id: m.id, day })}
-          oncontextmenu={(e) => openMenu(e, m.title, meetingMenu(m, day))}>
-          <span class="time">{clock(m.start)}</span> <span class="ell">{m.title}</span> <span class="ell where">{[m.projectId && nameOf(m.projectId), m.place].filter(Boolean).join(' · ')}</span>
-        </button>
-      {/each}
+      <div class="laterday">
+        <button type="button" title="O güne geç" onclick={() => a.pick(day)}>{nameOfDay(day)} · {fmtShort(day)}</button>
+        <div>
+          {#each meetings as m (m.id)}
+            <button
+              type="button" class="laterrow" style:--pc={colorOf(m.projectId)} aria-label={spoken(m)} title={[m.title, m.projectId && nameOf(m.projectId), m.place].filter(Boolean).join(' · ')}
+              onclick={() => a.show({ type: 'meeting', id: m.id, day })} oncontextmenu={(e) => openMenu(e, m.title, meetingMenu(m, day))}>
+              <span class="time">{clock(m.start)}</span><b>{m.title}</b>{#if m.place}<span class="where">{m.place}</span>{/if}
+            </button>
+          {:else}<span class="none">Toplantı yok</span>{/each}
+        </div>
+      </div>
     {/each}
   </div>
 {/if}

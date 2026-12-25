@@ -66,12 +66,12 @@ await dene('gizli pencere bir süre sonra bırakılır, açılınca kaldığı y
   await u.p.evaluate(() => (window as any).asistan.call('settings', { textSize: 185 }));
   await u.p.keyboard.press('1');
   await otur(u.p);
-  await u.p.evaluate(() => document.querySelector('.scroll')!.scrollTo(0, 120));
+  await u.p.evaluate(() => document.querySelector('.scroll')!.scrollTo(0, 90));
   await otur(u.p);
   await kapatVeBirak(u);
   u.p = await ac2(u);
   await otur(u.p);
-  assert.equal(await u.p.evaluate(() => document.querySelector('.scroll')!.scrollTop), 120, 'sayfa kaydırıldığı yerde');
+  assert.equal(await u.p.evaluate(() => Math.round(document.querySelector('.scroll')!.scrollTop)), 90, 'sayfa kaydırıldığı yerde');
 });
 
 await dene('günlük bırakılıp açılınca aynı dönem, süzgeç ve istatistikle gelir, yazılan metin kaybolmaz', {}, async (u) => {

@@ -387,6 +387,28 @@ test('açık ekranda beş dakikada bir okunur, aynı anda tek okuma yapılır', 
   assert.equal(await say(0, () => ekip.read(true)), 1);
 });
 
+test('GitLab sekmesi hiç açılmasa da Planım ile Takvim için okunur: on beş dakikada bir, okunamazsa beş dakika sonra', async () => {
+  const { bagla, ekip, saat, son, records } = kur();
+  await bagla();
+  /** Vakti geldiyse okuma başlar. Başladı mı, bitmesi de beklenir. */
+  const dene = async (dakika: number, is = () => ekip.tick() as Promise<unknown>) => { saat.simdi += dakika * 60_000; await is(); const basladi = !!ekip.peek().listing; if (basladi) await ekip.read(); return basladi; };
+  const once = kisisel(records);
+  assert.deepEqual([await dene(0), nolar(son('team')).length], [true, 12]);
+  assert.deepEqual([await dene(6), await dene(8), await dene(0, () => ekip.open(false)), await dene(1)], [false, false, false, true], 'sekmenin beş dakikası burada geçmez');
+  assert.equal(await dene(2, () => ekip.open(false)), false, 'pencere yeniden kurulunca iki dakikalık bilgi yeter');
+  s.araya = (_, yanit) => !!yanit.writeHead(503).end();
+  assert.deepEqual([await dene(15), await dene(1), await dene(3), await dene(1)], [true, false, false, true]);
+  assert.deepEqual([ekip.status.problem, nolar(son('team')).length], ['GitLab yanıt vermiyor (503).', 12], 'eldeki bilgi durur');
+  assert.deepEqual(kisisel(records), once, 'kayıtlara ve önerilere bir şey geçmedi');
+});
+
+test('bağlantı yoksa arka planda da istek gitmez', async () => {
+  const { ekip } = kur();
+  s.istekler = [];
+  await ekip.tick();
+  assert.deepEqual([(await ekip.open(false)).status, s.istekler.length], [{ ready: false, reading: null, problem: null, denied: false }, 0]);
+});
+
 test('büyük projede yenileme seyrekleşir', async () => {
   yorumlat();
   s.isler = Array.from({ length: 200 }, (_, i) => ({ ...ekipIsi(s, ornekIs(i + 1, `İş ${i + 1}`, '2026-12-01', null, [])), user_notes_count: 1 }));

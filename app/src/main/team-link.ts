@@ -1,7 +1,8 @@
-// Ekip okuması: projenin açık işleri, üyeleri, yorumlarda anılanlar ve fotoğraflar. Yalnız GitLab sekmesi içindir.
+// Ekip okuması: projenin açık işleri, üyeleri, yorumlarda anılanlar ve fotoğraflar. GitLab sekmesi, Planım’daki “GitLab işlerim” ve Takvim aynı okumayı gösterir.
 // Kişisel kayıtlara erişimi bilerek yoktur: öneri, görev, bağlantı ya da geçmiş yazamaz. Öneriler gitlab-link.ts’nin kendi okumasından gelir.
 import fs from 'node:fs';
 import path from 'node:path';
+import { LIMITS } from '../core/assist-limits.ts';
 import { noTeam, type Push, type TeamBox, type TeamStatus } from '../core/protocol.ts';
 import { seenIssue, type SeenIssue } from '../core/pool.ts';
 import type { Settings } from '../core/settings.ts';
@@ -47,12 +48,16 @@ interface Held {
   listing: Promise<void> | null;
   /** Bundan önce kendiliğinden okunmaz. */
   next: number;
+  /** Son okumanın başladığı an. */
+  tried: number;
   /** Sunucu beklettiyse elle de okunmaz. */
   wait: number;
 }
 
 const ISSUES = 'ekip.json', FACES = 'ekip-fotograflari.json', VERSION = 1;
 const MINUTE = 60_000, DAY = 24 * 60 * MINUTE;
+/** Sekme açık değilken okunamayan bilgi bu kadar sonra yeniden denenir. */
+const RETRY = 5 * MINUTE;
 /** Aynı anda en çok bu kadar istek açık kalır. */
 const NOTES_AT_ONCE = 4, FACES_AT_ONCE = 2;
 /** Yorumlar okunurken ekran bu aralıkla tazelenir. */
@@ -70,16 +75,26 @@ export class TeamLink {
     this.#o = options;
   }
 
-  /** Sekme açılınca. Eldeki bilgi hemen döner, bir dakikadan eskiyse okuma başlar. */
-  async open(): Promise<TeamBox> {
+  /** Pencere kurulunca ve GitLab sekmesi açılınca (`tab`). Eldeki bilgi hemen döner. Sekmede bir dakikadan, öbür ekranlarda on beş dakikadan eskiyse okuma başlar. */
+  async open(tab = true): Promise<TeamBox> {
     const held = await this.#hold();
-    if (held) void this.#refresh(held, !held.team || this.#o.now() - held.team.at >= MINUTE);
+    if (held && tab) void this.#refresh(held, !held.team || this.#o.now() - held.team.at >= MINUTE);
+    else if (held) this.#keepFresh(held);
     return { status: this.status, team: held?.team ?? null, faces: facesOf(held), choice: this.#choice(held) };
   }
   /** Sekme açıkken her dakika çağrılır, zamanı gelmediyse istek göndermez. `force` süreyi beklemez. */
   async read(force = false) {
     const held = await this.#hold();
     if (held) await this.#refresh(held, force);
+  }
+  /** Pencere görünürken her dakika çağrılır. Planım ile Takvim’deki işler GitLab sekmesi hiç açılmadan da güncel kalır. Başlayan okumanın bitmesi beklenmez. */
+  async tick() {
+    const held = await this.#hold();
+    if (held) this.#keepFresh(held);
+  }
+  #keepFresh(held: Held) {
+    const t = this.#o.now();
+    if (t - (held.team?.at ?? -Infinity) >= LIMITS.stale && t - held.tried >= RETRY) void this.#refresh(held, false);
   }
   keep(key: string, choice: unknown) {
     if (!key || this.#held?.team?.key !== key) return;
@@ -123,7 +138,7 @@ export class TeamLink {
       return null;
     }
     if (this.#held?.git === git && this.#isCurrent(this.#held)) return this.#held;
-    this.#held = { git, url, project, finished: [], base: [], names: new Map(), work: null, listing: null, next: 0, wait: 0, ...this.#stored(url, project) };
+    this.#held = { git, url, project, finished: [], base: [], names: new Map(), work: null, listing: null, next: 0, tried: -Infinity, wait: 0, ...this.#stored(url, project) };
     this.status = { ...noTeam, ready: true };
     return this.#held;
   }
@@ -144,6 +159,7 @@ export class TeamLink {
   }
   async #read(held: Held) {
     const { now, log } = this.#o, { git } = held, asked = git.asked, listed = Promise.withResolvers<void>();
+    held.tried = now();
     held.listing = listed.promise;
     this.#report(held, { reading: 'issues' });
     try {

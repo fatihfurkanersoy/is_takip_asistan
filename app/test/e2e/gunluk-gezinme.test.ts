@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import type { Page } from 'playwright-core';
 import { addDays } from '../../src/core/dates.ts';
 import { CARSAMBA } from '../core/calisma-ornek.ts';
-import { ac, boyut, dugme, gunlukAc, gunun, kayitlar, komut, otur, satir, temiz, type Uygulama } from './yardim.ts';
+import { ac, boyut, dugme, gunlukAc, gunun, kayitlar, komut, otur, temiz, type Uygulama } from './yardim.ts';
 
 const dene = (ad: string, govde: (u: Uygulama) => Promise<void>) =>
   test(ad, async () => {
@@ -214,14 +214,14 @@ test('yoğun günlükte ekran akıcı kalır', async () => {
     if (process.env.OLC) console.log(`günlük ${acilis}, ay ${ay}, yıl ${yil} ms`);
     await sigar(p, 'dolu yıl', '.yeargrid');
     await p.keyboard.press('1');
-    await p.locator('.daylog').getByText('40 çalışma kaydı').waitFor();
+    await p.locator('.weekwork').waitFor();
     await temiz(u);
   } finally {
     await u.kapat();
   }
 });
 
-await dene('günlükteki satırdan görevine geçilir, geri alınan süre Planım’daki özetten de düşer', async ({ p }) => {
+await dene('günlükteki satırdan görevine geçilir, geri alınan süre günün özetinden de düşer', async ({ p }) => {
   const gorev = await komut(p, { type: 'task.add', title: 'Kart ölçümü', projectId: null, day: CARSAMBA });
   await komut(p, { type: 'work.log', id: gorev, day: CARSAMBA, minutes: 60 });
   await kart(p, CARSAMBA).getByText('7 sa / 9 sa').waitFor();
@@ -229,8 +229,15 @@ await dene('günlükteki satırdan görevine geçilir, geri alınan süre Planı
   await p.getByRole('menuitem', { name: 'Göreve odaklan' }).click();
   await p.locator('.closer').getByText('Kart ölçümü').first().waitFor();
   await p.keyboard.press('1');
-  await p.locator('.daylog').getByText('7 sa / 9 sa').waitFor();
+  // Gün özeti süre formundadır: o güne yazılmış toplamı gösterir.
+  const ozet = async (toplam: string) => {
+    await dugme(p, 'Süre yaz, Kart ölçümü').click();
+    await p.locator('.daylog').getByText(toplam).waitFor();
+    await p.keyboard.press('Escape');
+    await p.locator('.logform').waitFor({ state: 'detached' });
+  };
+  await ozet('7 sa / 9 sa');
   await p.keyboard.press('Control+z');
-  await p.locator('.daylog').getByText('6 sa / 9 sa').waitFor();
-  await satir(p, 'Kart ölçümü').waitFor();
+  await p.locator('.toast', { hasText: 'geri alındı' }).waitFor();
+  await ozet('6 sa / 9 sa');
 });

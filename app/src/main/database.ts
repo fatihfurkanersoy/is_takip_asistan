@@ -59,6 +59,12 @@ const MIGRATIONS: ((db: DatabaseSync) => void)[] = [
     addMissing(db, 'tasks', 'dueSetAt');
     addMissing(db, 'workEntries', 'source');
   },
+  // 1.8.0: planlı açık işler bir kez teslim sırasına girer. Yalnız kendi aralarında yer değiştirirler; tarihleri ve aynı gün biten işlerin sırası değişmez.
+  (db) => {
+    const open = 'FROM tasks WHERE doneAt IS NULL AND week IS NOT NULL ORDER BY', move = db.prepare('UPDATE tasks SET pos = ? WHERE id = ?');
+    const places = db.prepare(`SELECT pos ${open} pos, id`).all();
+    db.prepare(`SELECT id ${open} coalesce(due, '8 ' || day, '9'), pos, id`).all().forEach((r, i) => move.run(places[i]!.pos!, r.id!));
+  },
 ];
 export const SCHEMA_VERSION = MIGRATIONS.length;
 

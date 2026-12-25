@@ -54,6 +54,11 @@ const rootsOf = (server: string, read: Pick<WorkLink, 'url' | 'project'>[]) => [
 /** Bağlı sunucunun adresleri. Öneriler yalnız ondan gelir. */
 const homeRoots = (s: State, server: string) => rootsOf(server, Object.values(s.suggestions).map((x) => (x.source === 'gitlab' ? x.link : null)).filter((l) => l !== null));
 const sitesOf = (roots: string[], project: string) => roots.map((root) => `${root}/${norm(project)}`);
+/** Bağlı projedeki işlerin kimlikleri, `linkKey` biçiminde. Sunucu kendine başka bir ad verdiyse iş iki adla da tanınır. */
+export function keysIn(s: State, server: string, project: string): (iid: number) => string[] {
+  const sites = sitesOf(homeRoots(s, server), project);
+  return (iid) => sites.map((site) => `${site}#${iid}`);
+}
 /** Atanan işten çıkan öneri mi? “Bitti mi?” soruları değildir. */
 const isOffer = (x: Suggestion): x is Suggestion & { link: IssueLink } => x.id.startsWith('gl:is:') && !!x.link;
 const dayOrNull = (value: string | null | undefined): Day | null => (isDay(value) ? value : null);

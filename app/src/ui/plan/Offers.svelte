@@ -13,7 +13,7 @@
 
 <div class="group" data-group="offers" role="group" aria-label="Öneriler">
   <div class="pair grouphead">
-    <h3>Öneriler<span>{fresh.length || old.length}</span></h3>
+    <h3>Öneriler<span class="count">{fresh.length || old.length}</span></h3><i class="rule"></i>
     <button
       type="button" class="link clear" aria-label={on ? 'Önerileri gizle' : 'Önerileri göster'} title={on ? 'Hepsini gizle, hiçbiri silinmez' : 'Önerileri yeniden göster'}
       onclick={() => a.set({ offers: !on })}>{on ? 'Gizle' : 'Göster'}</button>

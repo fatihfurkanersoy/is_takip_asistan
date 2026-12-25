@@ -33,16 +33,20 @@ await dene('ilk açılışta karşılama görünür, örnek veriler kendi kayıt
 });
 
 await dene('kapatılan bölüm her yerden kalkar, kayıtlar durur', {}, async ({ p }) => {
-  await p.locator('.daylog').waitFor();
+  await p.locator('.shelf').waitFor();
   await dugme(p, 'Ayarlar').click();
-  await p.getByRole('switch', { name: 'Günlük özeti' }).click();
+  assert.equal(await p.getByRole('switch', { name: 'Günlük özeti' }).count(), 0, 'kartı kalkan ayar da kalktı');
   await p.getByRole('switch', { name: 'Bekleyenler' }).click();
   await p.getByRole('switch', { name: 'Kaldığın yer kartları' }).click();
   await p.getByRole('switch', { name: 'İşlemci çizimi' }).click();
   await p.getByRole('switch', { name: 'Rocket.Chat mesajları' }).click();
   await dugme(p, 'Planım').click();
   assert.equal(await p.getByRole('button', { name: /^Bekleyenler/ }).count(), 0);
-  assert.equal(await p.locator('.shelf, .drawing, .daylog').count(), 0);
+  assert.equal(await p.locator('.shelf, .drawing').count(), 0);
+  // Bekleyenler kapalıyken Diğer işler yine açılır.
+  await dugme(p, /^Diğer işler/).click();
+  await p.getByRole('group', { name: 'Bu haftanın son günü olmayanları' }).waitFor();
+  await dugme(p, /^Görevler/).click();
   await dugme(p, 'Hızlı ekle').click();
   assert.equal(await dugme(p, 'Bekleyen').count(), 0);
   await p.keyboard.press('Escape');
@@ -54,7 +58,6 @@ await dene('kapatılan bölüm her yerden kalkar, kayıtlar durur', {}, async ({
   await p.getByRole('switch', { name: 'Bekleyenler' }).click();
   await dugme(p, 'Planım').click();
   assert.match((await p.getByRole('button', { name: /^Bekleyenler/ }).textContent())!, /2/);
-  // Yalnız Planım’daki özet kapanır, günlük ve süre yazma yerinde durur.
   assert.equal(await p.locator('.weekwork .timebtn').count(), 9);
   await dugme(p, 'Çalışma Günlüğü').click();
   assert.ok(await p.locator('.workrow').count() > 0);

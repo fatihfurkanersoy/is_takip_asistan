@@ -212,8 +212,8 @@ await dene('kalabalık gün ve uzun liste hiçbir genişlikte panelden taşmaz, 
   const olc = () => p.evaluate(() => {
     const kutu = (s: string) => [...document.querySelectorAll(s)].at(-1)!.getBoundingClientRect();
     return {
-      panel: kutu('.agenda').bottom, son: kutu('.slot').bottom, slot: kutu('.slot').height, gorevler: kutu('.weekwork').bottom, sonIs: kutu('.weekwork .line').bottom,
-      raf: kutu('.shelf').top, kayar: !!document.querySelector('.weekwork .capped'),
+      panel: kutu('.agenda').bottom, son: kutu('.laterday').bottom, slot: kutu('.slot').height, gorevler: kutu('.weekwork').bottom, sonIs: kutu('.weekwork .line').bottom,
+      raf: kutu('.shelf').top, sol: kutu('.cards').bottom, sag: kutu('.sidein').bottom, kayar: !!document.querySelector('.weekwork .capped'),
     };
   });
   for (let i = 0; i < 12; i++) await komut({ type: 'task.add', title: `Ek iş ${i + 1}`, projectId: null, week: '2026-12-21', day: null });
@@ -226,8 +226,9 @@ await dene('kalabalık gün ve uzun liste hiçbir genişlikte panelden taşmaz, 
     await p.waitForFunction((w) => Math.abs(innerWidth - w) < 3, en);
     await otur(p);
     const x = await olc();
-    // İki sütunda listeler kendi içinde kayar, tek sütunda sayfa uzar.
-    assert.ok(x.panel <= x.raf && x.gorevler <= x.raf && x.kayar === en > 710, `${en} px: ${JSON.stringify(x)}`);
+    // İki sütunda listeler kendi içinde kayar ve sütunlar altta aynı hizada biter, tek sütunda sayfa uzar.
+    assert.ok(x.gorevler <= x.raf && x.kayar === en > 710, `${en} px: ${JSON.stringify(x)}`);
+    if (x.kayar) assert.ok(Math.abs(x.sol - x.sag) < 2 && x.panel < x.sag, `${en} px: ${JSON.stringify(x)}`);
     if (!x.kayar) assert.ok(x.son <= x.panel && x.sonIs <= x.gorevler, `${en} px: ${JSON.stringify(x)}`);
   }
 });

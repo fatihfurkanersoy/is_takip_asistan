@@ -35,7 +35,8 @@ dene('cümledeki tarih, saat, konum ve proje ayrı renklenir, konum toplantıyla
   await dugme(p, 'Planım').click();
   await dugme(p, /^22 Aralık/).click();
   const olay = p.locator('.agenda .event', { hasText: 'Batarya kalite görüşmesi' });
-  assert.match((await olay.textContent())!, /Batarya · 2\. kat/);
+  assert.equal(await olay.getAttribute('title'), 'Batarya kalite görüşmesi · Batarya · 2. kat');
+  assert.match((await olay.textContent())!, /Batarya kalite görüşmesi.*2\. kat/);
   await olay.click();
   await p.locator('.dock').getByText('2. kat', { exact: true }).waitFor();
 
@@ -63,7 +64,7 @@ dene('daha önce yazılan konum önerilir ve işaretsiz tanınır', async ({ p }
 dene('günün toplantıları görev listesinde de bekler, katılınca haftanın bitenlerine geçer', async ({ p }) => {
   const katilim = grup(p, 'day').locator('.line.meet');
   assert.equal(await katilim.count(), 3);
-  assert.match((await katilim.first().textContent())!.replace(/\s+/g, ' '), /Batarya toplantısı.*Toplantıya katılım · 10:00 – 10:30/);
+  assert.match((await katilim.first().textContent())!.replace(/\s+/g, ' '), /Batarya toplantısı\s*10:00 · Toplantı/);
   assert.equal(await dugme(p, /^Görevler/).textContent().then((x) => x!.replace(/\D/g, '')), '9', 'altı görev, üç toplantı');
   await dugme(p, 'Katıldım, Batarya toplantısı').click();
   await p.getByText('Toplantıya katıldın').waitFor();
@@ -79,7 +80,7 @@ dene('günün toplantıları görev listesinde de bekler, katılınca haftanın 
   await p.locator('.dock').getByRole('heading', { name: 'CAN test sonuçları' }).waitFor();
   await dugme(p, 'Kapat').click();
   await dugme(p, /^22 Aralık/).click();
-  assert.deepEqual(await katilim.locator('.namebtn').allTextContents(), ['Akım limiti kontrolü']);
+  assert.deepEqual(await katilim.locator('.namebtn > span:first-child').allTextContents(), ['Akım limiti kontrolü']);
 });
 
 dene('Planım’da toplantısı az olan güne tek düğmeyle eklenir, üç toplantıdan sonra düğme kalkar', async ({ p }) => {
@@ -136,13 +137,13 @@ dene('toplantılar istenirse görev listesinden çıkar', async ({ p }) => {
 dene('haftanın diğer toplantıları günün akışının altında görünür, güne tıklayınca o gün açılır', async ({ p }) => {
   const kalan = p.locator('.agenda .later');
   const metin = async () => (await kalan.innerText()).replace(/\s+/g, ' ').trim();
-  assert.match(await metin(), /^Haftanın diğer toplantıları Yarın 22 Aralık 11:00 Akım limiti kontrolü Batarya Çarşamba 23 Aralık 13:30 Anten seçimi Telemetri Perşembe 24 Aralık/);
+  assert.match(await metin(), /^Haftanın diğer toplantıları Yarın · 22 Ara 11:00 ?·? Akım limiti kontrolü Çarşamba · 23 Ara 13:30 ?·? Anten seçimi Perşembe · 24 Ara 09:00 .* Pazar · 27 Ara Toplantı yok$/);
   assert.equal(await p.locator('.agenda .event').count(), 3, 'günün akışı değişmez');
   await kalan.getByRole('button', { name: '13:30 Anten seçimi' }).click();
   await p.locator('.dock').getByRole('heading', { name: 'Anten seçimi' }).waitFor();
   await dugme(p, 'Kapat').click();
   await kalan.getByRole('button', { name: /^Yarın/ }).click();
   await p.locator('.agenda h2', { hasText: '22 Aralık' }).waitFor();
-  assert.match(await metin(), /^Haftanın diğer toplantıları Bugün 21 Aralık 10:00 Batarya toplantısı/, 'seçili gün değişince bugün listeye geçer');
+  assert.match(await metin(), /^Haftanın diğer toplantıları Bugün · 21 Ara 10:00 ?·? Batarya toplantısı/, 'seçili gün değişince bugün listeye geçer');
 });
 

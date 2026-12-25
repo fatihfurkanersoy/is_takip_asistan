@@ -4,7 +4,7 @@
   import { a } from '../lib/app.svelte.ts';
   import Event from './Event.svelte';
   import Icon from './Icon.svelte';
-  /** `full` takvimin dar görünümüdür: takvime gitmek yerine toplantı ekler. */
+  /** `full` takvimin dar görünümüdür: gün başlığı ve toplantının bitişi de burada yazar. */
   let { full = false }: { full?: boolean } = $props();
   /** Planım’da bu kadar toplantısı olan günde ekleme düğmesi yer kaplamaz. Toplantı sayısını sınırlamaz. */
   const PLENTY = 3;
@@ -23,32 +23,24 @@
 </script>
 
 {#snippet now()}<div class="clock">{clock(a.minutes)} <span></span></div>{/snippet}
-{#snippet add()}<button type="button" class="ghost" onclick={() => a.add('meeting', { day: a.day })}>Toplantı ekle</button>{/snippet}
 
-<div class="schedule">
+<div class={['schedule', { slim: !full }]}>
   <div class="pair">
-    <h3>{isToday ? 'Günün akışı' : `${fmtDay(a.day)} · ${dayName(a.day)}`}</h3>
-    {#if full}
-      <button type="button" class="link" onclick={() => a.add('meeting', { day: a.day })}><Icon name="plus" />Toplantı</button>
-    {:else}
-      <button type="button" class="link" onclick={() => a.go('calendar')}>Takvim <Icon name="out" /></button>
+    <h3>{isToday || !full ? 'Günün akışı' : `${fmtDay(a.day)} · ${dayName(a.day)}`}</h3>
+    {#if full || list.length < PLENTY}
+      <button type="button" class="link" onclick={() => a.add('meeting', { day: a.day })}><Icon name="plus" />{full ? 'Toplantı' : 'Toplantı ekle'}</button>
     {/if}
   </div>
-  {#if line === 0 || (isToday && !list.length)}{@render now()}{/if}
   <div class="slots">
     {#each list as m, i (m.id + m.day)}
-      {#if i && i === line}{@render now()}{/if}
+      {#if i === line}{@render now()}{/if}
       <div class={['slot', { past: isToday && m.start + m.duration <= a.minutes }]}>
-        <div class="time"><b>{clock(m.start)}</b>{clock(m.start + m.duration)}</div>
-        <Event meeting={m} badge={badge(i)} />
+        <div class="time" title={full ? undefined : `${clock(m.start)} – ${clock(m.start + m.duration)}`}><b>{clock(m.start)}</b>{#if full}{clock(m.start + m.duration)}{/if}</div>
+        <Event meeting={m} slim={!full} badge={badge(i)} />
       </div>
     {:else}
-      <div class="empty">
-        <Icon name="calendar" />Planlanmış toplantı yok
-        {@render add()}
-      </div>
+      <div class="none"><Icon name="calendar" />Planlanmış toplantı yok</div>
     {/each}
     {#if list.length && line === list.length}{@render now()}{/if}
   </div>
-  {#if !full && list.length && list.length < PLENTY}{@render add()}{/if}
 </div>

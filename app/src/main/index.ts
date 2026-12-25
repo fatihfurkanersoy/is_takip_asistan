@@ -47,7 +47,10 @@ function start(updating: boolean) {
   app.on('activate', () => desktop.open());
   // Kendi pencereleri arasında geçiş uygulamadan çıkmak sayılmaz. Yalnız yeni iş formundan dönüş işine yarar.
   app.on('browser-window-blur', () => setImmediate(() => { if (!BrowserWindow.getFocusedWindow()) links.pool.blur(); }));
-  app.on('browser-window-focus', () => links.pool.focus());
+  app.on('browser-window-focus', () => {
+    links.pool.focus();
+    void links.keepFresh();
+  });
   app.on('will-quit', () => {
     links.stop();
     records.close();

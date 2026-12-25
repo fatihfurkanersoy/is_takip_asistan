@@ -1,6 +1,6 @@
 <script lang="ts">
-  import { dayName, dayShort, fmtDay, fmtFar, fmtShort, type Day } from '../../core/dates.ts';
-  import type { PlannedTask } from '../../core/plan.ts';
+  import { dayName, dayShort, fmtDay, fmtNear, fmtShort, weekOf } from '../../core/dates.ts';
+  import { canLeave, dayOf, type PlannedTask } from '../../core/plan.ts';
   import { a, colorOf, iconOf, nameOf } from '../lib/app.svelte.ts';
   import { flash } from '../lib/flash.ts';
   import { drag, type Zone } from '../lib/drag.svelte.ts';
@@ -12,8 +12,12 @@
   import LogForm from '../parts/LogForm.svelte';
   import Stamp from '../parts/Stamp.svelte';
   import Tick from '../parts/Tick.svelte';
-  let { task, inside = false, drops, onkeydown }: {
+  let { task, inside = false, when, far = false, drops, onkeydown }: {
     task: PlannedTask;
+    /** Haftalık listenin dışındaki işin günü ya da haftası. Verilmezse görev kendi gününü yazar. */
+    when?: string | undefined;
+    /** Haftalık listede değil: süre yazmak yerine bu haftaya almak öne çıkar. */
+    far?: boolean;
     /** Başlığının altında duruyor: başlık ve proje üstteki satırda yazar. */
     inside?: boolean;
     /** Üstüne bırakılanı önüne alan satır. */
@@ -22,27 +26,27 @@
 
   const done = $derived(!!task.doneAt);
   const assigned = $derived(task.day === a.day);
+  /** Son günü seçili gün: zaten o gündedir, alınacak ya da kaldırılacak bir günü yoktur. */
+  const falls = $derived(dayOf(task) === a.day && !canLeave(task, a.day) && task.week === weekOf(a.day));
   const chosen = $derived(a.focus?.id === task.id);
   const logging = $derived(!done && a.logging?.id === task.id);
   const isToday = $derived(a.day === a.today);
   const move = $derived(assigned ? 'Hafta listesine bırak' : isToday ? 'Bugüne al' : `${dayName(a.day)} gününe al`);
   const late = $derived(task.late);
-  /** Planlanan günü geçen işin haftası ya da gün adı yerine tarihi yazar. */
+  const due = $derived(done ? null : task.due);
+  /** Tarihten kalan bilgi: konduğu gün, kaç haftadır beklediği ya da esnek olduğu. */
   const info = $derived(
-    late && !late.due ? fmtFar(task.day!, a.today)
-      : done || assigned ? '' : task.carried ? (task.carried === 1 ? 'Geçen haftadan' : `${task.carried} haftadır`) : task.day ? dayShort(task.day) : '',
+    when ?? (late || done || assigned || falls ? '' : task.carried ? (task.carried === 1 ? 'Geçen haftadan' : `${task.carried} haftadır`) : task.day ? dayShort(task.day) : due ? '' : 'Esnek'),
   );
   const section = $derived(inside ? undefined : a.state.sections[task.sectionId ?? '']);
   /** Görevin kendi işi, yoksa başlığının işi. */
   const issue = $derived(task.link ?? section?.link);
-  const due = $derived(done ? null : task.due);
+  /** Tarihin rengi: geciken mercan, bugün biten sarı, sonrası mavi-gri. */
+  const tone = $derived(late ? 'late' : due && due <= a.today ? 'today' : 'later');
+  const lateDay = $derived(late && (late.due ? due! : task.day!));
   const menu = (event: MouseEvent) => openMenu(event, task.title, taskMenu(task));
   const pin = $derived(chosen ? 'Odağa dön' : 'Odaklan');
 </script>
-
-{#snippet overdue(day: Day)}
-  <span class="overdue" title="{late!.due ? 'Son günü' : 'Planlanan günü'} {fmtDay(day)} {dayName(day)}">{late!.days} gün gecikti</span>
-{/snippet}
 
 <!-- svelte-ignore a11y_no_static_element_interactions -->
 <div
@@ -57,23 +61,43 @@
     {#if done}
       <span class="plain">{task.title}</span>
     {:else}
-      <button type="button" class="namebtn" aria-label="Odaklan, {task.title}" onclick={() => a.open(task.id)}><span>{task.title}</span><Stamp {task} /></button>
+      <button type="button" class="namebtn" aria-label="Odaklan, {task.title}" onclick={() => a.open(task.id)}><span>{task.title}</span><Stamp {task} />{#if info && !due && !late && !issue && !section}<span class="aloneinfo">{info}</span>{/if}</button>
     {/if}
-    {#if section || info || due || issue}
-      <span class="lineinfo">
-        {#if section}<span class="under ell" title="Başlık: {section.title}">{section.title}</span>{/if}
-        {#if issue}<IssueChip link={issue} />{/if}
-        {#if info}<span class={{ warn: task.carried > 1 && !late }}>{info}</span>{/if}
-        {#if late && !late.due}{@render overdue(task.day!)}{/if}
-        {#if due}
-          <span class={['duedate', { warn: due <= a.today && !late?.due }]}><Icon name="flag" />{due === a.today ? 'Bugün son gün' : `Son gün ${fmtFar(due, a.today)}`}</span>
-          {#if late?.due}{@render overdue(due)}{/if}
+    {#if late || due || issue || section}
+      <span class="lineinfo" data-tone={tone}>
+        {#if lateDay}<span class="duedate" title="{late!.due ? 'Son günü' : 'Planlanan günü'} {fmtDay(lateDay)} {dayName(lateDay)}"><Icon name="flag" />{late!.days} gün gecikti</span>{/if}
+        {#if due && !late?.due}
+          <span class={['duedate', { after: late }]} title="Son günü {fmtDay(due)} {dayName(due)}">{#if !late}<Icon name="flag" />{/if}{due === a.today ? 'Son gün bugün' : `Son gün ${fmtNear(due, a.today)}`}</span>
         {/if}
+        {#if issue}<IssueChip link={issue} plain />{/if}
+        {#if info}<span class={{ warn: task.carried > 1 }}>{info}</span>{/if}
+        {#if section}<span class="under ell" title="Başlık: {section.title}">{section.title}</span>{/if}
       </span>
     {/if}
     {#if !done && !logging}<Ask taskId={task.id} />{/if}
   </div>
   <button type="button" class="icon more" aria-label="Seçenekler, {task.title}" title="Seçenekler" onclick={menu}><Icon name="dots" /></button>
+  {#if done}
+    <span class="small muted end">Bitti</span>
+  {:else}
+    <span class="commands">
+      {#if far}
+        <button type="button" class="icon timebtn" aria-label="Bu haftaya al, {task.title}" title="Bu haftaya al" onclick={() => a.run({ type: 'task.plan', id: task.id, week: weekOf(a.today) })}><Icon name="calendar" /></button>
+      {:else}
+        <button type="button" class="icon timebtn" aria-label="Süre yaz, {task.title}" title="Süre yaz, görev açık kalır" aria-expanded={logging && !a.logging!.finish} onclick={() => logTask(task.id, false)}><Icon name="clock" /></button>
+      {/if}
+      {#if !falls || far}
+        <button
+          type="button" class={['movejob', { release: assigned, bring: !assigned }]} aria-label="{move}, {task.title}" title={move}
+          onclick={() => a.run({ type: 'task.plan', id: task.id, day: assigned ? null : a.day })}>
+          <Icon name={assigned ? 'down' : 'up'} /><span>{assigned ? 'Günü kaldır' : isToday ? 'Bugüne al' : fmtShort(a.day)}</span>
+        </button>
+      {/if}
+      <button type="button" class="icon pin" aria-label={chosen ? pin : `${pin}, ${task.title}`} title={chosen ? pin : `${nameOf(task.projectId)} · ${pin}`} aria-pressed={chosen} onclick={() => a.open(task.id)}>
+        <Icon name="target" />
+      </button>
+    </span>
+  {/if}
   {#if inside}
     <span></span>
   {:else if task.projectId}
@@ -82,21 +106,6 @@
     <button type="button" class="tag" title="Projesini seç" onclick={() => a.show({ type: 'edit', kind: 'task', id: task.id, day: null })}>
       <Icon name={iconOf(null)} /><span>Projesiz</span>
     </button>
-  {/if}
-  {#if done}
-    <span class="small muted end">Bitti</span>
-  {:else}
-    <span class="commands">
-      <button type="button" class="icon timebtn" aria-label="Süre yaz, {task.title}" title="Süre yaz, görev açık kalır" aria-expanded={logging && !a.logging!.finish} onclick={() => logTask(task.id, false)}><Icon name="clock" /></button>
-      <button
-        type="button" class={['movejob', { release: assigned, bring: !assigned }]} aria-label="{move}, {task.title}" title={move}
-        onclick={() => a.run({ type: 'task.plan', id: task.id, day: assigned ? null : a.day })}>
-        <Icon name={assigned ? 'down' : 'up'} /><span>{assigned ? 'Günü kaldır' : isToday ? 'Bugüne al' : fmtShort(a.day)}</span>
-      </button>
-      <button type="button" class="icon pin" aria-label={chosen ? pin : `${pin}, ${task.title}`} title={chosen ? pin : `${nameOf(task.projectId)} · ${pin}`} aria-pressed={chosen} onclick={() => a.open(task.id)}>
-        <Icon name="target" />
-      </button>
-    </span>
   {/if}
   {#if logging}<LogForm title={task.title} />{/if}
 </div>

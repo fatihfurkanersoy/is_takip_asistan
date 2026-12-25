@@ -39,23 +39,26 @@ const sayac = (p: Page) => grup(p, 'late').locator('h3 span').textContent();
 await dene('günü geçen iş Bugün’ün üstünde durur, tarihinin yanında kaç gün geciktiği kırmızı yazar', async ({ p }) => {
   assert.deepEqual((await p.locator('.weekwork [data-group]').evaluateAll((l) => l.map((x) => x.getAttribute('data-group')))).slice(0, 3), ['late', 'day', 'pool']);
   assert.deepEqual([await grup(p, 'late').locator('h3').textContent(), await adlar(p, 'late')], ['Gecikenler4', [OLCUM, PROB, RAPOR, DAL]]);
-  assert.deepEqual([await alti(p, OLCUM), await alti(p, PROB)], ['Son gün 20 Aralık 3 gün gecikti', '18 Aralık 5 gün gecikti']);
-  assert.deepEqual([await alti(p, RAPOR), await alti(p, DAL)], ['CAN haberleşmesi #142 21 Aralık 2 gün gecikti', 'Veri aktarımı #205 22 Aralık 1 gün gecikti']);
-  const [r, g, b] = await satir(p, RAPOR).locator('.overdue').evaluate((x) => getComputedStyle(x).color.match(/[\d.]+/g)!.map(Number)) as [number, number, number];
-  assert.ok(r > 1.5 * g && r > 1.5 * b, `kırmızı: ${[r, g, b]}`);
-  assert.equal(await satir(p, SEMA).locator('.overdue').count(), 0, 'bugünün işi gecikmiş değildir');
+  assert.deepEqual([await alti(p, OLCUM), await alti(p, PROB)], ['3 gün gecikti', '5 gün gecikti']);
+  assert.deepEqual([await alti(p, RAPOR), await alti(p, DAL)], ['2 gün gecikti #142 CAN haberleşmesi', '1 gün gecikti #205 Veri aktarımı']);
+  // Hangi günden sayıldığı üzerine gelince yazar: son günü ya da planlanan günü.
+  assert.deepEqual(await Promise.all([OLCUM, PROB].map((ad) => satir(p, ad).locator('.duedate').getAttribute('title'))), ['Son günü 20 Aralık Pazar', 'Planlanan günü 18 Aralık Cuma']);
+  const geciken = (ad: string) => satir(p, ad).locator('.lineinfo[data-tone=late] .duedate');
+  const [r, g, b] = await geciken(RAPOR).evaluate((x) => getComputedStyle(x).color.match(/[\d.]+/g)!.map(Number)) as [number, number, number];
+  assert.ok(r > 1.4 * g && r > 1.4 * b, `kırmızı: ${[r, g, b]}`);
+  assert.equal(await geciken(SEMA).count(), 0, 'bugünün işi gecikmiş değildir');
 
   await dugme(p, `Bugüne al, ${RAPOR}`).click();
   await grup(p, 'day').getByText(RAPOR).waitFor();
-  assert.deepEqual([await sayac(p), await satir(p, RAPOR).locator('.overdue').count()], ['3', 0]);
+  assert.deepEqual([await sayac(p), await geciken(RAPOR).count()], ['3', 0]);
   // Günü kaldırılan iş haftada kalır, artık gecikmiş değildir. Geri alınca geldiği yere döner.
   await satir(p, PROB).click({ button: 'right' });
   await p.getByRole('menuitem', { name: 'Günü kaldır' }).click();
   await grup(p, 'pool').getByText(PROB).waitFor();
-  assert.equal(await satir(p, PROB).locator('.lineinfo').count(), 0);
+  assert.deepEqual([await satir(p, PROB).locator('.lineinfo').count(), await satir(p, PROB).locator('.aloneinfo').textContent()], [0, 'Esnek']);
   await p.keyboard.press('Control+z');
   await grup(p, 'late').getByText(PROB).waitFor();
-  assert.equal(await alti(p, PROB), '18 Aralık 5 gün gecikti');
+  assert.equal(await alti(p, PROB), '5 gün gecikti');
   for (const ad of [OLCUM, PROB, DAL]) await bitir(p, ad);
   await grup(p, 'late').waitFor({ state: 'detached' });
 });
@@ -64,7 +67,7 @@ await dene('geçmiş gün seçilince iş kendi gününde durur, iki yerde görü
   const once = await dugme(p, /^Görevler/).innerText();
   await dugme(p, '21 Aralık Pazartesi').click();
   await grup(p, 'day').getByText(RAPOR).waitFor();
-  assert.equal(await alti(p, RAPOR), 'CAN haberleşmesi #142 21 Aralık 2 gün gecikti');
+  assert.equal(await alti(p, RAPOR), '2 gün gecikti #142 CAN haberleşmesi');
   assert.deepEqual([await satir(p, RAPOR).count(), await adlar(p, 'late'), await sayac(p)], [1, [OLCUM, PROB, DAL], '3']);
   await dugme(p, `Hafta listesine bırak, ${RAPOR}`).click();
   await grup(p, 'pool').getByText(RAPOR).waitFor();
@@ -116,8 +119,8 @@ await dene('gecikenler kendi içinde sıralanır, bugüne ve diğer işlere taş
   await satir(p, OLCUM).dragTo(grup(p, 'day').locator('.grouphead h3'));
   await grup(p, 'day').getByText(OLCUM).waitFor();
   assert.deepEqual([await sayac(p), gorev(await kayitlar(p), OLCUM).day, gorev(await kayitlar(p), OLCUM).due], ['2', '2026-12-23', '2026-12-20']);
-  assert.equal(await satir(p, OLCUM).locator('.overdue').count(), 0, 'bugüne alınan iş gecikenlerden çıkar, son günü yine yazar');
-  assert.match(await alti(p, OLCUM), /^Son gün 20 Aralık$/);
+  assert.equal(await satir(p, OLCUM).locator('[data-tone=late]').count(), 0, 'bugüne alınan iş gecikenlerden çıkar, son günü yine yazar');
+  assert.equal(await alti(p, OLCUM), 'Son gün 20 Ara');
   // Bütün satırlar kaydırmadan görünür: liste sürüklerken kayarsa başka satır tutulur.
 }, { saat: '2026-12-23T09:50:05', boy: 1500 });
 
@@ -127,7 +130,7 @@ await dene('geciken çoksa ilk birkaçı görünür, Bugün ekranda kalır, kala
   for (const ad of ['Soğutucu sipariş et', 'Kabloyu değiştir']) await komut(p, { type: 'task.add', title: ad, projectId: null, day: '2026-12-22' });
   const daha = grup(p, 'late').getByRole('button', { name: /geciken/ });
   await daha.waitFor();
-  assert.deepEqual([await adlar(p, 'late'), await sayac(p), (await daha.innerText()).trim()], [['Kabloyu değiştir', 'Soğutucu sipariş et', 'Hata sayacını temizle', RAPOR], '7', '3 geciken daha'], 'başlığın iki işi ayrılmaz');
+  assert.deepEqual([await adlar(p, 'late'), await sayac(p), (await daha.innerText()).trim()], [[OLCUM, PROB, RAPOR, 'Hata sayacını temizle'], '7', '3 geciken daha'], 'son günü olan önce, sonra en eski gün; başlığın iki işi ayrılmaz');
   const bugun = (await grup(p, 'day').locator('.grouphead').boundingBox())!, liste = (await p.locator('.weekwork .fitlist').boundingBox())!;
   assert.ok(bugun.y + bugun.height < liste.y + liste.height, 'Bugün başlığı kaydırmadan görünür');
 
@@ -150,5 +153,5 @@ await dene('pencere açıkken gece yarısı geçince dünün işleri gecikenlere
   assert.deepEqual([await grup(p, 'late').count(), await sayi(p)], [0, [3, 3]]);
   await grup(p, 'late').waitFor({ timeout: 20_000 });
   assert.deepEqual([await adlar(p, 'late'), await sayi(p)], [[RAPOR, DAL, SEMA], [0, 3]]);
-  assert.match(await alti(p, RAPOR), /21 Aralık 1 gün gecikti$/);
+  assert.match(await alti(p, RAPOR), /^1 gün gecikti/);
 }, { saat: '2026-12-21T23:59:48' }, async () => {});

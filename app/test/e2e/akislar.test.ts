@@ -28,7 +28,7 @@ senaryo('S02, S03, S04 bugüne al, günü boşalt, geri al', async ({ p }) => {
   await dugme(p, 'Bugüne al, 40 A koruma testini yap').click();
   await satirlar(p, 'day').nth(3).waitFor();
   assert.deepEqual(await sayi(p), [4, 2]);
-  assert.match((await satir(p, '40 A koruma testini yap').textContent())!, /Son gün 24 Aralık/);
+  assert.match((await satir(p, '40 A koruma testini yap').textContent())!, /Son gün 24 Ara/);
 
   await dugme(p, 'Günü boşalt').click();
   await satirlar(p, 'day').first().waitFor({ state: 'detached' });
@@ -104,7 +104,8 @@ senaryo('S09 toplantı takvimde ve günün akışında doğru saatte görünür'
   await dugme(p, 'Planım').click();
   await dugme(p, /^22 Aralık/).click();
   const yuva = p.locator('.agenda .slot', { hasText: 'Kalibrasyon görüşmesi' });
-  assert.match((await yuva.textContent())!, /13:15.*Sensör Kartı/s);
+  assert.match((await yuva.textContent())!, /^\s*13:15\s*Kalibrasyon görüşmesi/);
+  assert.equal(await yuva.locator('.event').getAttribute('title'), 'Kalibrasyon görüşmesi · Sensör Kartı', 'projesi renginden ve üzerine gelince okunur');
   await dugme(p, 'Projeler').click();
   await p.locator('.board .phead', { hasText: 'Sensör Kartı' }).click();
   await p.locator('.hero h1', { hasText: 'Sensör Kartı' }).waitFor();

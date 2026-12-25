@@ -54,17 +54,63 @@ export function slotOf(today: Day, { own, said, day, week, issueDue }: Wish): Sl
 /** Rafa kaldırılan projenin kayıtları durur, planda görünmez. */
 export const shelved = (s: State, projectId: Id | null) => !!s.projects[projectId ?? '']?.archivedAt;
 
+/** İşin görüneceği gün. Gün belirtilmediyse son günüdür: son günü bugün olan iş “Haftanın diğer işleri”nde kalmaz, Bugün’dedir. */
+export const dayOf = (t: Pick<Task, 'day' | 'due'>): Day | null => t.day ?? t.due;
+/** Günü kaldırılınca o günden çıkar mı? Son günü o gün olan iş, günü kaldırılsa da oradadır. */
+export const canLeave = (t: Pick<Task, 'day' | 'due'>, day: Day) => t.day === day && t.due !== day;
+/** İşin bugünkü listede bulunduğu yer. */
+export const groupOf = (t: PlannedTask, today: Day) => (!t.week ? 'none' : t.late ? 'late' : dayOf(t) === today ? 'day' : 'pool');
+/** Grubun içindeki öncelik: önce teslimler tarih sırasıyla, sonra bir güne konanlar, en son esnek işler. */
+const rankOf = (t: Pick<Task, 'day' | 'due'>) => t.due ?? (t.day ? `8 ${t.day}` : '9');
+/**
+ * Yeni ya da yeri değişen işin grubundaki ilk yeri: hangi işin önüne geçeceği. Eşit öncelikte üste gelir, boş grupta en baştadır.
+ * Kullanıcının elle dizdiği sıra düzeltilmez, iş en az çelişkiyle araya girer. `moved` birlikte yer değiştirenlerdir.
+ */
+export function firstPlace(tasks: readonly Task[], moved: readonly Pick<Task, 'id' | 'week' | 'day' | 'due'>[], today: Day): Id | null {
+  const rows = tasks.filter((t) => !moved.some((m) => m.id === t.id)).sort(byPos), views = moved.map((m) => planned({ ...m, doneAt: null } as Task, today));
+  const group = groupOf(views[0]!, today), mine = views.map(rankOf).sort()[0]!;
+  const near = group === 'none' ? [] : rows.filter((t) => !t.doneAt && groupOf(planned(t, today), today) === group);
+  // Önümde durması gereken her iş 2, arkamda durması gereken 2, eşitim ise 1 çelişkidir.
+  let cost = 0, best = 0, place = 0;
+  near.forEach((t, i) => {
+    const his = rankOf(t);
+    cost += his < mine ? -2 : his > mine ? 2 : 1;
+    if (cost <= best) [best, place] = [cost, i + 1];
+  });
+  if (!near.length) return rows[0]?.id ?? null;
+  return near[place]?.id ?? rows[rows.indexOf(near.at(-1)!) + 1]?.id ?? null;
+}
+
 export function planView(s: State, day: Day, today: Day): PlanView {
   const week = weekOf(day);
   const rows = Object.values(s.tasks).filter((t) => !shelved(s, t.projectId)).map((t) => planned(t, today))
     .filter((t) => t.week === week).sort(byPos);
-  const open = rows.filter((t) => !t.doneAt), rest = open.filter((t) => t.day !== day);
+  const open = rows.filter((t) => !t.doneAt), rest = open.filter((t) => dayOf(t) !== day);
   return {
     open,
     late: rest.filter((t) => t.late),
-    day: open.filter((t) => t.day === day),
+    day: open.filter((t) => dayOf(t) === day),
     pool: rest.filter((t) => !t.late),
     done: rows.filter((t) => t.doneAt).sort((a, b) => b.doneAt! - a.doneAt!),
+  };
+}
+
+/** Haftalık listenin dışında kalan açık işler. Her iş tek grupta, bir kez durur. */
+export interface OtherTasks {
+  /** Gelecek haftalara konanlar, yakın hafta önce. */
+  ahead: PlannedTask[];
+  /** Haftası belli olmayanlar. Haftası belli, günü esnek olan plansız sayılmaz. */
+  loose: PlannedTask[];
+  /** Bu haftanın son günü olmayan işleri. */
+  undated: PlannedTask[];
+}
+export function otherTasks(s: State, today: Day): OtherTasks {
+  const now = weekOf(today), open = Object.values(s.tasks).filter((t) => !t.doneAt && !shelved(s, t.projectId)).map((t) => planned(t, today)).sort(byPos);
+  const when = (t: PlannedTask) => t.day ?? t.due ?? addDays(t.week!, SUNDAY);
+  return {
+    ahead: open.filter((t) => t.week && t.week > now).sort((a, b) => a.week!.localeCompare(b.week!) || when(a).localeCompare(when(b))),
+    loose: open.filter((t) => !t.week).sort((a, b) => (a.due ?? '9').localeCompare(b.due ?? '9')),
+    undated: open.filter((t) => t.week === now && !t.due),
   };
 }
 

@@ -6,8 +6,8 @@ import { asset, fakeScreen, system, testing } from './env.ts';
 import { pageUrl } from './pages.ts';
 
 const BOUNDS_FILE = path.join(system, 'pencere.json');
-/** Tasarımdaki üst çubuk 67 pikseldir. Alt çizgisi görünür kalsın diye düğmeler bir piksel kısa. */
-const MAST = 66;
+/** Üst çubuk 55 pikseldir. Alt çizgisi görünür kalsın diye düğmeler bir piksel kısa. */
+const MAST = 54;
 const OUTSIDE = { x: -4000, y: -4000 };
 
 /** Bütün pencerelerin ortak ve değiştirilmeyen güvenlik ayarları. */

@@ -6,7 +6,7 @@ import {
 import { moveSeries, occursOn } from './calendar.ts';
 import { freshColor, freshIcon } from './color.ts';
 import { placeOffers, sameIssue, sameName, splitTitle } from './gitlab.ts';
-import { planned } from './plan.ts';
+import { firstPlace, groupOf, planned } from './plan.ts';
 import { MESSAGE_MAX, messageLink, messageName } from './rocket.ts';
 import { capitalize, clean, cleanLines, fold } from './text.ts';
 import type { WorkImport } from './timelogs.ts';
@@ -457,7 +457,7 @@ const handlers: Handlers = {
     const week = day ? weekOf(day) : c.week === null ? null : c.week === undefined ? now : weekOf(dated(c.week));
     d.put('tasks', {
       id, projectId, sectionId: c.newSection ? sectionNamed(d, c.newSection, projectId, ctx) : sectionIn(d, c.sectionId, projectId), title, week, day, due: datedOrNull(c.due), dueSetAt: c.due === undefined ? null : ctx.now, doneAt: null,
-      pos: c.before === undefined ? top(d.all('tasks')) : place(d, 'tasks', id, c.before), memo: null, steps: c.steps ?? [], link: c.link ?? null,
+      pos: place(d, 'tasks', id, c.before === undefined ? firstPlace(d.all('tasks'), [{ id, week, day, due: datedOrNull(c.due) }], ctx.today) : c.before), memo: null, steps: c.steps ?? [], link: c.link ?? null,
       createdAt: ctx.now,
     });
     claim(d, c.link ?? null);
@@ -471,6 +471,8 @@ const handlers: Handlers = {
     next.sectionId = sectionIn(d, c.sectionId === undefined ? t.sectionId : c.sectionId, next.projectId);
     if (c.newSection) next.sectionId = sectionNamed(d, c.newSection, next.projectId, ctx);
     if (c.link !== undefined) next.link = c.link;
+    // Son günü değişen açık iş, grubunda yeni tarihinin yerine geçer.
+    if (due !== t.due && t.week && !t.doneAt) next.pos = place(d, 'tasks', t.id, firstPlace(d.all('tasks'), [next], ctx.today));
     d.put('tasks', next);
     if (c.link !== undefined) {
       claim(d, c.link);
@@ -493,11 +495,14 @@ const handlers: Handlers = {
       day = null;
       week ??= now;
     }
+    // Başka gruba geçen işin yeri belirtilmediyse orada teslimine göre yerleşir. Aynı grupta kalan, elle konduğu yerde durur.
+    const to = all.map((x) => ({ ...x, week, day })), moves = c.day !== undefined || c.week !== undefined, group = (x: Task) => groupOf(planned(x, ctx.today), ctx.today);
+    const before = c.before === undefined && moves && week && group(to[0]!) !== group(t) ? firstPlace(d.all('tasks'), to, ctx.today) : c.before;
     for (const { id } of all) {
       // Yalnız sırası değişen işin haftası yeniden yazılmaz, kaç haftadır devrettiği unutulmaz.
-      if (c.day !== undefined || c.week !== undefined) d.patch('tasks', id, { week, day });
+      if (moves) d.patch('tasks', id, { week, day });
       if (c.sectionId !== undefined) putIn(d, id, c.sectionId);
-      if (c.before !== undefined) d.patch('tasks', id, { pos: place(d, 'tasks', id, c.before) });
+      if (before !== undefined) d.patch('tasks', id, { pos: place(d, 'tasks', id, before) });
     }
 
     let text = 'Hafta planı güncellendi';

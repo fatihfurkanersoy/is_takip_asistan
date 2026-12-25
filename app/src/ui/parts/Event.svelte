@@ -5,13 +5,15 @@
   import { spoken } from '../lib/options.ts';
   import { meetingMenu, openMenu } from '../lib/menus.ts';
   import Icon from './Icon.svelte';
-  let { meeting, strip = false, badge = null }: { meeting: Occurrence; strip?: boolean; badge?: string | null } = $props();
+  /** `slim` Planım’daki tek satırlık hâlidir: proje adı yazmaz, rengi ve üzerine gelince adı kalır. */
+  let { meeting, strip = false, slim = false, badge = null }: { meeting: Occurrence; strip?: boolean; slim?: boolean; badge?: string | null } = $props();
+  const project = $derived(nameOf(meeting.projectId));
 </script>
 
 <button
-  type="button" class="event" style:--pc={colorOf(meeting.projectId)} aria-label={spoken(meeting)}
+  type="button" class={['event', { slim }]} style:--pc={colorOf(meeting.projectId)} aria-label={spoken(meeting)} title={slim ? [meeting.title, project, meeting.place].filter(Boolean).join(' · ') : undefined}
   onclick={() => a.show({ type: 'meeting', id: meeting.id, day: meeting.day })}
   oncontextmenu={(e) => openMenu(e, meeting.title, meetingMenu(meeting, meeting.day))}>
   <b>{meeting.title}</b>
-  <span class="event-sub">{strip ? `${clock(meeting.start)} · ` : ''}{[nameOf(meeting.projectId), meeting.place].filter(Boolean).join(' · ')}{#if hasNote(meeting)}<span class="notemark" title="Notu var"><Icon name="list" /></span>{/if}{#if badge}<span class="row remind"><Icon name="bell" />{badge}</span>{/if}</span>
+  <span class="event-sub">{strip ? `${clock(meeting.start)} · ` : ''}{(slim ? [meeting.place] : [project, meeting.place]).filter(Boolean).join(' · ')}{#if hasNote(meeting)}<span class="notemark" title="Notu var"><Icon name="list" /></span>{/if}{#if badge}<span class="row remind"><Icon name="bell" />{badge}</span>{/if}</span>
 </button>

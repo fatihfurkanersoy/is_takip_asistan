@@ -16,9 +16,9 @@
   <Tick {done} name={wait.title} onclick={() => a.run({ type: 'wait.done', id: wait.id, done: !done })} />
   <div class="taskcopy"><span class="plain">{wait.title}</span></div>
   <button type="button" class="icon more" aria-label="Seçenekler, {wait.title}" title="Seçenekler" onclick={menu}><Icon name="dots" /></button>
+  <span class="small muted end">{done ? 'Bitti' : waitingSince(wait.since, a.now)}</span>
   <button
     type="button" class="tag" style:--pc={colorOf(wait.projectId)} disabled={!wait.projectId} onclick={() => a.go('projects', wait.projectId)}>
     <Icon name={iconOf(wait.projectId)} /><span>{nameOf(wait.projectId)}</span>
   </button>
-  <span class="small muted end">{done ? 'Bitti' : waitingSince(wait.since, a.now)}</span>
 </div>

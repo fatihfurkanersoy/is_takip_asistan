@@ -50,6 +50,7 @@ export class Desktop {
   constructor(records: Records, links: Links) {
     this.#records = records;
     this.#links = links;
+    links.isShown = () => !!this.#main && this.#main.isVisible() && !this.#main.isMinimized();
     links.onStatus = () => this.report();
     links.onTeam = (box) => send(this.#main, { type: 'team', box });
     this.#watch = new ReminderWatch({

@@ -38,7 +38,7 @@
 
   let root: HTMLElement;
   onMount(() => {
-    void team.enter();
+    void team.enter(true);
     const scroller = root.closest<HTMLElement>('.scroll')!, { top } = a.gitlab;
     let now = top;
     const look = () => (now = scroller.scrollTop);

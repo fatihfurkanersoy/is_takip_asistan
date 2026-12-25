@@ -1,0 +1,63 @@
+// Kullanıcının kendi GitLab işleri. Planım’daki “GitLab işlerim” ile Takvim’deki teslimler aynı listeden gelir.
+// Yalnız gösterir: görev, öneri ya da süre üretmez. GitLab sekmesinin kişi ve etiket seçimlerine de bakmaz.
+import { keysIn, linkKey, projectOfIssue } from './gitlab.ts';
+import type { Day } from './dates.ts';
+import { byPos, type Id, type State, type Task } from './model.ts';
+import { dueBetween } from './plan.ts';
+import { byDue, type Team, type TeamIssue } from './team.ts';
+
+export interface MyIssue {
+  issue: TeamIssue;
+  /** Bana atanmamış, yalnız `@` ile anılmışım. */
+  mention: boolean;
+  /** Kullanıcının projesi. Hangisi olduğu bilinmiyorsa null. */
+  projectId: Id | null;
+  /** Bu işin açık görevleri: doğrudan bağlı olanlar ile bu işe bağlı başlığın altındakiler. */
+  tasks: Task[];
+}
+
+/**
+ * Önce bana atananlar, sonra yalnız anıldıklarım. İkisinde de gecikenler, bugün, ileri tarihler ve tarihsizler sırasıyla gelir.
+ * Kimliğim doğrulanamadıysa liste boştur. Kapalı ve tamamlanmış iş zaten ekip bilgisinde yoktur.
+ */
+export function myIssues(s: State, team: Team, server: string): MyIssue[] {
+  const { me, project } = team, keysOf = keysIn(s, server, project), projects = Object.values(s.projects), tasks = Object.values(s.tasks).sort(byPos);
+  if (me === null) return [];
+  /** Görevin kendi işi yoksa başlığınınki geçerlidir. */
+  const linkOf = (t: Task) => t.link ?? s.sections[t.sectionId ?? '']?.link ?? null;
+  const own = Map.groupBy(tasks.filter((t) => !t.doneAt && linkOf(t)), (t) => linkKey(linkOf(t)!));
+  // Kullanıcının seçtiği proje, başlıktan ve etiketten okunandan önce gelir. Sonra yazılan öncekini ezer.
+  const placed = new Map<string, Id>(), done = tasks.filter((t) => t.doneAt), open = tasks.filter((t) => !t.doneAt);
+  for (const x of [...Object.values(s.suggestions), ...done, ...Object.values(s.sections), ...open]) if (x.link && x.projectId) placed.set(linkKey(x.link), x.projectId);
+  const whole = (mention: boolean) => (issue: TeamIssue): MyIssue => {
+    const keys = keysOf(issue.iid), known = keys.map((k) => placed.get(k)).find((id) => id !== undefined);
+    return { issue, mention, projectId: known ?? projectOfIssue(projects, issue.title, issue.labels)?.id ?? null, tasks: keys.flatMap((k) => own.get(k) ?? []) };
+  };
+  const assigned = team.issues.filter((i) => i.assigned.includes(me)), named = team.issues.filter((i) => !i.assigned.includes(me) && i.mentioned.includes(me));
+  return [...assigned.sort(byDue).map(whole(false)), ...named.sort(byDue).map(whole(true))];
+}
+
+/** Takvimdeki tek teslim: GitLab’daki işin ya da Asistan’daki görevin son günü. */
+export interface Delivery {
+  id: string; day: Day;
+  /** Boşsa teslim yalnız görevindir. */
+  mine: MyIssue | null;
+  /** İşin aynı gün biten görevleri ya da görevin kendisi. */
+  tasks: Task[];
+}
+/**
+ * İki gün arasındaki teslimler, tarih sırasıyla; aynı günde önce GitLab işleri. İşin tarihi yalnız kendi son günüdür.
+ * İşe bağlı görev aynı gün bitiyorsa ortak teslim bir kez sayılır, başka gün bitiyorsa ikisi de kendi gününde durur. Adı benzeyenler birleşmez.
+ */
+export function deliveries(s: State, mine: readonly MyIssue[], from: Day, to: Day): Delivery[] {
+  const local = dueBetween(s, from, to), shared = new Set<Id>(), out: Delivery[] = [];
+  for (const m of mine) {
+    const day = m.issue.due;
+    if (!day || day < from || day > to) continue;
+    const tasks = local.filter((t) => t.due === day && m.tasks.some((x) => x.id === t.id));
+    for (const t of tasks) shared.add(t.id);
+    out.push({ id: `gl:${m.issue.iid}`, day, mine: m, tasks });
+  }
+  for (const t of local) if (!shared.has(t.id)) out.push({ id: t.id, day: t.due!, mine: null, tasks: [t] });
+  return out.sort((a, b) => a.day.localeCompare(b.day));
+}

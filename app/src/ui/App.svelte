@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { untrack } from 'svelte';
   import { a, colorOf } from './lib/app.svelte.ts';
   import Calendar from './calendar/Calendar.svelte';
   import Dock from './dialogs/Dock.svelte';
@@ -51,6 +52,8 @@
     };
     if (run() !== false) event.preventDefault();
   }
+  // GitLab işleri sekmesi açılmadan da bilinir: Planım ve Takvim aynı bilgiyi gösterir.
+  $effect(() => { if (a.ready) untrack(() => void team.enter()); });
   $effect(() => {
     void [a.projectId, a.zoom, a.aiPage, a.gitlabPage, a.setup];
     // GitLab sekmesi kaldığı yerden sürer, yerini kendisi bulur.
