@@ -297,6 +297,8 @@ await dene('küçük pencere aynı davranır: kendiliğinden dolar, tarih kalkar
   assert.deepEqual(await alanlar(p), ['#12 Akım ölçüm devresi doğrulaması', 'KTR', '2026-12-26']);
   const sigar = () => p.evaluate(() => document.documentElement.scrollWidth <= innerWidth && document.documentElement.scrollHeight <= innerHeight + 1);
   await olana(sigar, 'pencere forma sığar');
+  const aralik = await p.evaluate(() => [...document.querySelectorAll('.duecell, .issuecell')].map((x) => x.querySelector('.link')!.getBoundingClientRect().left - x.querySelector('.self')!.getBoundingClientRect().right));
+  assert.ok(aralik.length === 2 && aralik.every((x) => x >= 4), `alanın adı düğmesine değmez: ${aralik}`);
   await p.screenshot({ path: 'test/e2e/cikti/hizli-kucuk.png' });
   await kaldir(p).click();
   await baslik(p).fill(EKIPTE);
