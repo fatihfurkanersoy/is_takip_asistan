@@ -1,10 +1,11 @@
 // Kullanıcının kendi GitLab işleri. Planım’daki “GitLab işlerim” ile Takvim’deki teslimler aynı listeden gelir.
 // Yalnız gösterir: görev, öneri ya da süre üretmez. GitLab sekmesinin kişi ve etiket seçimlerine de bakmaz.
-import { keysIn, linkKey, projectOfIssue } from './gitlab.ts';
+import { keysIn, linkKey, projectOfIssue, splitTitle } from './gitlab.ts';
 import type { Day } from './dates.ts';
 import { byPos, type Id, type State, type Task } from './model.ts';
 import { dueBetween } from './plan.ts';
 import { byDue, type Team, type TeamIssue } from './team.ts';
+import { capitalize } from './text.ts';
 
 export interface MyIssue {
   issue: TeamIssue;
@@ -35,6 +36,12 @@ export function myIssues(s: State, team: Team, server: string): MyIssue[] {
   };
   const assigned = team.issues.filter((i) => i.assigned.includes(me)), named = team.issues.filter((i) => !i.assigned.includes(me) && i.mentioned.includes(me));
   return [...assigned.sort(byDue).map(whole(false)), ...named.sort(byDue).map(whole(true))];
+}
+
+/** Takvim hücresine sığan ad: baştaki “GENEL |” gibi büyük harfli kısa kod düşer. İşin rengi ve numarası zaten yanındadır. */
+export function shortTitle(title: string): string {
+  const { prefix, rest } = splitTitle(title);
+  return prefix && /^[\p{Lu}\p{N} ._/-]{1,12}$/u.test(prefix) ? capitalize(rest) : title;
 }
 
 /** Takvimdeki tek teslim: GitLab’daki işin ya da Asistan’daki görevin son günü. */

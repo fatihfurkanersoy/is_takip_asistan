@@ -109,7 +109,8 @@ dene('Planım’da toplantısı az olan güne tek düğmeyle eklenir, üç topla
   await p.getByLabel('Başlık', { exact: true }).fill('Dördüncü görüşme');
   assert.equal(await p.getByLabel('Gün', { exact: true }).inputValue(), '2026-12-22');
   await p.keyboard.press('Enter');
-  await dugme(p, '1 toplantı daha').waitFor();
+  await p.locator('.monthday.on').getByRole('button', { name: /^\d toplantı daha$/ }).waitFor();
+  assert.equal(await p.locator('.daypanel .event').count(), 4, 'hücreye sığmayan da panelde görünür');
   await dugme(p, 'Planım').click();
   assert.deepEqual(await bak(), [4, 0]);
 });
@@ -123,7 +124,7 @@ dene('dar pencerede takvimin günlük listesi ekleme yollarını korur', async (
   await dugme(liste, /^22 Aralık/).click();
   assert.deepEqual([await liste.locator('.event').count(), await dugme(liste, 'Toplantı').count(), await dugme(liste, 'Toplantı ekle').count()], [1, 1, 0], 'az toplantıda da tek yol başlıktadır');
   await dugme(liste, /^27 Aralık/).click();
-  assert.deepEqual([await dugme(liste, 'Toplantı').count(), await dugme(liste, 'Toplantı ekle').count()], [1, 1]);
+  assert.deepEqual([await dugme(liste, 'Toplantı').count(), await dugme(liste, 'Toplantı ekle').count(), await liste.getByText('Planlanmış toplantı yok').count()], [1, 0, 1]);
 });
 
 dene('toplantılar istenirse görev listesinden çıkar', async ({ p }) => {

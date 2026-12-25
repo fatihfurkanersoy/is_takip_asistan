@@ -4,8 +4,8 @@
   import { a } from '../lib/app.svelte.ts';
   import Event from './Event.svelte';
   import Icon from './Icon.svelte';
-  /** `full` takvimin dar görünümüdür: gün başlığı ve toplantının bitişi de burada yazar. */
-  let { full = false }: { full?: boolean } = $props();
+  /** `full` haftanın dar görünümüdür: gün başlığı ve toplantının bitişi de burada yazar. `bare` ayın altındaki paneldir, başlığı ve düğmesi yoktur. */
+  let { full = false, bare = false }: { full?: boolean; bare?: boolean } = $props();
   /** Planım’da bu kadar toplantısı olan günde ekleme düğmesi yer kaplamaz. Toplantı sayısını sınırlamaz. */
   const PLENTY = 3;
 
@@ -25,12 +25,14 @@
 {#snippet now()}<div class="clock">{clock(a.minutes)} <span></span></div>{/snippet}
 
 <div class={['schedule', { slim: !full }]}>
-  <div class="pair">
-    <h3>{isToday || !full ? 'Günün akışı' : `${fmtDay(a.day)} · ${dayName(a.day)}`}</h3>
-    {#if full || list.length < PLENTY}
-      <button type="button" class="link" onclick={() => a.add('meeting', { day: a.day })}><Icon name="plus" />{full ? 'Toplantı' : 'Toplantı ekle'}</button>
-    {/if}
-  </div>
+  {#if !bare}
+    <div class="pair">
+      <h3>{isToday || !full ? 'Günün akışı' : `${fmtDay(a.day)} · ${dayName(a.day)}`}</h3>
+      {#if full || list.length < PLENTY}
+        <button type="button" class="link" onclick={() => a.add('meeting', { day: a.day })}><Icon name="plus" />{full ? 'Toplantı' : 'Toplantı ekle'}</button>
+      {/if}
+    </div>
+  {/if}
   <div class="slots">
     {#each list as m, i (m.id + m.day)}
       {#if i === line}{@render now()}{/if}

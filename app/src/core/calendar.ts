@@ -96,6 +96,12 @@ export const monthGrid = (day: Day): Day[] => {
   return Array.from({ length: Math.ceil(cells / 7) * 7 }, (_, i) => addDays(start, i));
 };
 
+/** Ayın hücresine sığan `room` satırı toplantılarla teslimler paylaşır: ikisi de varsa ikisine de yer kalır. */
+export function share(meetings: number, ends: number, room: number): [meetings: number, ends: number] {
+  const kept = Math.min(ends, Math.floor(room / 2)), shown = Math.min(meetings, room - kept);
+  return [shown, Math.min(ends, room - shown)];
+}
+
 interface Span { start: number; duration: number }
 interface Lane { lane: number; of: number }
 

@@ -56,7 +56,7 @@ dene('sağ tık seçenekleri aynı işi yapar, Esc menüyü kapatır', async ({ 
 });
 
 dene('takvim aylık açılır, aydan güne ve haftaya geçilir, seçilen görünüm durur', async ({ p }) => {
-  const takvim = dugme(p, 'Takvim').first(), basili = () => p.locator('.views [aria-pressed=true]').innerText(), baslik = () => p.locator('.panel h2').first().innerText();
+  const takvim = dugme(p, 'Takvim').first(), basili = () => p.locator('.views [aria-pressed=true]').innerText(), baslik = () => p.locator('.calhead h1').innerText();
   await takvim.click();
   assert.deepEqual([await basili(), await baslik(), await p.locator('.monthday').count()], ['Ay', 'Aralık 2026', 35]);
   await dugme(p, 'Sonraki ay').click();
@@ -64,8 +64,10 @@ dene('takvim aylık açılır, aydan güne ve haftaya geçilir, seçilen görün
   await dugme(p, 'Bugün').click();
   await p.keyboard.press('ArrowRight');
   assert.equal(await p.locator('.monthday.on .daynum').innerText(), '22');
-  // Ayın hücresindeki sayı o günün haftasını açar.
+  // Güne basınca ay yerinde kalır, alttaki panel o güne geçer. Hafta düğmesi seçili günün haftasını açar.
   await dugme(p, '31 Aralık Perşembe').click();
+  assert.deepEqual([await basili(), await baslik(), await p.locator('.daypanel h2').innerText()], ['Ay', 'Aralık 2026', '31 Aralık Perşembe']);
+  await dugme(p, 'Hafta').click();
   assert.deepEqual([await basili(), await baslik()], ['Hafta', '28 Aralık – 3 Ocak']);
   assert.equal(await p.locator('.calendar .day[aria-pressed=true]').getAttribute('aria-label'), '31 Aralık');
   await dugme(p, 'Planım').click();
@@ -86,18 +88,18 @@ dene('ay görünümünde sonraki ayın teslimleri de listelenir, seçili ay boş
     const id = await komut(p, { type: 'task.add', title, projectId: null, week: null, due });
     if (title === 'Biten iş') await komut(p, { type: 'task.done', id, done: true });
   }
-  /** Takvimin altındaki teslim listeleri: başlıkları ve satırları. */
-  const listeler = () => p.locator('.panel:has(.entry)').evaluateAll((all) => all.map((x) => [x.querySelector('h2')!.textContent, ...[...x.querySelectorAll('.entry')].map((y) => (y as HTMLElement).innerText.replace(/\s+/g, ' ').trim())]));
-  const aralik = ['40 A koruma testini yap 24 Aralık', 'CAN hattını yükte test et 25 Aralık'], ocak = ['Kalibrasyon raporu 5 Ocak', 'Ay sonu dökümü 31 Ocak'];
+  /** Ayın altındaki teslim listeleri: başlıkları, sayıları ve satırları. */
+  const listeler = () => p.locator('.duepanel').evaluateAll((all) => all.map((x) => [x.querySelector('h2')!.textContent, ...[...x.querySelectorAll('.duerow')].map((y) => `${y.querySelector('.dueopen')!.textContent!.trim()} ${y.querySelector('.time')!.textContent}`)]));
+  const aralik = ['40 A koruma testini yap 24 Ara', 'CAN hattını yükte test et 25 Ara'], ocak = ['Kalibrasyon raporu 5 Oca', 'Ay sonu dökümü 31 Oca'];
   await dugme(p, 'Takvim').first().click();
-  assert.deepEqual(await listeler(), [['Bu ayın teslimleri', ...aralik], ['Gelecek ayın teslimleri', ...ocak]]);
+  assert.deepEqual(await listeler(), [['Bu ayın teslimleri 2', ...aralik], ['Gelecek ayın teslimleri 2', ...ocak]]);
   await dugme(p, 'Önceki ay').click();
-  assert.deepEqual(await listeler(), [['Gelecek ayın teslimleri', ...aralik]], 'kasım boş, aralık dolu');
+  assert.deepEqual(await listeler(), [['Kasım ayının teslimleri 0'], ['Aralık ayının teslimleri 2', ...aralik]], 'kasım boş, aralık dolu');
   for (let i = 0; i < 2; i++) await dugme(p, 'Sonraki ay').click();
-  assert.deepEqual(await listeler(), [['Seçili ayın teslimleri', ...ocak], ['Gelecek ayın teslimleri', 'Şubat işi 1 Şubat']]);
+  assert.deepEqual(await listeler(), [['Ocak ayının teslimleri 2', ...ocak], ['Şubat ayının teslimleri 1', 'Şubat işi 1 Şub']]);
   await dugme(p, 'Bugün').click();
   await dugme(p, 'Hafta').click();
-  assert.deepEqual(await listeler(), [['Bu haftanın teslimleri', ...aralik]], 'hafta görünümü değişmez');
+  assert.deepEqual(await p.locator('.weekdues .chip').allTextContents(), ['40 A koruma testini yap', 'CAN hattını yükte test et'], 'haftanın teslimleri saatlerin üstündedir');
 });
 
 dene('takvimde toplantı sürüklenir, uzatılır, boş yere çizilir', async ({ p }) => {

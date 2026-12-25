@@ -1,41 +1,48 @@
 <script lang="ts">
-  import { meetingsBetween, monthGrid } from '../../core/calendar.ts';
-  import { clock, dateOf, DAYS_SHORT, dayName, fmtDay, monthOf, type Day } from '../../core/dates.ts';
-  import { dueBetween } from '../../core/plan.ts';
-  import { a, colorOf } from '../lib/app.svelte.ts';
+  // Ayın ızgarası. Güne basmak yalnız günü seçer, ay yerinde kalır. Günün bütün kayıtları alttaki paneldedir.
+  import { meetingsBetween, monthGrid, share } from '../../core/calendar.ts';
+  import { clock, dateOf, DAYS_SHORT, dayName, fmtDay, monthDays, monthOf } from '../../core/dates.ts';
+  import { a } from '../lib/app.svelte.ts';
   import { meetingMenu, openMenu } from '../lib/menus.ts';
+  import { mine } from '../lib/mine.svelte.ts';
+  import { spoken } from '../lib/options.ts';
   import Icon from '../parts/Icon.svelte';
-  const SHOWN = 3;
+  import Bar from './Bar.svelte';
+  import DueBar from './DueBar.svelte';
+
+  /** Pikseller: gün adlarının satırı, hücrede numaranın satırı ve arasındaki boşlukla bir şerit. */
+  const NAMES = 27, HEAD = 20, PITCH = 19.5;
+  const days = $derived(monthGrid(a.day)), weeks = $derived(days.length / 7);
+  let tall = $state(0);
+  /** Hücreye sığan şerit. En küçük hücrede de bir toplantı ile bir teslim yan yana durur. */
+  const room = $derived(Math.max(2, Math.floor(((tall - NAMES) / weeks - HEAD) / PITCH)));
   const cells = $derived.by(() => {
-    const days = monthGrid(a.day), from = days[0]!, to = days.at(-1)!;
-    const meetings = Map.groupBy(meetingsBetween(a.state, from, to), (m) => m.day), due = Map.groupBy(dueBetween(a.state, from, to), (t) => t.due!);
-    return days.map((day) => ({ day, list: meetings.get(day) ?? [], ends: due.get(day) ?? [] }));
+    const [from, to] = monthDays(a.day);
+    const meetings = Map.groupBy(meetingsBetween(a.state, from, to), (m) => m.day), dues = Map.groupBy(mine.between(from, to), (d) => d.day);
+    return days.map((day) => {
+      const list = meetings.get(day) ?? [], ends = dues.get(day) ?? [], [m, d] = share(list.length, ends.length, room);
+      return { day, meetings: list.slice(0, m), dues: ends.slice(0, d), moreMeetings: list.length - m, moreDues: ends.length - d };
+    });
   });
-  function open(day: Day) {
-    a.pick(day);
-    a.month = false;
-  }
 </script>
 
-<div class="month" style:--weeks={cells.length / 7}>
+<div class="month" style:--weeks={weeks} bind:clientHeight={tall}>
   {#each DAYS_SHORT as name (name)}<span class="monthhead">{name}</span>{/each}
-  {#each cells as { day, list, ends } (day)}
-    <div class={['monthday', { out: monthOf(day) !== monthOf(a.day), on: a.day === day }]}>
-      <div class="pair">
-        <button type="button" class={['daynum', { now: day === a.today }]} aria-label="{fmtDay(day)} {dayName(day)}" aria-current={day === a.today ? 'date' : undefined} onclick={() => open(day)}>{dateOf(day)}</button>
-        <button type="button" class="icon addin" aria-label="{fmtDay(day)} toplantı ekle" onclick={() => a.add('meeting', { day })}><Icon name="plus" /></button>
-      </div>
-      {#each list.slice(0, SHOWN) as m (m.id)}
+  {#each cells as { day, meetings, dues, moreMeetings, moreDues } (day)}
+    {#if monthOf(day) !== monthOf(a.day)}<div class="monthday out"></div>
+    {:else}
+      <div class={['monthday', { on: a.day === day }]}>
         <button
-          type="button" class="chip" style:--pc={colorOf(m.projectId)} aria-label="{clock(m.start)} {m.title}" title="{clock(m.start)} {m.title}"
-          onclick={() => a.show({ type: 'meeting', id: m.id, day })} oncontextmenu={(e) => openMenu(e, m.title, meetingMenu(m, day))}>
-          <span>{clock(m.start)}</span> {m.title}
-        </button>
-      {/each}
-      {#if list.length > SHOWN}<button type="button" class="chip more" onclick={() => open(day)}>{list.length - SHOWN} toplantı daha</button>{/if}
-      {#each ends.slice(0, 2) as t (t.id)}
-        <button type="button" class="chip deadline" title="Son gün: {t.title}" onclick={() => a.reveal('task', t.id)}><Icon name="flag" />{t.title}</button>
-      {/each}
-    </div>
+          type="button" class={['daynum', { now: day === a.today }]} aria-label="{fmtDay(day)} {dayName(day)}" aria-current={day === a.today ? 'date' : undefined} aria-pressed={a.day === day}
+          onclick={() => a.pick(day)}>{dateOf(day)}</button>
+        <button type="button" class="icon addin" title="Toplantı ekle" aria-label="{fmtDay(day)} toplantı ekle" onclick={() => a.add('meeting', { day })}><Icon name="plus" /></button>
+        {#each meetings as m, j (m.id)}
+          <Bar
+            projectId={m.projectId} label={spoken(m)} more={j === meetings.length - 1 ? moreMeetings : 0} rest="{moreMeetings} toplantı daha" onopen={() => a.show({ type: 'meeting', id: m.id, day })}
+            onmenu={(e) => openMenu(e, m.title, meetingMenu(m, day))} onmore={() => a.pick(day)}><b>{clock(m.start)}</b> <span>{m.title}</span></Bar>
+        {/each}
+        {#each dues as d, j (d.id)}<DueBar due={d} more={j === dues.length - 1 ? moreDues : 0} onmore={() => a.pick(day)} />{/each}
+      </div>
+    {/if}
   {/each}
 </div>

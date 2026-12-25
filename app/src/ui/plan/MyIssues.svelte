@@ -10,6 +10,7 @@
   import { openLink } from '../lib/menus.ts';
   import { mine } from '../lib/mine.svelte.ts';
   import Icon from '../parts/Icon.svelte';
+  import MineNote from '../parts/MineNote.svelte';
 
   /** Dar pencerede sütunlar alt alta geldiğinde ilk bakışta görünenler. Geniş ekranda kartın boyuna sığan kadarı görünür. */
   const FIRST = 7;
@@ -60,7 +61,7 @@
       {#if late}<span class="mylate">{late} geciken</span>{/if}
     {/if}
   </div>
-  {#if mine.warning}<p class="mynote"><Icon name="bell" /><span>{mine.warning}</span>{#if team.status.problem}<button type="button" class="link" onclick={() => team.refresh()}>Yeniden dene</button>{/if}</p>{/if}
+  <MineNote text={mine.warning} />
   {#if rows.length}
     <div class="mylist" bind:this={box}>
       {#each rows as x, i (x.issue.iid)}

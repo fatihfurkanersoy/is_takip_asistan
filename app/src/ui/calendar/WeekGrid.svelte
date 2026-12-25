@@ -1,12 +1,17 @@
 <script lang="ts">
   // Saat ölçekli hafta. Boş yere tıklanır ya da sürüklenir: yeni toplantı.
   // Toplantı sürüklenir: gün ve saat değişir. Alt kenarından çekilir: süre değişir.
+  // Teslimler saatlerin üstünde, kendi satırlarında durur. Teslim yoksa bu satırlar da yoktur.
   import { hourRange, lanes, meetingsBetween, roomy, type Occurrence } from '../../core/calendar.ts';
   import { clock, dateOf, dayShort, fmtDay, weekDays } from '../../core/dates.ts';
+  import type { Delivery } from '../../core/my-issues.ts';
   import { a, colorOf, hasNote, nameOf } from '../lib/app.svelte.ts';
   import { meetingMenu, openMenu } from '../lib/menus.ts';
   import { spoken } from '../lib/options.ts';
   import Icon from '../parts/Icon.svelte';
+  import DueBar from './DueBar.svelte';
+
+  let { dues, all, toggle }: { dues: readonly Delivery[]; all: boolean; toggle: () => void } = $props();
 
   /** Pikseller: kutular arası boşluk, tek satırlık kutu, saatiyle başlığı rahat gösteren kutu ve bir satır yazı. */
   const GAP = 3, LEAST = 17, COMFY = 44, LINE = 16;
@@ -32,6 +37,17 @@
       const tight = inner(m) < 80, when = tight && slim ? '' : tight || slim ? from : [`${from} – ${till}`, m.place, m.projectId && nameOf(m.projectId)].filter(Boolean).join(' · ');
       return { ...m, px, slim, till, when, lines: Math.max(1, Math.floor((px - 24) / LINE)) };
     })));
+
+  /** Bir teslimin satırı ve kapalıyken en çok kaç satır görüneceği: yaklaşık dört saatlik yer. Saatlerin boyu bu alana göre kısaldığı için ölçü pencereden gelir. */
+  const DUE = 21;
+  let high = $state(0);
+  const most = $derived(Math.max(5, Math.floor((4 * Math.min(64, Math.max(40, (high - 200) / 13))) / DUE)));
+  const byDay = $derived(Map.groupBy(dues, (d) => d.day));
+  const ends = $derived(days.map((day) => {
+    const list = byDay.get(day) ?? [], over = list.length > most;
+    return { list: over && !all ? list.slice(0, most - 1) : list, over, more: list.length - most + 1 };
+  }));
+  const rows = $derived(Math.max(0, ...ends.map((x) => x.list.length + Number(x.over))));
 
   type Mode = 'move' | 'resize' | 'create';
   interface Hold { mode: Mode; m: Occurrence | null; column: number; start: number; duration: number; fromX: number; fromY: number; moved: boolean }
@@ -78,20 +94,31 @@
 </script>
 
 <svelte:window
-  onpointermove={drag} onpointerup={drop} onpointercancel={() => (hold = null)}
+  bind:innerHeight={high} onpointermove={drag} onpointerup={drop} onpointercancel={() => (hold = null)}
   onkeydown={(e) => { if (hold && e.key === 'Escape') { hold = null; e.stopPropagation(); } }} />
 
-<div class={['calendar', { holding: hold?.moved }]} style:--hours={hours.length}>
+<div class={['calendar', { holding: hold?.moved }]} style:--hours={hours.length} style:--dues="{rows ? rows * DUE + 9 : 0}px" style:--at={rows ? 3 : 2}>
   {#each days as day, j (day)}
     <button type="button" class={['day', { now: day === a.today }]} style:grid-area="1 / {j + 2}" aria-label={fmtDay(day)} aria-pressed={a.day === day} onclick={() => a.pick(day)}>
       {dayShort(day)} <b>{dateOf(day)}</b>
     </button>
   {/each}
+  {#if rows}
+    <div class="weekdues" role="group" aria-label="Haftanın teslimleri">
+      <span class="time" title="Son günü gelen işler"><Icon name="flag" /></span>
+      {#each ends as { list, over, more }, j (days[j])}
+        <div>
+          {#each list as due (due.id)}<DueBar {due} />{/each}
+          {#if over}<button type="button" class="link" aria-expanded={all} onclick={toggle}>{all ? 'Daha az' : `${more} teslim daha`}</button>{/if}
+        </div>
+      {/each}
+    </div>
+  {/if}
   <div class="hours" bind:clientHeight={tall}>
     {#each hours as h (h)}{#if h % 2 === 0}<span class="time" style:top="{top(h * 60)}px">{clock(h * 60)}</span>{/if}{/each}
   </div>
   {#each columns as column, j (days[j])}
-    <div class={['lane', { on: a.day === days[j] }]} bind:this={cells[j]} bind:clientWidth={wide} style:grid-area="2 / {j + 2}">
+    <div class={['lane', { on: a.day === days[j] }]} bind:this={cells[j]} bind:clientWidth={wide} style:grid-column={j + 2}>
       {#each hours as h (h)}
         <button
           type="button" class="slot-add" aria-label="{fmtDay(days[j]!)} {clock(h * 60)} toplantı ekle" onclick={(e) => addAt(e, j, h)}
