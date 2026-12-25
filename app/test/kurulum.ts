@@ -68,8 +68,11 @@ function kur(dosya: string) {
 const artik = [path.join(program, 'eski.dll'), path.join(sistem, 'Eski önbellek', 'dosya'), path.join(sistem, 'pencere.json'), path.join(veri, 'pencere.json')];
 const birak = () => artik.forEach((dosya) => { fs.mkdirSync(path.dirname(dosya), { recursive: true }); fs.writeFileSync(dosya, '{}'); });
 type Acilis = { version: string; state: Record<string, Record<string, Record<string, unknown>>>; settings: Record<string, unknown>; status: { gitlab: { ready: boolean; problem: string | null } } };
-/** 1.6.1’e kadar cumartesinin kendi süresi yoktu. Yalnız hafta içi seçili duran düzene cumartesi de eklenir (A21), yazılmış başka bir ayar değişmez. */
-function beklenen(ayar: Acilis['settings']) {
+/**
+ * Bilerek değişen ayarlar. 1.6.1’e kadar cumartesinin kendi süresi yoktu: yalnız hafta içi seçili duran düzene cumartesi de eklenir (A21).
+ * 1.7.0’a kadar Planım’daki günlük özeti kapatılabiliyordu, 1.8.0’da süre formunun içine geçti ve ayarı kalktı (K58). Başka hiçbir ayar değişmez.
+ */
+function beklenen({ daylog: _, ...ayar }: Acilis['settings']) {
   const norm = ayar.norm as { days: string; saturday?: number } | undefined;
   return norm?.days === '01234' && norm.saturday === undefined ? { ...ayar, norm: { ...norm, days: '012345' } } : ayar;
 }
