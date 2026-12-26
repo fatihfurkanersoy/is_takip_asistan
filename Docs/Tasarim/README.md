@@ -134,8 +134,11 @@ Taslakta yoktur. Düzenini önerilenler arasından kullanıcı seçti (K24, K62)
 | Süre formu | [Satırın altında](../Uygulama/planim-sure.png) açılır. Günün şimdiki ve kaydedince olacak toplamı içindedir. Uzun listede liste formu gösterecek kadar kayar, Kaldığın yer kartları yerinde kalır. |
 | Gün kartları | Tarih çubuğunda **Bugün** (son 10 gün), Hafta ve Ay seçimi durur. Kayıt, uygulamanın ortak bildirimiyle söylenir. **Günlükte gör** denince satır kısa süre parlar. |
 | Gün başlığı | Solda gün adı ve kapatma oku, yanında saatler ve mola, sağda net, kayıt, fark ve **+**. Hepsi aynı yazı çizgisindedir. Saatler normal, net kalın, mola ve kayıt soluktur. |
-| Satırlar | Başta GitLab kutusu, yanında süre ve işin adı, sağda iş numarası ve proje (K29). Süre sütunu en az 60 px’tir, çerçevesi yoktur. |
-| Sağdaki kartlar | GitLab’a girilenler ve kalan süre, dönemin özeti, kayıt farkları. Köşeleri 9 px. |
+| Satırlar | Başta GitLab kutusu, yanında süre ve işin adı, sağda GitLab’ın durumu, iş numarası ve proje (K29). Süre sütunu en az 60 px’tir, çerçevesi yoktur. |
+| Sağdaki kartlar | GitLab’la eşleşenler, gönderilecek süre ve son kontrol, dönemin özeti, kayıt farkları. Köşeleri 9 px. |
+| GitLab’ın durumu | Fark kehribar üçgenle, gönderilecek satır mavi okla ve açık mavi zeminle, GitLab’dan gelen soluk yazar. Kehribar kutunun içinde çizgi vardır, renk tek başına anlam taşımaz. |
+| Uyarı üçgeni ve zil | Üçgen İstatistikler’in solunda, altında açılan [panel](../Uygulama/gunluk-sureler.png) 456 px. Zil üst çubukta, aynı kutuyla açılır, sayı yerine nokta gösterir. |
+| Silme soruları | Ortada küçük pencere. İşareti kaldırırken kırmızı düğme GitLab’dan siler. Satırı silerken öne çıkan düğme **Gizle**’dir. |
 | Yeni iş | Tek satırda, aynı sütunların altında yazılır. İmleç süreden başlar. Görev, GitLab işi ve not istenince açılır. |
 | Öneri | GitLab bağlıysa yeni işin altında, okunan sürenin yanında [tek satır](../Uygulama/gunluk-oneri.png). Yeri baştan ayrılır, öneri gelince form büyümez. Dar yerde önce işin önündeki ürün adı, sonra adın sonu kısalır, **Bağla** hep görünür. |
 | İnceleme | [Sağdaki kartların yerinde](../Uygulama/gunluk-inceleme.png), aynı genişlikte. Seçili satırın zemini açılır ve solunda çizgi belirir. Altta kaydın günü, süresi ve sırası durur. |

@@ -2,7 +2,7 @@
 
 [Başlangıç](README.md) · [Kararlar](Kararlar.md) · [Teknoloji kaydı](Teknoloji.md)
 
-Bu sayfa 1.10.0 sürümünü anlatır.
+Bu sayfa 1.11.0 sürümünü anlatır.
 
 ## Bilgiler arasındaki ilişkiler
 
@@ -20,7 +20,7 @@ Aşağıdaki ayrım ekranların tutarlı davranmasını sağlar. Tabloların ala
 | Toplantı | Proje bağlantısı, başlangıç, süre, konum ve hatırlatma. Her günü için “katıldım” ayrı işaretlenir. | Pazartesi 10.00, 30 dakika, Toplantı odası |
 | Not | Birkaç satırlık yazı. Bir toplantının gününe ya da doğrudan projeye aittir. | Toplantıda konuşulanlar |
 | Bekleyen | Yanıt ya da dış bağımlılık, başlangıç ve kapanış bilgisi | Tedarikçinin anten fiyatı |
-| Çalışma kaydı | Bir günde yapılan işin adı ve süresi. Görev, proje ve GitLab işi isteğe bağlıdır. GitLab’dan alınan süre kaynağını da taşır. | 23 Aralık, saha testine hazırlık, 2 saat |
+| Çalışma kaydı | Bir günde yapılan işin adı ve süresi. Görev, proje ve GitLab işi isteğe bağlıdır. GitLab’da karşılığı varsa kayıt numarasını ve oradaki süresini de taşır. | 23 Aralık, saha testine hazırlık, 2 saat |
 | Günün mesaisi | Giriş, çıkış ve mola. Gün izinli ya da tatil de olabilir. | 08:30 – 18:30, 1 saat mola |
 | Odak | Kullanıcının seçtiği açık göreve bağlantı. Seçimsiz durum geçerlidir. | Bugün planlanmamış bir test de açılabilir. |
 | Görev notu / proje özeti | Biri işe dönerken, diğeri projeler arasında geçerken okunur. | “Grafik kaldı” / “Paket kaybı %1’e düştü” |
@@ -43,7 +43,7 @@ Kullanıcının ekip yapısında iş planlama ve geliştirme farklı depolarda y
 | X, Y ve Z kod depoları | Dal, gönderim, commit ve birleştirme hareketleri | Bir gönderim tek başına belirli bir işin bittiği anlamına gelmez. |
 | Proje wiki’si | Sayfaların adı ve adresi | İçeriği okunmaz, tarayıcıda açılır. Kişisel notlar oraya yazılmaz. |
 
-**Ne okunur?** Ayarlar’da K projesinin adresi ve bir erişim anahtarı girilir (`read_api`, `read_user`). Uygulama 15 dakikada bir şunları okur: kullanıcıya atanmış açık işler, yerelde bir göreve ya da başlığa bağlı işler, kullanıcının gönderimleri ve birleştirilen istekleri. En son değişen işler önce istenir. Öneriler yalnız bu okumadan doğar, atananlar gelen cevapta bir kez daha denetlenir ([A24](Kararlar.md)). Anahtarın kime ait olduğu program açılınca bir kez sorulur. Atanmış iş yüzü geçerse, listede görünmeyen eski öneriler düşmeden önce numaralarıyla sorulur: bir okumada en çok 200 iş, dört istek.
+**Ne okunur?** Ayarlar’da K projesinin adresi ve bir erişim anahtarı girilir. İzni `api` olmalıdır, süre gönderilmeyecekse `read_api` ve `read_user` yeter. Uygulama 15 dakikada bir şunları okur: kullanıcıya atanmış açık işler, yerelde bir göreve ya da başlığa bağlı işler, kullanıcının gönderimleri ve birleştirilen istekleri. En son değişen işler önce istenir. Öneriler yalnız bu okumadan doğar, atananlar gelen cevapta bir kez daha denetlenir ([A24](Kararlar.md)). Anahtarın kime ait olduğu program açılınca bir kez sorulur. Atanmış iş yüzü geçerse, listede görünmeyen eski öneriler düşmeden önce numaralarıyla sorulur: bir okumada en çok 200 iş, dört istek.
 
 **Ekip okuması.** GitLab sekmesi, Planım’daki **Issues** ve Takvim aynı bilgiyi gösterir. Aynı bağlantıyla ama ayrı isteklerle projenin bütün açık işleri, üyeleri, bu işlere kullanıcıların yazdığı yorumlar ve üyelerin fotoğrafları okunur. Okuma pencere açılınca başlar. Hepsi bir kez okunup saklanır, sonra yalnız değişen işler istenir ([K63, A25](Kararlar.md)). Bu bilgi kayıt dosyasına, geçmişe ve yedeklere girmez; öneri, görev ya da bağlantı oluşturmaz, var olanı kaldırmaz.
 
@@ -86,20 +86,20 @@ Kullanıcının ekip yapısında iş planlama ve geliştirme farklı depolarda y
 | Teslim tarihi değişti | Son günü GitLab’dan gelen görev izler. Asistan’da konan ya da kaldırılan tarih değişmez ([A48](Kararlar.md)). |
 | Depoya gönderim yapıldı | Proje kartında ayrı satırda gösterir. |
 
-**Çalışma Günlüğü’ndeki kutu.** “Bu çalışmayı GitLab’a girdim” diyen kullanıcının kendi işaretidir, yalnız bu bilgisayarda durur. Asistan olağan kullanımda GitLab’a süre girilip girilmediğine bakmaz. İşin GitLab’daki toplam süresinden bir kişinin bir günde harcadığı süre çıkarılmaz. Orada sonradan yapılan değişiklik, süreler yeniden alınmadıkça günlükte görünmez.
-
-**Geçmiş süreler nasıl okunur?** İlk kurulumda ya da Ayarlar’dan istenince, son iki takvim ayının süre kayıtları okunur ([A47](Kararlar.md)). Soru GitLab’ın GraphQL arayüzüne GET ile gider, aynı anahtar kullanılır, yazma izni istenmez. Okunanlar onaylanana kadar yalnız bellekte durur.
+**Süreler nasıl eşitlenir?** Kullanıcının süre kayıtları GitLab’ın GraphQL arayüzünden okunur ve günlükle karşılaştırılır ([K67, A61](Kararlar.md)). Ne göründüğü [akışlarda](Akislar.md#gitlab-süreleri), ne zaman okunduğu [istek tablosunda](#sunucuya-giden-istekler).
 
 | Soru | Cevap |
 |---|---|
 | Kimin süreleri? | Yalnız anahtarın sahibinin, yalnız bağlı projenin işlerine yazdıkları. İkisi de gelen cevapta bir kez daha denetlenir. |
 | Hangi güne düşer? | Süre yazılırken gün verildiyse o güne, verilmediyse bu bilgisayarın saatine göre yazıldığı güne |
-| Eksi düzeltme varsa? | Önce kendi gününden, sonra yakın önceki günlerden düşülür. Karşılığı bulunamayan yazar. |
-| Eksik kayıt varsa? | Anahtarın göremediği, okunamayan ve alınmayan kayıtların sayısı yazar. Yarıda kesilen okuma liste göstermez. |
-| Yeniden alınırsa? | GitLab’daki kayıt numarası satırda durur, aynı kayıt ikinci kez yazılmaz. |
-| Sunucu desteklemiyorsa? | GitLab 15.0’da da bulunan alanlar sorulur. Soruyu tanımayan sunucuda adım atlanır. |
+| Eksi düzeltme varsa? | Birbirini götürenler alınmaz, tek kaydı düzelten ondan düşer. Belirsizse üçgende sorulur. |
+| Eksik kayıt varsa? | O dönem karşılaştırılmaz, günlük değişmez, nedeni yazar. |
+| Yeniden okununca? | GitLab’daki kayıt numarası satırda durur, aynı kayıt ikinci kez eklenmez. |
+| Hesap ya da proje değişirse? | Yoldaki yanıt atılır. Eski satırlar durur, farkları gösterilmez. |
 
-**Yazma sınırı.** İş ekleme, başlık düzenleme, kapatma, zaman girişi, yorum, etiket, wiki güncellemesi veya başka bir GitLab değişikliği gönderilmez. Günlükteki yeni iş taslağı, projenin formunu tarayıcıda açar. Adrese yalnız başlık girer, formu kullanıcı gönderir. Bağlantı yokken yerel kayıtların tamamı çalışır. Son okuma zamanı Ayarlar’da yazar. Bağlantı kesilince anahtar ve öneriler silinir, görevler kalır.
+**Süre nasıl yazılır?** Tik, satırın süresini, çalışılan günü ve günlükteki adını `timelogCreate` ile bağlı işe yazar. Silmek `timelogDelete` iledir. İkisi GitLab 15.3 ister. GitLab bir süre kaydını değiştirmeye izin vermediği için düzeltme, ekleme ya da silip yeniden yazmadır ([A62, A63](Kararlar.md)). Satırın notu, projesi ve mesaisi gönderilmez. Sonucu bilinmeyen işlemin kendisi kayıt dosyasında durur, içinde günlük metni yoktur.
+
+**Yazma sınırı.** GitLab’da değişen tek şey kullanıcının kendi süre kayıtlarıdır, onlar da yalnız kullanıcının tikiyle ya da onayıyla yazılır ve silinir ([K08, K68, K70](Kararlar.md)). İş ekleme, başlık düzenleme, kapatma, yorum, etiket, wiki güncellemesi veya başka bir değişiklik gönderilmez. Günlükteki yeni iş taslağı projenin formunu tarayıcıda açar, formu kullanıcı gönderir. Bağlantı yokken yerel kayıtların tamamı çalışır. Son okuma zamanı Ayarlar’da yazar. Bağlantı kesilince anahtar ve öneriler silinir, görevler ve günlük kalır.
 
 ## Rocket.Chat
 
@@ -171,7 +171,11 @@ Bir istekte uyan iş, gerekirse yeni işin başlığı ile etiketleri ve yazım 
 | GitLab | İş aranırken, incelenirken ya da taslak açılırken, proje bilgisi 15 dakikadan eskiyse | Dakikada en çok bir istek, tek sayfa, 50 iş |
 | GitLab | **GitLab’da aç** denip 10 dakika içinde dönülünce | Yazarken açıldıysa bir kez, sessizce. İnceleme panelinden açıldıysa her dönüşte son açılan 20 iş, bulunana kadar, araları 5 saniyeden 1 dakikaya uzayarak. |
 | GitLab | **GitLab’da ara** ya da **Eski işlerde de ara** denince | En çok iki istek, 20’şer iş |
-| GitLab | Etiketlerden proje eklenirken, geçmiş süreler alınırken | Sayfa açılınca ve istenince. Süreler 5 dakika içinde yeniden okunmaz. |
+| GitLab | Etiketlerden proje eklenirken | Sayfa açılınca |
+| GitLab, süreler | Program açılınca, 30 dakikada bir (tepside de), Çalışma Günlüğü’ne her girişte ve **Yenile** denince | Son 14 gün. Okunamazsa 5 dakika sonra yeniden denenir. |
+| GitLab, süreler | Günlüğe girince ve eski bir dönem seçilince | Son iki ay 14’er, seçilen dönem 31’er günlük parçalarla. 30 dakika içinde okunan parça yeniden istenmez. |
+| GitLab, süreler | 02.00–07.30 arasında, tepside beklerken de | Bütün geçmiş geriye doğru, dakikada en çok bir parça. Boş çıkan dönemde parça 372 güne kadar uzar. Yarım kalan tur ertesi gece sürer. |
+| GitLab, süre yazmak ve silmek | Yalnız tik ya da onayla | Önce o gün yeniden okunur, son 15 saniyede okunduysa okunmaz. Kayıt başına tek istek, yanıt gelmezse tekrarlanmaz. |
 
 Ekip okumasında istekler tek tek gider, aralarında gündüz 0,25, gece 5 saniye durulur. Sahte sunucuda 1000 işlik bir projenin on saatlik iş günü, ilk okumadan sonra 50 istek tuttu. Her seferinde baştan okunsaydı 450 olacaktı.
 
@@ -203,6 +207,7 @@ Modelin bağlam kapasitesi sunucu bildiriyorsa oradan alınır. Bildirmiyorsa �
 | Ekip yorumlarında kimlerin etiketlendiği | `sistem/ekip-yorumlari.json` | Güncellemede durur, yoksa bütün yorumlar yeniden istenirdi. Yorum metni yazılmaz. Bağlantı kesilince silinir. |
 | Yeni issue için etiketler ve şablonlar | `sistem/issue-formu.json` | Yedeğe girmez, güncellemede ve bağlantı kesilince silinir. |
 | Etiket düzeni ve hatırlanan şablonlar | kayıt dosyasının içinde | Sunucu ve proje başına ayrıdır. |
+| Okunan süreler, gizlenen çalışmalar ve zildeki bildirimler | kayıt dosyasının içinde | Süreler sunucu, proje ve hesap başına ayrıdır. Bildirimler 30 gün durur. |
 | Ekip okumasının son bilgisi ve fotoğraflar | `sistem/ekip.json` ve `sistem/ekip-fotograflari.json` | Çevrimdışı açılınca görünür. Açıklama ve yorum metni yazılmaz, yalnız kimlerin etiketlendiği durur. Fotoğraflar en çok 8 MB tutar, haftada bir yenilenir. Yedeğe girmez, güncellemede silinir. |
 | GitLab sekmesindeki görünüm, kişiler, sıraları, etiketlenenler, ölçek ve tarihsizler seçimi | kayıt dosyasının içinde | Sunucu, proje ve hesap başına ayrıdır ([A29](Kararlar.md)). |
 | Yapay zekânın tercihleri, yönergeleri ve işlem geçmişi | kayıt dosyasının içinde | Yedeğe girer, yedeğe dönünce onlar da döner. Geri almak ve geçmişte bir ana dönmek bunları değiştirmez. |

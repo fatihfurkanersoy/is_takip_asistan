@@ -42,7 +42,7 @@ Dağıtılan programda üçüncü taraf çalışma zamanı paketi yoktur, arayü
 ## Güvenlik sınırları
 
 - Arayüz korumalı bir süreçte çalışır ve ağa kapalıdır. Dosyaya ve veritabanına yalnız ana süreç dokunur.
-- GitLab ve Rocket.Chat istemcilerinde yalnız GET vardır, yazan bir yol yoktur. Yönlendirme izlenmez, anahtar başka sunucuya gitmez. Kişi fotoğraflarını da ana süreç, yalnız bağlı GitLab’dan ve anahtarsız alır. Arayüze adres değil görselin kendisi geçer.
+- Rocket.Chat istemcisinde yalnız GET vardır. GitLab istemcisinde yazan tek yol, kullanıcının kendi süre kaydını ekleyip silmesidir ([K08, K68](Kararlar.md)). Yönlendirme izlenmez, anahtar başka sunucuya gitmez. Kişi fotoğraflarını da ana süreç, yalnız bağlı GitLab’dan ve anahtarsız alır. Arayüze adres değil görselin kendisi geçer.
 - Anahtarlar Windows’un kasasıyla şifrelenir. Kayıtlara ve yedeklere girmez.
 - Yapay zekâ adresini kullanıcı yazar: bu bilgisayar, yerel ağ ya da şirket sunucusu. Kayıtlar yalnız o sunucuya gider, anahtar başka sunucuya gönderilmez.
 
