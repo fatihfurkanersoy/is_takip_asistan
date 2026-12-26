@@ -119,7 +119,7 @@ Boş bir zaman hücresinden, aydaki günün artısından veya **Toplantı ekle**
 | Günün adına bas | Satırları kapanır ya da açılır. Toplamlar değişmez, yarım kalan form durur (A58). |
 | Başlıktaki **Mola**’ya bas | 0 dk, 30 dk, 1 sa, 1 sa 30 dk ya da 2 sa seçilir ve hemen kaydedilir. Başka bir süre saatlere basınca yazılır (A59). |
 | Saatlere bas | Giriş, çıkış ve mola yazılır, gün izinli ya da tatil yapılır. Mola yeni mesaide `1h` yazılı gelir, süre gibi değiştirilir: `45m`, `1h15` ya da `0`. Pazar, bir şey yazılmadıkça tatil görünür. Net mesai ile yazılan işlerin farkı “3 sa eksik” gibi görünür. |
-| Satırın başındaki kutuyu işaretle | Satır bağlı projenin bir işine bağlıysa süresi GitLab’a yazılır, sonra kutu yeşile döner ve işin adı çizilir ([GitLab süreleri](#gitlab-süreleri)). Öbür satırlarda kutu “GitLab’a girdim” demektir, istek gitmez. Süre sonradan değişirse yeşil ve çizgi kalkar, fark satırda yazar. |
+| Satırın başındaki kutuyu işaretle | Satır bağlı projenin bir işine bağlıysa süresi GitLab’a yazılır, sonra kutu yeşile döner ve işin adı çizilir ([GitLab süreleri](#gitlab-süreleri)). Bağlı olmayan satırda istek gitmez, kutu kesik çizgili kalır (K76). GitLab bağlı değilken kutu “GitLab’a girdim” demektir. Süre sonradan değişirse yeşil ve çizgi kalkar, fark satırda yazar. |
 | **GitLab’a girilecekler** | Yalnız GitLab’a yazılmamış satırlar kalır. Kontrol bekleyenler üçgendedir. Günlerin toplamı değişmez. |
 | **Dışa aktar** | Hafta, ay, seçilen aralık ya da bütün kayıtlar düz Markdown olur ([örnek](../app/test/core/calisma-ornek.md)). Günün saatleri, net süresi ve molası tarihiyle aynı satırdadır. Pano ve dosya, önizleme kısaltılmış olsa da dönemin tamamını alır. Obsidian’daki nota kendiliğinden dokunulmaz. |
 | **İstatistikler** | Kayıtlı süre ile net mesai, projeler, en çok zaman alan işler, GitLab’a girilecekler ve yılın yoğunluğu. Kayıtlara dönünce aynı gün ve kaydırma yeri gelir. |
@@ -139,6 +139,7 @@ GitLab bağlıysa kullanıcının orada yazdığı süreler günlükle kendiliğ
 | Kehribar kutu, “GitLab’da 30 dk eksik” | Süreler, günler ya da işler farklı. | Uyarı panelinde o fark açılır. |
 | Boş kutu, “GitLab’da kayıt var” | İşareti kaldırıldı, kaydı GitLab’da duruyor. | Yeniden işaretlenir, süre ikinci kez yazılmaz. |
 | Boş kutu, “Eşleşmeyi seç” | GitLab’daki bir kayıt birden çok satıra uyuyor. | Panelde o kayıt açılır. |
+| Kesik çizgili kutu | Satır bir GitLab işine ya da bağlı projeye bağlı değil. | Tiklenir ama yeşile dönmez. Ekranın altında süresinin gönderilmediği yazar (K76, A66). |
 
 **Uyarı üçgeni** İstatistikler’in solundadır, sayısı kontrol bekleyen farklardır. Bekleyen yoksa soluk durur, yeni eklenen varsa nokta görünür.
 
@@ -290,6 +291,7 @@ Yalnız sahte GitLab’a bağlı gerçek pencerede denenir: [sureler](../app/tes
 | S86 | `read_api` anahtarıyla bağlan, tikle, anahtarı yenile | İstek gitmez, nedeni ve **Anahtarı güncelle** görünür. Yeni anahtarla gönderilir. |
 | S87 | Programı gece tepside bırak, o sırada günlükten eski bir ay seç | Bütün geçmiş 02.00–07.30 arasında yavaşça yeniden okunur, seçilen ay öne geçer. |
 | S88 | 250 süresi olan hesaba bağlan, alınırken satır tikle, sunucuyu durdur, **Yenile** de | Kart 100 / 250 yazar, günlük değişmez, tik bekletilir. Okuma kaldığı sayfadan sürer, hepsi birlikte gelir. Sonraki açılışta yalnız son 14 gün okunur. |
+| S89 | Bağlı olmayan iki satırı ve başka projenin bir satırını tikle, sonra birini #142’ye bağla | Kutular kesik çizgili kalır, her tikte altta tek uyarı çıkar, istek gitmez. Bağlanan satırın tiki kalkar ve “GitLab’a gönder” yazar. |
 
 ## GitLab sekmesinin kabul kontrolü
 

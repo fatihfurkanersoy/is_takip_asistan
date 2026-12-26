@@ -32,7 +32,7 @@
 | K22 | Görevler çoğalınca Kaldığın yer kartları aşağı kaymaz. | Listenin boyunu kullanıcı da seçebilir (A11). |
 | K23 | Yeni sürüm eskisinin üstüne kurulur. Kayıtlar ve ayarlar durur, gerisi sıfırdan başlar. | Kullanıcı sık güncellemek istiyor. Verisini kaybetmekten çekinmemeli, eski sürümden kalan bir dosya da yenisini bozmamalı (A14). |
 | K24 | Görevi bitirirken harcanan süre ve çalışılan gün de yazılır, iş **Çalışma Günlüğü**’nde o günün altında görünür. | Kullanıcı aynı işi Planım’a, Obsidian’a ve GitLab’a ayrı ayrı yazıyordu. Günler sonra topluca giriş, plansız iş ve süresi hatırlanmayan iş de hızlı yazılabilmeli. Görünümü önerilen düzenlerden kullanıcı seçti. |
-| K25 | Günlükteki kutu “Bu çalışma GitLab’a girildi” demektir. Girilen işin adı çizilir, kutusu yeşile döner. | Bağlı projenin bir işine bağlı satırda tik süreyi GitLab’a yazar (K68), öbürlerinde kullanıcının kendi işaretidir. Neyin girildiği bir bakışta görünür. Günlük; proje, iş numarası ve bağlantı olmadan da tam çalışır. |
+| K25 | Günlükteki kutu “Bu çalışma GitLab’a girildi” demektir. Girilen işin adı çizilir, kutusu yeşile döner. | Bağlı projenin bir işine bağlı satırda tik süreyi GitLab’a yazar (K68), öbürlerinde kullanıcının kendi işaretidir ve yeşile dönmez (K76). Neyin girildiği bir bakışta görünür. Günlük; proje, iş numarası ve bağlantı olmadan da tam çalışır. |
 | K26 | Günlük, istenince düz Markdown olarak panoya ya da dosyaya aktarılır. Günün adı, tarihi, saatleri, net süresi ve molası tek satırdır. | Kullanıcı kendi Obsidian notuna yapıştırıyor. Haftaların ve projelerin kendiliğinden yazılan kopyasından ayrıdır (A07). |
 | K27 | İstatistikler yalnız günlüğün içinden açılır. Toplantıya katılmak tek başına çalışma sayılmaz. | Günlükte önce hızlı giriş ve eksikleri tamamlama durmalı. |
 | K28 | Planlanan günü geçen iş haftanın diğer işlerine karışmaz, Bugün’ün üstünde **Gecikenler**’de durur. Altında kırmızıyla “2 gün gecikti” gibi yazar. | Geciken iş, haftanın sıradan işleri arasında fark edilmiyordu (A23). |
@@ -83,6 +83,7 @@
 | K73 | Fark iki yönde kapatılır: **30 dk ekle** GitLab’ı, **Günlüğü 1 sa yap** günlüğü düzeltir. **Böyle kalsın** farkı üçgendeki sayıdan düşürür. | Hangi tarafın doğru olduğunu kullanıcı bilir. Satırdaki yazı durur, süre yeniden değişirse yeniden sorulur. |
 | K74 | Süre yazmak için anahtarın `api` izni gerekir. İzin yetmiyorsa Asistan söyler ve **Anahtarı güncelle** ile yenisini ister. | GitLab’da yalnız süreye yeten bir izin yoktur. `read_api` anahtarıyla okuma ve eşitleme sürer. |
 | K75 | GitLab’a yazılmış **bütün süreler bir kez, baştan** alınır: ilk kurulumda bağlanınca, güncelleyende ilk açılışta. Bu bitmeden eşitleme, eşleştirme ve gönderme başlamaz. | Eski sürelerin gecelere yayılıp parça parça gelmesi istenmedi. Bütün kayıtlar bilinince eşleşme de bir kerede doğru yapılır (A65). |
+| K76 | Bir GitLab işine ya da bağlı projeye bağlı olmayan satırın kutusu **kesik çizgilidir**. Tiklenince yeşile dönmez, her tikte ekranın altında tek satırlık “Bu iş GitLab’a bağlanmadan tiklendi, süresi gönderilmedi” uyarısı çıkar. Satıra yazı eklenmez. | Kullanıcı üç örnekten bunu seçti. Süresi gitmeyen iş gitmiş gibi görünmemeli, günlük de sade kalmalı. **Tikle süre gönder** kapalıyken ve GitLab bağlı değilken kutu elle işarettir, eskisi gibi yeşile döner (A66). |
 
 ## Taslağın gösterdiği ayrıntılar
 
@@ -164,6 +165,7 @@
 | A63 | GitLab’daki süreyi düzeltmek | Artışta yalnız fark eklenir. Azalışta, gün ya da iş değişince eski kayıt silinip yenisi yazılır, silinecek kayıt önce gösterilip onaylatılır. Silinip yazılamayan “Düzeltme yarım kaldı” diye durur ve yeniden denenir. Onaydan sonra süreler değiştiyse işlem yapılmaz. | GitLab süre kaydını değiştirmeye izin vermiyor, yalnız ekleme ve silme var. İkisi de işin geçmişinde görünür. |
 | A64 | GitLab’da silinen kayıt | Günlükteki satır silinmez, “GitLab’da bulunamadı” yazar. Yeniden yazılabilir ya da işareti kaldırılır. | Dışarıdaki bir silme, kullanıcının günlüğünü değiştirmemeli. |
 | A65 | Sürelerin ilk alınışı | Kartta “Süreler alınıyor, 300 / 1.240” yazar. Günlük ancak hepsi okununca değişir, zile tek bildirim düşer. Yarıda kesilirse 5 dakika sonra kaldığı sayfadan, program kapanırsa sonraki açılışta baştan sürer. GitLab’ın göstermediği bir kayıt varsa yalnız onun dönemi dışarıda kalır, o dönem açılınca nedeni yazar. Başka hesaba ya da projeye geçince onun geçmişi de bir kez alınır, aynı hesaba yeniden bağlanınca alınmaz. Projeler sonradan eklenirse projesiz gelmiş satırlar yerini bulur, elle düzeltilene dokunulmaz. | Yarım bilgiyle eşleşen süre yanlış satıra bağlanabilirdi. Kurulumda GitLab, projelerden önce bağlanıyor. |
+| A66 | Bağlı olmayan satırın tiki | Kullanıcının kendi işaretidir: satır **GitLab’a girilecekler**’den çıkar, eşleşenlere ve istatistikte girilen süreye sayılmaz, süresi değişince bozulmaz. Satır sonradan bağlı projenin bir işine bağlanırsa tik kalkar ve “GitLab’a gönder” yazar. | Tik kalsaydı hiç gönderilmemiş süre yeşil görünürdü. |
 
 ## Açık konular
 
@@ -179,7 +181,6 @@
 | B09 | Gerçek GitLab’da yeni issue formu | Yalnız sahte sunucuyla denendi. Şablon, başlık ve en alttaki `/label` satırı forma birlikte geliyor mu, gönderince etiketler ekleniyor mu, şablon şirketteki adlarla doğru seçiliyor mu? GitLab 18.6 öncesi ile sonrası bu formu farklı dolduruyor. |
 | B10 | Gerçek GitLab’da sürelerin okunması | Yalnız sahte sunucuyla denendi. Şirketin GitLab’ı 15.0 ya da yenisi mi, anahtar süre kayıtlarını gösteriyor mu, günler doğru güne düşüyor mu? |
 | B11 | Gerçek S3 etiketleri | Şirketteki adlar `S3::Motor ECU` biçiminde mi, kaçı proje, kaçı iş türü? |
-| B12 | Bağlı olmayan iş | Günlükte bir GitLab işine ya da bağlı projeye bağlı olmayan satır, süresinin gönderilmeyeceğini ayrıca belli etsin mi? Kullanıcı bunu en sona bıraktı. Şimdilik kutusu elle işarettir ve yanında bir şey yazmaz. |
 
 ## Yön değişiklikleri
 
