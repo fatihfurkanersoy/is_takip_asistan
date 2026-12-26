@@ -333,13 +333,16 @@ await dene('başka günün aynısı yalnız haber verir; son gelenler kartta dur
   for (const ad of ['Kart ölçümü', 'Bu bir testtir.']) assert.equal(await p.locator('[data-day="2026-12-21"] .workrow', { hasText: ad }).count(), 1, ad);
   assert.deepEqual([(await gelenler()).sort(), await p.locator('.warner').innerText()], [['Bu bir testtir. 21 Ara · #142 · 1 sa', 'Kart ölçümü 21 Ara · #142 · 5 sa'], '1']);
   const [obur] = [p.locator('[data-day="2026-12-25"] .workrow', { hasText: 'Kart ölçümü' })];
-  await obur.getByText('Aynısı 21 Ara gününde var').click();
-  await panel(p).getByText('25 Ara gününde de aynı ad ve süreyle yazılmış, GitLab’da olmayan çalışma var. Sorun var mı?').waitFor();
+  // Hata olmayabilir: satırda da üçgende de turuncu yoktur.
+  assert.deepEqual([await obur.locator('.late').count(), await p.locator('.warner.mild').count(), await p.locator('.waitrow.mild').innerText()], [0, 1, '1 çalışma başka günde de var']);
+  await cek(p, 'sure-aynisi-satir');
+  await obur.getByText('21 Ara gününde de var').click();
+  await panel(p).getByText('25 Ara gününde de aynı ad ve süreyle çalışma var. İki gün de çalıştıysan sorun yok, ikisi de kalır.').waitFor();
   await cek(p, 'sure-aynisi');
-  await dugme(panel(p), 'Böyle kalsın').click();
+  await dugme(panel(p), 'Sorun yok, kalsın').click();
   await olana(async () => (await p.locator('.warner').innerText()) === '', 'uyarı kalktı');
   await kapat(p);
-  assert.deepEqual([await obur.locator('.sync.late').count(), await p.locator('.workrow', { hasText: 'Kart ölçümü' }).count(), yazilan()], [0, 2, []], 'iki çalışma da durur');
+  assert.deepEqual([await obur.locator('.sync').count(), await p.locator('.workrow', { hasText: 'Kart ölçümü' }).count(), yazilan()], [0, 2, []], 'iki çalışma da durur');
 
   // GitLab’da değişen ve silinen de kartta yazar.
   Object.assign(git.sureler!.find((t) => t.ozet === 'Kart ölçümü')!, { sn: 4 * 3600 });
@@ -362,6 +365,46 @@ await dene('başka günün aynısı yalnız haber verir; son gelenler kartta dur
   await dugme(kart, 'Temizle').click();
   await kart.waitFor({ state: 'detached' });
   assert.equal(await satir(p, 'Kablo').count(), 1, 'temizlemek çalışmayı silmez');
+});
+
+await dene('aynısı başka günde de olan çalışma satırdan tek tıkla geçilir, bağlı olmayanın kutusu beklemez', async (p) => {
+  await yaz(p, '2026-12-25', 'Kart ölçümü', 300);
+  await yaz(p, '2026-12-25', 'Lehim', 60, 142);
+  for (const gun of ['2026-12-24', '2026-12-25']) await yaz(p, gun, 'Rapor', 30);
+}, async ({ p }) => {
+  const obur = (ad: string) => p.locator('[data-day="2026-12-25"] .workrow', { hasText: ad }), tik = (ad: string) => obur(ad).getByRole('checkbox'), soru = (ad: string) => panel(p).locator('[data-trouble=twin]', { hasText: ad });
+  git.sureler!.push(sure(142, '2026-12-21', 300, 'Kart ölçümü'), sure(142, '2026-12-21', 60, 'Lehim'), sure(142, '2026-12-21', 30, 'Rapor'));
+  await dugme(p, 'Yenile').click();
+  await obur('Lehim').getByText('21 Ara gününde de var').waitFor();
+  await okundu(p);
+  // Süresi GitLab’a gidecek satırda önce seçim istenir, istek gitmez.
+  await tik('Lehim').click();
+  await soru('Lehim').waitFor();
+  await kapat(p);
+  assert.deepEqual([await tik('Lehim').getAttribute('aria-checked'), yazilan()], ['false', []]);
+  // Bağlı olmayan satırın gönderilecek süresi yoktur: tik beklemez.
+  await tik('Kart ölçümü').click();
+  await olana(async () => (await tik('Kart ölçümü').getAttribute('aria-checked')) === 'true', 'tiklendi');
+  assert.equal(await panel(p).isVisible(), false, 'panel açılmaz');
+
+  await dugme(obur('Lehim'), 'Sorun yok, kalsın').click();
+  await obur('Lehim').getByText('GitLab’a gönder').waitFor();
+  assert.deepEqual([await p.locator('.workrow', { hasText: 'Lehim' }).count(), yazilan(), await p.locator('.warner').innerText()], [2, [], '2']);
+  await tik('Lehim').click();
+  await olana(() => sunucuda().length === 4, 'artık gönderilir');
+  assert.deepEqual(sunucuda().at(-1), [142, '2026-12-25', 60, 'Lehim']);
+  // Aynısı birden çok günde yazıyorsa hangisi olduğu panelde görülür, satırda tek tık yoktur.
+  assert.equal(await dugme(obur('Rapor'), 'Sorun yok, kalsın').count(), 0);
+  await obur('Rapor').getByText('21 Ara gününde de var').click();
+  await dugme(soru('Rapor'), 'Sorun yok, kalsın').click();
+  await kapat(p);
+  assert.deepEqual([await p.locator('.workrow', { hasText: 'Rapor' }).count(), await obur('Rapor').locator('.sync').count()], [3, 0]);
+  // Sağ tık aynı seçimi sunar, geri alınınca yeniden sorulur.
+  await obur('Kart ölçümü').click({ button: 'right' });
+  await p.getByRole('menuitem', { name: 'Sorun yok, kalsın' }).click();
+  await olana(async () => (await p.locator('.warner').innerText()) === '', 'uyarı kalktı');
+  await p.keyboard.press('Control+z');
+  await obur('Kart ölçümü').getByText('21 Ara gününde de var').waitFor();
 });
 
 await dene('zil: açıkken pencere tıklanabilir kalır, yeniden basınca kapanır; geçmiş bildirimler ve kısa uyarı', async (p) => {

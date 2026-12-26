@@ -25,7 +25,7 @@
     return [...Map.groupBy(near, (e) => `${e.day} ${e.link?.url ?? ''}`).values()] as [WorkEntry, ...WorkEntry[]][];
   });
   const older = $derived(added.length - groups.reduce((n, g) => n + g.length, 0));
-  const label = $derived(count ? `GitLab uyarıları, ${count} kayıt kontrol bekliyor` : fresh ? 'GitLab uyarıları, yeni eklenen çalışmalar var' : 'GitLab uyarıları');
+  const label = $derived(count ? `GitLab uyarıları, ${times.waitText}` : fresh ? 'GitLab uyarıları, yeni eklenen çalışmalar var' : 'GitLab uyarıları');
 
   async function toggled(event: ToggleEvent) {
     if (event.newState !== 'open') {
@@ -46,8 +46,8 @@
 </script>
 
 <button
-  type="button" class={['link warner', { on: count, idle: !count && !fresh }]} popovertarget={PANEL} aria-haspopup="dialog" aria-expanded={open} aria-label={label}
-  title={count ? `${count} kayıt kontrol bekliyor` : 'GitLab uyarıları'}><Icon name="caution" />{#if count}<b>{count}</b>{:else if fresh}<i class="freshdot"></i>{/if}</button>
+  type="button" class={['link warner', { on: count, mild: times.mild, idle: !count && !fresh }]} popovertarget={PANEL} aria-haspopup="dialog" aria-expanded={open} aria-label={label}
+  title={count ? times.waitText : 'GitLab uyarıları'}><Icon name="caution" />{#if count}<b>{count}</b>{:else if fresh}<i class="freshdot"></i>{/if}</button>
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 <div
   bind:this={panel} id={PANEL} popover="auto" class="popbox timespanel" role="dialog" aria-label="GitLab uyarıları" tabindex="-1"

@@ -20,7 +20,7 @@ body{overflow:hidden;user-select:none;-webkit-user-select:none}
   --hi:light-dark(oklch(from var(--steel) min(l,.483) calc(c*1.285) h),color-mix(in srgb,var(--steel) 68%,#e3edff));
   --strong:light-dark(oklch(from var(--steel) min(l,.48) calc(c*1.305) h),color-mix(in srgb,var(--steel) 48%,#f3f7ff));
   /* Günlükte eksik süre ve tamamlanan gün. Yazısı da vardır, renk tek ipucu değildir. */
-  --late:light-dark(#8f5a10,#f3b56b);--fine:light-dark(#2c7a45,#8bd49c);
+  --late:light-dark(#8f5a10,#f3b56b);--hint:light-dark(#a87f00,#e8c95a);--fine:light-dark(#2c7a45,#8bd49c);
   /* Teslimin rengi: geciken mercan, bugün biten sıcak sarı, sonrası mat mavi-gri. */
   --overdue:light-dark(#b3261e,#ff998b);--today:light-dark(#8f5a10,#ffcb76);--ahead:light-dark(#47607f,#bbcde8)
 }
@@ -276,6 +276,12 @@ body{overflow:hidden;user-select:none;-webkit-user-select:none}
 .iz .sync.calm{color:var(--soft)}
 .iz .sync.send{color:var(--hi);font-weight:530}
 .iz button.sync:hover{color:var(--ink)}
+/* Aynısı başka günde de yazan çalışma hata olmayabilir: yalnız işareti hafif sarıdır, yazısı sakindir. Yanındaki düğmeyle tek tıkla geçilir. */
+.iz .twinrow{flex:none;display:inline-flex;align-items:center;gap:10px;margin:0 13px 0 auto}
+.iz .twinrow .sync{margin:0}
+.iz :is(.twinrow .sync,.warner.mild,.waitrow.mild) .ic:first-child{color:var(--hint)}
+.iz .badge.hint{color:var(--hint);background:color-mix(in srgb,var(--hint) 15%,var(--surface))}
+.iz .twinrow .soft{gap:5px;min-height:22px;padding:1px 9px;border-radius:6px;font-size:12.4px;--sz:12px}
 .iz .workrow.tosend{background:color-mix(in srgb,var(--steel) 9%,var(--surface))}
 .iz .workrow.tosend:hover{background:color-mix(in srgb,var(--steel) 15%,var(--surface))}
 .iz .marknote{grid-column:3/-1;display:flex;align-items:baseline;gap:7px;padding:0 0 3px;font-size:12.5px;line-height:1.35;color:var(--late);--sz:12px}
@@ -457,6 +463,8 @@ body{overflow:hidden;user-select:none;-webkit-user-select:none}
 .iz .sidecard .small{margin-top:4px;font-size:12.5px;line-height:1.35}
 .iz .waitrow{width:100%;min-height:33px;justify-content:flex-start;gap:8px;margin:7px 0 0;padding:5px 10px;border-radius:7px;font-size:13.5px;font-weight:620;color:light-dark(#7d4c08,#ffd08a);background:light-dark(#fdf0d2,#3a2c14);box-shadow:inset 0 0 0 1px light-dark(#d6a24a,#80601f);--sz:15px}
 .iz .waitrow:hover{background:light-dark(#fae5b6,#493718)}
+.iz .waitrow.mild{color:var(--hi);background:color-mix(in srgb,var(--steel) 15%,var(--surface));box-shadow:none}
+.iz .waitrow.mild:hover{background:color-mix(in srgb,var(--steel) 26%,var(--surface))}
 /* Son eşitlemenin günlükte değiştirdikleri: işareti, adı ve altında günü, işi, süresi. */
 .iz .newsbox{margin-top:9px;padding-top:8px;border-top:1px solid var(--line)}
 .iz .newshead{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:3px}
@@ -515,6 +523,8 @@ body{overflow:hidden;user-select:none;-webkit-user-select:none}
 .iz .loghead .warner b{font-weight:680;font-size:13.5px}
 .iz .loghead .warner.on{gap:8px;padding:4px 10px;color:light-dark(#7d4c08,#ffd08a);background:light-dark(#fdf0d2,#3a2c14);box-shadow:inset 0 0 0 1px light-dark(#d6a24a,#80601f)}
 .iz .loghead .warner.on:is(:hover,[aria-expanded=true]){background:light-dark(#fae5b6,#493718)}
+.iz .loghead .warner.mild{color:var(--hi);background:color-mix(in srgb,var(--steel) 15%,var(--surface));box-shadow:none}
+.iz .loghead .warner.mild:is(:hover,[aria-expanded=true]){background:color-mix(in srgb,var(--steel) 26%,var(--surface))}
 .iz .loghead .warner.idle{color:var(--soft)}
 .iz .freshdot{position:absolute;top:5px;right:5px;width:7px;height:7px;border-radius:50%;background:var(--hi);box-shadow:0 0 0 2px var(--ground)}
 .iz .bell{anchor-name:--bell;position:relative;--sz:19px}

@@ -7,7 +7,7 @@
   import { a, colorOf, iconOf } from '../lib/app.svelte.ts';
   import { flash } from '../lib/flash.ts';
   import { openMenu, workMenu } from '../lib/menus.ts';
-  import { times } from '../lib/times.svelte.ts';
+  import { KEEP, times } from '../lib/times.svelte.ts';
   import Icon from '../parts/Icon.svelte';
   import IssueChip from '../parts/IssueChip.svelte';
   import MarkBox from './MarkBox.svelte';
@@ -16,7 +16,7 @@
 
   // Satır düzeltilince kimliği değişmez, vurgu yeniden kaydırmaz.
   const id = $derived(entry.id);
-  const mark = $derived(times.boxOf(entry)), gap = $derived(times.gap(entry)), work = $derived(times.work(entry.id));
+  const mark = $derived(times.boxOf(entry)), gap = $derived(times.gap(entry)), work = $derived(times.work(entry.id)), twin = $derived(times.twinOf(entry.id));
   /** Boş kutusu GitLab’a süre yazan, gönderilmeyi bekleyen satır. */
   const due = $derived(mark === 'open' && !work && times.sends(entry.link) && !times.isAsked(id));
   const WORKS = { sending: 'Gönderiliyor…', removing: 'Siliniyor…', unsure: 'Sonuç belirsiz' };
@@ -47,7 +47,11 @@
       <span>{entry.title}</span>{#if entry.note}<span class="stamp" aria-label="Notu var"><Icon name="list" /></span>{/if}
     </button>
     {#if work}<span class={['sync', { late: work === 'unsure' }]} role="status" title={work === 'unsure' ? 'GitLab’dan yanıt gelmedi. Yeniden kontrol edilene kadar gönderilmez.' : undefined}><Icon name={work === 'unsure' ? 'caution' : 'refresh'} />{WORKS[work]}</span>
-    {:else if times.twinDay(id)}<button type="button" class="sync late" title="Aynı ad ve süreyle GitLab’dan gelen çalışmaya bak" onclick={() => times.open(id)}><Icon name="caution" />Aynısı {fmtShort(times.twinDay(id)!)} gününde var</button>
+    {:else if twin}
+      <span class="twinrow">
+        <button type="button" class="sync" title="Aynı ad ve süreyle iki günde de yazılı. İki gün de çalıştıysan sorun yok" onclick={() => times.open(id)}><Icon name="caution" />{fmtShort(twin.day)} gününde de var</button>
+        {#if twin.log}<button type="button" class="soft" title="İki çalışma da kalır, yeniden sorulmaz" onclick={() => a.run({ type: 'time.leave', id: twin.log! })}><Icon name="check" />{KEEP}</button>{/if}
+      </span>
     {:else if times.isAsked(id)}<button type="button" class="sync late" title="GitLab’daki kaydın hangi çalışmaya ait olduğunu seç" onclick={() => times.open(id)}><Icon name="caution" />Eşleşmeyi seç</button>
     {:else if gap}<button type="button" class={['sync', isCalm(entry, gap) ? 'calm' : 'late']} title="Farka bak" onclick={() => times.open(id)}><Icon name="caution" />{gapText(entry, gap, a.state.timeLogs, a.today)}</button>
     {:else if entry.source && !entry.source.own}<span class="sync" title="GitLab’daki süre kayıtlarından alındı, yeniden girmen gerekmez"><Icon name="git" />GitLab’dan</span>

@@ -6,7 +6,7 @@ import { isBacked } from '../../core/time-sync.ts';
 import { a, attempt, hasNote, type MenuItem, type OpenMenu } from './app.svelte.ts';
 import { api } from './bridge.ts';
 import { logMeeting } from './logging.ts';
-import { times } from './times.svelte.ts';
+import { KEEP, times } from './times.svelte.ts';
 
 /** Adresi varsayılan tarayıcıda açar. */
 export const openLink = (url: string) => void attempt(() => api.openLink(url));
@@ -85,12 +85,14 @@ export function meetingMenu(m: Pick<Meeting, 'id' | 'repeat' | 'duration'>, day:
 }
 /** Günlük satırı. Görevin kendisine dokunan tek seçenek odaklanmaktır. */
 export function workMenu(e: WorkEntry, edit: () => void): MenuItem[] {
-  const id = e.id, state = times.markOf(e), loose = times.isLoose(e), task = a.state.tasks[e.taskId ?? ''], press = () => void times.press(e, edit), changed = times.boxOf(e) === 'changed' && times.troubles.some((t) => t.key === id);
+  const id = e.id, state = times.markOf(e), loose = times.isLoose(e), twin = times.twinOf(id), task = a.state.tasks[e.taskId ?? ''], press = () => void times.press(e, edit), changed = times.boxOf(e) === 'changed' && times.troubles.some((t) => t.key === id);
   return [
     { icon: 'edit', label: 'Düzenle', run: edit }, ...link(e.link?.url, 'GitLab’da aç'),
     ...(task && !task.doneAt ? [{ icon: 'target', label: 'Göreve odaklan', run: () => void a.open(task.id) } as const] : []),
     null,
-    ...(times.work(id) ? [] : changed || times.isAsked(id) ? [{ icon: 'caution', label: 'GitLab farkına bak', run: () => void times.open(id) } as const]
+    ...(twin?.log ? [{ icon: 'check', label: KEEP, run: () => void a.run({ type: 'time.leave', id: twin.log! }) } as const] : []),
+    ...(twin ? [{ icon: 'calendar', label: 'Öbür güne bak', run: () => void times.open(id) } as const] : []),
+    ...(times.work(id) || (twin && times.isHeld(e)) ? [] : changed || times.isHeld(e) ? [{ icon: 'caution', label: 'GitLab farkına bak', run: () => void times.open(id) } as const]
       : state === 'done' ? [{ icon: 'x', label: loose ? 'Tiki kaldır' : 'GitLab işaretini kaldır', run: press } as const]
       : [{ icon: state === 'open' && times.sends(e.link) ? 'arrow' : 'check', label: state === 'kept' ? 'İşareti geri koy' : times.sends(e.link) && state === 'open' ? 'GitLab’a gönder' : loose ? 'Tikle' : 'GitLab’a girdim', run: press } as const]),
     ...(state === 'changed' && !changed ? [{ icon: 'x', label: 'GitLab işaretini kaldır', run: () => void a.run({ type: 'work.mark', id, done: false }) } as const] : []),

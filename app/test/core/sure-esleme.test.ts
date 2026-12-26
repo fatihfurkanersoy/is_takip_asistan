@@ -159,7 +159,7 @@ test('başka günün satırıyla hiçbir kayıt eşleşmez: süresi aynı ve tik
   }
 });
 
-test('adı da süresi de aynı olan başka günün satırı yalnız haber verilir: kayıt kendi günündedir, “Böyle kalsın” ikisini de bırakır', () => {
+test('adı da süresi de aynı olan başka günün satırı yalnız haber verilir: kayıt kendi günündedir, “Sorun yok, kalsın” ikisini de bırakır', () => {
   const kayitlar = [sure(1, 31, '2026-12-21', 300, 'Kart ölçümü')], { state } = kez(gunluk(['2026-12-24', 'kart ölçümü', 300]), kayitlar), [t] = troublesOf(state), satir = satirlar(state)[1]!;
   assert.deepEqual([satirlar(state).map((e) => [e.day, markOf(e)]), sorunlar(state)], [[['2026-12-21', 'done'], ['2026-12-24', 'open']], [['twin', 'Kart ölçümü', 'kart ölçümü']]]);
   assert.ok(askedOf(troublesOf(state)).has(satir.id), 'karar verilene kadar öbür satır gönderilmez, aynı süre iki kez yazılmasın');

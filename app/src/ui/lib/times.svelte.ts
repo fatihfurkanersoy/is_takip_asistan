@@ -18,6 +18,8 @@ import { api } from './bridge.ts';
 export const FIRST = 'GitLab’a yazdığın bütün süreler bir kez alınıyor. Bitene kadar eşitleme ve gönderme bekler.';
 /** Uyarı panelinin sayfadaki kimliği. */
 export const PANEL = 'gitlab-uyarilari';
+/** Aynısı başka günde de yazan çalışmayı geçen düğme: satırda, panelde ve sağ tıkta aynı söz. */
+export const KEEP = 'Sorun yok, kalsın';
 /** Bağlı olmayan iş uyarısının ekranda kaldığı süre. */
 const BRIEF = 4500;
 /** Eşitlemenin değiştirdikleri bu kadar gün görünür. */
@@ -38,7 +40,12 @@ class Times {
   /** Üçgendeki sayı. “Böyle kalsın” denenler içinde değildir. */
   waiting = $derived(this.troubles.filter((t) => !t.calm));
   #asked = $derived(askedOf(this.troubles));
-  #twins = $derived(new Map(this.troubles.flatMap((t) => (t.kind === 'twin' && !t.calm ? t.rivals.map((e) => [e.id, t.day] as const) : []))));
+  /** Bekleyen tek şey aynısı başka günde de yazan çalışmalar: bunlar hata olmayabilir, üçgen ve kart turuncuya dönmez. */
+  mild = $derived(this.waiting.length > 0 && this.waiting.every((t) => t.kind === 'twin'));
+  /** Üçgenin adı ve karttaki satır. */
+  waitText = $derived(`${this.waiting.length} ${this.mild ? 'çalışma başka günde de var' : 'kayıt kontrol bekliyor'}`);
+  #rivals = $derived(new Set(this.waiting.flatMap((t) => (t.kind === 'ask' ? t.rivals.map((e) => e.id) : []))));
+  #twins = $derived(Map.groupBy(this.waiting.flatMap((t) => (t.kind === 'twin' ? t.rivals.map((e) => ({ id: e.id, day: t.day, log: t.key, alone: t.rivals.length === 1 })) : [])), (x) => x.id));
   /** Son günlerde gelenler, değişenler ve GitLab’da silinenler, en yenisi önce. */
   news = $derived.by((): News[] => {
     if (!this.on) return [];
@@ -69,8 +76,13 @@ class Times {
   gap = (e: WorkEntry) => gapOf(e, a.state.timeLogs);
   /** Satırın karşılığı belirsiz: panelde seçilmeden gönderilmez. */
   isAsked = (id: Id) => this.#asked.has(id);
-  /** Aynısı GitLab’dan başka bir güne geldi: o gün. */
-  twinDay = (id: Id): Day | null => this.#twins.get(id) ?? null;
+  /** Aynısı GitLab’dan başka bir güne geldi: o gün. `log` yalnız iki çalışma varken doludur, satırdaki düğme onu kapatır. Çoksa panelde seçilir. */
+  twinOf = (id: Id): { day: Day; log: Id | null } | null => {
+    const all = this.#rivals.has(id) ? undefined : this.#twins.get(id);
+    return all ? { day: all[0]!.day, log: all.length === 1 && all[0]!.alone ? all[0]!.log : null } : null;
+  };
+  /** Kutusu seçim yapılmadan işlemeyen satır. Süresi GitLab’a gitmeyen satır, aynısı var diye bekletilmez: iki kez yazılacak bir süre yoktur. */
+  isHeld = (e: WorkEntry) => this.#rivals.has(e.id) || (this.#twins.has(e.id) && !this.isLoose(e));
   /** Kutunun görünen hâli. GitLab’daki süresi tutmayan işaret, yeşil değil kehribardır. */
   boxOf(e: WorkEntry): Mark {
     const mark = this.markOf(e), gap = this.gap(e);
@@ -87,7 +99,7 @@ class Times {
     const gap = this.gap(e), mark = this.markOf(e), local = (done: boolean) => a.run({ type: 'work.mark', id: e.id, done });
     if (this.work(e.id)) return;
     if (this.troubles.some((t) => t.key === e.id) && gap !== 'kept') return this.open(e.id);
-    if (this.isAsked(e.id)) return this.open(e.id);
+    if (this.isHeld(e)) return this.open(e.id);
     if (isBacked(e) && mark !== 'kept') return void (this.isMine(e) ? (this.ask = { kind: 'clear', id: e.id }) : await local(false));
     if (mark === 'done') return void (await local(false));
     if (!this.sends(e.link) || mark === 'changed') return void ((await local(true)) && this.isLoose(e) && this.warnLoose(e.link, e.title));

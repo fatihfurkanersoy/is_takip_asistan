@@ -1,7 +1,7 @@
 <script lang="ts">
   // Paneldeki tek fark. Satırın farkında iki taraf yan yana yazar, düzeltmenin yönünü kullanıcı seçer. Kaydı silecek düzeltme ayrıca onay ister.
   // Karşılığı belli olmayan GitLab kaydında olası satırlar listelenir: “Eşleştir” birini seçer, “Ayrı çalışma” kaydı günlüğe kendi satırıyla ekler.
-  // Aynısı başka günde de yazan kayıt (`twin`) zaten günlüktedir: yalnız haber verilir, “Böyle kalsın” denip geçilir.
+  // Aynısı başka günde de yazan kayıt (`twin`) zaten günlüktedir: yalnız haber verilir, “Sorun yok, kalsın” denip geçilir.
   import { fmtShort } from '../../core/dates.ts';
   import type { Id } from '../../core/model.ts';
   import { matesIn } from '../../core/time-plan.ts';
@@ -9,7 +9,7 @@
   import { gapText, type Trouble } from '../../core/time-view.ts';
   import { shortSpan, workProject } from '../../core/work.ts';
   import { a } from '../lib/app.svelte.ts';
-  import { times } from '../lib/times.svelte.ts';
+  import { KEEP, times } from '../lib/times.svelte.ts';
   import Icon from '../parts/Icon.svelte';
   import IssueChip from '../parts/IssueChip.svelte';
   let { trouble: t, close }: { trouble: Trouble; close: () => void } = $props();
@@ -30,7 +30,10 @@
     if (t.kind === 'moved') return `${gapText(t.entry, t.kind, a.state.timeLogs, a.today)} duruyor.`;
     if (t.kind === 'long') return `${shortSpan(minutesOf([t.log]))} süren tek kayıt bir güne sığmıyor, günlüğe eklenmedi.`;
     if (t.kind === 'minus') return `GitLab’da ${shortSpan(Math.round(t.log.seconds / 60))} düzeltme var. Hangi çalışmadan düşülecek?`;
-    if (t.kind === 'twin') return `${t.rivals.length === 1 ? `${fmtShort(t.rivals[0]!.day)} gününde de` : 'Başka günlerde de'} aynı ad ve süreyle yazılmış, GitLab’da olmayan çalışma var. Sorun var mı?`;
+    if (t.kind === 'twin') {
+      const one = t.rivals.length === 1, both = one ? 'ikisi de' : 'hepsi';
+      return `${one ? `${fmtShort(t.rivals[0]!.day)} gününde de` : 'Başka günlerde de'} aynı ad ve süreyle çalışma var. ${t.calm ? `Sorun yok dedin, ${both} duruyor.` : `${one ? 'İki gün de' : 'O günlerde de'} çalıştıysan sorun yok, ${both} kalır.`}`;
+    }
     return t.kind === 'ask' ? 'Bu kayıt hangi çalışmanın?' : null;
   });
   /** İki tarafın süresi. Gün ya da iş farkında da yazar: taşınan sürenin ne kadar olduğu görünsün. */
@@ -52,7 +55,7 @@
 </script>
 
 <div class={['underitem', { calm: t.calm }]} data-now={times.at === t.key || undefined} data-trouble={t.kind}>
-  <span class="badge"><Icon name="caution" /></span>
+  <span class={['badge', { hint: t.kind === 'twin' }]}><Icon name="caution" /></span>
   <div class="underinfo">
     <p class="underof">{[times.dayName(t.day), project].filter(Boolean).join(' · ')} {#if link}<IssueChip {link} plain />{/if}</p>
     {#if e}<button type="button" class="undername" title="Günlükte göster" onclick={() => show(e.id)}>{title}</button>{:else}<p class="undername">{title}</p>{/if}
@@ -69,8 +72,8 @@
       {/if}
       <div class="underacts">
         {#if t.kind === 'twin'}
-          {#if !t.calm}<button type="button" class="soft" title="İki çalışma da durur" onclick={() => a.run({ type: 'time.leave', id: t.log.id })}>Böyle kalsın</button>{/if}
-          <button type="button" class="link" disabled={!choice} title="Günlükten silinir, GitLab’a dokunulmaz" onclick={() => a.run({ type: 'work.remove', id: choice! })}>{choice ? `${fmtShort(a.state.workEntries[choice]!.day)} satırını sil` : 'Seçileni sil'}</button>
+          {#if !t.calm}<button type="button" class="soft" title="Hiçbiri silinmez, yeniden sorulmaz" onclick={() => a.run({ type: 'time.leave', id: t.log.id })}><Icon name="check" />{KEEP}</button>{/if}
+          <button type="button" class="link plain" disabled={!choice} title="Günlükten silinir, GitLab’a dokunulmaz" onclick={() => a.run({ type: 'work.remove', id: choice! })}>{choice ? `${fmtShort(a.state.workEntries[choice]!.day)} satırını sil` : 'Seçileni sil'}</button>
         {:else if t.kind !== 'long'}<button type="button" class="soft" disabled={!choice} onclick={() => a.run({ type: 'time.match', log: t.log.id, entry: choice! })}><Icon name="link" />{t.kind === 'minus' ? 'Bundan düş' : 'Eşleştir'}</button>{/if}
         {#if t.kind === 'ask'}<button type="button" class="link" onclick={() => a.run({ type: 'time.apart', log: t.log.id })}>Ayrı çalışma</button>{/if}
         {#if !t.calm && t.kind !== 'twin'}<button type="button" class="link plain" title="Uyarı sayılmaz" onclick={() => a.run({ type: 'time.leave', id: t.log.id })}>Böyle kalsın</button>{/if}

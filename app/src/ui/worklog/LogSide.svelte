@@ -57,7 +57,7 @@
     {#if waiting.changed && !times.on}<p class="small late">{waiting.changed} kaydın süresi değişti</p>{/if}
   {/if}
   {#if times.on}
-    {#if times.waiting.length}<button type="button" class="waitrow" onclick={() => times.open()}><Icon name="caution" />{times.waiting.length} kayıt kontrol bekliyor<Icon name="right" /></button>{/if}
+    {#if times.waiting.length}<button type="button" class={['waitrow', { mild: times.mild }]} onclick={() => times.open()}><Icon name="caution" />{times.waitText}<Icon name="right" /></button>{/if}
     {#if a.times.send === 'scope'}<button type="button" class="waitrow" title="Anahtarın süre yazma izni yok" onclick={() => a.openGitLab('key')}><Icon name="caution" />Anahtarı güncelle<Icon name="right" /></button>{/if}
     {#if news.length}
       <div class="newsbox" role="group" aria-label="Son gelenler">
