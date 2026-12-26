@@ -137,7 +137,7 @@ Taslakta yoktur. Düzenini önerilenler arasından kullanıcı seçti (K24, K62)
 | Satırlar | Başta GitLab kutusu, yanında süre ve işin adı, sağda GitLab’ın durumu, iş numarası ve proje (K29). Süre sütunu en az 60 px’tir, çerçevesi yoktur. |
 | Sağdaki kartlar | GitLab’la eşleşenler, gönderilecek süre ve son kontrol, dönemin özeti, kayıt farkları. Köşeleri 9 px. |
 | GitLab’ın durumu | Fark kehribar üçgenle, gönderilecek satır mavi okla ve açık mavi zeminle, GitLab’dan gelen soluk yazar. Kehribar kutunun içinde çizgi vardır, renk tek başına anlam taşımaz. |
-| Uyarı üçgeni ve zil | Üçgen İstatistikler’in solunda, altında açılan [panel](../Uygulama/gunluk-sureler.png) 456 px. Zil üst çubukta, aynı kutuyla açılır, sayı yerine nokta gösterir. |
+| Uyarı üçgeni ve zil | Üçgen araçların en solunda, altında açılan [panel](../Uygulama/gunluk-sureler.png) 456 px. Zil üst çubukta, aynı kutuyla açılır, sayı yerine nokta gösterir. |
 | Silme soruları | Ortada küçük pencere. İşareti kaldırırken kırmızı düğme GitLab’dan siler. Satırı silerken öne çıkan düğme **Gizle**’dir. |
 | Yeni iş | Tek satırda, aynı sütunların altında yazılır. İmleç süreden başlar. Görev, GitLab işi ve not istenince açılır. |
 | Öneri | GitLab bağlıysa yeni işin altında, okunan sürenin yanında [tek satır](../Uygulama/gunluk-oneri.png). Yeri baştan ayrılır, öneri gelince form büyümez. Dar yerde önce işin önündeki ürün adı, sonra adın sonu kısalır, **Bağla** hep görünür. |

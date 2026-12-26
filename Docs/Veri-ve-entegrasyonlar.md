@@ -2,7 +2,7 @@
 
 [Başlangıç](README.md) · [Kararlar](Kararlar.md) · [Teknoloji kaydı](Teknoloji.md)
 
-Bu sayfa 1.11.0 sürümünü anlatır.
+Bu sayfa 1.12.0 sürümünü anlatır.
 
 ## Bilgiler arasındaki ilişkiler
 
@@ -169,12 +169,13 @@ Bir istekte uyan iş, gerekirse yeni işin başlığı ile etiketleri ve yazım 
 | GitLab, yeni issue için | Taslak ya da Etiket düzeni açılınca | Etiketler ve şablon adları günde bir, içleri yalnız değişince. Şablon anlaşılmadıysa benzer 10 eski issue’ya bir kez bakılır. |
 | GitLab, arka planda | Asistan öndeyken, öneriler açıksa ve ekip okuması yapılamadıysa | 15 dakikada bir, projenin açık işleri, en çok 5 sayfa, 500 iş |
 | GitLab, arka planda | Asistan öndeyken, öneriler açıksa | Tam okumadan sonra bir kez, son kapananlar, tek sayfa, 100 iş. Ekip okuması yapılamadıysa 15 dakikada bir. |
-| GitLab | İş aranırken, incelenirken ya da taslak açılırken, proje bilgisi 15 dakikadan eskiyse | Dakikada en çok bir istek, tek sayfa, 50 iş |
+| GitLab | İncelenirken ya da taslak açılırken, proje bilgisi 15 dakikadan eskiyse. **GitLab işi** alanında aranırken 1 dakikadan eskiyse | Dakikada en çok bir istek, tek sayfa, 50 iş |
+| GitLab | **GitLab işi** alanına yazılan en az üç harfli ad elde bulunamadıysa, yazma durunca | Tek istek, 20 iş. Aynı ad bir dakika içinde yeniden aranmaz. |
 | GitLab | **GitLab’da aç** denip 10 dakika içinde dönülünce | Yazarken açıldıysa bir kez, sessizce. İnceleme panelinden açıldıysa her dönüşte son açılan 20 iş, bulunana kadar, araları 5 saniyeden 1 dakikaya uzayarak. |
 | GitLab | **GitLab’da ara** ya da **Eski işlerde de ara** denince | En çok iki istek, 20’şer iş |
 | GitLab | Etiketlerden proje eklenirken | Sayfa açılınca |
 | GitLab, süreler | Bir hesap ve proje için bir kez: bağlanınca ya da 1.11.0’a güncelleyince | Bütün geçmiş, 100 kayıtta bir istek. Bitene kadar aşağıdaki okumalar başlamaz. Kesilirse 5 dakika sonra kaldığı sayfadan sürer. |
-| GitLab, süreler | Program açılınca, 30 dakikada bir (tepside de), Çalışma Günlüğü’ne her girişte ve **Yenile** denince | Son 14 gün. Okunamazsa 5 dakika sonra yeniden denenir. |
+| GitLab, süreler | Program açılınca, 30 dakikada bir (tepside de), Çalışma Günlüğü’ne her girişte ve **Yenile** denince | Son 14 gün. Günlüğe girince görünen günler de, bitişikse aynı istekte, en çok 31 gün. Okunamazsa 5 dakika sonra yeniden denenir. |
 | GitLab, süreler | Günlüğe girince ve eski bir dönem seçilince | Son iki ay 14’er, seçilen dönem 31’er günlük parçalarla. 30 dakika içinde okunan parça yeniden istenmez. |
 | GitLab, süreler | 02.00–07.30 arasında, tepside beklerken de | Bütün geçmiş geriye doğru, dakikada en çok bir parça. Boş çıkan dönemde parça 372 güne kadar uzar. Yarım kalan tur ertesi gece sürer. |
 | GitLab, süre yazmak ve silmek | Yalnız tik ya da onayla | Önce o gün yeniden okunur, son 15 saniyede okunduysa okunmaz. Kayıt başına tek istek, yanıt gelmezse tekrarlanmaz. |
