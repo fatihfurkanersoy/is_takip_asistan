@@ -2,10 +2,10 @@
 // Satır, form, sağ tık menüsü, uyarı paneli ve sağdaki kart aynı işlevleri kullanır. Sunucuya giden her şey ana süreçten geçer (time-send.ts).
 import { tick } from 'svelte';
 import type { Command } from '../../core/commands.ts';
-import { clock, dayAt, fmtNear, fmtShort, minutesAt, type Day } from '../../core/dates.ts';
+import { addDays, clock, dayAt, fmtNear, fmtShort, minutesAt, type Day } from '../../core/dates.ts';
 import { isHome } from '../../core/gitlab.ts';
 import type { Id, WorkEntry, WorkLink } from '../../core/model.ts';
-import { checkedAt } from '../../core/time-cover.ts';
+import { checkedAt, lastCheck } from '../../core/time-cover.ts';
 import { clearPlan, fixPlan, logsOf, planSign, planText } from '../../core/time-plan.ts';
 import { isBacked, linkOf } from '../../core/time-sync.ts';
 import { askedOf, gapOf, isCalm, placeOf, troublesOf, type Gap } from '../../core/time-view.ts';
@@ -18,6 +18,12 @@ import { api } from './bridge.ts';
 export const FIRST = 'GitLab’a yazdığın bütün süreler bir kez alınıyor. Bitene kadar eşitleme ve gönderme bekler.';
 /** Uyarı panelinin sayfadaki kimliği. */
 export const PANEL = 'gitlab-uyarilari';
+/** Bağlı olmayan iş uyarısının ekranda kaldığı süre. */
+const BRIEF = 4500;
+/** Eşitlemenin değiştirdikleri bu kadar gün görünür. */
+const NEWS_DAYS = 7;
+/** Eşitlemenin günlükte değiştirdiği satır: geldi, süresi değişti ya da GitLab’da silindi. */
+export interface News { kind: 'added' | 'changed' | 'gone'; e: WorkEntry; at: number }
 /** GitLab’ı değiştiren düzeltme. `confirm` doluysa bir kayıt silinecektir, metni gösterilip ayrıca onaylatılır. */
 export interface Fix { label: string; confirm: string | null; run: () => Promise<void> }
 
@@ -32,6 +38,18 @@ class Times {
   /** Üçgendeki sayı. “Böyle kalsın” denenler içinde değildir. */
   waiting = $derived(this.troubles.filter((t) => !t.calm));
   #asked = $derived(askedOf(this.troubles));
+  #twins = $derived(new Map(this.troubles.flatMap((t) => (t.kind === 'twin' && !t.calm ? t.rivals.map((e) => [e.id, t.day] as const) : []))));
+  /** Son günlerde gelenler, değişenler ve GitLab’da silinenler, en yenisi önce. */
+  news = $derived.by((): News[] => {
+    if (!this.on) return [];
+    const since = (at: number) => dayAt(at) > addDays(a.today, -NEWS_DAYS), out: News[] = [];
+    for (const e of Object.values(a.state.workEntries)) {
+      const s = e.source;
+      if (s?.was && since(s.was.at)) out.push({ kind: s.gone ? 'gone' : 'changed', e, at: s.was.at });
+      else if (s && !s.own && since(e.createdAt)) out.push({ kind: 'added', e, at: e.createdAt });
+    }
+    return out.sort((x, y) => y.at - x.at || y.e.day.localeCompare(x.e.day) || x.e.pos - y.e.pos);
+  });
   #home = $derived(isHome(a.state, a.settings.gitlab.url, a.settings.gitlab.project));
   /** Süre yazılabiliyor. İzin eksikse düğmeler durur, basınca anahtarın yenilenmesi istenir. */
   writes = $derived(this.on && (a.times.send === 'on' || a.times.send === 'scope'));
@@ -51,6 +69,8 @@ class Times {
   gap = (e: WorkEntry) => gapOf(e, a.state.timeLogs);
   /** Satırın karşılığı belirsiz: panelde seçilmeden gönderilmez. */
   isAsked = (id: Id) => this.#asked.has(id);
+  /** Aynısı GitLab’dan başka bir güne geldi: o gün. */
+  twinDay = (id: Id): Day | null => this.#twins.get(id) ?? null;
   /** Kutunun görünen hâli. GitLab’daki süresi tutmayan işaret, yeşil değil kehribardır. */
   boxOf(e: WorkEntry): Mark {
     const mark = this.markOf(e), gap = this.gap(e);
@@ -70,16 +90,16 @@ class Times {
     if (this.isAsked(e.id)) return this.open(e.id);
     if (isBacked(e) && mark !== 'kept') return void (this.isMine(e) ? (this.ask = { kind: 'clear', id: e.id }) : await local(false));
     if (mark === 'done') return void (await local(false));
-    if (!this.sends(e.link) || mark === 'changed') return void ((await local(true)) && this.isLoose(e) && this.warnLoose(e.link));
+    if (!this.sends(e.link) || mark === 'changed') return void ((await local(true)) && this.isLoose(e) && this.warnLoose(e.link, e.title));
     if (e.minutes === null) {
-      a.say('Önce süresini yaz, sonra GitLab’a gönder.', { warn: true });
+      a.say('Önce süresini yaz, sonra GitLab’a gönder.', { warn: true, keep: false });
       return edit();
     }
     await this.send(e.id);
   }
-  /** Bağlı olmayan iş her tiklendiğinde, ekranın altında. */
-  warnLoose(link: WorkLink | null) {
-    a.say(link ? 'Bu iş bağlı projede değil, süresi GitLab’a gönderilmedi.' : 'Bu iş GitLab’a bağlanmadan tiklendi, süresi gönderilmedi.', { warn: true });
+  /** Bağlı olmayan iş her tiklendiğinde, ekranın altında kısa bir an. Hangi iş olduğu zilin geçmişinde yazar. */
+  warnLoose(link: WorkLink | null, about: string) {
+    a.say(link ? 'Bu iş bağlı projede değil, süresi GitLab’a gönderilmedi.' : 'Bu iş GitLab’a bağlanmadan tiklendi, süresi gönderilmedi.', { warn: true, about, ms: BRIEF });
   }
   /** Bağlanmadan tiklenmiş satırlar. Süresi gönderilebilecek bir işe bağlanınca tikleri kalkar, yoksa gönderilmiş görünürlerdi. */
   unsent = (all: WorkEntry[], link: WorkLink | null): Id[] => (this.sends(link) ? all.filter((e) => e.markedAt !== null && this.isLoose(e)).map((e) => e.id) : []);
@@ -141,6 +161,9 @@ class Times {
 
   /** Görünen dönemin bugüne kadarki günleri. */
   #days = ({ from, to }: Period) => [from, to > a.today ? a.today : to] as const;
+  enter(period: Period) {
+    if (this.on) api.enterTimes(...this.#days(period));
+  }
   look(period: Period) {
     const [from, to] = this.#days(period);
     if (this.on && from <= to) void api.lookTimes(from, to);
@@ -149,16 +172,22 @@ class Times {
     const [from, to] = this.#days(period);
     void attempt(() => api.readTimes(from, to));
   }
-  /** “Son kontrol 13.42”. Görünen dönemin en eski kontrolüdür. */
+  /** “Son kontrol 13.42”. Görünen günlere en son bakıldığı andır, eski kalan bir bölümü varsa üzerine gelince yazar. */
   checked(period: Period): string {
-    const { busy, problem, covers, first } = a.times, [from, to] = this.#days(period), at = checkedAt(covers, from, to), count = (n: number) => n.toLocaleString('tr-TR');
+    const { busy, problem, covers, first } = a.times, [from, to] = this.#days(period), at = lastCheck(covers, from, to), count = (n: number) => n.toLocaleString('tr-TR');
     if (first && busy) return first.total ? `Süreler alınıyor, ${count(Math.min(first.read, first.total))} / ${count(first.total)}` : 'Süreler alınıyor…';
     if (first && problem) return 'Süreler alınamadı';
     if (busy) return 'Kontrol ediliyor…';
     if (problem) return 'Kontrol edilemedi';
     if (at === null) return 'Henüz kontrol edilmedi';
-    const day = dayAt(at);
-    return `Son kontrol ${day === a.today ? '' : `${fmtShort(day)} `}${clock(minutesAt(at)).replace(':', '.')}`;
+    return `Son kontrol ${this.#stamp(at)}`;
+  }
+  #stamp = (at: number) => `${dayAt(at) === a.today ? '' : `${fmtShort(dayAt(at))} `}${clock(minutesAt(at)).replace(':', '.')}`;
+  /** Dönemin daha önce bakılmış günleri: uzun dönemde hepsi her girişte okunmaz. */
+  older(period: Period): string | null {
+    const { covers } = a.times, [from, to] = this.#days(period), last = lastCheck(covers, from, to), first = checkedAt(covers, from, to);
+    if (last === null || (first !== null && this.#stamp(first) === this.#stamp(last))) return null;
+    return first === null ? 'Görünen günlerin bir bölümü kontrol edilemedi' : `Görünen günlerin eskilerine ${this.#stamp(first)} saatinde bakıldı`;
   }
 }
 export const times = new Times();

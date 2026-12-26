@@ -72,8 +72,8 @@ export class Links {
     this.bell = new Bell(records, now);
     this.times = new Times({
       records, gitlab: this.gitlab, now, pause, log, isQuiet: () => !this.gitlab.status.busy && !this.team.status.reading, onView: () => this.onTimes(),
-      onNews: ({ added, matched }) => this.bell.ring({
-        text: 'GitLab süreleri eşitlendi', about: [added.length && `${added.length} çalışma günlüğe eklendi`, matched.length && `${matched.length} kayıt eşleşti`].filter(Boolean).join(' · '), go: 'times',
+      onNews: ({ added, matched, gone, changed }) => this.bell.ring({
+        text: 'GitLab süreleri eşitlendi', about: [added.length && `${added.length} çalışma günlüğe eklendi`, matched.length && `${matched.length} kayıt eşleşti`, changed.length && `${changed.length} süre değişti`, gone.length && `${gone.length} kayıt GitLab’da silinmiş`].filter(Boolean).join(' · '), go: 'times',
       }),
     });
     this.send = new TimeSend({ records, times: this.times, now, log, onView: () => this.onTimes() });

@@ -19,3 +19,6 @@ html{background:light-dark(#fff,#171c25)}
 .iz .pingmark{gap:9px;color:var(--pc-ink)}
 .iz .pingmark svg{width:24px;height:20px}
 .iz .pingmark b{color:var(--ink)}
+/* Bulunan işler alanın altında açılır, pencere onlara göre uzar. */
+.iz.small-window .formrow:has(.finds){align-items:start}
+.iz.small-window .finds{position:static;width:auto;margin-top:5px;box-shadow:none}

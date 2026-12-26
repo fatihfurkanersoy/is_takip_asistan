@@ -5,9 +5,11 @@
   import { NEAR } from '../../core/work-period.ts';
   import { workStats } from '../../core/work-stats.ts';
   import { a } from '../lib/app.svelte.ts';
+  import { api } from '../lib/bridge.ts';
   import { times } from '../lib/times.svelte.ts';
   import Icon from '../parts/Icon.svelte';
   import CheckLine from './CheckLine.svelte';
+  import NewsRow from './NewsRow.svelte';
   let { days, current, onpick }: { days: DayWork[]; current: Day | null; onpick: (day: Day) => void } = $props();
   const sum = $derived(workStats(a.state, days, times.isLoose)), waiting = $derived(sum.waiting);
   const entries = $derived(days.flatMap((d) => d.entries)), marked = $derived(entries.filter((e) => times.boxOf(e) === 'done' && !times.isLoose(e)).length);
@@ -15,6 +17,10 @@
   const due = $derived(times.writes ? entries.filter((e) => times.isDue(e) && times.sends(e.link)) : []), dueUnknown = $derived(unknownIn(due));
   const toSend = $derived(sumOf(due) ? shortSpan(sumOf(due)) : due.length ? 'Bilinmiyor' : 'Yok');
   const left = $derived(waiting.known ? shortSpan(waiting.known) : waiting.count ? 'Bilinmiyor' : waiting.changed ? 'Düzeltilecek' : 'Yok');
+  /** Kapalıyken ve açılınca görünen en çok satır. */
+  const ROWS = 4, MOST = 60;
+  let whole = $state(false);
+  const news = $derived(times.news.filter((n) => n.at > a.times.tidied));
   /** Dönemin adı. “Önceki günleri göster” ile uzayan dönem hafta ya da ay değildir. */
   const title = $derived(a.log.more ? 'Dönem özeti' : a.log.span === 'week' ? 'Hafta özeti' : a.log.span === 'month' ? 'Ay özeti' : `${NEAR} günün özeti`);
   /** Mesaisi bilinmeyen günün işleri net mesaiyle karşılaştırılmaz. Hiçbir günün mesaisi yoksa bütün kayıtların toplamı yazar. */
@@ -53,6 +59,13 @@
   {#if times.on}
     {#if times.waiting.length}<button type="button" class="waitrow" onclick={() => times.open()}><Icon name="caution" />{times.waiting.length} kayıt kontrol bekliyor<Icon name="right" /></button>{/if}
     {#if a.times.send === 'scope'}<button type="button" class="waitrow" title="Anahtarın süre yazma izni yok" onclick={() => a.openGitLab('key')}><Icon name="caution" />Anahtarı güncelle<Icon name="right" /></button>{/if}
+    {#if news.length}
+      <div class="newsbox" role="group" aria-label="Son gelenler">
+        <div class="newshead"><h3>Son gelenler <span class="count">{news.length}</span></h3><button type="button" class="link" title="Liste boşalır, çalışmalar günlükte durur" onclick={() => api.tidyTimes()}>Temizle</button></div>
+        <div class="newslist">{#each news.slice(0, whole ? MOST : ROWS) as n (n.e.id)}<NewsRow news={n} />{/each}</div>
+        {#if news.length > ROWS}<button type="button" class="link newsmore" aria-expanded={whole} onclick={() => (whole = !whole)}>{whole ? 'Daha az' : `${news.length - ROWS} kayıt daha`}</button>{/if}
+      </div>
+    {/if}
     <CheckLine />
   {/if}
 </div>

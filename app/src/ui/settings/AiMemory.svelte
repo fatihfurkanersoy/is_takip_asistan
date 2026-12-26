@@ -36,7 +36,7 @@
     const input = e.currentTarget as HTMLInputElement, digits = input.value.replace(/[.\s]/g, ''), value = Number(digits);
     if (!digits) return void set({ capacity: 0 });
     if (/^\d+$/.test(digits) && value >= CAPACITY.least && value <= CAPACITY.most) return void set({ capacity: value });
-    a.say(`Kapasite ${n(CAPACITY.least)} ile ${n(CAPACITY.most)} token arasında bir sayı olmalı.`, { warn: true });
+    a.say(`Kapasite ${n(CAPACITY.least)} ile ${n(CAPACITY.most)} token arasında bir sayı olmalı.`, { warn: true, keep: false });
     input.value = s.capacity ? n(s.capacity) : '';
   }
   async function show(on: boolean) {

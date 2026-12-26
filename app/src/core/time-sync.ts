@@ -1,5 +1,6 @@
 // GitLab’daki süre kayıtlarını Çalışma Günlüğü’yle karşılaştırır (K67). Ağa çıkmaz, geçmişe yazmaz: hangi satırların değişeceğini söyler.
-// Temel kural: aynı işin aynı gündeki toplamı tutuyorsa fark yoktur. Karşılığı kesin olmayan kayıt eklenmez, sorulur. Aynı okuma ikinci kez hiçbir şeyi değiştirmez.
+// Temel kural: aynı işin aynı gündeki toplamı tutuyorsa fark yoktur. Kendi gününde karşılığı kesin olmayan kayıt eklenmez, sorulur. Aynı okuma ikinci kez hiçbir şeyi değiştirmez.
+// Başka bir günün satırıyla hiçbir kayıt eşleşmez (K77): kendi gününe eklenir. Adı da süresi de aynı olan satır varsa yalnız haber verilir.
 import type { Context } from './commands.ts';
 import { diffDays, type Day } from './dates.ts';
 import { placeIssue, siteOf } from './gitlab.ts';
@@ -10,7 +11,7 @@ import { isIn, logId, type TimesRead } from './timelogs.ts';
 import { DAY_MINUTES, WORK_NOTE_MAX } from './work.ts';
 import { newWork } from './work-rows.ts';
 
-/** Süreyi GitLab’a birkaç gün sonra girenin satırı başka bir günde durur. Benzerlik en çok bu kadar gün uzakta aranır. */
+/** Aynı ad ve süreyle yazılmış satır en çok bu kadar gün uzakta aranır. */
 const NEAR_DAYS = 14;
 /** Eksi düzeltmenin karşılığı en çok bu kadar gün geride aranır. */
 const BACK_DAYS = 31;
@@ -87,15 +88,20 @@ export interface TimeNews {
   added: Id[];
   /** GitLab’daki karşılığı ilk kez bulunan satırlar. */
   matched: Id[];
+  /** GitLab’daki kaydı silinmiş satırlar. */
+  gone: Id[];
+  /** GitLab’dan gelmiş, süresi orada değişince günlükte de değişen satırlar. */
+  changed: Id[];
 }
+export const noNews = (): TimeNews => ({ added: [], matched: [], gone: [], changed: [] });
 
 export function reconcile(s: State, r: TimesRead, ctx: Context): { changes: Change[]; news: TimeNews } {
-  const news: TimeNews = { added: [], matched: [] };
+  const news = noNews();
   if (!r.whole) return { changes: [], news };
   const d = new Draft(s), blind = new Set(r.blind), inside = (day: Day) => day >= r.from && day <= r.to && !blind.has(day);
   const isGone = mirror(d, r, inside);
-  dropGone(d, r, isGone);
-  shareOut(d, r, ctx);
+  dropGone(d, r, isGone, ctx, news);
+  shareOut(d, r, ctx, news);
 
   // Sahibi olmayan kayıtlar. Birbirini götüren artı ve eksi hiç yazılmamış gibidir.
   const owned = new Set([...d.all('workEntries'), ...d.all('hiddenWorks')].flatMap((e) => (e.source?.site === r.site ? e.source.ids : [])));
@@ -110,11 +116,16 @@ export function reconcile(s: State, r: TimesRead, ctx: Context): { changes: Chan
     const { day, iid } = logs[0]!, rows = d.all('workEntries').filter((e) => e.day === day && e.link?.iid === iid && isHere(e)).sort(byPos);
     lone.push(...settle(d, ctx, logs, rows, news));
   }
-  // Kendi gününde ve işinde karşılığı olmayanlar en son: o güne ait satırlar bağlanmadan başka bir güne aday gösterilmez. Eksiler, düşebilecekleri satırlar eklendikten sonra.
+  // Kendi gününde ve işinde karşılığı olmayanlar en son: işine göre bulunanlar bağlanmıştır. Eksiler, düşebilecekleri satırlar eklendikten sonra.
+  const unbacked = lone.length ? d.all('workEntries').filter((e) => !isBacked(e)) : [];
   for (const t of lone.sort((a, b) => Number(a.seconds < 0) - Number(b.seconds < 0))) {
-    const rivals = t.seconds > 0 ? twinsOf(d, t, isHere) : backOf(d, t);
+    const rivals = t.seconds > 0 ? sameDayOf(d, unbacked, t, isHere) : backOf(d, t);
     if (rivals.length || t.seconds < 0) d.patch('timeLogs', t.id, { ask: rivals.length ? rivals.map((e) => e.id) : null });
-    else if (t.day <= ctx.today) news.added.push(takeIn(d, ctx, [d.get('timeLogs', t.id)!]).id);
+    else if (t.day <= ctx.today) {
+      news.added.push(takeIn(d, ctx, [d.get('timeLogs', t.id)!]).id);
+      const twins = twinsOf(d, unbacked, t, isHere);
+      if (twins.length) d.patch('timeLogs', t.id, { ask: twins.map((e) => e.id) });
+    }
   }
 
   // İşaretlenmiş ama GitLab’da bulunmayan satır: işareti durur, kontrol edilmesi istenir.
@@ -149,19 +160,22 @@ function mirror(d: Draft, r: TimesRead, inside: (day: Day) => boolean) {
 const isOurs = (e: WorkEntry, r: TimesRead) => !!e.source && e.source.site === r.site && (e.source.scope === undefined || e.source.scope === r.scope);
 
 /** Silinen kayıtların numaraları satırlardan düşer. İşaretin kendisi kaldırılmaz: numaranın görünmemesi, sürenin yeniden gönderilmesi için yeterli değildir. */
-function dropGone(d: Draft, r: TimesRead, isGone: (source: WorkSource, no: number) => boolean) {
+function dropGone(d: Draft, r: TimesRead, isGone: (source: WorkSource, no: number) => boolean, ctx: Context, news: TimeNews) {
   for (const table of ['workEntries', 'hiddenWorks'] as const) for (const e of d.all(table)) {
     if (!isOurs(e, r) || !isBacked(e)) continue;
     const { calm: _, ...source } = e.source!, ids = source.ids.filter((no) => !isGone(source, no));
     if (ids.length === source.ids.length) continue;
     if (ids.length) d.patch(table, e.id, { source: { ...source, ids } });
     else if (e.markedAt === null && table === 'workEntries') d.patch(table, e.id, { source: null });
-    else d.patch(table, e.id, { source: { ...source, scope: r.scope, ids, minutes: 0, gone: true }, ...(e.markedAt !== null && { markedMinutes: e.minutes }) });
+    else {
+      d.patch(table, e.id, { source: { ...source, scope: r.scope, ids, minutes: 0, gone: true, was: { minutes: source.minutes, at: ctx.now } }, ...(e.markedAt !== null && { markedMinutes: e.minutes }) });
+      if (table === 'workEntries') news.gone.push(e.id);
+    }
   }
 }
 
 /** Satırların payları, kayıtların şimdiki süresinden. Bir kayıt birkaç satırı karşılıyorsa hepsi birlikte sayılır. */
-function shareOut(d: Draft, r: TimesRead, ctx: Context) {
+function shareOut(d: Draft, r: TimesRead, ctx: Context, news: TimeNews) {
   const rows = [...d.all('workEntries').map((e) => ({ table: 'workEntries' as const, e })), ...d.all('hiddenWorks').map((e) => ({ table: 'hiddenWorks' as const, e }))].filter(({ e }) => isOurs(e, r) && isBacked(e));
   for (const group of partners(rows, ({ e }) => e.source!.ids)) {
     const logs = [...new Set(group.flatMap(({ e }) => e.source!.ids))].map((no) => d.get('timeLogs', logId(r.site, no)));
@@ -172,8 +186,9 @@ function shareOut(d: Draft, r: TimesRead, ctx: Context) {
       const { half, ...source } = e.source!, share = shares[i]!, iid = source.iid ?? e.link?.iid;
       // GitLab’dan gelen satır, kullanıcı süresini değiştirmediyse oradaki düzeltmeyi izler.
       const follows = !source.own && table === 'workEntries' && e.minutes === source.minutes && share > 0 && share !== source.minutes;
+      if (follows) news.changed.push(e.id);
       d.patch(table, e.id, {
-        source: { ...source, scope: r.scope, ...(iid && { iid }), minutes: share, ...(half && share < (e.minutes ?? 0) && { half }) }, ...(e.markedAt !== null && { markedMinutes: share }), ...(follows && { minutes: share, updatedAt: ctx.now }),
+        source: { ...source, scope: r.scope, ...(iid && { iid }), minutes: share, ...(half && share < (e.minutes ?? 0) && { half }), ...(follows && { was: { minutes: source.minutes, at: ctx.now } }) }, ...(e.markedAt !== null && { markedMinutes: share }), ...(follows && { minutes: share, updatedAt: ctx.now }),
       });
     });
   }
@@ -291,20 +306,34 @@ function matchAll(rows: Open[], units: Unit[], bind: (o: Open, units: Unit[], sh
   for (const o of rows) bind(o, units, o.need!);
 }
 
-/** Kaydın kendi gününde ve işinde satırı yok. Bağsız duran ya da başka güne yazılmış aynı çalışma olabilecek satırlar, en yakını önce. */
-function twinsOf(d: Draft, t: TimeLog, isHere: (e: WorkEntry) => boolean): WorkEntry[] {
-  const projects = d.all('projects'), minutes = minutesOf([t]), place = placeIssue(projects, t.title, t.labels), far = (e: WorkEntry) => Math.abs(diffDays(e.day, t.day));
+/** Kendisinde iş yazmıyorsa görevinin ya da başlığının işidir. */
+function issueOf(d: Draft, e: WorkEntry) {
+  const task = d.get('tasks', e.taskId);
+  return e.link ?? task?.link ?? d.get('sections', task?.sectionId ?? null)?.link ?? null;
+}
+type Here = (e: WorkEntry) => boolean;
+/** Kaydın kendi gününde, o işe bağlanmadan yazılmış aynı çalışma olabilecek satırlar. */
+function sameDayOf(d: Draft, unbacked: WorkEntry[], t: TimeLog, isHere: Here): WorkEntry[] {
+  const rows = unbacked.filter((e) => e.day === t.day && !e.link);
+  if (!rows.length) return [];
+  const projects = d.all('projects'), minutes = minutesOf([t]), place = placeIssue(projects, t.title, t.labels);
   const issue = { ...bareIssue(linkOf(t), 'assigned'), title: t.title, labels: t.labels, projectId: place.project?.id ?? null };
-  /** Kendisinde iş yazmıyorsa görevinin ya da başlığının işidir. */
-  const linkIn = (e: WorkEntry) => { const task = d.get('tasks', e.taskId); return e.link ?? task?.link ?? d.get('sections', task?.sectionId ?? null)?.link ?? null; };
-  const isTwin = (e: WorkEntry) => {
-    const link = linkIn(e), marked = e.markedAt !== null;
-    if (link) return link.iid === t.iid && isHere({ ...e, link }) && (e.day !== t.day || !e.link) && (marked || !t.summary || e.minutes === minutes || isAlike(e.title, t.summary));
+  return rows.filter((e) => {
+    const link = issueOf(d, e), marked = e.markedAt !== null;
+    if (link) return link.iid === t.iid && isHere({ ...e, link }) && (marked || !t.summary || e.minutes === minutes || isAlike(e.title, t.summary));
     if (e.projectId && issue.projectId && e.projectId !== issue.projectId && !isSame(e.title, t.summary)) return false;
-    const near = isSame(e.title, t.summary) || (e.minutes === minutes && !!t.summary && isAlike(e.title, t.summary)) || !!rank(e.title, { scope: '', issues: [issue], at: null }, { projects, projectId: e.projectId, prefs: [], closed: true })[0]?.near;
-    return e.day === t.day ? near || (marked && e.minutes === minutes) : near && e.minutes === minutes;
-  };
-  return d.all('workEntries').filter((e) => !isBacked(e) && far(e) <= NEAR_DAYS && isTwin(e)).sort((a, b) => far(a) - far(b) || Number(b.minutes === minutes) - Number(a.minutes === minutes) || byPos(a, b)).slice(0, RIVALS);
+    return (marked && e.minutes === minutes) || isSame(e.title, t.summary) || (e.minutes === minutes && !!t.summary && isAlike(e.title, t.summary))
+      || !!rank(e.title, { scope: '', issues: [issue], at: null }, { projects, projectId: e.projectId, prefs: [], closed: true })[0]?.near;
+  }).sort((a, b) => Number(b.minutes === minutes) - Number(a.minutes === minutes) || byPos(a, b)).slice(0, RIVALS);
+}
+/** Başka bir güne aynı adla ve aynı süreyle yazılmış, GitLab’da karşılığı olmayan satırlar, en yakını önce. Yanlış olmayabilir: yalnız haber verilir. */
+function twinsOf(d: Draft, unbacked: WorkEntry[], t: TimeLog, isHere: Here): WorkEntry[] {
+  const minutes = minutesOf([t]), far = (e: WorkEntry) => Math.abs(diffDays(e.day, t.day));
+  return unbacked.filter((e) => {
+    if (e.minutes !== minutes || e.day === t.day || far(e) > NEAR_DAYS || !isSame(e.title, t.summary)) return false;
+    const link = issueOf(d, e);
+    return !link || (link.iid === t.iid && isHere({ ...e, link }));
+  }).sort((a, b) => far(a) - far(b) || byPos(a, b)).slice(0, RIVALS);
 }
 /** Eksi düzeltmenin düşülebileceği satırlar: aynı işin GitLab’da kaydı olan önceki günleri. */
 const backOf = (d: Draft, t: TimeLog): WorkEntry[] =>

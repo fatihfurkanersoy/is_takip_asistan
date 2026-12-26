@@ -1,7 +1,7 @@
 // GitLab’a yazılacakların planı, onay metni ve hangi dönemin ne zaman kontrol edildiği.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { checkedAt, cover, pieces, staleIn } from '../../src/core/time-cover.ts';
+import { checkedAt, cover, lastCheck, pieces, staleIn } from '../../src/core/time-cover.ts';
 import { clearPlan, fixPlan, planSign, planText, sendPlan, type TimePlan } from '../../src/core/time-plan.ts';
 import type { State } from '../../src/core/model.ts';
 import { bag, bul, esitle, gunluk, sure, yaz } from './sure-ornek.ts';
@@ -40,6 +40,8 @@ test('taşınan satır eski yerinden silinip yenisine yazılır, bulunamayan yen
 });
 
 test('kontrol edilen dönemler: yenisi eskisinin üstüne yazar, eksik ve eskimiş bölümler ayrı istenir', () => {
+  const parcali = cover(cover([], '2026-12-01', '2026-12-25', 100), '2026-12-12', '2026-12-25', 900);
+  assert.deepEqual([lastCheck(parcali, '2026-12-01', '2026-12-25'), checkedAt(parcali, '2026-12-01', '2026-12-25'), lastCheck(parcali, '2026-12-01', '2026-12-05'), lastCheck(parcali, '2026-11-01', '2026-11-30')], [900, 100, 100, null]);
   let c = cover([], '2026-12-01', '2026-12-31', 100);
   c = cover(c, '2026-12-10', '2026-12-12', 200);
   assert.deepEqual(c, [{ from: '2026-12-01', to: '2026-12-09', at: 100 }, { from: '2026-12-10', to: '2026-12-12', at: 200 }, { from: '2026-12-13', to: '2026-12-31', at: 100 }]);

@@ -29,7 +29,17 @@ export type Dialog =
   /** `ref` doluysa metni gelmeyen mesajın metni yazılır. */
   | { type: 'message'; projectId: Id; ref?: string };
 /** `work` doluysa bildirimden günlükteki o satıra gidilir. `act` bildirimin kendi düğmesidir. */
-export interface Notice { id: number; text: string; undo: boolean; warn: boolean; work: Id | null; act: { label: string; run: () => void } | null }
+export interface Notice {
+  id: number; text: string; undo: boolean; warn: boolean; work: Id | null; act: { label: string; run: () => void } | null;
+  /** Ekranda kalacağı süre. Verilmezse okunacak kadardır. */
+  ms: number | null;
+}
+interface Say extends Partial<Omit<Notice, 'id' | 'text'>> {
+  /** Uyarının neyle ilgili olduğu. Ekranda yazmaz, zilin geçmişinde yazar. */
+  about?: string;
+  /** Yalnız o anki formu ilgilendiren uyarı geçmişe yazılmaz. */
+  keep?: boolean;
+}
 
 /** Görev ya da toplantı satırında açılan süre formu. Kaydedilene kadar hiçbir şey yazmaz. */
 export interface Logging {
@@ -284,8 +294,9 @@ class Asistan {
       this.say(error instanceof Error ? error.message : String(error), { warn: true });
     }
   }
-  say(text: string, { undo = false, warn = false, work = null, act = null }: Partial<Pick<Notice, 'undo' | 'warn' | 'work' | 'act'>> = {}) {
-    this.notice = { id: ++this.#notices, text, undo, warn, work, act };
+  say(text: string, { undo = false, warn = false, work = null, act = null, ms = null, about = '', keep = warn }: Say = {}) {
+    this.notice = { id: ++this.#notices, text, undo, warn, work, act, ms };
+    if (keep) api.noteBell(text, about);
   }
 
   // Gezinme

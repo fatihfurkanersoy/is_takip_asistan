@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Bana atanan açık GitLab işleri. Kutu işaretliyken yalnız `@` ile anıldıklarım da ardından gelir.
+  // Bana atanan açık GitLab işleri. Kutu işaretliyken yalnız `@` ile anıldıklarım da aralarına, son günlerine göre girer.
   // Yalnız gösterir: listeye bakmak, süzmek ya da işi açmak görev, öneri veya süre kaydı üretmez.
   import { tick } from 'svelte';
   import { diffDays, fmtFar, fmtNear, type Day } from '../../core/dates.ts';
@@ -17,8 +17,6 @@
   const FIRST = 7;
   const rows = $derived(a.settings.tagged ? mine.all : mine.all.filter((x) => !x.mention));
   const late = $derived(rows.filter((x) => isLate(x.issue, a.today)).length);
-  /** Etiketlenenlerin başladığı satır. */
-  const named = $derived(rows.findIndex((x) => x.mention));
   let box = $state<HTMLElement>(), more = $state<HTMLElement>();
   let fits = $state(FIRST);
   const hidden = $derived(a.allMine ? 0 : Math.max(0, rows.length - fits));
@@ -67,7 +65,6 @@
   {#if rows.length}
     <div class="mylist" bind:this={box}>
       {#each rows as x, i (x.issue.iid)}
-        {#if i === named}<h3 class={{ cut: !a.allMine && i >= fits }}>Etiketlendiklerim</h3>{/if}
         <button
           type="button" class={['mine', { cut: !a.allMine && i >= fits }]} inert={!a.allMine && i >= fits} style:--pc={colorOf(x.projectId)} data-issue={x.issue.iid} aria-label={spoken(x)} title={spoken(x)}
           onclick={() => openLink(x.issue.url)} onfocus={seen} onblur={left}>

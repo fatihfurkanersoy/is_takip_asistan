@@ -15,9 +15,10 @@
   import { a, colorOf, type Dialog, type Kind } from '../lib/app.svelte.ts';
   import { api } from '../lib/bridge.ts';
   import { headingsOf } from '../lib/menus.ts';
-  import { ISSUE_HELP, issueName, issueOptions, offerOf, readIssue, REPEATS, spans } from '../lib/options.ts';
+  import { asText, ISSUE_HELP, issueName, issueNamed, offerOf, readIssue, REPEATS, spans } from '../lib/options.ts';
   import Found from '../parts/Found.svelte';
   import Icon from '../parts/Icon.svelte';
+  import IssueSearch from '../parts/IssueSearch.svelte';
   import Tip from '../parts/Tip.svelte';
 
   let { dialog, onclose, onadded }: {
@@ -42,7 +43,7 @@
   const NEW = 'yeni';
   const ask = dialogAsk();
   let input: HTMLInputElement;
-  let headingInput = $state<HTMLInputElement>(), issueInput = $state<HTMLInputElement>(), dueInput = $state<HTMLInputElement>();
+  let headingInput = $state<HTMLInputElement>(), issueInput = $state<IssueSearch>(), dueInput = $state<HTMLInputElement>();
   let shade = $state<HTMLElement>();
   let text = $state(first.title);
   let chosenKind = $state<Kind | null>(null);
@@ -51,6 +52,8 @@
   let more = $state({ due: !!first.fields.due, repeat: !!first.fields.repeat, issue: ask === 'issue' });
   /** Elle yazılan GitLab işi. Dokunulmadıysa cümledeki ya da görevin kendi işi geçerlidir. */
   let issueText = $state<string | null>(null);
+  /** Alanda aranan bir metin var, seçilmiş işin adı değil. */
+  let searching = $state(false);
   let pickDay = $state(false);
   let busy = false;
 
@@ -214,11 +217,6 @@
     looking = work;
     return () => { here = false; };
   });
-  /** Alana yazılacak hâli. Numarası başka projenin işine gidiyorsa adresi yazılır. */
-  function asText(i: PoolIssue) {
-    const name = `#${i.iid} ${i.title}`.trim(), read = readIssue(name);
-    return read && sameIssue(read, i.link) ? name : i.link.url;
-  }
   /** Alanda görünen: önerilerdeki kısa adı, orada yoksa okunmuş işlerdeki adı, ikisi de yoksa yalnız numarası. */
   const shownIssue = $derived.by(() => {
     const known = auto?.issue ?? facts, name = issue ? issueName(issue) : '';
@@ -226,22 +224,14 @@
   });
   function take(i: PoolIssue) {
     taken = { id: advice!.id, link: i.link };
-    issueText = asText(i);
-    void tick().then(() => {
-      issueInput?.focus();
-      issueInput?.setSelectionRange(0, 0);
-    });
+    pickIssue(i);
   }
-  /** Yazılanla eşleşen bilinen ekip işleri. Yalnız bu bilgisayardaki bilgiye bakılır, istek gitmez. */
-  let others = $state.raw<string[]>([]);
-  $effect(() => {
-    const typed = issueText?.trim() ?? '';
-    if (typed.length < 2) return void (others = []);
-    let here = true;
-    void api.findIssues(typed, 'local').then(({ issues }) => { if (here) others = issues.filter((i) => i.title && !i.done).map(asText); }, () => {});
-    return () => { here = false; };
-  });
-  const options = $derived([...new Set([...issueOptions(), ...others])]);
+  function pickIssue(i: PoolIssue) {
+    issueText = asText(i);
+    searching = false;
+    chooseIssue();
+    void tick().then(() => issueInput?.focus(true));
+  }
 
   const set = <K extends keyof Fields>(key: K, value: Fields[K]) => (own = { ...own, [key]: value });
   const valueOf = (event: Event) => (event.currentTarget as HTMLInputElement | HTMLSelectElement).value;
@@ -263,7 +253,12 @@
     const title = (quick ? quick.title : text.trim()) || (kind === 'task' && offer?.title);
     if (!title) return input.focus();
     if (kind === 'task' && issueText?.trim() && !issue) {
-      a.say(ISSUE_HELP, { warn: true });
+      const typed = issueText, same = await issueNamed(typed);
+      if (same && !same.done && issueText === typed) issueText = asText(same);
+      flushSync();
+    }
+    if (kind === 'task' && issueText?.trim() && !issue) {
+      a.say(ISSUE_HELP, { warn: true, keep: false });
       return issueInput?.focus();
     }
     const newSection = f.projectId && f.sectionId === NEW ? f.newSection.trim() : '';
@@ -327,7 +322,8 @@
   }
   export const isBlank = () => !text.trim();
   onMount(() => {
-    const asked = ask === 'heading' ? headingInput : ask === 'issue' ? issueInput : null;
+    const asked = ask === 'heading' ? headingInput : null;
+    if (ask === 'issue') return issueInput?.focus();
     (asked ?? input).focus({ preventScroll: true });
     if (editing) (asked ?? input).select();
   });
@@ -420,13 +416,13 @@
       {/if}
       {#if showIssue}
         <div class="issuecell">
-          <label>
+          <!-- svelte-ignore a11y_no_static_element_interactions -->
+          <div class="searchcell" onchange={chooseIssue}>
             <span>GitLab işi{#if auto}{@render self()}{:else if quick?.link && issueText === null}<i class="from" data-kind="issue"></i>{/if}</span>
-            <input
-              bind:this={issueInput} class="field" autocomplete="off" list="isler" placeholder="#31 ya da adresi" value={issueText ?? shownIssue}
-              oninput={(e) => (issueText = valueOf(e))} onchange={chooseIssue}>
-            <datalist id="isler">{#each options as value (value)}<option {value}></option>{/each}</datalist>
-          </label>
+            <IssueSearch
+              bind:this={issueInput} bind:text={() => issueText ?? shownIssue, (v) => { issueText = v; searching = true; }} chosen={!!issue && !searching} label="GitLab işi" placeholder="Adıyla ara, #31" floating openOnly
+              onpick={pickIssue} />
+          </div>
           {#if auto}
             <button type="button" class="link" aria-label="Seçilen işi kaldır, #{auto.issue.iid}" onclick={quiet}><Icon name="x" />Kaldır</button>
           {:else if canSeek}

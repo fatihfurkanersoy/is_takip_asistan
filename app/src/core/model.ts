@@ -104,12 +104,14 @@ export interface WorkSource {
   own?: true;
   /** İşaretli satırın karşılığı tam okumada bulunamadı. */
   gone?: true;
-  /** Karşılığı başka bir günde, ikisinin aynı çalışma olduğunu kullanıcı söyledi. */
+  /** Karşılığı başka bir günde, ikisinin aynı çalışma olduğunu kullanıcı söyledi. 1.11.0’dan kalan bağdır, artık kurulmaz. */
   late?: true;
   /** Silinip yeniden yazılırken ikinci adım başarısız oldu. */
   half?: true;
   /** “Böyle kalsın” denen fark (`signOf`). Süreler değişince yeniden sorulur. */
   calm?: string;
+  /** GitLab’da süresi değişti ya da kaydı silindi (`gone`): oradaki önceki süre ve bunun görüldüğü an. */
+  was?: { minutes: number; at: number };
 }
 /** Çalışma günlüğünün bir satırı: bir günde yapılan iş. Görevi silinse de satır ve süresi durur. */
 export interface WorkEntry {

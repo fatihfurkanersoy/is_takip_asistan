@@ -34,6 +34,8 @@ export const LIMITS = {
   // GitLab
   /** Proje bilgisi bundan eskiyse ancak kullanıcının açık isteğiyle yenilenir. */
   stale: 15 * MINUTE,
+  /** Kullanıcı bir işi adıyla ararken bilgi bundan eskiyse son değişen işlerin tek sayfası okunur: az önce açılan iş de bulunsun. */
+  searchStale: MINUTE,
   /**
    * Projenin işleri bir kez tam okunur ve saklanır, sonra yalnız değişenler istenir. Son görülen değişikliğin `overlap` kadar öncesinden başlanır: okurken değişen iş kaçmasın.
    * Silinen iş, adı değişen etiket ve yeni üye ancak tam okumada anlaşılır. O, program açıksa gecenin bu saatlerinde yapılır. Gece yapılamadıysa ve üstünden bir gün geçtiyse gündüzün bu saatlerinde.
@@ -43,6 +45,8 @@ export const LIMITS = {
   pause: 250, nightPause: 5 * SECOND,
   /** Havuzun okumaları arasındaki en kısa ara, son değişenlerin tek sayfası ve özellikle istenen aramanın sayfası. */
   readGap: MINUTE, readPage: 50, searchPage: 20,
+  /** Aynı arama bu süre içinde kendiliğinden yinelenmez. */
+  searchFor: MINUTE,
   /** Arka planda okunan açık iş listesi en çok bu kadar sayfadır, sayfada 100 iş vardır. Son kapananlar tek sayfadır. */
   listPages: 5, closedPage: 100,
   /** Kullanıcı ek okumayı en çok bu kadar bekler, sonra eldeki bilgiyle sürer. Eşleştirmenin üst sınırından okumaya düşen pay daha kısadır. */

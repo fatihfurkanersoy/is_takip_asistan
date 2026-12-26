@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { fmtShort } from '../../core/dates.ts';
   import type { WorkEntry } from '../../core/model.ts';
   import { gapText, isCalm } from '../../core/time-view.ts';
   import { markNote, workProject } from '../../core/work.ts';
@@ -46,6 +47,7 @@
       <span>{entry.title}</span>{#if entry.note}<span class="stamp" aria-label="Notu var"><Icon name="list" /></span>{/if}
     </button>
     {#if work}<span class={['sync', { late: work === 'unsure' }]} role="status" title={work === 'unsure' ? 'GitLab’dan yanıt gelmedi. Yeniden kontrol edilene kadar gönderilmez.' : undefined}><Icon name={work === 'unsure' ? 'caution' : 'refresh'} />{WORKS[work]}</span>
+    {:else if times.twinDay(id)}<button type="button" class="sync late" title="Aynı ad ve süreyle GitLab’dan gelen çalışmaya bak" onclick={() => times.open(id)}><Icon name="caution" />Aynısı {fmtShort(times.twinDay(id)!)} gününde var</button>
     {:else if times.isAsked(id)}<button type="button" class="sync late" title="GitLab’daki kaydın hangi çalışmaya ait olduğunu seç" onclick={() => times.open(id)}><Icon name="caution" />Eşleşmeyi seç</button>
     {:else if gap}<button type="button" class={['sync', isCalm(entry, gap) ? 'calm' : 'late']} title="Farka bak" onclick={() => times.open(id)}><Icon name="caution" />{gapText(entry, gap, a.state.timeLogs, a.today)}</button>
     {:else if entry.source && !entry.source.own}<span class="sync" title="GitLab’daki süre kayıtlarından alındı, yeniden girmen gerekmez"><Icon name="git" />GitLab’dan</span>

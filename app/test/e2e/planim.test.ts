@@ -15,15 +15,15 @@ const sayilari = async (p: Page) => [await kart(p).locator('h2 .count').textCont
 /** Öğelerin tamamı kaplarının içinde mi? */
 const icinde = (l: Locator, kap: string) => l.evaluateAll((all, k) => all.every((x) => { const a = x.getBoundingClientRect(), b = x.closest(k)!.getBoundingClientRect(); return a.top >= b.top - 1 && a.bottom <= b.bottom + 1; }), kap);
 
-await dene('Issues: atananlar tarih sırasıyla, etiketlenenler ardından gelir, kutuyla kalkar, seçim yalnız bu kartı değiştirir', async (u) => {
+await dene('Issues: atananlar ve etiketlenenler son güne göre tek listededir, etiketlenenler kutuyla kalkar, seçim yalnız bu kartı değiştirir', async (u) => {
   const { p } = u;
   await boyut(u.app, 1445, 1100);
   const ATANAN = ['#142 Motor ECU 22 Ara', '#205 Batarya Bugün', '#212 Sensör Kartı 25 Ara', '#233 Test Standı 28 Ara', '#241 Telemetri 30 Ara', '#318 Motor ECU 15 Oca', '#271 Test Standı Tarihsiz', '#288  Tarihsiz'];
   // #142 ve #205 hem atanmış hem anılmıştır, yine bir kez görünür. #305’te yalnız bir yorumda anılmıştır.
-  const HEPSI = [[...ATANAN, '#301 Batarya 21 Ara', '#305 Sensör Kartı 6 Oca'], ['10', '2 geciken']];
+  const HEPSI = [['#301 Batarya 21 Ara', ...ATANAN.slice(0, 5), '#305 Sensör Kartı 6 Oca', ...ATANAN.slice(5)], ['10', '2 geciken']];
   assert.equal(await etiketliler(p).isChecked(), true, 'kutu ilk kullanımda işaretlidir');
   assert.deepEqual([await isleri(p), await sayilari(p)], HEPSI);
-  assert.match((await kart(p).locator('.mylist').textContent())!, /#288.*Etiketlendiklerim\s*#301/);
+  assert.equal(await kart(p).locator('.mylist h3').count(), 0, 'liste bölünmez');
   const once = await kayitlar(p), rev = async () => (await cagir<{ rev: number }>(p, 'boot')).rev, ilk = await rev();
   const sekmede = async () => { await dugme(p, 'GitLab').click(); await p.locator('.gl-read').getByText('Son okuma').waitFor(); const x = await p.locator('main').innerText(); await dugme(p, 'Planım').click(); return x.replace(/Son okuma.*/, ''); };
   const ekip = await sekmede(), oneriler = await grup(p, 'offers' as 'pool').innerText();
@@ -35,7 +35,6 @@ await dene('Issues: atananlar tarih sırasıyla, etiketlenenler ardından gelir,
 
   await etiketliler(p).uncheck();
   assert.deepEqual([await isleri(p), await sayilari(p)], [ATANAN, ['8', '1 geciken']]);
-  assert.equal(await kart(p).getByText('Etiketlendiklerim').count(), 0);
   assert.equal(await sekmede(), ekip, 'GitLab sekmesi aynı kalır');
   assert.equal(await grup(p, 'offers' as 'pool').innerText(), oneriler, 'öneriler aynı kalır');
 
@@ -79,10 +78,26 @@ await dene('Issues: sığmayan işler gerçek sayısıyla açılır, uzun ad kla
   assert.equal(await uzun.getAttribute('aria-label'), '#142 GENEL | CAN ve LIN Kayıtlarının Tek Dosyada Toplanması ve Eksik Kalan Mesajların Belirlenmesi · Motor ECU · son günü 22 Aralık, 2 gün gecikti');
   await etiketliler(p).focus();
   await p.keyboard.press('Tab');
+  await p.keyboard.press('Tab');
   await otur(p);
   assert.equal(await p.evaluate(() => (document.activeElement as HTMLElement).dataset.issue), '142');
   assert.ok(await ad.evaluate((x) => x.scrollHeight <= x.clientHeight + 1), 'adın tamamı açılır');
 }, { isler: [...isler(), ...Array.from({ length: 20 }, (_, i) => ornekIs(400 + i, `Ek iş ${i + 1}`, '2026-12-01', '2027-01-20', [deniz]))] });
+
+await dene('görev satırının düğmeleri yan yana ve en sağdadır, proje rozeti varsa hemen solunda', async ({ app, p }) => {
+  for (const en of [1920, 1445, 1100, 860]) {
+    await boyut(app, en, 1000);
+    await otur(p);
+    for (const satir of (await p.locator('.weekwork .line[data-task]:visible').all()).slice(0, 4)) {
+      await satir.hover();
+      const x = await satir.evaluate((l) => {
+        const yer = (s: string) => l.querySelector(`.rowend ${s}`)?.getBoundingClientRect(), [uc, daha, saat, odak, proje] = [l.querySelector('.rowend')!.getBoundingClientRect(), yer('.more'), yer('.timebtn'), yer('.pin'), yer('.tag')];
+        return { ara: [saat!.left - daha!.right, odak!.left - saat!.right, (proje?.left ?? uc.right) - odak!.right], son: uc.right - (proje ?? odak)!.right, sira: Math.abs(daha!.top + daha!.height / 2 - odak!.top - odak!.height / 2) };
+      });
+      assert.ok(x.ara.every((a) => a >= -0.5 && a <= 14) && x.son <= 1 && x.sira <= 1, `${en} px ${JSON.stringify(x)}`);
+    }
+  }
+});
 
 await dene('ajanda: 0, 2, 3, 4 ve daha çok toplantı okunur, Toplantı ekle üçten sonra kalkar, kalan yer GitLab listesinindir', async (u) => {
   const { p } = u, ajanda = p.locator('.agenda'), yer: number[] = [];

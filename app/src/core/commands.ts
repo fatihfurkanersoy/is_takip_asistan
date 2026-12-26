@@ -885,7 +885,7 @@ const handlers: Handlers = {
     const t = freeLog(d, c.log), e = need(d, 'workEntries', c.entry), was = isBacked(e) ? e.source!.minutes : 0;
     if (t.seconds < 0 && !was) throw new Refusal('Bu satırın GitLab’da kaydı yok, düzeltme ondan düşülemez.');
     const share = Math.max(0, was + (t.seconds < 0 ? Math.round(t.seconds / 60) : minutesOf([t]))), follows = t.seconds < 0 && !e.source!.own && e.minutes === was && share > 0;
-    tie(d, ctx, e, [t], share, { ...((e.source?.late || (!was && e.day !== t.day)) && { late: true }) });
+    tie(d, ctx, e, [t], share);
     if (follows) d.patch('workEntries', e.id, { minutes: share, updatedAt: ctx.now });
     return { text: `#${t.iid} süresi eşleşti`, about: e.title, quiet: true, created: e.id };
   },

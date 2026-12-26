@@ -1,6 +1,8 @@
 <script lang="ts">
   // Paneldeki tek fark. Satırın farkında iki taraf yan yana yazar, düzeltmenin yönünü kullanıcı seçer. Kaydı silecek düzeltme ayrıca onay ister.
   // Karşılığı belli olmayan GitLab kaydında olası satırlar listelenir: “Eşleştir” birini seçer, “Ayrı çalışma” kaydı günlüğe kendi satırıyla ekler.
+  // Aynısı başka günde de yazan kayıt (`twin`) zaten günlüktedir: yalnız haber verilir, “Böyle kalsın” denip geçilir.
+  import { fmtShort } from '../../core/dates.ts';
   import type { Id } from '../../core/model.ts';
   import { matesIn } from '../../core/time-plan.ts';
   import { linkOf, minutesOf } from '../../core/time-sync.ts';
@@ -28,6 +30,7 @@
     if (t.kind === 'moved') return `${gapText(t.entry, t.kind, a.state.timeLogs, a.today)} duruyor.`;
     if (t.kind === 'long') return `${shortSpan(minutesOf([t.log]))} süren tek kayıt bir güne sığmıyor, günlüğe eklenmedi.`;
     if (t.kind === 'minus') return `GitLab’da ${shortSpan(Math.round(t.log.seconds / 60))} düzeltme var. Hangi çalışmadan düşülecek?`;
+    if (t.kind === 'twin') return `${t.rivals.length === 1 ? `${fmtShort(t.rivals[0]!.day)} gününde de` : 'Başka günlerde de'} aynı ad ve süreyle yazılmış, GitLab’da olmayan çalışma var. Sorun var mı?`;
     return t.kind === 'ask' ? 'Bu kayıt hangi çalışmanın?' : null;
   });
   /** İki tarafın süresi. Gün ya da iş farkında da yazar: taşınan sürenin ne kadar olduğu görünsün. */
@@ -57,7 +60,7 @@
     {#if note}<p class="undernote">{note}</p>{/if}
     {#if 'rivals' in t}
       {#if t.kind !== 'long'}
-        <div class="matchbox" role="radiogroup" aria-label="Günlükteki olası karşılıkları">
+        <div class="matchbox" role="radiogroup" aria-label={t.kind === 'twin' ? 'Aynı ad ve süreyle yazılanlar' : 'Günlükteki olası karşılıkları'}>
           <p><span>GitLab</span><span class="ell">{times.dayName(t.log.day)}</span><b>{shortSpan(Math.round(t.log.seconds / 60))}</b></p>
           {#each t.rivals as r (r.id)}
             <label><input type="radio" name="eş-{id}" checked={choice === r.id} onchange={() => (picked = r.id)}><span class="ell" title={r.title}>{r.day === t.log.day ? '' : `${times.dayName(r.day)} · `}{r.title}</span><b>{span(r.minutes)}</b></label>
@@ -65,9 +68,12 @@
         </div>
       {/if}
       <div class="underacts">
-        {#if t.kind !== 'long'}<button type="button" class="soft" disabled={!choice} onclick={() => a.run({ type: 'time.match', log: t.log.id, entry: choice! })}><Icon name="link" />{t.kind === 'minus' ? 'Bundan düş' : 'Eşleştir'}</button>{/if}
+        {#if t.kind === 'twin'}
+          {#if !t.calm}<button type="button" class="soft" title="İki çalışma da durur" onclick={() => a.run({ type: 'time.leave', id: t.log.id })}>Böyle kalsın</button>{/if}
+          <button type="button" class="link" disabled={!choice} title="Günlükten silinir, GitLab’a dokunulmaz" onclick={() => a.run({ type: 'work.remove', id: choice! })}>{choice ? `${fmtShort(a.state.workEntries[choice]!.day)} satırını sil` : 'Seçileni sil'}</button>
+        {:else if t.kind !== 'long'}<button type="button" class="soft" disabled={!choice} onclick={() => a.run({ type: 'time.match', log: t.log.id, entry: choice! })}><Icon name="link" />{t.kind === 'minus' ? 'Bundan düş' : 'Eşleştir'}</button>{/if}
         {#if t.kind === 'ask'}<button type="button" class="link" onclick={() => a.run({ type: 'time.apart', log: t.log.id })}>Ayrı çalışma</button>{/if}
-        {#if !t.calm}<button type="button" class="link plain" title="Uyarı sayılmaz" onclick={() => a.run({ type: 'time.leave', id: t.log.id })}>Böyle kalsın</button>{/if}
+        {#if !t.calm && t.kind !== 'twin'}<button type="button" class="link plain" title="Uyarı sayılmaz" onclick={() => a.run({ type: 'time.leave', id: t.log.id })}>Böyle kalsın</button>{/if}
       </div>
     {:else if work}
       <p class="undernote" role="status">{work === 'unsure' ? 'Yanıt gelmedi. Yeniden kontrol edilince sonucu yazar.' : 'GitLab güncelleniyor…'}</p>

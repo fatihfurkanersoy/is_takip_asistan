@@ -1,7 +1,10 @@
 import { clock, fmtSpan } from '../../core/dates.ts';
-import { knownIssues, parseIssue, sameIssue, workIssues } from '../../core/gitlab.ts';
+import { knownIssues, parseIssue, sameIssue, splitTitle } from '../../core/gitlab.ts';
+import { normalText, type PoolIssue } from '../../core/match.ts';
 import type { IssueLink, Meeting, Repeat, WorkLink } from '../../core/model.ts';
+import { fold } from '../../core/text.ts';
 import { a } from './app.svelte.ts';
+import { api } from './bridge.ts';
 export const REPEATS: [Repeat | '', string][] = [
   ['', 'Tekrarlanmaz'], ['weekdays', 'Hafta içi her gün'], ['weekly', 'Her hafta'], ['biweekly', 'İki haftada bir'], ['monthly', 'Her ay'],
 ];
@@ -22,9 +25,14 @@ export const ISSUE_HELP = 'İşin adresini ya da numarasını yaz, örneğin #31
 /** İşin GitLab’daki adı biliniyorsa numarasının yanında yazar. */
 export const offerOf = (link: WorkLink | null) => (link ? knownIssues(a.state).find((x) => sameIssue(x.link, link)) : undefined);
 export const issueName = (link: WorkLink) => [`#${link.iid}`, offerOf(link)?.title].filter(Boolean).join(' ');
-/** Yazarken önerilen işler. Aynı numara iki projede varsa adresiyle yazılır. `used` göreve bağlanmış işleri de katar. */
-export function issueOptions(used = false): string[] {
-  const all = used ? workIssues(a.state) : knownIssues(a.state).map((x) => ({ link: x.link!, title: x.title }));
-  const twice = (l: IssueLink) => all.some((x) => x.link.iid === l.iid && !sameIssue(x.link, l));
-  return all.slice(0, 200).map(({ link, title }) => (twice(link) ? link.url : `#${link.iid} ${title}`));
+/** Seçilen işin alana yazılan hâli. Numarası başka projenin işine gidiyorsa adresi yazılır. */
+export function asText(i: PoolIssue) {
+  const name = `#${i.iid} ${i.title}`.trim(), read = readIssue(name);
+  return read && sameIssue(read, i.link) ? name : i.link.url;
+}
+/** Listeden seçilmeden adı yazılan iş. Adı birebir tutan tek iş varsa odur, baştaki ürün adı yazılmasa da olur. */
+export async function issueNamed(text: string): Promise<PoolIssue | null> {
+  const same = (x: string) => fold(normalText(x)) === fold(normalText(text));
+  const { issues } = await api.findIssues(text, 'local').catch(() => ({ issues: [] as PoolIssue[] })), found = issues.filter((i) => i.title && (same(i.title) || same(splitTitle(i.title).rest)));
+  return found.length === 1 ? found[0]! : null;
 }

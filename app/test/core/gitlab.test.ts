@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { absorb, forget, knownIssues, linkedIssues, offeredIssues, parseAddress, parseIssue, splitTitle, stepsFrom, unplaced, workIssues, type RawIssue, type RawMerge, type RawPush, type Reading } from '../../src/core/gitlab.ts';
+import { absorb, forget, knownIssues, linkedIssues, offeredIssues, parseAddress, parseIssue, splitTitle, stepsFrom, unplaced, type RawIssue, type RawMerge, type RawPush, type Reading } from '../../src/core/gitlab.ts';
 import { applyChanges, type State } from '../../src/core/model.ts';
 import { offers } from '../../src/core/plan.ts';
 import { projectStatus } from '../../src/core/status.ts';
@@ -393,19 +393,6 @@ test('iş; adresiyle, projesiyle ya da yalnız numarasıyla bulunur', () => {
   for (const yazi of ['', 'rapor', 'https://gitlab.ornek/ekip/isler', '#0', '3 kablo']) assert.equal(bul(yazi), null, yazi);
   assert.equal(bul('#12', null), null, 'sunucu bilinmiyorsa numara yetmez');
   assert.deepEqual(knownIssues(s).map((x) => [x.link!.iid, x.title]), [[300, 'Hücre dengeleme']]);
-});
-
-test('günlükte göreve ve başlığa bağlanmış işler de seçilir, her iş bir kez gelir', () => {
-  const s0 = oku(ornek(), { issues: [isKaydi(300, 'Hücre dengeleme'), isKaydi(301, 'Motor ECU — Sürücü', { updated_at: iso(PZT) })] });
-  const adlar = (s: State) => workIssues(s).map((x) => `#${x.link.iid} ${x.title}`);
-  assert.deepEqual(adlar(s0).slice(0, 2), ['#301 Sürücü', '#300 Hücre dengeleme'], 'en son değişen önce');
-  const bagli = Object.values(s0.tasks).filter((t) => t.link).map((t) => t.link!.iid), basliklar = Object.values(s0.sections).filter((x) => x.link).map((x) => x.link!.iid);
-  assert.deepEqual(workIssues(s0).map((x) => x.link.iid).sort(), [...new Set([300, 301, ...bagli, ...basliklar])].sort());
-  // Göreve dönüşen iş önerilerden düşer, burada kalır. Aynı işe bağlı ikinci görev onu yinelemez.
-  const alinan = sirala(s0, { type: 'suggestion.take', id: oneriler(s0).find((x) => x.link!.iid === 301)!.id });
-  const s = sirala(alinan, { type: 'task.add', title: 'Aynı işin ikinci adımı', projectId: null, link: workIssues(alinan)[0]!.link });
-  assert.ok(!knownIssues(s).some((x) => x.link!.iid === 301));
-  assert.deepEqual(adlar(s).filter((x) => x.startsWith('#301')), ['#301 Sürücü']);
 });
 
 // Sunucu kimliği: aynı proje yolu ve iş numarası başka sunucuda ayrı bir iştir.

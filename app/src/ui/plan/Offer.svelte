@@ -32,17 +32,19 @@
       {#if offer.due}<span class="duedate" title="Son günü {fmtDay(offer.due)}"><Icon name="flag" />{offer.due === a.today ? 'Son gün bugün' : `Son gün ${fmtNear(offer.due, a.today)}`}</span>{/if}
     </span>
   </div>
-  <span class="commands">
-    <button type="button" class="movejob bring" aria-label="Haftaya ekle, {offer.title}" title="Haftaya ekle" onclick={() => take()}><Icon name="plus" /><span>Ekle</span></button>
-    {#if skipped}
-      <button type="button" class="icon pin" aria-label="Öneriyi geri al, {offer.title}" title="Önerilere geri al" onclick={() => a.run({ type: 'suggestion.back', id: offer.id })}><Icon name="undo" /></button>
+  <span class="rowend">
+    <span class="commands">
+      <button type="button" class="movejob bring" aria-label="Haftaya ekle, {offer.title}" title="Haftaya ekle" onclick={() => take()}><Icon name="plus" /><span>Ekle</span></button>
+      {#if skipped}
+        <button type="button" class="icon pin" aria-label="Öneriyi geri al, {offer.title}" title="Önerilere geri al" onclick={() => a.run({ type: 'suggestion.back', id: offer.id })}><Icon name="undo" /></button>
+      {:else}
+        <button type="button" class="icon pin" aria-label="Öneriyi geç, {offer.title}" title="Öneriyi geç, sonra geri alabilirsin" onclick={() => a.run({ type: 'suggestion.skip', id: offer.id })}><Icon name="x" /></button>
+      {/if}
+    </span>
+    {#if offer.projectId}
+      <button type="button" class="tag" style:--pc={colorOf(offer.projectId)} onclick={() => a.go('projects', offer.projectId)}><Icon name={iconOf(offer.projectId)} /><span>{nameOf(offer.projectId)}</span></button>
     {:else}
-      <button type="button" class="icon pin" aria-label="Öneriyi geç, {offer.title}" title="Öneriyi geç, sonra geri alabilirsin" onclick={() => a.run({ type: 'suggestion.skip', id: offer.id })}><Icon name="x" /></button>
+      <button type="button" class="tag" style:--pc={colorOf(null)} title="Projesini seçip ekle" onclick={choose}><Icon name={iconOf(null)} /><span>Proje seç</span></button>
     {/if}
   </span>
-  {#if offer.projectId}
-    <button type="button" class="tag" style:--pc={colorOf(offer.projectId)} onclick={() => a.go('projects', offer.projectId)}><Icon name={iconOf(offer.projectId)} /><span>{nameOf(offer.projectId)}</span></button>
-  {:else}
-    <button type="button" class="tag" style:--pc={colorOf(null)} title="Projesini seçip ekle" onclick={choose}><Icon name={iconOf(null)} /><span>Proje seç</span></button>
-  {/if}
 </div>

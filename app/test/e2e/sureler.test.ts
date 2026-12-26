@@ -1,10 +1,11 @@
 // GitLab süreleri: eşitleme, tikle gönderme, işareti kaldırma, silme ve gizleme, uyarı paneli, zil ve eksik izin. Hepsi sahte GitLab ile.
 import type { ServerResponse } from 'node:http';
 import assert from 'node:assert/strict';
-import { dene, dugme, git, gunluk, kayit, kutu, madde, okundu, ornekHafta, panel, projeler, satir, sunucuda, sure, uyarilar, yaz, yazilan } from './sure-yardim.ts';
+import { cek, dene, dugme, git, gunluk, kayit, kutu, madde, okundu, ornekHafta, panel, projeler, satir, sunucuda, sure, uyarilar, yaz, yazilan } from './sure-yardim.ts';
 import { cagir, kayitlar, komut } from './yardim.ts';
 import { olana } from '../bekle.ts';
 import { ahmet } from '../ekip-ornek.ts';
+import { sahteIs } from '../sahte-gitlab.ts';
 
 const durum = (p: Parameters<typeof satir>[0], ad: string) => satir(p, ad).locator('.sync').innerText();
 const isaret = (p: Parameters<typeof satir>[0], ad: string) => kutu(p, ad).getAttribute('aria-checked');
@@ -17,8 +18,8 @@ await dene('günlük açılınca eşitlenir: eksik olan eklenir, farklı olan uy
   assert.equal(await p.locator('.gitlabcard > :first-child span').innerText(), '20 / 22 eşleşti');
   await p.locator('.gitlabcard').getByText('Son kontrol 13.42').waitFor();
 
-  // Üçgen İstatistikler’in hemen solundadır. Sayısı yalnız bekleyen farklardır, zil bunları saymaz.
-  assert.deepEqual(await p.locator('.warner').evaluate((x) => [x.textContent!.trim(), x.parentElement!.querySelector('.warner ~ button')!.textContent!.trim()]), ['1', 'İstatistikler']);
+  // Üçgen araçların en solundadır. Sayısı yalnız bekleyen farklardır, zil bunları saymaz.
+  assert.deepEqual(await p.locator('.warner').evaluate((x) => [x.textContent!.trim(), x === x.parentElement!.firstElementChild]), ['1', true]);
   await dugme(p, 'Bildirimler, 1 yeni').click();
   const zil = p.getByRole('dialog', { name: 'Bildirimler' });
   await zil.getByText('2 çalışma günlüğe eklendi · 19 kayıt eşleşti').waitFor();
@@ -315,6 +316,105 @@ await dene('formda kutu kaydettikten sonra gönderir, eşitleme açık formu boz
   await ad.press('Enter');
   await olana(() => sunucuda().length === 2, 'kaydedince gönderildi');
   assert.deepEqual(sunucuda()[1], [138, '2026-12-26', 30, 'Düzeltilmiş iş']);
+});
+
+await dene('başka günün aynısı yalnız haber verir; son gelenler kartta durur, istenmeyen oradan kaldırılır', async (p) => {
+  await yaz(p, '2026-12-25', 'Kart ölçümü', 300);
+  await yaz(p, '2026-12-25', 'Rastgele ad', 60, 142);
+}, async ({ p }) => {
+  const kart = p.getByRole('group', { name: 'Son gelenler' }), gelenler = async () => (await kart.locator('.newsrow').allInnerTexts()).map((x) => x.trim().replace(/\s+/g, ' '));
+  assert.equal(await kart.count(), 0, 'gelen yokken bölüm yoktur');
+  git.sureler!.push(sure(142, '2026-12-21', 300, 'Kart ölçümü'), sure(142, '2026-12-21', 60, 'Bu bir testtir.'));
+  await dugme(p, 'GitLab').click();
+  await dugme(p, 'Çalışma Günlüğü').click();
+  await kart.waitFor();
+  await okundu(p);
+  // İkisi de kendi günündedir. Adı farklı olan için soru çıkmaz.
+  for (const ad of ['Kart ölçümü', 'Bu bir testtir.']) assert.equal(await p.locator('[data-day="2026-12-21"] .workrow', { hasText: ad }).count(), 1, ad);
+  assert.deepEqual([(await gelenler()).sort(), await p.locator('.warner').innerText()], [['Bu bir testtir. 21 Ara · #142 · 1 sa', 'Kart ölçümü 21 Ara · #142 · 5 sa'], '1']);
+  const [obur] = [p.locator('[data-day="2026-12-25"] .workrow', { hasText: 'Kart ölçümü' })];
+  await obur.getByText('Aynısı 21 Ara gününde var').click();
+  await panel(p).getByText('25 Ara gününde de aynı ad ve süreyle yazılmış, GitLab’da olmayan çalışma var. Sorun var mı?').waitFor();
+  await cek(p, 'sure-aynisi');
+  await dugme(panel(p), 'Böyle kalsın').click();
+  await olana(async () => (await p.locator('.warner').innerText()) === '', 'uyarı kalktı');
+  await kapat(p);
+  assert.deepEqual([await obur.locator('.sync.late').count(), await p.locator('.workrow', { hasText: 'Kart ölçümü' }).count(), yazilan()], [0, 2, []], 'iki çalışma da durur');
+
+  // GitLab’da değişen ve silinen de kartta yazar.
+  Object.assign(git.sureler!.find((t) => t.ozet === 'Kart ölçümü')!, { sn: 4 * 3600 });
+  git.sureler = git.sureler!.filter((t) => t.ozet !== 'Bu bir testtir.');
+  await dugme(p, 'Yenile').click();
+  await kart.getByText('GitLab’da silindi').waitFor();
+  assert.deepEqual((await gelenler()).sort(), ['Bu bir testtir. 21 Ara · #142 · GitLab’da silindi', 'Kart ölçümü 21 Ara · #142 · 5 sa → 4 sa']);
+  await cek(p, 'sure-son-gelenler');
+  await dugme(kart, 'Günlükten kaldır, Bu bir testtir.').click();
+  await satir(p, 'Bu bir testtir.').waitFor({ state: 'detached' });
+  // Süresi GitLab’da duran satırda önce gizlemek önerilir.
+  await dugme(kart, 'Günlükten kaldır, Kart ölçümü').click();
+  await p.getByRole('dialog', { name: 'Silmek yerine gizlensin mi?' }).getByRole('button', { name: 'Gizle' }).click();
+  await kart.waitFor({ state: 'detached' });
+  assert.deepEqual([await p.locator('.workrow', { hasText: 'Kart ölçümü' }).count(), yazilan(), sunucuda().length], [1, [], 1]);
+
+  git.sureler!.push(sure(138, '2026-12-22', 30, 'Kablo'));
+  await dugme(p, 'Yenile').click();
+  await kart.waitFor();
+  await dugme(kart, 'Temizle').click();
+  await kart.waitFor({ state: 'detached' });
+  assert.equal(await satir(p, 'Kablo').count(), 1, 'temizlemek çalışmayı silmez');
+});
+
+await dene('zil: açıkken pencere tıklanabilir kalır, yeniden basınca kapanır; geçmiş bildirimler ve kısa uyarı', async (p) => {
+  await yaz(p, '2026-12-26', 'Depo sayımı', 25);
+}, async ({ p }) => {
+  git.sureler!.push(sure(138, '2026-12-26', 30, 'Kablo'));
+  await dugme(p, 'Yenile').click();
+  await dugme(p, 'Bildirimler, 1 yeni').click();
+  const zil = p.locator('#bildirimler');
+  await zil.getByText('1 çalışma günlüğe eklendi').waitFor();
+  // Üst çubuğun pencereyi taşıması panelin arkalığına geçerse Windows bütün tıklamaları yutar.
+  assert.deepEqual(await zil.evaluate((x) => [getComputedStyle(x), getComputedStyle(x, '::backdrop')].map((s) => s.getPropertyValue('-webkit-app-region') || s.getPropertyValue('app-region'))), ['no-drag', 'no-drag']);
+  await p.locator('.bell').click();
+  await zil.waitFor({ state: 'hidden' });
+
+  const basla = Date.now(), uyari = p.locator('.notice', { hasText: 'bağlanmadan tiklendi' });
+  await kutu(p, 'Depo sayımı').click();
+  await uyari.waitFor();
+  await p.mouse.move(5, 500);
+  await uyari.waitFor({ state: 'detached', timeout: 7000 });
+  const sure_ = Date.now() - basla;
+  assert.ok(sure_ > 3500 && sure_ < 6000, `uyarı ${sure_} ms durdu`);
+
+  // Uyarı zili çaldırmaz, geçmişte işin adıyla durur. Temizlenen bildirim de oradadır.
+  await dugme(p, 'Bildirimler').click();
+  await dugme(zil, 'Hepsini temizle').click();
+  await zil.getByText('Yeni bildirim yok').waitFor();
+  await dugme(zil, 'Geçmiş bildirimler').click();
+  assert.deepEqual([(await zil.locator('.bellday').allInnerTexts()), (await zil.locator('.underinfo').allInnerTexts()).map((x) => x.split('\n').at(-1))], [['Bugün'], ['Depo sayımı', '1 çalışma günlüğe eklendi']]);
+  await dugme(zil, 'Bildirimlere dön').click();
+  await dugme(zil, 'Geçmiş bildirimler').click();
+  await dugme(zil, 'Geçmişi sil').click();
+  await zil.getByText('Son 30 günde bildirim yok').waitFor();
+});
+
+await dene('çalışmayı düzenlerken az önce açılan iş adıyla bulunur, seçilmeden kaydedilse de bağlanır', async (p) => {
+  await yaz(p, '2026-12-26', 'Depo sayımı', 25);
+  await yaz(p, '2026-12-26', 'Kablo düzeni', 25);
+}, async ({ p }) => {
+  const alan = p.getByRole('combobox', { name: 'GitLab işi', exact: true }), bagi = async (ad: string) => (await kayit(p, ad))!.link?.iid;
+  git.isler.push(sahteIs(git, 301, 'TEL | Bambaşka soğutucu', { assignees: [] }), sahteIs(git, 302, 'TEL | Yepyeni kılavuz', { assignees: [] }));
+  await satir(p, 'Depo sayımı').locator('.namebtn').click();
+  await alan.fill('Bambaşka soğutucu');
+  await p.locator('.find', { hasText: '#301' }).click();
+  assert.equal(await alan.inputValue(), '#301 TEL | Bambaşka soğutucu');
+  await dugme(p, 'Kaydet').click();
+  await olana(async () => (await bagi('Depo sayımı')) === 301, 'iş bağlandı');
+  await satir(p, 'Kablo düzeni').locator('.namebtn').click();
+  await alan.fill('TEL | Yepyeni kılavuz');
+  await p.locator('.find', { hasText: '#302' }).waitFor();
+  await p.keyboard.press('Enter');
+  await olana(async () => (await bagi('Kablo düzeni')) === 302, 'birebir yazılan ad da bağlanır');
+  assert.deepEqual(yazilan(), []);
 });
 
 await git.kapat();

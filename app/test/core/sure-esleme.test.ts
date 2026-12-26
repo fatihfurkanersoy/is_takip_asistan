@@ -3,10 +3,10 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Refusal } from '../../src/core/commands.ts';
 import { emptyState, type State } from '../../src/core/model.ts';
-import { reconcile } from '../../src/core/time-sync.ts';
+import { noNews, reconcile } from '../../src/core/time-sync.ts';
 import { askedOf, troublesOf } from '../../src/core/time-view.ts';
 import { dayOfTime, sortTimes, timesSpan, type RawTime } from '../../src/core/timelogs.ts';
-import { recordedDays, waitingOf, worksBetween } from '../../src/core/work.ts';
+import { markOf, recordedDays, waitingOf, worksBetween } from '../../src/core/work.ts';
 import { workMarkdown } from '../../src/core/work-markdown.ts';
 import { adres, bag, bul, ctx, esitle, gunluk, kisa, oku, satirlar, sorunlar, sure, SUNUCU, yaz, YER } from './sure-ornek.ts';
 import { projeId } from './yardim.ts';
@@ -77,7 +77,7 @@ test('hiç giriş yoksa ikisi de bekler, yalnız test girilmişse rapor bekler',
 });
 test('hangi satıra ait olduğu belirsiz süre sorulur, eklenmez ve işaretlemez', () => {
   const s = testVeRapor(), { state, news } = kez(s, [sure(1, 31, G, 60, '')]);
-  assert.deepEqual([kisa(state).map((x) => x[2]), sorunlar(state), news], [['open', 'open'], [['ask', '', 'Test', 'Rapor']], { added: [], matched: [] }]);
+  assert.deepEqual([kisa(state).map((x) => x[2]), sorunlar(state), news], [['open', 'open'], [['ask', '', 'Test', 'Rapor']], noNews()]);
   assert.deepEqual([...askedOf(troublesOf(state)).keys()], satirlar(state).map((e) => e.id), 'sorulan satırlar gönderilmez');
   // Süresi teste, adı rapora uyan kayıt da sorulur.
   assert.deepEqual(sorunlar(esitle(s, [sure(1, 31, G, 30, 'Rapor yazımı')]).state), [['ask', 'Rapor yazımı', 'Test', 'Rapor']]);
@@ -140,22 +140,53 @@ test('“Böyle kalsın” süre değişince yeniden sorulur', () => {
   assert.deepEqual(sorunlar(yaz(kalan, { type: 'work.edit', id, minutes: 120 })), [['short', 'Test']]);
 });
 
-test('başka güne ya da bağsız yazılmış aynı çalışma olabilecek kayıt sorulur, ayrı satır açılmaz', () => {
-  const s = gunluk(['2026-12-21', 'Kayıtları inceleme', 60, 31], [G, 'Şarj eğrisi raporu', 40]);
-  const { state } = kez(s, [sure(1, 31, G, 60), sure(2, 32, G, 45, 'Şarj eğrisi raporu')]);
-  assert.deepEqual([satirlar(state).length, sorunlar(state)], [2, [['ask', 'Şarj eğrisi raporu', 'Şarj eğrisi raporu'], ['ask', '', 'Kayıtları inceleme']].sort((a, b) => a[2]!.localeCompare(b[2]!))]);
-  // Başka günle eşleştirilen satır taşındı sayılmaz.
-  const [gec, bagsiz] = ['git.test/1', 'git.test/2'], son = yaz(state, { type: 'time.match', log: gec!, entry: bul(state, 'Kayıtları inceleme').id }, { type: 'time.match', log: bagsiz!, entry: bul(state, 'Şarj eğrisi raporu').id });
-  assert.deepEqual([kisa(son), bul(son, 'Şarj eğrisi raporu').link], [[['Kayıtları inceleme', 60, 'done', 60, null], ['Şarj eğrisi raporu', 40, 'changed', 45, 'over']], bag(32)]);
-  assert.deepEqual(esitle(son, [sure(1, 31, G, 60), sure(2, 32, G, 45, 'Şarj eğrisi raporu')]).changes, []);
+test('kendi gününde bağsız yazılmış aynı çalışma olabilecek kayıt sorulur, ayrı satır açılmaz', () => {
+  const { state } = kez(gunluk([G, 'Şarj eğrisi raporu', 40]), [sure(2, 32, G, 45, 'Şarj eğrisi raporu')]);
+  assert.deepEqual([satirlar(state).length, sorunlar(state)], [1, [['ask', 'Şarj eğrisi raporu', 'Şarj eğrisi raporu']]]);
+  const son = yaz(state, { type: 'time.match', log: 'git.test/2', entry: bul(state, 'Şarj eğrisi raporu').id });
+  assert.deepEqual([kisa(son), bul(son, 'Şarj eğrisi raporu').link], [[['Şarj eğrisi raporu', 40, 'changed', 45, 'over']], bag(32)]);
+  assert.deepEqual(esitle(son, [sure(2, 32, G, 45, 'Şarj eğrisi raporu')]).changes, []);
   // Adı da süresi de tutmayan bağsız satır soru çıkarmaz.
   assert.deepEqual(sorunlar(esitle(gunluk([G, 'Lehim', 60]), [sure(1, 31, G, 45, 'Çizim')]).state), []);
 });
-test('eski dönem sonra okununca, adayı kendi karşılığını bulan soru kalkar', () => {
-  const s = gunluk(['2026-12-05', 'Test', 60, 31, true]), yeni = esitle(s, [sure(9, 31, '2026-12-13', 60)], { from: '2026-12-12' }).state;
-  assert.deepEqual(sorunlar(yeni), [['ask', '', 'Test']]);
-  const { state } = esitle(yeni, [sure(1, 31, '2026-12-05', 60)], { to: '2026-12-11' });
-  assert.deepEqual([kisa(state), sorunlar(state)], [[['Test', 60, 'done', 60, null], ['Motor ECU — Termokapül okuma', 60, 'done', 60, null]], []]);
+
+test('başka günün satırıyla hiçbir kayıt eşleşmez: süresi aynı ve tikli olsa da kendi gününe eklenir, uyarı çıkmaz', () => {
+  for (const [dk, isaretli, ozet] of [[60, false, 'Bu bir testtir.'], [20, true, 'Bu bir testtir.'], [60, true, ''], [45, false, 'Rastgele ad']] as const) {
+    const { state, news } = kez(gunluk(['2026-12-24', 'Rastgele ad', dk, 31, isaretli]), [sure(1, 31, '2026-12-21', 60, ozet)]);
+    assert.deepEqual([satirlar(state).map((e) => e.day), news.added.length], [['2026-12-21', '2026-12-24'], 1], `${dk} ${ozet}`);
+    assert.deepEqual(sorunlar(state).filter(([t]) => t !== 'gone'), [], `${dk} ${ozet}`);
+    assert.deepEqual(satirlar(state)[1]!.source?.ids ?? [], [], 'öbür günün satırına dokunulmaz');
+  }
+});
+
+test('adı da süresi de aynı olan başka günün satırı yalnız haber verilir: kayıt kendi günündedir, “Böyle kalsın” ikisini de bırakır', () => {
+  const kayitlar = [sure(1, 31, '2026-12-21', 300, 'Kart ölçümü')], { state } = kez(gunluk(['2026-12-24', 'kart ölçümü', 300]), kayitlar), [t] = troublesOf(state), satir = satirlar(state)[1]!;
+  assert.deepEqual([satirlar(state).map((e) => [e.day, markOf(e)]), sorunlar(state)], [[['2026-12-21', 'done'], ['2026-12-24', 'open']], [['twin', 'Kart ölçümü', 'kart ölçümü']]]);
+  assert.ok(askedOf(troublesOf(state)).has(satir.id), 'karar verilene kadar öbür satır gönderilmez, aynı süre iki kez yazılmasın');
+  const kalan = yaz(state, { type: 'time.leave', id: t!.key });
+  assert.deepEqual([satirlar(kalan).length, sorunlar(kalan), askedOf(troublesOf(kalan)).size, esitle(kalan, kayitlar).changes], [2, [], 0, []]);
+  // Fazla olan silinince, süresi ya da adı değişince uyarı kendiliğinden kalkar.
+  for (const k of [{ type: 'work.remove', id: satir.id }, { type: 'work.edit', id: satir.id, minutes: 240 }, { type: 'work.edit', id: satir.id, title: 'Rapor' }] as const) assert.deepEqual(sorunlar(yaz(state, k)), [], k.type);
+  // Kendi kaydını bulan satır da artık aynısı değildir. Başka işin satırı hiç aday olmaz.
+  assert.deepEqual(sorunlar(esitle(yaz(state, { type: 'work.edit', id: satir.id, link: bag(31) }), [...kayitlar, sure(2, 31, '2026-12-24', 300, 'Kart ölçümü')]).state), []);
+  assert.deepEqual(sorunlar(esitle(gunluk(['2026-12-24', 'Kart ölçümü', 300, 32]), kayitlar).state), []);
+});
+
+test('1.11.0’ın başka günle sorduğu kayıt, ilk eşitlemede kendi gününe geçer', () => {
+  const kayitlar = [sure(1, 31, '2026-12-21', 300, 'Yeni yazılan')], s = gunluk(['2026-12-24', 'Rastgele ad', 300, 31]), okunan = esitle(s, kayitlar).state;
+  // Önceki sürümün bıraktığı hâl: satır yok, kayıt 24 Aralık için soruluyor.
+  const kalan = bul(okunan, 'Rastgele ad'), log = Object.values(okunan.timeLogs)[0]!, eski: State = { ...okunan, workEntries: { [kalan.id]: kalan }, timeLogs: { [log.id]: { ...log, ask: [kalan.id], leftAt: null } } };
+  assert.deepEqual(sorunlar(eski), [['ask', 'Yeni yazılan', 'Rastgele ad']]);
+  const { state } = kez(eski, kayitlar);
+  assert.deepEqual([satirlar(state).map((e) => [e.day.slice(8), e.title]), sorunlar(state)], [[['21', 'Yeni yazılan'], ['24', 'Rastgele ad']], []]);
+});
+
+test('GitLab’da değişen ve silinen kayıt haberde yazar, önceki süresi satırda durur', () => {
+  const ilk = esitle(emptyState(), [sure(1, 31, G, 30, 'Çizim'), sure(2, 31, G, 45, 'Lehim')]), son = esitle(ilk.state, [sure(1, 31, G, 60, 'Çizim')]);
+  const [cizim, lehim] = [bul(son.state, 'Çizim'), bul(son.state, 'Lehim')];
+  assert.deepEqual([ilk.news.added.length, son.news], [2, { added: [], matched: [], changed: [cizim.id], gone: [lehim.id] }]);
+  assert.deepEqual([cizim.minutes, cizim.source!.was?.minutes, lehim.minutes, lehim.source!.was?.minutes, lehim.source!.gone], [60, 30, 45, 45, true]);
+  assert.deepEqual(esitle(son.state, [sure(1, 31, G, 60, 'Çizim')]).news, noNews());
 });
 
 test('eksi düzeltme: birbirini götüren alınmaz, tek kaydı düzelten ondan düşer, belirsizi sorulur', () => {
@@ -226,7 +257,7 @@ test('eski sürümden alınan satırların numaraları korunur, projesi ve sahib
   // 1.10.0 aynı işin aynı gündeki sürelerini tek satırda toplardı.
   const eski: State = { ...emptyState(), workEntries: { [e.id]: { ...e, title: 'Termokapül okuma', minutes: 75, markedMinutes: 75, source: { site: 'git.test', ids: [1, 2], day: G, minutes: 75 } } } };
   const { state, news } = kez(eski, [sure(1, 31, G, 30, 'a'), sure(2, 31, G, 45, 'b')]);
-  assert.deepEqual([kisa(state), news, satirlar(state)[0]!.source], [[['Termokapül okuma', 75, 'done', 75, null]], { added: [], matched: [] }, { site: 'git.test', ids: [1, 2], day: G, minutes: 75, scope: 'ekip/isler|deniz', iid: 31 }]);
+  assert.deepEqual([kisa(state), news, satirlar(state)[0]!.source], [[['Termokapül okuma', 75, 'done', 75, null]], noNews(), { site: 'git.test', ids: [1, 2], day: G, minutes: 75, scope: 'ekip/isler|deniz', iid: 31 }]);
   // Başka hesabın okuması bu satırlara dokunmaz.
   const baska = reconcile(state, sortTimes({ times: [], unread: 0, total: 0 }, { ...YER, user: 'ece' }), ctx()).changes;
   assert.deepEqual([baska.filter((c) => c.t === 'workEntries'), baska.filter((c) => c.t === 'timeLogs' && !c.a).length], [[], 2]);

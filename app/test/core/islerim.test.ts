@@ -26,17 +26,17 @@ const liste = (s: State, t = ekip()) => myIssues(s, t, SUNUCU).map((m) => (m.men
 const yaz = (teslimler: ReturnType<typeof deliveries>) => teslimler.map((d) => `${d.day.slice(5)} ${d.mine ? `#${d.mine.issue.iid}` : d.tasks[0]!.title}${d.mine && d.tasks.length ? ` (${d.tasks.map((x) => x.title).join(', ')})` : ''}`);
 const takvim = (s: State, from: Day, to: Day, t = ekip()) => yaz(deliveries(s, myIssues(s, t, SUNUCU), from, to));
 
-test('Issues: atananlar önce, anıldıklarım arkada; ikisinde de geciken, bugün, ileri ve tarihsiz sırası', () => {
+test('Issues: atanan ve anıldığım işler tek listede son güne göre; aynı günde ve tarihsizlerde önce atananlar', () => {
   // 56 yalnız yorumda, 38 ile 2 yalnız açıklamada anılıyor. 47 hem atanmış hem anılmış, bir kez görünür.
-  assert.equal(liste(emptyState()), '47 52 1 @38 @2 @56 @61');
-  assert.equal(liste(emptyState(), ekip([...ornekIsler(), ornekIs(90, 'Tarihsiz iş', '2026-12-01', null, [deniz]), ornekIs(91, 'Bugün biten', '2026-12-01', BUGUN, [deniz, eda], '@deniz')])), '47 91 52 1 90 @38 @2 @56 @61');
+  assert.equal(liste(emptyState()), '47 @38 52 @2 1 @56 @61');
+  assert.equal(liste(emptyState(), ekip([...ornekIsler(), ornekIs(90, 'Tarihsiz iş', '2026-12-01', null, [deniz]), ornekIs(91, 'Bugün biten', '2026-12-01', BUGUN, [deniz, eda], '@deniz'), ornekIs(92, 'Bugün, yalnız anıldım', '2026-12-01', BUGUN, [], '@deniz')])), '47 91 @38 @92 52 @2 1 @56 90 @61');
 });
 
 test('kapalı, tamamlanmış ve başkasının işi listeye girmez; kimlik doğrulanamazsa liste boştur', () => {
   const nolar = myIssues(emptyState(), ekip(), SUNUCU).map((m) => m.issue.iid);
   for (const iid of [79, 81, 49, 42, 71, 75, 67]) assert.ok(!nolar.includes(iid), `#${iid}`);
   assert.equal(liste(emptyState(), ekip(ornekIsler(), null)), '');
-  assert.equal(liste(emptyState(), ekip(ornekIsler(), ahmet)), '49 @47 @2 @61');
+  assert.equal(liste(emptyState(), ekip(ornekIsler(), ahmet)), '@47 49 @2 @61');
 });
 
 test('göreve bağlı iş listede kalır, görevi bitirmek onu kaldırmaz', () => {
@@ -44,7 +44,7 @@ test('göreve bağlı iş listede kalır, görevi bitirmek onu kaldırmaz', () =
   const [once] = myIssues(s, ekip(), SUNUCU).filter((m) => m.issue.iid === 52);
   assert.deepEqual(once!.tasks.map((t) => t.title), ['Kartı doğrula']);
   s = yap(s, { type: 'task.done', id: bul(s, 'Kartı doğrula').id, done: true }).state;
-  assert.equal(liste(s), '47 52 1 @38 @2 @56 @61');
+  assert.equal(liste(s), '47 @38 52 @2 1 @56 @61');
   assert.deepEqual(myIssues(s, ekip(), SUNUCU).find((m) => m.issue.iid === 52)!.tasks, [], 'biten görev açık görev sayılmaz');
 });
 

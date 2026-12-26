@@ -72,16 +72,21 @@ export interface TimesView {
   problem: string | null;
   /** GitLab’dan eklenenlere en son ne zaman bakıldı? */
   seen: number;
+  /** Karttaki son gelenler en son ne zaman temizlendi? */
+  tidied: number;
   send: SendMode;
   /** Çalışma satırı → süren gönderimi. */
   working: Record<Id, TimeWork>;
 }
-export const noTimes: TimesView = { scope: null, busy: false, covers: [], first: null, problem: null, seen: 0, send: 'off', working: {} };
+export const noTimes: TimesView = { scope: null, busy: false, covers: [], first: null, problem: null, seen: 0, tidied: 0, send: 'off', working: {} };
 /** `sent` yazıldı. `there` süre zaten GitLab’daydı, yeniden yazılmadı. `look` karşılığı belirsiz ya da farklı: kullanıcı bakmalı. */
 export type Sent = 'sent' | 'there' | 'look';
 
-/** Üst çubuktaki zilin bildirimi. Uyarı değildir: bekleyen GitLab farkları Çalışma Günlüğü’ndeki üçgende durur. */
-export interface BellItem { id: Id; at: number; text: string; about: string; go: 'times' | null }
+/**
+ * Üst çubuktaki zilin bildirimi. Uyarı değildir: bekleyen GitLab farkları Çalışma Günlüğü’ndeki üçgende durur.
+ * `past` yalnız Geçmiş’te görünür: listeden temizlenmiş ya da ekranda bir an çıkmış uyarıdır, zilde nokta yakmaz.
+ */
+export interface BellItem { id: Id; at: number; text: string; about: string; go: 'times' | null; past?: true }
 export interface BellView { items: BellItem[]; seen: number }
 
 /** Bir metin için istenen öneri. Kayıtlara dokunmaz. */
@@ -197,6 +202,8 @@ export interface FoundIssues {
   read: Advice['read'];
   /** GitLab’da neden aranamadı? */
   problem: string | null;
+  /** GitLab’ın kendisinde de arandı. */
+  asked: boolean;
 }
 export interface AiContext {
   /** Bağlam sınırı, token. Bilinmiyorsa null. */
@@ -294,8 +301,8 @@ export interface Api {
   projectLabels(): Promise<ProjectLabel[]>;
   /** Modelin etiketlerden çıkardığı proje adları. Hiçbir şey eklemez. */
   nameLabels(labels: string[]): Promise<LabelName[]>;
-  /** Çalışma Günlüğü’ne girildi: son iki hafta hemen, son iki ay ardından okunur. */
-  enterTimes(): void;
+  /** Çalışma Günlüğü’ne girildi: son iki hafta ve görünen günler hemen, son iki ay ardından okunur. */
+  enterTimes(from: Day, to: Day): void;
   /** Dönem seçildi. Eksik ya da eskimiş bölümü sıranın önüne alınır, güncel bölümü için istek gitmez. */
   lookTimes(from: Day, to: Day): void;
   /** “Yenile”: dönem, az önce okunmuş olsa da yeniden okunur. */
@@ -308,8 +315,15 @@ export interface Api {
   dropTime(id: Id, sign: string): Promise<void>;
   /** GitLab’dan eklenenlere bakıldı. */
   seeTimes(): void;
+  /** Karttaki son gelenler temizlendi. Günlükteki satırlar durur. */
+  tidyTimes(): void;
   seeBell(): void;
+  /** Ekranda bir an görünüp giden uyarı, sonradan okunabilsin diye Geçmiş’e yazılır. */
+  noteBell(text: string, about: string): void;
+  /** Listeyi boşaltır, bildirimler Geçmiş’te durur. */
   clearBell(): void;
+  /** Geçmişi de siler. */
+  wipeBell(): void;
   /** Wiki’nin sayfaları. Wiki bağlı GitLab’da değilse null döner. */
   wikiPages(address: string): Promise<WikiPage[] | null>;
   /** Pencere kurulunca ve GitLab sekmesi açılınca (`tab`). Eldeki bilgi hemen gelir; yoksa ya da eskidiyse okuma ayrıca başlar, sonucu `team` haberiyle gelir. */

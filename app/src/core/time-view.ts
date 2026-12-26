@@ -3,7 +3,7 @@
 import { fmtShort, type Day } from './dates.ts';
 import { byPos, type Id, type State, type TimeLog, type WorkEntry } from './model.ts';
 import { logId } from './timelogs.ts';
-import { isBacked, isTooLong } from './time-sync.ts';
+import { isBacked, isSame, isTooLong } from './time-sync.ts';
 import { shortSpan } from './work.ts';
 
 /**
@@ -51,10 +51,13 @@ export function gapText(e: WorkEntry, gap: Gap, logs: Logs, today: Day): string 
   return `GitLab’da ${shortSpan(Math.abs(diff))} ${diff > 0 ? 'eksik' : 'fazla'}`;
 }
 
-/** Satırın farkı, karşılığı belli olmayan bir kayıt (`ask`), karşılığı belli olmayan eksi düzeltme (`minus`) ya da bir güne sığmayan kayıt (`long`). */
+/**
+ * Satırın farkı, karşılığı belli olmayan bir kayıt (`ask`), karşılığı belli olmayan eksi düzeltme (`minus`), bir güne sığmayan kayıt (`long`)
+ * ya da kendi gününe eklenmiş, aynısı başka günlerde de yazan kayıt (`twin`).
+ */
 export type Trouble = { key: Id; day: Day; calm: boolean } & (
   | { kind: Gap; entry: WorkEntry }
-  | { kind: 'ask' | 'minus' | 'long'; log: TimeLog; rivals: WorkEntry[] }
+  | { kind: 'ask' | 'minus' | 'long' | 'twin'; log: TimeLog; rivals: WorkEntry[] }
 );
 /** Kullanıcının bakması gerekenler, en yeni gün önce. Aynı sorun bir kez yazar. `scope` verilirse başka hesabın ve projenin farkları sayılmaz. */
 export function troublesOf(s: State, scope?: string | null): Trouble[] {
@@ -68,6 +71,15 @@ export function troublesOf(s: State, scope?: string | null): Trouble[] {
     return [{ key: log.id, day: log.day, calm: log.leftAt !== null, kind, log, rivals }];
   });
   for (const entry of entries) {
+    // Süresi ya da adı düzeltilen, silinen ve GitLab’da kendi kaydını bulan satır artık aynısı değildir.
+    for (const no of entry.source?.ids ?? []) {
+      const log = s.timeLogs[logId(entry.source!.site, no)], rivals = (log?.ask ?? []).map((id) => s.workEntries[id]).filter((e) => e !== undefined).filter((e) => !isBacked(e) && e.minutes === entry.minutes && isSame(e.title, entry.title));
+      if (!log || log.seconds < 0 || !rivals.length) continue;
+      if (log.leftAt === null) for (const e of rivals) asked.add(e.id);
+      out.push({ key: log.id, day: entry.day, calm: log.leftAt !== null, kind: 'twin', log, rivals });
+    }
+  }
+  for (const entry of entries) {
     const kind = gapOf(entry, s.timeLogs);
     // Bulunamayan satır bir kaydın olası karşılığıysa zaten orada sorulur.
     if (kind && !(kind === 'gone' && asked.has(entry.id))) out.push({ key: entry.id, day: entry.day, calm: isCalm(entry, kind), kind, entry });
@@ -75,7 +87,7 @@ export function troublesOf(s: State, scope?: string | null): Trouble[] {
   const placeIn = (t: Trouble) => ('entry' in t ? t.entry.pos : t.rivals[0]?.pos ?? 0);
   return out.sort((a, b) => b.day.localeCompare(a.day) || byPos({ pos: placeIn(a) }, { pos: placeIn(b) }) || a.key.localeCompare(b.key));
 }
-/** Hangi satır, hangi kaydın olası karşılığı? O kayıt çözülmeden satır GitLab’a gönderilmez. */
+/** Hangi satır, hangi kaydın olası karşılığı ya da aynısı? O kayıt çözülmeden satır GitLab’a gönderilmez. */
 export function askedOf(troubles: readonly Trouble[]): Map<Id, Id> {
-  return new Map(troubles.flatMap((t) => (t.kind === 'ask' && !t.calm ? t.rivals.map((e) => [e.id, t.key] as const) : [])));
+  return new Map(troubles.flatMap((t) => ((t.kind === 'ask' || t.kind === 'twin') && !t.calm ? t.rivals.map((e) => [e.id, t.key] as const) : [])));
 }

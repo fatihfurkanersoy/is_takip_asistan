@@ -9,7 +9,7 @@ import { a, clockOf } from './app.svelte.ts';
 export type MineState = 'start' | 'demo' | 'off' | 'reading' | 'failed' | 'unknown' | 'ok';
 
 class Mine {
-  /** Bana atanan açık işler, ardından yalnız `@` ile anıldıklarım. */
+  /** Bana atanan ve `@` ile anıldığım açık işler, son gününe göre. */
   all = $derived(team.team && !a.demo ? myIssues(a.state, team.team, a.settings.gitlab.url) : []);
   state = $derived<MineState>(
     a.demo ? 'demo' : !team.ready ? 'start' : !team.status.ready ? 'off' : team.team ? (team.team.me === null ? 'unknown' : 'ok') : team.status.problem ? 'failed' : 'reading');

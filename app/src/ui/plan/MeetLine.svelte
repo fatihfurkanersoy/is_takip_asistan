@@ -28,13 +28,15 @@
       <span>{meeting.title}</span><span class="aloneinfo" title={whole}>{[`${done ? `${dayName(meeting.day)} ` : ''}${clock(meeting.start)}`, 'Toplantı', meeting.place].filter(Boolean).join(' · ')}</span>
     </button>
   </div>
-  <button type="button" class="icon more" aria-label="Seçenekler, {meeting.title}" title="Seçenekler" onclick={menu}><Icon name="dots" /></button>
-  <span class="commands">
-    {#if meeting.day <= a.today}
-      <button type="button" class="icon timebtn" aria-label="Günlüğe yaz, {meeting.title}" title="Toplantının süresini günlüğe yaz" aria-expanded={logging} onclick={() => logMeeting(meeting)}><Icon name="clock" /></button>
-    {/if}
-    <button type="button" class="movejob" aria-label="{note}, {meeting.title}" title="Toplantıda konuşulanlar" onclick={() => a.show({ type: 'meeting', id: meeting.id, day: meeting.day, ask: 'note' })}><Icon name="edit" /><span>{note}</span></button>
+  <span class="rowend">
+    <span class="commands">
+      <button type="button" class="movejob" aria-label="{note}, {meeting.title}" title="Toplantıda konuşulanlar" onclick={() => a.show({ type: 'meeting', id: meeting.id, day: meeting.day, ask: 'note' })}><Icon name="edit" /><span>{note}</span></button>
+      <button type="button" class="icon more" aria-label="Seçenekler, {meeting.title}" title="Seçenekler" onclick={menu}><Icon name="dots" /></button>
+      {#if meeting.day <= a.today}
+        <button type="button" class="icon timebtn" aria-label="Günlüğe yaz, {meeting.title}" title="Toplantının süresini günlüğe yaz" aria-expanded={logging} onclick={() => logMeeting(meeting)}><Icon name="clock" /></button>
+      {/if}
+    </span>
+    <button type="button" class="tag" disabled={!meeting.projectId} onclick={() => a.go('projects', meeting.projectId)}><Icon name={iconOf(meeting.projectId)} /><span>{nameOf(meeting.projectId)}</span></button>
   </span>
-  <button type="button" class="tag" disabled={!meeting.projectId} onclick={() => a.go('projects', meeting.projectId)}><Icon name={iconOf(meeting.projectId)} /><span>{nameOf(meeting.projectId)}</span></button>
   {#if logging}<LogForm title={meeting.title} />{/if}
 </div>

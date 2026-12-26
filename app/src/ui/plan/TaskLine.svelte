@@ -77,36 +77,38 @@
     {/if}
     {#if !done && !logging}<Ask taskId={task.id} />{/if}
   </div>
-  <button type="button" class="icon more" aria-label="Seçenekler, {task.title}" title="Seçenekler" onclick={menu}><Icon name="dots" /></button>
-  {#if done}
-    <span class="small muted end">Bitti</span>
-  {:else}
+  <!-- Düğmeler satırın sağ ucunda yan yanadır, proje rozeti varsa hemen solunda durur. -->
+  <span class="rowend">
     <span class="commands">
-      {#if far}
-        <button type="button" class="icon timebtn" aria-label="Bu haftaya al, {task.title}" title="Bu haftaya al" onclick={() => a.run({ type: 'task.plan', id: task.id, week: weekOf(a.today) })}><Icon name="calendar" /></button>
-      {:else}
-        <button type="button" class="icon timebtn" aria-label="Süre yaz, {task.title}" title="Süre yaz, görev açık kalır" aria-expanded={logging && !a.logging!.finish} onclick={() => logTask(task.id, false)}><Icon name="clock" /></button>
-      {/if}
-      {#if !falls || far}
+      {#if !done && (!falls || far)}
         <button
           type="button" class={['movejob', { release: assigned, bring: !assigned }]} aria-label="{move}, {task.title}" title={move}
           onclick={() => a.run({ type: 'task.plan', id: task.id, day: assigned ? null : a.day })}>
           <Icon name={assigned ? 'down' : 'up'} /><span>{assigned ? 'Günü kaldır' : isToday ? 'Bugüne al' : fmtShort(a.day)}</span>
         </button>
       {/if}
-      <button type="button" class="icon pin" aria-label={chosen ? pin : `${pin}, ${task.title}`} title={chosen ? pin : `${nameOf(task.projectId)} · ${pin}`} aria-pressed={chosen} onclick={() => a.open(task.id)}>
-        <Icon name="target" />
-      </button>
+      <button type="button" class="icon more" aria-label="Seçenekler, {task.title}" title="Seçenekler" onclick={menu}><Icon name="dots" /></button>
+      {#if !done}
+        {#if far}
+          <button type="button" class="icon timebtn" aria-label="Bu haftaya al, {task.title}" title="Bu haftaya al" onclick={() => a.run({ type: 'task.plan', id: task.id, week: weekOf(a.today) })}><Icon name="calendar" /></button>
+        {:else}
+          <button type="button" class="icon timebtn" aria-label="Süre yaz, {task.title}" title="Süre yaz, görev açık kalır" aria-expanded={logging && !a.logging!.finish} onclick={() => logTask(task.id, false)}><Icon name="clock" /></button>
+        {/if}
+        <button type="button" class="icon pin" aria-label={chosen ? pin : `${pin}, ${task.title}`} title={chosen ? pin : `${nameOf(task.projectId)} · ${pin}`} aria-pressed={chosen} onclick={() => a.open(task.id)}>
+          <Icon name="target" />
+        </button>
+      {/if}
     </span>
-  {/if}
-  {#if inside}
-    <span></span>
-  {:else if task.projectId}
-    <button type="button" class="tag" onclick={() => a.go('projects', task.projectId)}><Icon name={iconOf(task.projectId)} /><span>{nameOf(task.projectId)}</span></button>
-  {:else}
-    <button type="button" class="tag" title="Projesini seç" onclick={() => a.show({ type: 'edit', kind: 'task', id: task.id, day: null })}>
-      <Icon name={iconOf(null)} /><span>Projesiz</span>
-    </button>
-  {/if}
+    {#if done}<span class="small muted">Bitti</span>{/if}
+    {#if inside}
+      <!-- Başlık ve proje üstteki satırdadır. -->
+    {:else if task.projectId}
+      <button type="button" class="tag" onclick={() => a.go('projects', task.projectId)}><Icon name={iconOf(task.projectId)} /><span>{nameOf(task.projectId)}</span></button>
+    {:else}
+      <button type="button" class="tag" title="Projesini seç" onclick={() => a.show({ type: 'edit', kind: 'task', id: task.id, day: null })}>
+        <Icon name={iconOf(null)} /><span>Projesiz</span>
+      </button>
+    {/if}
+  </span>
   {#if logging}<LogForm title={task.title} />{/if}
 </div>

@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { setTimeout as bekle } from 'node:timers/promises';
-import { knownIssues, unplaced, workIssues } from '../../src/core/gitlab.ts';
+import { knownIssues, unplaced } from '../../src/core/gitlab.ts';
 import type { TeamBox } from '../../src/core/protocol.ts';
 import { START_CHOICE, teamView, type Team } from '../../src/core/team.ts';
 import { addDays } from '../../src/core/dates.ts';
@@ -48,7 +48,7 @@ const GUN = 86_400_000;
 const HEPSI = { ...START_CHOICE, people: null, text: '', label: null, late: false };
 /** Kişisel kayıtların tamamı: öneriler, görevler, bağlar, sayılar ve geçmiş. */
 const kisisel = (r: Records) => structuredClone({
-  durum: r.own.state, oneriler: knownIssues(r.own.state).map((x) => x.id), yeri: unplaced(r.own.state), gunluk: workIssues(r.own.state).map((x) => x.link.iid), gecmis: r.own.history().length, rev: r.own.rev,
+  durum: r.own.state, oneriler: knownIssues(r.own.state).map((x) => x.id), yeri: unplaced(r.own.state), gecmis: r.own.history().length, rev: r.own.rev,
 });
 
 test('ekip okuması bütün açık işleri getirir, kapalı ve tamamlanmış iş gelmez', async () => {

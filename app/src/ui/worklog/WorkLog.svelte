@@ -7,7 +7,6 @@
   import { monthsName, NEAR, periodName, type Span } from '../../core/work-period.ts';
   import { aiOn } from '../lib/advice.svelte.ts';
   import { a, type LogView } from '../lib/app.svelte.ts';
-  import { api } from '../lib/bridge.ts';
   import { times } from '../lib/times.svelte.ts';
   import Icon from '../parts/Icon.svelte';
   import Export from './Export.svelte';
@@ -44,8 +43,8 @@
     if (now) scroller().scrollTo(0, 0);
   }
 
-  // Günlüğe her girişte son günler yeniden okunur. Seçilen dönem eskidiyse sıranın önüne geçer.
-  $effect(() => { if (times.on) api.enterTimes(); });
+  // Günlüğe her girişte son günler ve görünen günler yeniden okunur. Seçilen dönem eskidiyse sıranın önüne geçer.
+  $effect(() => { if (times.on) untrack(() => times.enter(period)); });
   const from = $derived(period.from), to = $derived(period.to);
   $effect(() => { if (times.on && from && to) untrack(() => times.look({ from, to })); });
 
@@ -84,8 +83,8 @@
     {#if mode === 'stats'}
       <button type="button" class="link" onclick={() => a.leaveLog()}><Icon name="book" /><span>Kayıtlara dön</span></button>
     {:else}
-      {#if mode === 'days' && aiOn()}<button type="button" class="link" data-opens="review" title="AI ile incele" aria-expanded={!!a.log.review} onclick={() => flow?.review()}><Icon name="spark" /><span>AI ile incele</span></button>{/if}
       {#if times.on}<TimesPanel />{/if}
+      {#if mode === 'days' && aiOn()}<button type="button" class="link" data-opens="review" title="AI ile incele" aria-expanded={!!a.log.review} onclick={() => flow?.review()}><Icon name="spark" /><span>AI ile incele</span></button>{/if}
       <button type="button" class="link" data-opens="stats" title="İstatistikler" onclick={openStats}><Icon name="chart" /><span>İstatistikler</span></button>
       <button type="button" class="link" data-opens="export" title="Dışa aktar" aria-expanded={mode === 'export'} onclick={() => (mode === 'export' ? a.leaveLog() : enter({ exporting: true }))}><Icon name="down" /><span>Dışa aktar</span></button>
     {/if}

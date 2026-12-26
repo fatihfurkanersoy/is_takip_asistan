@@ -9,7 +9,8 @@
   import { joinNotes, markNote, readSpan, shortSpan, WORK_NOTE_MAX } from '../../core/work.ts';
   import { Adviser, aiOn, drafts, hasProject, hush, isHushed, openBlankForm, settle } from '../lib/advice.svelte.ts';
   import { a, nameOf } from '../lib/app.svelte.ts';
-  import { ISSUE_HELP, issueName, issueOptions, readIssue } from '../lib/options.ts';
+  import { api } from '../lib/bridge.ts';
+  import { asText, ISSUE_HELP, issueName, issueNamed, readIssue } from '../lib/options.ts';
   import { times } from '../lib/times.svelte.ts';
   import Icon from '../parts/Icon.svelte';
   import IssueSearch from '../parts/IssueSearch.svelte';
@@ -18,7 +19,6 @@
   import MarkBox from './MarkBox.svelte';
   let { day, entry, onclose }: { day: Day; entry?: WorkEntry; onclose: () => void } = $props();
 
-  const id = $props.id();
   // Form her açılışta yeniden kurulur, başlangıç değerleri bir kez okunur.
   const first = untrack(() => entry), onDay = untrack(() => day);
   /** Silinen projenin adı satırda durur, başka proje seçilmedikçe de korunur. */
@@ -33,13 +33,16 @@
   let warned = $state(false);
   let busy = false;
   let titleInput = $state<HTMLInputElement>(), spanInput = $state<HTMLInputElement>();
-  let issueInput = $state<HTMLInputElement>(), dateInput = $state<HTMLInputElement>(), extra = $state<HTMLElement>(), search = $state<IssueSearch>(), bothInput = $state<HTMLTextAreaElement>();
+  let dateInput = $state<HTMLInputElement>(), extra = $state<HTMLElement>(), search = $state<IssueSearch>(), bothInput = $state<HTMLTextAreaElement>();
 
   const set = (change: Partial<typeof f>) => (f = { ...f, ...change });
   const valueOf = (event: Event) => (event.currentTarget as HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement).value;
   const span = $derived(readSpan(f.span));
   /** Alana dokunulmadıysa satırın kendi işi durur. */
   const link = $derived(f.issue === null ? f.link : f.issue.trim() ? readIssue(f.issue) : null);
+  /** Bağlı işin alanda görünen adı. Okunmuş işlerden gelir, bilinmiyorsa yalnız numarası yazar. */
+  let known = $state.raw<PoolIssue | null>(null);
+  const shown = $derived(!f.link ? '' : known?.title && known.link.url === f.link.url ? asText(known) : issueName(f.link));
   /** Kutunun kaydederken yapacağı iş: bağlı projenin işinde süre kaydedince gönderilir. Süresi GitLab’da duran satırın kutusu yalnız satırdadır. */
   const own = $derived(!first || times.unsent([first], link).length ? 'open' : times.markOf(first));
   const sends = $derived(!!first && own === 'open' && times.sends(link)), loose = $derived(!!first && times.isLoose({ ...first, link })), boxed = $derived(!first?.source?.ids.length);
@@ -136,6 +139,11 @@
     adviser.drop(true);
     titleInput!.focus({ preventScroll: true });
   }
+  /** Kaydedilmiş satırın formunda seçilen iş. Alan da imleç de yerinde kalır. */
+  function keep(i: PoolIssue) {
+    known = i;
+    set({ link: i.link, issue: null });
+  }
   function linkTyped() {
     if (link && f.issue) return choose(link);
     warned = !!f.issue;
@@ -182,9 +190,14 @@
   async function save(event: SubmitEvent | null, merge?: Merge) {
     event?.preventDefault();
     if (busy) return;
+    // İşin adını yazıp listeden seçmeden kaydeden de o işi demek istemiştir.
+    if (f.issue?.trim() && !link) {
+      const typed = f.issue, same = await issueNamed(typed);
+      if (same && f.issue === typed) keep(same);
+    }
     if (problem) {
       warned = true;
-      return (!f.title.trim() ? titleInput : span.problem ? spanInput : dayProblem ? dateInput : (issueInput ?? search))?.focus();
+      return (!f.title.trim() ? titleInput : span.problem ? spanInput : dayProblem ? dateInput : search)?.focus();
     }
     if (twin && !merge) return;
     busy = true;
@@ -203,7 +216,7 @@
     if (first) {
       onclose();
       if (ticked === 'send') await times.send(r.created ?? first.id);
-      if (ticked === 'loose') times.warnLoose(to);
+      if (ticked === 'loose') times.warnLoose(to, title.trim());
       return;
     }
     const by = f.issue ? { id: null } : origin;
@@ -229,6 +242,7 @@
   }
   const remove = async () => void ((await times.remove(first!)) && onclose());
   onMount(() => {
+    if (first?.link) void api.findIssues(first.link.url, 'local').then(({ issues }) => { known ??= issues.find((i) => i.link.url === first.link!.url) ?? null; }, () => {});
     // Yeni çalışma soldan başlayarak yazılır: süre, Tab, ad. Var olanın adına basılmıştır, imleç oradadır.
     const start = (first ? titleInput : spanInput)!;
     start.focus({ preventScroll: true });
@@ -255,19 +269,12 @@
   </label>
 {/snippet}
 {#snippet issue()}
-  <label>
+  <div class="searchcell">
     <span>GitLab işi <span class="optional">isteğe bağlı</span></span>
-    <span class="field iconfield">
-      <Icon name="git" />
-      <input
-        bind:this={issueInput} data-field="issue" autocomplete="off" list="işler-{id}" placeholder="#31 ya da adresi" value={f.issue ?? (f.link ? issueName(f.link) : '')}
-        oninput={(e) => set({ issue: valueOf(e) })}>
-      {#if f.issue?.trim() || (f.issue === null && f.link)}
-        <button type="button" class="icon" aria-label="GitLab bağını kaldır" title="Bağı kaldır, kayıt durur" onclick={() => { set({ issue: '' }); issueInput?.focus(); }}><Icon name="x" /></button>
-      {/if}
-    </span>
-    <datalist id="işler-{id}">{#each issueOptions(true) as value (value)}<option {value}></option>{/each}</datalist>
-  </label>
+    <IssueSearch
+      bind:this={search} bind:text={() => f.issue ?? shown, (v) => set({ issue: v })} chosen={f.issue === null && !!f.link} label="GitLab işi" placeholder="Adıyla ara, #31 ya da adresi" floating
+      onpick={(i) => { keep(i); search?.focus(true); }} />
+  </div>
 {/snippet}
 {#snippet note()}
   <label class="wider">

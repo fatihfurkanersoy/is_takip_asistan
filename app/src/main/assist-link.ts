@@ -24,7 +24,7 @@ import { clean } from '../core/text.ts';
 import { chatBodies, LEAST_ANSWER, longAnswer, probeBody, type Prompt } from './ai-client.ts';
 import type { IssueDesk } from './issue-desk.ts';
 import { AssistQueue, kindOf, newSeat, PROBLEMS, type Outcome, type QueueOptions, type Seat, type Spec } from './assist-queue.ts';
-import type { IssuePool } from './issue-pool.ts';
+import type { IssuePool, Searched } from './issue-pool.ts';
 import type { Records } from './records.ts';
 
 interface Options extends QueueOptions {
@@ -362,11 +362,23 @@ export class Assist {
     return { ...check, opened: true, paste };
   }
 
-  /** Elle arama. Yapay zekâ ya da GitLab kapalıyken de eldeki işlerle çalışır. `server` denince GitLab’ın kendisinde de aranır. */
+  /**
+   * Elle arama. Yapay zekâ ya da GitLab kapalıyken de eldeki işlerle çalışır. `server` denince GitLab’ın kendisinde de aranır.
+   * `fresh`: yazma durdu. Az önce açılan iş de bulunsun diye bilgi tazelenir, yine bulunamazsa GitLab’da kendiliğinden bir kez aranır.
+   */
   async find(text: string, how: FindHow): Promise<FoundIssues> {
-    const { pool, records } = this.#o, typed = clean(text), asked = how === 'server' ? await pool.search(typed) : null;
-    if (how === 'fresh') await pool.fresh();
-    const now = pool.look(), { state } = records.store, all = [...now.issues, ...now.others], about = { read: now.read, problem: asked?.problem ?? null };
+    const { pool } = this.#o, typed = clean(text);
+    if (how === 'fresh' && typed) {
+      await pool.fresh(LIMITS.readWait, LIMITS.searchStale);
+      const found = this.#found(typed, null);
+      if (!this.#home || found.issues.some((i) => i.title) || !isMeaningful(typed) && !/^#?\d+$/.test(typed)) return found;
+      const asked = await pool.search(typed, false);
+      return asked.problem ? found : this.#found(typed, asked);
+    }
+    return this.#found(typed, how === 'server' ? await pool.search(typed) : null);
+  }
+  #found(typed: string, asked: Searched | null): FoundIssues {
+    const now = this.#o.pool.look(), { state } = this.#o.records.store, all = [...now.issues, ...now.others], about = { read: now.read, problem: asked?.problem ?? null, asked: !!asked && !asked.problem };
     if (!typed) {
       const used = Object.values(state.workEntries).filter((w) => w.link).sort((a, b) => b.updatedAt - a.updatedAt).map((w) => all.find((i) => sameIssue(i.link, w.link)) ?? { ...bareIssue(w.link!), title: w.title });
       const seen = new Set<string>(), first = [...used, ...all.filter((i) => !i.done && i.tie !== 'team')].filter((i) => !seen.has(i.link.url) && seen.add(i.link.url));

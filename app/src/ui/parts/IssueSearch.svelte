@@ -1,6 +1,7 @@
 <script lang="ts">
   // GitLab işini elle bulmak: numarası, bağlantısı ya da adından bir parça yazılır.
-  // Bilinen işlerin içinde arar, yapay zekâ ve ağ olmadan da çalışır. Eski ve kapalı işler için GitLab’da ancak kullanıcı isteyince aranır.
+  // Bilinen işlerin içinde arar, yapay zekâ ve ağ olmadan da çalışır. Yazma durunca bilgi tazelenir, hiçbir iş bulunamazsa GitLab’da kendiliğinden bir kez aranır.
+  // Bulunanların yanında eski ve kapalı işler de isteniyorsa kullanıcı düğmeyle arar.
   import { tick, untrack } from 'svelte';
   import { LIMITS } from '../../core/assist-limits.ts';
   import { DONE_NAMES, issueIn, type PoolIssue } from '../../core/match.ts';
@@ -9,30 +10,37 @@
   import { a } from '../lib/app.svelte.ts';
   import { api } from '../lib/bridge.ts';
   import Icon from './Icon.svelte';
-  let { text = $bindable(), label, placeholder, floating = false, recent = true, near = [], onpick }: {
+  let { text = $bindable(), label, placeholder, floating = false, recent = true, chosen = false, openOnly = false, near = [], onpick }: {
     text: string; label: string; placeholder: string;
     /** Liste, alandayken sayfanın üstünde açılır. Değilse altında durur. */
     floating?: boolean;
     /** Alan boşken son kullanılanlar da görünsün mü? */
     recent?: boolean;
+    /** Alanda seçilmiş iş yazıyor, aranan bir metin değil: liste boş alandaki gibi açılır, yazmaya başlayınca eskisi silinir. */
+    chosen?: boolean;
+    /** Kapalı ve tamamlanmış iş gösterilmez, numarası yazılırsa gösterilir. */
+    openOnly?: boolean;
     /** Alan boşken son kullanılanların yerine gösterilecek yakın işler. */
     near?: PoolIssue[];
     onpick: (issue: PoolIssue) => void;
   } = $props();
 
   const id = $props.id();
+  const clear = $derived(chosen ? 'GitLab bağını kaldır' : 'Aramayı temizle');
   let input: HTMLInputElement, list = $state<HTMLElement>();
   let open = $state(false), active = $state(-1);
-  let found = $state.raw<FoundIssues & { of: string | null }>({ of: null, issues: [], more: 0, read: 'project', problem: null });
+  let found = $state.raw<FoundIssues & { of: string | null }>({ of: null, issues: [], more: 0, read: 'project', problem: null, asked: false });
+  /** Yazma durdu, bilgi tazeleniyor. */
+  let fresh = $state<string | null>(null);
   /** GitLab’da aranan metin. Aynı metin için bir kez aranır, sonucu alandan çıkıp dönünce de durur. */
   let server = $state.raw<{ of: string; busy: boolean } | null>(null);
-  const typed = $derived(text.trim()), isNumber = $derived(/^#?\d+$/.test(typed));
-  const issues = $derived(!typed && near.length ? near : found.of === null || !typed === !!found.of ? [] : found.issues);
-  const empty = $derived(!!typed && found.of === typed && !found.issues.length);
+  const typed = $derived(chosen ? '' : text.trim()), isNumber = $derived(/^#?\d+$/.test(typed));
+  const issues = $derived(!typed && near.length ? near : found.of === null || !typed === !!found.of ? [] : openOnly && !isNumber && !issueIn(typed) ? found.issues.filter((i) => !i.done) : found.issues);
+  const empty = $derived(!!typed && found.of === typed && !issues.length);
   const shown = $derived((floating ? open : !!typed || recent || near.length > 0) && (issues.length > 0 || empty));
   const asked = $derived(!!typed && server?.of === typed), canAsk = $derived(!asked && hasProject() && (isNumber || (typed.match(/\p{L}/gu)?.length ?? 0) >= 3));
   const note = $derived(
-    !typed ? '' : asked && server!.busy ? 'GitLab’da aranıyor…' : found.of !== typed ? '' : found.problem && asked ? found.problem
+    !typed ? '' : (asked && server!.busy) || (empty && fresh === typed) ? 'GitLab’da aranıyor…' : found.of !== typed ? '' : found.problem && asked ? found.problem
     : empty ? (asked ? 'GitLab’da da bulunamadı. Numarasını ya da bağlantısını yazabilirsin.' : found.read === 'none' && hasProject() ? 'GitLab işleri henüz okunmadı.' : 'Bilinen işler arasında bulunamadı. Numarasını ya da bağlantısını yazabilirsin.')
     : found.more ? `${found.more} iş daha var, aramayı daralt.` : '');
 
@@ -43,8 +51,10 @@
     if (how !== 'server' && server?.of === of) return;
     const now = ++turn;
     if (how === 'server') server = { of, busy: true };
+    else if (how === 'fresh') fresh = of;
     const r = await api.findIssues(of, how).catch(() => null);
-    if (how === 'server' && server?.of === of) server = r && { of, busy: false };
+    if (fresh === of) fresh = null;
+    if (server?.of === of ? how === 'server' : r?.asked && typed === of) server = r && { of, busy: false };
     if (!r || now !== turn) return;
     // Sonuç tazelenirken klavyeyle gelinen iş kalıyorsa seçili kalır.
     const kept = issues[active]?.link.url;
@@ -57,8 +67,8 @@
     if (untrack(() => server?.of === now)) return;
     server = null;
     untrack(() => void look('local'));
-    // Numara ve bağlantı yerelde çözülür. Adla aranırken bilgi eskiyse yazma durunca bir kez tazelenir.
-    if (now.length < 3 || /^#?\d+$/.test(now) || issueIn(now)) return;
+    // Bağlantı ve bilinen numara yerelde çözülür. Yazma durunca bilgi tazelenir, bulunamayan iş GitLab’da aranır.
+    if (/^#?\d+$/.test(now) ? !hasProject() : now.length < 3 || issueIn(now)) return;
     const timer = setTimeout(() => void look('fresh'), LIMITS.quiet);
     return () => clearTimeout(timer);
   });
@@ -105,19 +115,29 @@
   }
   /** Açık olmayan işte durumu, başka projenin işinde projesi yazar. */
   const aside = (i: PoolIssue) => (i.done ? DONE_NAMES[i.done] : i.link.project !== a.settings.gitlab.project && i.title ? i.link.project : sideOf(i));
-  export const focus = () => input.focus();
+  /** `calm` listeyi açmaz: iş az önce seçilmiştir ya da alan yazılacak yer olarak gösteriliyordur. */
+  export function focus(calm = false) {
+    input.focus({ preventScroll: calm });
+    if (calm) open = false;
+  }
+  /** Liste pencerenin en üst katmanındadır, içinde durduğu panelin kenarında kesilmez. Küçük ekleme penceresinde yer olmadığından alanın altında durur, pencere ona göre uzar. */
+  function lift(node: HTMLElement) {
+    if (node.closest('.small-window')) node.removeAttribute('popover');
+    else if (floating) node.showPopover();
+  }
 </script>
 
 <div class={['issuesearch', { floating }]} onfocusout={leave}>
   <span class="field iconfield">
-    {#if !floating}<Icon name="search" />{/if}
+    <Icon name={floating ? 'git' : 'search'} />
     <input
       bind:this={input} bind:value={text} role="combobox" aria-label={label} aria-autocomplete="list" aria-expanded={shown} aria-controls="{id}-liste" aria-activedescendant={shown && active >= 0 ? `${id}-${active}` : undefined}
-      {placeholder} autocomplete="off" spellcheck="false" maxlength="300" oninput={() => { open = true; active = -1; }} onfocus={() => (open = true)} onkeydown={key}>
-    {#if text}<button type="button" class="icon" aria-label="Aramayı temizle" onclick={() => { text = ''; input.focus(); }}><Icon name="x" /></button>{/if}
+      {placeholder} autocomplete="off" spellcheck="false" maxlength="300" oninput={() => { open = true; active = -1; }} onfocus={() => { open = true; if (chosen) input.select(); }} onclick={() => (open = true)} onkeydown={key}>
+    {#if text}<button type="button" class="icon" aria-label={clear} title={clear} onclick={() => { text = ''; input.focus(); }}><Icon name="x" /></button>
+    {:else if floating}<button type="button" class="icon" tabindex="-1" aria-label="İşleri göster" title="İşleri göster" onpointerdown={(e) => e.preventDefault()} onclick={() => { if (open) open = false; else { input.focus(); open = true; } }}><Icon name="fold" /></button>{/if}
   </span>
   {#if shown}
-    <div class="finds">
+    <div class="finds" popover={floating ? 'manual' : undefined} {@attach lift}>
       {#if !typed}<p class="findhead">{near.length ? 'Yakın işler' : 'Son kullanılanlar ve senin işlerin'}</p>{/if}
       <div id="{id}-liste" role="listbox" aria-label={typed ? 'Bulunan işler' : near.length ? 'Yakın işler' : 'Son kullanılanlar ve senin işlerin'} bind:this={list}>
         {#each issues as issue, i (issue.link.url)}

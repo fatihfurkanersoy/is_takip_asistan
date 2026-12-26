@@ -18,7 +18,7 @@ export interface MyIssue {
 }
 
 /**
- * Önce bana atananlar, sonra yalnız anıldıklarım. İkisinde de gecikenler, bugün, ileri tarihler ve tarihsizler sırasıyla gelir.
+ * Son güne göre tek liste: gecikenler, bugün, ileri tarihler ve en sonda tarihsizler. Aynı günde ve tarihsizlerde önce bana atananlar, sonra yalnız anıldıklarım gelir.
  * Kimliğim doğrulanamadıysa liste boştur. Kapalı ve tamamlanmış iş zaten ekip bilgisinde yoktur.
  */
 export function myIssues(s: State, team: Team, server: string): MyIssue[] {
@@ -30,12 +30,12 @@ export function myIssues(s: State, team: Team, server: string): MyIssue[] {
   // Kullanıcının seçtiği proje, başlıktan ve etiketten okunandan önce gelir. Sonra yazılan öncekini ezer.
   const placed = new Map<string, Id>(), done = tasks.filter((t) => t.doneAt), open = tasks.filter((t) => !t.doneAt);
   for (const x of [...Object.values(s.suggestions), ...done, ...Object.values(s.sections), ...open]) if (x.link && x.projectId) placed.set(linkKey(x.link), x.projectId);
-  const whole = (mention: boolean) => (issue: TeamIssue): MyIssue => {
-    const keys = keysOf(issue.iid), known = keys.map((k) => placed.get(k)).find((id) => id !== undefined);
+  const whole = (issue: TeamIssue): MyIssue => {
+    const mention = !issue.assigned.includes(me), keys = keysOf(issue.iid), known = keys.map((k) => placed.get(k)).find((id) => id !== undefined);
     return { issue, mention, projectId: known ?? projectOfIssue(projects, issue.title, issue.labels)?.id ?? null, tasks: keys.flatMap((k) => own.get(k) ?? []) };
   };
-  const assigned = team.issues.filter((i) => i.assigned.includes(me)), named = team.issues.filter((i) => !i.assigned.includes(me) && i.mentioned.includes(me));
-  return [...assigned.sort(byDue).map(whole(false)), ...named.sort(byDue).map(whole(true))];
+  return team.issues.filter((i) => i.assigned.includes(me) || i.mentioned.includes(me)).map(whole)
+    .sort((x, y) => (x.issue.due === y.issue.due && Number(x.mention) - Number(y.mention)) || byDue(x.issue, y.issue));
 }
 
 /** Takvim hücresine sığan ad: baştaki “GENEL |” gibi büyük harfli kısa kod düşer. İşin rengi ve numarası zaten yanındadır. */

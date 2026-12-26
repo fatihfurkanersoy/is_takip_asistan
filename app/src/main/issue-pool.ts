@@ -25,6 +25,8 @@ type Read = (git: GitLab, digest: (issues: RawTeamIssue[]) => SeenIssue[]) => Pr
 export interface Searched { problem: string | null; iids: number[] }
 /** Saklanan en çok arama sayfası. Son değişenlerin yalnız en yenisi durur. */
 const PAGES = 6;
+/** Sonucu hatırlanan en çok arama. */
+const SEARCHES = 30;
 const GITLAB_FAILED = 'GitLab’dan beklenmeyen bir yanıt geldi.';
 
 export class IssuePool {
@@ -33,6 +35,8 @@ export class IssuePool {
   /** Süren okuma: açık liste ya da son değişenler. Kullanıcının araması ayrıdır. */
   #work: Promise<unknown> | null = null;
   #searching = new Map<string, Promise<Searched>>();
+  /** Son aramaların sonucu: harf eklendikçe aynı sözcük yeniden aranmasın. */
+  #searched = new Map<string, { at: number; result: Searched }>();
   /** Sunucu → son değişenlerin en son okunduğu an. Arka plandaki liste, kullanıcının beklediği tek sayfayı geciktirmez. */
   #asked = new Map<string, number>();
   /** Açık listenin ve son kapananların en son istendiği an. Hata da verse on beş dakikadan önce yinelenmez. */
@@ -78,9 +82,9 @@ export class IssuePool {
     this.#built = { from, pool };
     return pool;
   }
-  get #isFresh() {
+  #isFresh(age: number) {
     const { at } = this.look();
-    return at !== null && this.#o.clock.now() - at < LIMITS.stale;
+    return at !== null && this.#o.clock.now() - at < age;
   }
 
   // Okuma
@@ -118,11 +122,11 @@ export class IssuePool {
    * Kullanıcının açık isteğinden önce: proje bilgisi yoksa ya da eskiyse bir kez tazeler.
    * Süren uygun okumaya katılır, süre dolunca beklemeyi bırakır. Bilgi güncelse true döner, hata fırlatmaz.
    */
-  async fresh(limit: number = LIMITS.readWait): Promise<boolean> {
+  async fresh(limit: number = LIMITS.readWait, age: number = LIMITS.stale): Promise<boolean> {
     if (!this.#home) return false;
-    if (this.#isFresh) return true;
+    if (this.#isFresh(age)) return true;
     await this.#within(this.#o.team.peek().listing ?? this.#work ?? this.#latest(), limit);
-    return this.#isFresh;
+    return this.#isFresh(age);
   }
   #within(work: Promise<unknown> | null, limit: number): Promise<void> {
     return work ? new Promise((done) => {
@@ -132,25 +136,32 @@ export class IssuePool {
   }
   /**
    * Kullanıcının özellikle istediği arama: elde olmayan eski ve kapalı işler de bulunur. En çok iki istek, birer sayfa.
-   * Bulunanlar havuza katılır. Aranamadıysa nedeni döner.
+   * Bulunanlar havuza katılır. Aranamadıysa nedeni döner. `again` değilse kendiliğinden aranıyordur: tek istek gider, az önceki aynı arama yinelenmez.
    */
-  async search(text: string): Promise<Searched> {
+  async search(text: string, again = true): Promise<Searched> {
     const home = this.#home, { clock, gitlab, team } = this.#o, iid = /^#?(\d{1,9})$/.exec(text.trim())?.[1], words = searchWords(text), key = iid ?? words.join(' ');
     const refuse = (problem: string): Searched => ({ problem, iids: [] });
     if (!home) return refuse('Önce Ayarlar’dan GitLab projesini bağla.');
     if (!key) return refuse('Aramak için birkaç harf yaz.');
     if (clock.now() < Math.max(this.#wait, gitlab.wait, team.peek().wait)) return refuse('GitLab bir süre bekletiyor.');
-    const same = this.#searching.get(key);
+    const last = this.#searched.get(key);
+    if (!again && last && clock.now() - last.at < LIMITS.searchFor) return last.result;
+    const turn = `${again} ${key}`, same = this.#searching.get(turn);
     if (same) return same;
     let iids: number[] = [];
     const work = this.#fetch(home, async (git, digest) => {
       let found = await git.search(home.project, iid ? Number(iid) : words, LIMITS.searchPage);
       // Sözcüklerin hepsi birlikte geçmiyorsa yalnız en belirleyicisi aranır.
-      if (!found.length && !iid && words.length > 1) found = await git.search(home.project, words.slice(0, 1), LIMITS.searchPage);
+      if (again && !found.length && !iid && words.length > 1) found = await git.search(home.project, words.slice(0, 1), LIMITS.searchPage);
       iids = found.map((i) => i.iid);
       return (own, at) => ({ ...own, pages: [...own.pages.filter((p) => p.latest), ...own.pages.filter((p) => !p.latest).slice(1 - PAGES), { at, latest: false, issues: digest(found) }] });
-    }).then((problem) => ({ problem, iids: problem ? [] : iids })).finally(() => this.#searching.delete(key));
-    this.#searching.set(key, work);
+    }).then((problem) => {
+      const result = { problem, iids: problem ? [] : iids };
+      if (this.#searched.size >= SEARCHES) this.#searched.delete(this.#searched.keys().next().value!);
+      this.#searched.set(key, { at: clock.now(), result });
+      return result;
+    }).finally(() => this.#searching.delete(turn));
+    this.#searching.set(turn, work);
     return work;
   }
 
@@ -272,5 +283,6 @@ export class IssuePool {
     this.#seeking?.();
     this.#returning = this.#seeking = this.#watch = this.#mark = this.#own = this.#built = null;
     this.#tried = { listed: -Infinity, closed: -Infinity };
+    this.#searched.clear();
   }
 }

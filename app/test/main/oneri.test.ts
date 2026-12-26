@@ -842,6 +842,24 @@ test('elle arama: numara, adres, kişi ve son kullanılanlar; bilgi eskiyse tek 
   assert.equal(g.istekler.length, 2);
 });
 
+test('az önce açılan iş adıyla bulunur: bilgi bir dakikada eskir, bulunamayan ad GitLab’da kendiliğinden bir kez aranır', async () => {
+  const { oneri, saat } = await kur(), YOL = /[?&]search=/, arama = () => g.istekler.filter((x) => YOL.test(x.yol)).length;
+  const ac = (iid: number, ad: string) => g.isler.push(ekipIsi(g, ornekIs(iid, ad, BUGUN, null, [], null, { updated_at: new Date(saat.now()).toISOString() })));
+  saat.simdi += 2 * DK;
+  ac(90, 'KTR | Yedek pil ölçer kartı');
+  const bir = await oneri.find('KTR | Yedek pil ölçer kartı', 'fresh');
+  assert.deepEqual([bir.issues[0]!.iid, bir.asked, g.istekler.length, arama()], [90, false, 1, 0], 'son değişenlerin tek sayfası yeter');
+  // Bilgi daha bir dakikalıkken açılan iş: sayfa yeniden okunmaz, adı aranır.
+  ac(91, 'KTR | Bambaşka soğutucu');
+  assert.deepEqual([(await oneri.find('bambaşka soğutucu', 'local')).issues, g.istekler.length], [[], 1], 'yazarken istek gitmez');
+  const iki = await oneri.find('bambaşka soğutucu', 'fresh');
+  assert.deepEqual([iki.issues.map((i) => i.iid), iki.asked, g.istekler.length, arama()], [[91], true, 2, 1]);
+  for (let i = 0; i < 3; i++) assert.deepEqual((await oneri.find('olmayan zımbırtı', 'fresh')).issues, []);
+  assert.equal(arama(), 2, 'aynı ad bir dakika içinde yeniden aranmaz');
+  for (const kisa of ['ab', '…', '31']) await oneri.find(kisa, 'fresh');
+  assert.equal(arama(), 2);
+});
+
 // Hafıza ve geçmiş
 
 test('yalnız kayıtta görünen bağlantı “Bağlandı” sayılır ve hatırlanır', async () => {

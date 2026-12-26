@@ -72,15 +72,19 @@ body{overflow:hidden;user-select:none;-webkit-user-select:none}
 .iz .rowbox+.rowbox .line{border-top:1px solid var(--hair)}
 .iz .dragged{opacity:.45}
 .iz .weekwork :is(.line,.blockhead) .tag{justify-self:end}
-.iz .line .commands{justify-content:flex-start}
-.iz .line .movejob{margin-right:auto}
+/* Satırın sağ ucu: düğmeler yan yana, proje rozetine bitişik. Sığmayan bölüm, üzerine gelince adın son harflerinin üstüne açılır. */
+.iz .rowend{grid-column:3/5;display:flex;align-items:center;justify-content:flex-end;gap:var(--between);min-width:0}
+.iz .rowend .commands{flex:none;justify-content:flex-end;background:var(--surface);border-radius:7px}
+.iz .rowend .movejob{margin-right:3px}
+.iz .rowend .tag{flex:none}
 .iz .line .timebtn,.iz .task .timebtn{width:27px;height:29px;color:var(--soft);--sz:16px}
 .iz .timebtn:hover{color:var(--pc-ink,var(--hi));background-color:color-mix(in srgb,var(--pc,var(--hi)) 12%,var(--surface))}
-.iz :is(.offer,.meet) .movejob:first-child{margin-left:29px}
 .iz .task .timebtn+.pin{margin-left:-7px}
 .iz .line .more{position:absolute;right:calc(var(--tagw) + var(--cmdw) + 2 * var(--between));width:27px;height:27px;--sz:16px;opacity:0;background:var(--surface)}
 .iz .line:is(:hover,:focus-within) .more{opacity:1}
+.iz .line .rowend .more{position:static;height:29px;color:var(--soft);opacity:1;background:none}
 .iz .line .more:hover{background:var(--raised)}
+.iz .line .rowend .more:hover{color:var(--hi);background:color-mix(in srgb,var(--hi) 12%,var(--surface))}
 /* Uzun proje adı en çok iki satır olur, komşu sütuna taşmaz. */
 .iz :is(.tag,.project-chip)>span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;white-space:normal;overflow-wrap:anywhere}
 .iz .duedate.warn,.iz .lineinfo .warn{color:var(--warn)}
@@ -351,7 +355,11 @@ body{overflow:hidden;user-select:none;-webkit-user-select:none}
 .iz .findfoot .link{flex:none;margin-left:auto;padding:3px 1px;font-size:12.5px;color:var(--hi);--sz:13px;gap:6px}
 .iz .findnote{flex:1 1 160px;font-size:12.5px;line-height:1.4;color:var(--soft)}
 .iz .findnote:empty{display:none}
-.iz .floating .finds{position:absolute;top:calc(100% + 5px);inset-inline:0;z-index:6;max-height:300px;overflow:hidden auto;padding:6px;background:color-mix(in srgb,var(--raised) 50%,var(--surface));border:1px solid var(--stroke);border-radius:11px;box-shadow:0 14px 36px light-dark(#22335530,#0009)}
+/* Açılan liste en üst katmandadır: panelin ve kaydırılan listenin kenarında kesilmez, yer yoksa alanın üstüne açılır. */
+.iz .floating .iconfield{anchor-name:--issues}
+.iz .issuesearch.floating{anchor-scope:--issues}
+.iz .searchcell{flex:1 1 184px;min-width:0;display:grid;gap:6px;color:var(--sub);font-size:13px}
+.iz .floating .finds{position:fixed;position-anchor:--issues;inset:auto;top:calc(anchor(bottom) + 5px);left:anchor(left);width:max(anchor-size(width),min(420px,100vw - 24px));margin:0;color:var(--ink);position-try-fallbacks:flip-block,flip-inline,flip-block flip-inline;max-height:300px;overflow:hidden auto;padding:6px;background:color-mix(in srgb,var(--raised) 50%,var(--surface));border:1px solid var(--stroke);border-radius:11px;box-shadow:0 14px 36px light-dark(#22335530,#0009)}
 .iz .floating .findhead{padding:3px 9px 4px}
 
 /* Uyan iş çıkmayınca açılabilecek yeni iş. Formda satırın altında, panelde yerinde durur. */
@@ -447,8 +455,26 @@ body{overflow:hidden;user-select:none;-webkit-user-select:none}
 .iz .stat.main{font-size:14.5px;font-weight:600;color:var(--ink)}
 .iz .stat.main b{font-weight:700}
 .iz .sidecard .small{margin-top:4px;font-size:12.5px;line-height:1.35}
-.iz .waitrow{width:calc(100% + 12px);min-height:26px;justify-content:flex-start;gap:7px;margin:1px -6px 0;padding:2px 6px;border-radius:6px;font-size:13.5px;font-weight:530;color:var(--late);--sz:14px}
-.iz .waitrow:hover{background:var(--hover)}
+.iz .waitrow{width:100%;min-height:33px;justify-content:flex-start;gap:8px;margin:7px 0 0;padding:5px 10px;border-radius:7px;font-size:13.5px;font-weight:620;color:light-dark(#7d4c08,#ffd08a);background:light-dark(#fdf0d2,#3a2c14);box-shadow:inset 0 0 0 1px light-dark(#d6a24a,#80601f);--sz:15px}
+.iz .waitrow:hover{background:light-dark(#fae5b6,#493718)}
+/* Son eşitlemenin günlükte değiştirdikleri: işareti, adı ve altında günü, işi, süresi. */
+.iz .newsbox{margin-top:9px;padding-top:8px;border-top:1px solid var(--line)}
+.iz .newshead{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:3px}
+.iz .newshead h3{display:flex;align-items:center;gap:7px;font-size:13.5px;font-weight:620}
+.iz .newshead .link{padding:2px 4px;margin-right:-4px;font-size:12.9px;color:var(--sub)}
+.iz .newslist{max-height:272px;margin-inline:-6px;overflow-y:auto}
+.iz .newsrow{display:grid;grid-template-columns:20px minmax(0,1fr) 26px;align-items:center;gap:7px;padding:3px 3px 3px 6px;border-radius:6px}
+.iz .newsrow:hover{background:var(--hover)}
+.iz .newsmark{display:grid;place-items:center;width:20px;height:20px;border-radius:5px;color:var(--fine);background:color-mix(in srgb,var(--fine) 15%,var(--surface));--sz:12px}
+.iz .newsrow[data-news=changed] .newsmark{color:var(--hi);background:color-mix(in srgb,var(--steel) 18%,var(--surface))}
+.iz .newsrow[data-news=gone] .newsmark{color:var(--late);background:color-mix(in srgb,var(--late) 14%,var(--surface))}
+.iz .newsname{display:grid;justify-content:stretch;justify-items:start;gap:0;min-width:0;min-height:0;padding:1px 0;text-align:left;font-size:13.4px;font-weight:530;line-height:1.35;color:var(--ink)}
+.iz .newsname .ell{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.iz .newsname small{font-size:12.4px;font-weight:450;color:var(--sub);font-variant-numeric:tabular-nums}
+.iz .newsname:hover .ell{color:var(--hi)}
+.iz .newsrow>.icon{width:26px;height:26px;color:var(--soft);--sz:13px}
+.iz .newsrow>.icon:hover{color:var(--late)}
+.iz .newsmore{margin:2px -4px 0;padding:3px 4px;font-size:13px;color:var(--hi)}
 .iz .waitrow .ic:last-child{margin-left:auto;--sz:13px}
 .iz .checkline{display:flex;align-items:center;justify-content:space-between;gap:12px;color:var(--sub);font-size:12.9px;font-variant-numeric:tabular-nums}
 .iz .gitlabcard .checkline{margin-top:7px;padding-top:8px;border-top:1px solid var(--line)}
@@ -496,6 +522,8 @@ body{overflow:hidden;user-select:none;-webkit-user-select:none}
 .iz .bell[aria-expanded=true]{color:var(--hi)}
 .iz .popbox{--w:min(456px,100vw - 20px);--top:max(anchor(bottom) + 11px,66px);position:fixed;inset:auto;top:var(--top);left:max(10px,min(anchor(left) - 20px,100vw - var(--w) - 10px));width:var(--w);max-height:min(660px,100vh - 124px);margin:0;padding:0;overflow:visible;border:1px solid var(--border);border-radius:12px;background:var(--surface);color:var(--ink);box-shadow:0 20px 56px light-dark(#22335538,#000000b0);outline:none}
 .iz .popbox:popover-open{display:flex;flex-direction:column}
+/* Üst çubuk pencereyi taşır. Bu, içindeki panelin arkalığına da geçer: kapatılmazsa Windows bütün pencereyi başlık çubuğu sayar, tıklama uygulamaya ulaşmaz. */
+.iz [popover],.iz [popover]::backdrop{-webkit-app-region:no-drag}
 .iz .timespanel{position-anchor:--warner}
 .iz .bellpanel{--w:min(350px,100vw - 20px);position-anchor:--bell;left:max(10px,min(anchor(center) - var(--w) / 2,100vw - var(--w) - 10px))}
 .iz .underarrow{position:fixed;top:calc(anchor(bottom) + 5px);left:calc(anchor(center) - 7px);width:13px;height:13px;border:1px solid var(--border);border-width:1px 0 0 1px;border-radius:3px 0 0;background:var(--surface);rotate:45deg;position-visibility:anchors-visible}
@@ -554,10 +582,17 @@ body{overflow:hidden;user-select:none;-webkit-user-select:none}
 .iz .calmed summary{display:flex;align-items:center;gap:8px;min-height:38px;padding:0 20px;font-size:13.2px;font-weight:540;color:var(--sub)}
 .iz .calmed .underitem{border-top:1px solid var(--line)}
 .iz .underfoot{flex:none;min-height:45px;display:grid;align-items:center;padding:5px 20px;border-top:1px solid var(--line)}
+.iz .bellfoot{display:flex;justify-content:space-between;gap:14px;padding-inline:16px;--sz:14px}
+.iz .bellfoot>.link:only-child:not(:has(.ic)){margin-left:auto}
+.iz .bellpanel .underhead{justify-content:flex-start;gap:6px;padding-left:16px}
+.iz .bellpanel .underhead:has(.icon:first-child){padding-left:9px}
+.iz .bellpanel .underhead>.icon:last-child{margin-left:auto}
+.iz .bellday{padding:11px 16px 4px;font-size:12.5px;font-weight:600;color:var(--sub)}
+.iz .bellday:not(:first-child){border-top:1px solid var(--line)}
 .iz .underfoot>.link{justify-self:end;padding:3px 0;font-size:13px;font-weight:570;color:var(--hi)}
 .iz .bellrow{display:grid;grid-template-columns:27px minmax(0,1fr) auto;align-items:start;gap:11px;width:100%;padding:12px 16px;border-radius:0;font-size:13.4px;text-align:left;white-space:normal;color:var(--ink)}
 .iz .bellrow+.bellrow{border-top:1px solid var(--line)}
-.iz .bellrow:hover{background:var(--hover)}
+.iz button.bellrow:hover{background:var(--hover)}
 .iz .bellrow.fresh{box-shadow:inset 3px 0 var(--hi)}
 .iz .bellrow b{font-weight:600}
 .iz .bellrow .underinfo{gap:1px}
@@ -827,14 +862,14 @@ body{overflow:hidden;user-select:none;-webkit-user-select:none}
 .iz .lineinfo .under{color:var(--soft)}
 .iz .aloneinfo{font-size:11.5px;font-weight:440;color:var(--sub);font-variant-numeric:tabular-nums}
 .iz .weekwork :is(.line,.blockhead) .tag{max-width:100%}
-.iz .weekwork .commands .pin{margin-left:auto}
+.iz .weekwork .rowend .tag{max-width:var(--tagw)}
 /* Açık formun kapatma düğmesi rozetin sağındadır. */
-.iz .weekwork .line.logging>.tag{max-width:calc(100% - 28px);margin-right:28px}
+.iz .weekwork .line.logging .rowend .tag{max-width:calc(var(--tagw) - 28px);margin-right:28px}
 @media (hover:hover){
-  .iz .weekwork :is(.line,.blockhead)>:is(.commands,.movejob){opacity:0}
-  .iz .weekwork :is(.line,.blockhead):is(:hover,:focus-within,.chosen)>:is(.commands,.movejob){opacity:1}
+  .iz .weekwork :is(.rowend>.commands,.blockhead>.movejob){opacity:0}
+  .iz .weekwork :is(.line,.blockhead):is(:hover,:focus-within,.chosen) :is(.rowend>.commands,.movejob){opacity:1}
   /* Odaktaki işin yalnız hedefi hep görünür. */
-  .iz .weekwork .chosen:not(:hover,:focus-within)>.commands>:not(.pin){opacity:0}
+  .iz .weekwork .chosen:not(:hover,:focus-within) .commands>:not(.pin){opacity:0}
 }
 @media (hover:none){.iz .headacts{opacity:1}}
 
@@ -976,8 +1011,8 @@ body{overflow:hidden;user-select:none;-webkit-user-select:none}
 .iz .duecell{flex-basis:202px;container-type:inline-size}
 /* Dar alanda ad, düğmeye değmesin. */
 @container (max-width:250px){.iz .duecell .roomy{display:none}}
-.iz :is(.issuecell,.duecell) .link{position:absolute;top:-4px;right:0;min-height:0;padding:3px 1px;font-size:12.5px;color:var(--hi);--sz:13px;gap:5px}
-.iz :is(.issuecell,.duecell) .link:disabled{opacity:.5}
+.iz :is(.issuecell,.duecell)>.link{position:absolute;top:-4px;right:0;min-height:0;padding:3px 1px;font-size:12.5px;color:var(--hi);--sz:13px;gap:5px}
+.iz :is(.issuecell,.duecell)>.link:disabled{opacity:.5}
 /* Kendiliğinden dolan alan. Cümleden dolan alanın noktasından ayrıdır. */
 .iz .self{margin-left:6px;font-style:normal;font-size:11.5px;color:var(--hi)}
 .iz .fillband{display:flex;height:27px;margin-block:-6px -10px}
@@ -1367,10 +1402,12 @@ body{overflow:hidden;user-select:none;-webkit-user-select:none}
 @container iz (max-width:550px){
   .iz .shell{--tickw:20px;--cmdw:133px;--between:7px}
   .iz .line{grid-template-columns:var(--tickw) minmax(0,1fr) var(--cmdw);gap:0 7px}
+  .iz .rowend{display:contents}
+  .iz .rowend .movejob span{display:none}
   .iz .weekwork .line .tag{justify-self:start}
   .iz .line .more{right:calc(var(--cmdw) + 7px)}
 }
-@container iz (max-width:410px){.iz .shell{--tickw:19px;--cmdw:96px}}
+@container iz (max-width:410px){.iz .shell{--tickw:19px;--cmdw:122px}}
 @media (pointer:coarse){.iz .shell{--cmdw:136px}}
 /* Menü beş ekran olunca başlık daha erken daralır: önce kısayol yazısı, sonra menü simgeleri gider, en sonunda menü ikinci satıra iner. */
 .iz .mast>*,.iz .navs button{flex-shrink:0;white-space:nowrap}

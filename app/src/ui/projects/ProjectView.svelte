@@ -9,7 +9,7 @@
   import { a, hasNote } from '../lib/app.svelte.ts';
   import { drag, type Cargo } from '../lib/drag.svelte.ts';
   import { openLink, openMenu, projectMenu, sectionMenu } from '../lib/menus.ts';
-  import { ISSUE_HELP, issueOptions, readIssue } from '../lib/options.ts';
+  import { ISSUE_HELP, issueNamed, readIssue } from '../lib/options.ts';
   import Entry from '../parts/Entry.svelte';
   import Event from '../parts/Event.svelte';
   import Icon from '../parts/Icon.svelte';
@@ -67,8 +67,8 @@
   }
   const menuOf = (s: Section) => sectionMenu(s, () => (entry = s.id), () => (entry = 'iş:' + s.id));
   async function bind(s: Section, text: string) {
-    const link = readIssue(text);
-    if (!link) return a.say(ISSUE_HELP, { warn: true }), null;
+    const link = readIssue(text) ?? readIssue((await issueNamed(text))?.link.url ?? '');
+    if (!link) return a.say(ISSUE_HELP, { warn: true, keep: false }), null;
     const r = await a.run({ type: 'section.link', id: s.id, link });
     if (r) entry = null;
     return r;
@@ -99,7 +99,7 @@
       </span>
     </div>
     {#if section && entry === 'iş:' + section.id}
-      <Entry hint="#31 ya da işin adresi" action="Bağla" limit={400} options={issueOptions()} oncancel={cancel} onsave={(text) => bind(section, text)} />
+      <Entry hint="Adıyla ara, #31 ya da adresi" action="Bağla" limit={400} issue oncancel={cancel} onsave={(text) => bind(section, text)} />
     {/if}
     {#if entry === 'görev:' + idOf(section)}
       <Entry

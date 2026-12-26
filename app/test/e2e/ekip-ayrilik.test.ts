@@ -17,7 +17,10 @@ async function kisisel(p: Page) {
   for (const ad of [/geçilen öneri/, /öneri daha$/]) if (await dugme(p, ad).and(p.locator('[aria-expanded=false]')).isVisible()) await dugme(p, ad).click();
   const plan = await p.locator('main').innerText(), sayi = await grup(p, 'offers' as 'pool').locator('h3').innerText();
   await dugme(p, 'Hızlı ekle').click();
-  const gorevde = await p.locator('#isler option').evaluateAll((l) => l.map((x) => (x as HTMLOptionElement).value));
+  await p.getByRole('combobox', { name: 'GitLab işi', exact: true }).click();
+  await p.locator('.issuecell .find').first().waitFor();
+  const gorevde = await p.locator('.issuecell .find').evaluateAll((l) => l.map((x) => `${x.querySelector('b')!.textContent} ${x.querySelector('.findname')!.textContent}`));
+  await p.keyboard.press('Escape');
   await p.keyboard.press('Escape');
   await dugme(p, 'Çalışma Günlüğü').click();
   await p.locator('.addwork').first().click();
@@ -52,8 +55,8 @@ await dene('ekipte gezinmek önerileri, geçilenleri, görev bağlarını ve say
   const kimlikler = Object.values(once.durum.suggestions).map((x) => [x.id, x.state]).sort();
   assert.deepEqual(kimlikler, [['gl:is:ekip/isler#1', 'open'], ['gl:is:ekip/isler#47', 'open'], ['gl:is:ekip/isler#52', 'open'], ['gl:is:ekip/isler#90', 'open'], ['gl:is:ekip/isler#91', 'skipped'], ['gl:is:ekip/isler#92', 'taken']]);
   assert.equal(once.sayi.replace(/\s+/g, ' '), 'Öneriler 4');
-  assert.equal(once.gorevde.length, 5, 'önerilenler ve geçilen');
   assert.equal(once.gunlukte.length, 8, 'göreve bağlanan ve etiketlenenler de, en çok sekiz satır');
+  assert.deepEqual(once.gorevde, once.gunlukte, 'görev formunda da aynı arama');
   assert.ok(once.gunlukte.includes('#61 Not düzeni') && once.gunlukte.includes('#56 Paket kaybı'), 'açıklamada ve yalnız yorumda etiketlendiği');
 
   // Bütün ekip, sonra yalnız Ahmet, onun işinin ayrıntısı, liste, yenileme ve tarihsizler.

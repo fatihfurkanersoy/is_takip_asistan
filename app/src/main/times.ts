@@ -9,7 +9,7 @@ import { siteOf } from '../core/gitlab.ts';
 import { newId } from '../core/ids.ts';
 import type { TimesView } from '../core/protocol.ts';
 import { cover, staleIn, type Cover } from '../core/time-cover.ts';
-import { reconcile, type TimeNews } from '../core/time-sync.ts';
+import { noNews, reconcile, type TimeNews } from '../core/time-sync.ts';
 import { scopeOf, sortTimes, timesSpan, type TimesRead } from '../core/timelogs.ts';
 import type { GitLabLink } from './gitlab-link.ts';
 import { GitLabError, noPages, type GitLab, type TimePages } from './gitlab.ts';
@@ -41,7 +41,7 @@ interface Book { to: Day; started: number; pages: TimePages }
 export const RANK = { write: 0, asked: 1, recent: 2, fill: 3, night: 4 } as const;
 interface Job { rank: number; range: [Day, Day] | null; run: () => Promise<void>; done: PromiseWithResolvers<void> }
 
-const KEPT = 'times', SEEN = 'timesSeen', LAST_DAY = '9999-12-31';
+const KEPT = 'times', SEEN = 'timesSeen', TIDIED = 'timesTidied', LAST_DAY = '9999-12-31';
 const DEMO = 'Örnek veriler gezilirken GitLab süreleri okunmaz.', MOVED = 'Bağlantı ya da kayıtlar bu arada değişti.';
 const TOO_OLD = 'Süreleri karşılaştırmak için GitLab 15.0 ya da yenisi gerekiyor.', PARTIAL = 'GitLab bazı süre kayıtlarını göstermedi, bu dönem karşılaştırılmadı.';
 /** Sunucu bütün kayıtları göstermedi. Eksik bilgiyle hiçbir satır değişmez. */
@@ -61,12 +61,18 @@ export class Times {
   /** Gece okunamadıysa bu ana kadar beklenir. */
   #nightAt = 0;
   #problem: string | null = null;
-  #news: TimeNews = { added: [], matched: [] };
+  #news = noNews();
   #book: Book | null = null;
 
   constructor(options: TimesOptions) {
     this.#o = options;
     options.records.onRestore(() => this.reset());
+    this.#clean();
+  }
+  /** 1.11.0’ın aldığı bütün geçmiş “son gelen” sayılmaz: kart, güncellemeden ya da eski bir yedekten sonra boş başlar. */
+  #clean() {
+    const { own } = this.#o.records;
+    if (typeof own.getMeta(TIDIED) !== 'number') own.setMeta(TIDIED, this.#o.now());
   }
   /** Bağlantı kuruldu, kesildi ya da yedekten dönüldü. */
   reset() {
@@ -75,7 +81,8 @@ export class Times {
     this.#next = this.#nightAt = 0;
     this.#problem = null;
     this.#book = null;
-    this.#news = { added: [], matched: [] };
+    this.#news = noNews();
+    this.#clean();
     this.#o.onView?.();
   }
   get #on() {
@@ -91,7 +98,7 @@ export class Times {
   }
   get view(): Omit<TimesView, 'send' | 'working'> {
     const kept = this.#on ? this.#kept : null, isRead = (j: Job | null) => !!j?.range && j.rank < RANK.night;
-    return { scope: kept?.scope ?? null, busy: isRead(this.#job) || this.#jobs.some(isRead), covers: kept?.covers ?? [], first: this.isFirst ? { read: this.#book?.pages.times.size ?? 0, total: this.#book?.pages.total ?? null } : null, problem: this.#on ? this.#problem : null, seen: this.#o.records.own.getMeta<number>(SEEN) ?? 0 };
+    return { scope: kept?.scope ?? null, busy: isRead(this.#job) || this.#jobs.some(isRead), covers: kept?.covers ?? [], first: this.isFirst ? { read: this.#book?.pages.times.size ?? 0, total: this.#book?.pages.total ?? null } : null, problem: this.#on ? this.#problem : null, seen: this.#o.records.own.getMeta<number>(SEEN) ?? 0, tidied: this.#o.records.own.getMeta<number>(TIDIED) ?? 0 };
   }
   /** Bu hesabın bu projedeki bütün süreleri daha hiç alınmadı. */
   get isFirst() {
@@ -99,6 +106,11 @@ export class Times {
   }
   see() {
     this.#o.records.own.setMeta(SEEN, this.#o.now());
+    this.#o.onView?.();
+  }
+  /** Karttaki “Temizle”: şimdiye kadar gelenler listeden kalkar, günlükte dururlar. */
+  tidy() {
+    this.#o.records.own.setMeta(TIDIED, this.#o.now());
     this.#o.onView?.();
   }
 
@@ -112,13 +124,21 @@ export class Times {
     if (t >= this.#next) this.#recent(RANK.recent);
     else if (!this.#job && !this.#jobs.length && t >= this.#nightAt && isNight(t) && (this.#o.isQuiet?.() ?? true)) void this.#night(t);
   }
-  /** Çalışma Günlüğü’ne her girişte. Son iki hafta beklemeden okunur, iki aya kadar olan eski günler küçük parçalarla ardından gelir. */
-  enter() {
+  /**
+   * Çalışma Günlüğü’ne her girişte. Son iki hafta beklemeden okunur, iki aya kadar olan eski günler küçük parçalarla ardından gelir.
+   * Görünen günler de her girişte okunur ki “Son kontrol” onların saati olsun: son iki haftaya bitişiklerse aynı istekte, en çok bir parça kadar.
+   */
+  enter(from?: Day, to?: Day) {
     if (!this.#on) return;
     if (this.isFirst) return this.#all();
-    const today = dayAt(this.#o.now()), [from] = timesSpan(today);
-    this.#recent(RANK.asked);
-    this.#fill(from, addDays(today, -LIMITS.timesDays), LIMITS.timesDays, RANK.fill);
+    const today = dayAt(this.#o.now()), recent = addDays(today, 1 - LIMITS.timesDays), last = min(to ?? today, today), near = last >= addDays(recent, -1);
+    const start = near ? max(min(from ?? recent, recent), addDays(today, 1 - LIMITS.timesPiece)) : recent;
+    this.#recent(RANK.asked, start);
+    if (!near) {
+      const first = max(from ?? last, addDays(last, 1 - LIMITS.timesPiece));
+      void this.#queue(RANK.asked, () => this.#period(first, last), [first, last]).catch(() => {});
+    }
+    this.#fill(timesSpan(today)[0], addDays(start, -1), LIMITS.timesDays, RANK.fill);
   }
   /** Seçilen dönemin eksik ve eskimiş bölümleri sıranın önüne geçer. */
   look(from: Day, to: Day) {
@@ -131,8 +151,8 @@ export class Times {
     const last = min(to, dayAt(this.#o.now()));
     if (this.#on && from <= last) void this.#queue(RANK.asked, () => this.#period(from, last), [from, last], false).catch(() => {});
   }
-  #recent(rank: number) {
-    const today = dayAt(this.#o.now()), from = addDays(today, 1 - LIMITS.timesDays);
+  #recent(rank: number, from = addDays(dayAt(this.#o.now()), 1 - LIMITS.timesDays)) {
+    const today = dayAt(this.#o.now());
     this.#soonOr(this.#queue(rank, () => this.#period(from, today), [from, today]));
   }
   /** Bağlanınca ve bu özelliğin geldiği güncellemeden sonra bir kez. Bu sırada istenen öbür okumalar bunu bekler. */
@@ -204,9 +224,9 @@ export class Times {
       this.#job = null;
     }
     this.#o.onView?.();
-    const { added, matched } = this.#news;
-    this.#news = { added: [], matched: [] };
-    if (added.length || matched.length) this.#o.onNews?.({ added, matched });
+    const news = this.#news;
+    this.#news = noNews();
+    if (Object.values(news).some((ids) => ids.length)) this.#o.onNews?.(news);
   }
 
   // Okuma
@@ -259,8 +279,7 @@ export class Times {
     own.external(changes);
     this.#keep({ ...pick(place), covers: cover(this.#kept?.scope === place.scope ? this.#kept.covers : [], read.from, read.to, at) });
     this.onRead(read, started);
-    this.#news.added.push(...news.added);
-    this.#news.matched.push(...news.matched);
+    for (const kind of Object.keys(news) as (keyof TimeNews)[]) this.#news[kind].push(...news[kind]);
   }
   /** Bütün geçmişi okur, sonra hepsini birden günlükle karşılaştırır. */
   async #gather(place: Place) {
@@ -272,6 +291,8 @@ export class Times {
     };
     for (const read of await this.#sound(place, FIRST_DAY, book.to, rest, book.pages)) this.#apply(place, read, book.started, book.started);
     this.#book = null;
+    // Bütün geçmiş “son gelen” değildir, kart bundan sonra gelenlerle başlar.
+    this.tidy();
     this.#keep({ ...pick(place), full: true, night: { to: book.to, span: LIMITS.timesPiece, done: dayAt(now()) } });
   }
   /** Sunucu bir kaydı göstermediyse aralık bölünür ve yalnız o kaydın dönemi dışarıda kalır. O dönem açılınca yeniden okunur ve nedeni yazar. */

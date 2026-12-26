@@ -35,6 +35,8 @@ export function pieces(from: Day, to: Day, most: number): Range[] {
   for (let end = to; end >= from; end = addDays(end, -most)) out.push([diffDays(from, end) < most ? from : addDays(end, 1 - most), end]);
   return out;
 }
+/** Aralığın bir gününe en son ne zaman bakıldı? */
+export const lastCheck = (all: readonly Cover[], from: Day, to: Day): number | null => Math.max(...all.filter((c) => c.to >= from && c.from <= to).map((c) => c.at), 0) || null;
 /** Aralığın en eski kontrolü. Hiç kontrol edilmemiş bir günü varsa null. */
 export function checkedAt(all: readonly Cover[], from: Day, to: Day): number | null {
   const met = all.filter((c) => c.to >= from && c.from <= to);

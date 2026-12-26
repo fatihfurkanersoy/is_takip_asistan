@@ -3,10 +3,10 @@ import { after, afterEach, beforeEach, test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { ServerResponse } from 'node:http';
 import path from 'node:path';
-import { checkedAt } from '../../src/core/time-cover.ts';
+import { checkedAt, lastCheck } from '../../src/core/time-cover.ts';
 import { ANAHTAR } from '../sahte-gitlab.ts';
 import { an } from '../core/yardim.ts';
-import { BUGUN, DAKIKA, kapat, kisa, kur, okunan, s, sifirla, sure, yazilan } from './sure-kur.ts';
+import { BUGUN, DAKIKA, kapat, kisa, kur, okunan, s, satir, sifirla, sure, yazilan } from './sure-kur.ts';
 
 beforeEach(sifirla);
 afterEach(() => assert.deepEqual(yazilan(), [], 'eşitleme GitLab’a yazmaz'));
@@ -40,6 +40,86 @@ test('açılış, günlüğe giriş, Yenile ve tepside geçen 30 dakika: dördü
   k.times.tick();
   await k.bitsin();
   assert.deepEqual([okunan(), s.enCok], [[SON14], 1]);
+});
+
+test('görünen günler her girişte okunur: ay görünümünde son kontrol girişin saatidir, istek sayısı artmaz', async () => {
+  const k = await kur(), son = (from: string, to: string) => [checkedAt(k.times.view.covers, from, to), lastCheck(k.times.view.covers, from, to)];
+  k.times.enter('2026-12-01', BUGUN);
+  await k.bitsin();
+  assert.equal(okunan()[0], '2026-11-30…2026-12-26', 'ayın başı son iki haftayla aynı istektedir');
+  s.istekler.length = 0;
+  k.saat.simdi += 12 * DAKIKA;
+  k.times.enter('2026-12-01', BUGUN);
+  await k.bitsin();
+  assert.deepEqual([okunan(), son('2026-12-01', BUGUN)], [['2026-11-30…2026-12-26'], [k.saat.simdi, k.saat.simdi]]);
+  // Geçmiş bir ay açıkken onun günleri de okunur. Uzun dönemde en çok bir parça, kalanı eskiyince.
+  s.istekler.length = 0;
+  k.saat.simdi += 5 * DAKIKA;
+  k.times.enter('2026-11-01', '2026-11-30');
+  await k.bitsin();
+  assert.deepEqual([okunan(), son('2026-11-01', '2026-11-30')], [[SON14, '2026-10-31…2026-12-01'], [k.saat.simdi, k.saat.simdi]]);
+  s.istekler.length = 0;
+  k.saat.simdi += 5 * DAKIKA;
+  k.times.enter('2026-10-25', BUGUN);
+  await k.bitsin();
+  assert.deepEqual([okunan(), son('2026-10-25', BUGUN)[1]], [['2026-11-24…2026-12-26'], k.saat.simdi]);
+});
+
+test('zil: temizlenen bildirim geçmişte durur, ekranda görünüp giden uyarı yalnız geçmişe düşer ve zili çaldırmaz', async () => {
+  const k = await kur(), metin = () => k.bell.view.items.map((x) => [x.text, x.about, !!x.past]);
+  k.bell.ring({ text: 'eşitlendi', about: '1/0', go: 'times' });
+  k.bell.see();
+  const { seen } = k.bell.view;
+  k.saat.simdi += DAKIKA;
+  k.bell.note('Bağlanmadan tiklendi', 'Depo sayımı');
+  k.saat.simdi += DAKIKA;
+  k.bell.note('Bağlanmadan tiklendi', 'Depo sayımı');
+  k.bell.see();
+  assert.deepEqual([metin(), k.bell.view.items[0]!.at, k.bell.view.seen], [[['Bağlanmadan tiklendi', 'Depo sayımı', true], ['eşitlendi', '1/0', false]], k.saat.simdi, seen], 'aynı uyarı bir kez yazılır, görülmemiş bildirim sayılmaz');
+  k.bell.clear();
+  assert.deepEqual(metin().map((x) => x[2]), [true, true]);
+  k.saat.simdi += 31 * 24 * 60 * DAKIKA;
+  assert.deepEqual(metin(), [], 'otuz günden eskisi görünmez');
+  k.saat.simdi -= 31 * 24 * 60 * DAKIKA;
+  k.bell.wipe();
+  assert.deepEqual(metin(), []);
+  k.records.setDemo(true);
+  k.bell.note('Örnekte', '');
+  k.records.setDemo(false);
+  assert.deepEqual(metin(), []);
+});
+
+test('ilk almadan sonra “son gelenler” boş başlar, sonra gelen görünür', async () => {
+  const k = await kur({ ilk: true });
+  s.sureler = [sure(31, '2026-12-20', 60, 'Eski')];
+  k.times.enter('2026-12-16', BUGUN);
+  await k.bitsin();
+  assert.equal(k.times.view.first, null);
+  const yeni = () => Object.values(k.records.own.state.workEntries).filter((e) => e.createdAt > k.times.view.tidied).map((e) => e.title);
+  assert.deepEqual([yeni(), Object.keys(k.records.own.state.workEntries).length], [[], 1]);
+  k.saat.simdi += DAKIKA;
+  s.sureler!.push(sure(31, '2026-12-21', 30, 'Yeni'));
+  k.times.enter('2026-12-16', BUGUN);
+  await k.bitsin();
+  assert.deepEqual(yeni(), ['Yeni']);
+  k.times.tidy();
+  assert.deepEqual(yeni(), []);
+});
+
+test('1.11.0’dan güncelleyende daha önce alınmış süreler “son gelen” sayılmaz', async () => {
+  const k = await kur();
+  s.sureler = [sure(31, '2026-12-20', 60, 'Eski')];
+  k.times.enter('2026-12-16', BUGUN);
+  await k.bitsin();
+  // 1.11.0’da bu bilgi yoktu.
+  k.records.own.setMeta('timesTidied', null);
+  k.saat.simdi += DAKIKA;
+  k.times.reset();
+  assert.deepEqual([k.times.view.tidied, satir(k, 'Eski').createdAt < k.times.view.tidied], [k.saat.simdi, true]);
+  const { tidied } = k.times.view;
+  k.saat.simdi += DAKIKA;
+  k.times.reset();
+  assert.equal(k.times.view.tidied, tidied, 'sonraki açılışlar listeyi boşaltmaz');
 });
 
 test('seçilen dönem iki aylık taramanın önüne geçer, güncel dönem için istek gitmez', async () => {

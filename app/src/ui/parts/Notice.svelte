@@ -8,7 +8,7 @@
   $effect(() => {
     const shown = a.notice;
     if (!shown || held === shown.id) return;
-    const timer = setTimeout(() => { if (a.notice === shown) a.notice = null; }, shown.warn ? 9000 : 7000);
+    const timer = setTimeout(() => { if (a.notice === shown) a.notice = null; }, shown.ms ?? (shown.warn ? 9000 : 7000));
     return () => clearTimeout(timer);
   });
   const slide = $derived({ y: 14, duration: prefersReducedMotion.current ? 0 : 170 });

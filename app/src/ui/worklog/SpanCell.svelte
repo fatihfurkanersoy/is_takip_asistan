@@ -33,7 +33,7 @@
     const { minutes, problem } = reading;
     if (problem && back) return void (warned = true);
     // Yazılan okunamadıysa önceki süre kalır.
-    if (problem) a.say(`Süre değişmedi. ${problem}`, { warn: true });
+    if (problem) a.say(`Süre değişmedi. ${problem}`, { warn: true, keep: false });
     else if (minutes !== entry.minutes) {
       busy = true;
       await a.run({ type: 'work.edit', id: entry.id, minutes });

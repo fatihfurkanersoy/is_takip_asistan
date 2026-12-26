@@ -128,7 +128,11 @@ await dene('görev eklerken GitLab işi yazılır, boş alanlar o işten dolar',
   await dugme(p, 'Planım').click();
   await oneri(p).nth(1).waitFor();
   await dugme(p, 'Hızlı ekle').click();
-  assert.deepEqual((await p.locator('#isler option').evaluateAll((l) => l.map((x) => (x as HTMLOptionElement).value))).sort(), ['#31 Termokapül okuma', '#32 Sürücü']);
+  // Alana basınca son işler, yazınca bulunanlar açılır.
+  await isAlani(p).click();
+  const bulunan = p.locator('.issuecell .find');
+  await bulunan.nth(1).waitFor();
+  assert.deepEqual((await bulunan.locator('.findname').allInnerTexts()).sort(), ['Motor ECU — Sürücü', 'Motor ECU — Termokapül okuma']);
   await isAlani(p).fill('#31');
   await isAlani(p).press('Tab');
   assert.equal(await p.getByLabel('Başlık', { exact: true }).inputValue(), 'Termokapül okuma');
@@ -175,7 +179,7 @@ await dene('başlık da bir GitLab işine bağlanır, bağ kalkınca öneri geri
   const kutu = p.locator('.sectionbox', { hasText: 'Soğutma sistemi' });
   await dugme(p, 'Başlık seçenekleri, Soğutma sistemi').click();
   await p.getByRole('menuitem', { name: 'GitLab işi bağla…' }).click();
-  await p.getByLabel('#31 ya da işin adresi').fill('#33');
+  await p.getByLabel('Adıyla ara, #31 ya da adresi').fill('#33');
   await p.keyboard.press('Enter');
   await kutu.locator('.subhead .issue', { hasText: '#33' }).waitFor();
   assert.equal(await p.locator('.offerrow').count(), 0);
