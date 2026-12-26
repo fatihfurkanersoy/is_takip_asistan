@@ -55,7 +55,7 @@ Klavyede `4` ile açılır. Bütün eylemler [akışlarda](Akislar.md#çalışma
 - **Bana özel** sana atanan ve seni etiketleyen işleri bırakır. **Kişiler**’den ekip arkadaşlarını, **Filtreler**’den sıralarını seçersin.
 - Günlerin üstünde fare tekerleği yakınlaştırır. İşin üzerine gelince tam adı ve ayrıntısı çıkar.
 - Başkasının işine bakmak onu Planım’a getirmez. Öneriler yalnız sana atanan işlerden gelir.
-- Kendi açık işlerin Planım’da **GitLab işlerim** kartında, son günleri [Takvim’de](Akislar.md#projeler-ve-takvim) de durur.
+- Kendi açık işlerin Planım’da **Issues** kartında, son günleri [Takvim’de](Akislar.md#projeler-ve-takvim) de durur.
 
 Klavyede `5` ile açılır. Bütün eylemler [akışlarda](Akislar.md#gitlab-sekmesi).
 
@@ -78,6 +78,8 @@ Klavyede `5` ile açılır. Bütün eylemler [akışlarda](Akislar.md#gitlab-sek
 - Takvim, GitLab işlerinin son günlerini de gösteriyor. Güne basınca ay yerinde kalıyor, gün altta açılıyor ([K59](Kararlar.md)).
 - Çalışma Günlüğü’nde yedi gün bir bakışta görünüyor. GitLab’a girilen işin kutusu yeşil, adı çizili ([A54, K25](Kararlar.md)).
 - Yazdığına benzeyen ekip işleri ve kapanmış işler de önerilebiliyor, hangisinin uyduğuna yapay zekâ karar veriyor ([K43, A33](Kararlar.md)).
+
+**Henüz yayımlanmadı.** Planım’daki GitLab işlerim kartının adı **Issues** oldu, etiketlenenler açık geliyor ([K58, A50](Kararlar.md)).
 
 **Önceki sürümler.** 1.7.0’da uyan iş yapay zekâ kapalıyken de bulunur oldu, Hızlı ekle kendisi dolmaya başladı, kurulum adımları geldi, yönergelerin tamamı açıldı, ekipte kişi sırası seçilir oldu ([K47–K53](Kararlar.md)). 1.6.2’de takvim ayla açılır oldu, günlükte kutu başa geçti, mola saatle yazıldı, cumartesinin normali 5 saat oldu, ekipte yalnız açık işi olanlar kaldı ([A04, A19, A21, A27, A34, K29](Kararlar.md)). 1.6.1 not kaybı, yanlış güne bağlanan toplantı kaydı ve karışan GitLab önerileri gibi hataları giderdi ([A18, A22, A24, A26](Kararlar.md)). Çalışma Günlüğü’ne yapay zekâ desteği 1.6.0’da geldi ([K40–K45](Kararlar.md)). Ekip planı 1.5.1’de sıklaştı ve fareyle yakınlaşır oldu ([A28, A30, A31](Kararlar.md)). GitLab sekmesi 1.5.0’da geldi ([K30–K34](Kararlar.md)), günü geçen işler 1.4.1’de Gecikenler’e ayrıldı ([K28](Kararlar.md)), Çalışma Günlüğü 1.4.0’da geldi ([K24–K27](Kararlar.md)).
 

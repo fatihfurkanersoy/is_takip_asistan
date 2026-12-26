@@ -70,9 +70,11 @@ const birak = () => artik.forEach((dosya) => { fs.mkdirSync(path.dirname(dosya),
 type Acilis = { version: string; state: Record<string, Record<string, Record<string, unknown>>>; settings: Record<string, unknown>; status: { gitlab: { ready: boolean; problem: string | null } } };
 /**
  * Bilerek değişen ayarlar. 1.6.1’e kadar cumartesinin kendi süresi yoktu: yalnız hafta içi seçili duran düzene cumartesi de eklenir (A21).
- * 1.7.0’a kadar Planım’daki günlük özeti kapatılabiliyordu, 1.8.0’da süre formunun içine geçti ve ayarı kalktı (K58). Başka hiçbir ayar değişmez.
+ * 1.7.0’a kadar Planım’daki günlük özeti kapatılabiliyordu, 1.8.0’da süre formunun içine geçti ve ayarı kalktı (K58).
+ * 1.8.0’da etiketlenen işler kapalı gelirdi, sonrasında açık gelir (A50). Bu deneme kutuya dokunmaz, “kapalı” ancak eski varsayılandır. Başka hiçbir ayar değişmez.
  */
-function beklenen({ daylog: _, ...ayar }: Acilis['settings']) {
+function beklenen({ daylog: _, ...once }: Acilis['settings']) {
+  const ayar = once.tagged === false ? { ...once, tagged: true } : once;
   const norm = ayar.norm as { days: string; saturday?: number } | undefined;
   return norm?.days === '01234' && norm.saturday === undefined ? { ...ayar, norm: { ...norm, days: '012345' } } : ayar;
 }

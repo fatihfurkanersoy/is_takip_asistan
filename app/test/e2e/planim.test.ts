@@ -1,4 +1,4 @@
-// Planım’ın iki sütunu: GitLab işlerim, ajanda ve Diğer işler. Sahte GitLab’a bağlı dolu haftada, gerçek pencerede.
+// Planım’ın iki sütunu: Issues, ajanda ve Diğer işler. Sahte GitLab’a bağlı dolu haftada, gerçek pencerede.
 import assert from 'node:assert/strict';
 import type { Locator, Page } from 'playwright-core';
 import { olana } from '../bekle.ts';
@@ -6,7 +6,7 @@ import { deniz, eda, ornekIs } from '../ekip-ornek.ts';
 import { acilanlar, boyut, cagir, dugme, grup, kayitlar, otur, satir } from './yardim.ts';
 import { baglan, BUGUN, dene, git, isler, model } from './uc-ekran-yardim.ts';
 
-const kart = (p: Page) => p.getByRole('group', { name: 'GitLab işlerim' });
+const kart = (p: Page) => p.getByRole('group', { name: 'Issues' });
 const etiketliler = (p: Page) => kart(p).getByLabel('Etiketlenenleri göster');
 /** Karttaki işler: numarası, projesi ve tarihi. Kırpılmış satırlar sayılmaz. */
 const isleri = (p: Page) => kart(p).locator('.mine:not(.cut)').evaluateAll((l) => l.map((x) => ['.myno', '.myproject', '.myday'].map((s) => x.querySelector(s)!.textContent).join(' ').trim()));
@@ -15,27 +15,34 @@ const sayilari = async (p: Page) => [await kart(p).locator('h2 .count').textCont
 /** Öğelerin tamamı kaplarının içinde mi? */
 const icinde = (l: Locator, kap: string) => l.evaluateAll((all, k) => all.every((x) => { const a = x.getBoundingClientRect(), b = x.closest(k)!.getBoundingClientRect(); return a.top >= b.top - 1 && a.bottom <= b.bottom + 1; }), kap);
 
-await dene('GitLab işlerim: atananlar tarih sırasıyla, etiketlenenler kutuyla ardından gelir, seçim yalnız bu kartı değiştirir', async (u) => {
+await dene('Issues: atananlar tarih sırasıyla, etiketlenenler ardından gelir, kutuyla kalkar, seçim yalnız bu kartı değiştirir', async (u) => {
   const { p } = u;
   await boyut(u.app, 1445, 1100);
   const ATANAN = ['#142 Motor ECU 22 Ara', '#205 Batarya Bugün', '#212 Sensör Kartı 25 Ara', '#233 Test Standı 28 Ara', '#241 Telemetri 30 Ara', '#318 Motor ECU 15 Oca', '#271 Test Standı Tarihsiz', '#288  Tarihsiz'];
-  assert.equal(await etiketliler(p).isChecked(), false, 'kutu ilk kullanımda kapalıdır');
-  assert.deepEqual([await isleri(p), await sayilari(p)], [ATANAN, ['8', '1 geciken']]);
+  // #142 ve #205 hem atanmış hem anılmıştır, yine bir kez görünür. #305’te yalnız bir yorumda anılmıştır.
+  const HEPSI = [[...ATANAN, '#301 Batarya 21 Ara', '#305 Sensör Kartı 6 Oca'], ['10', '2 geciken']];
+  assert.equal(await etiketliler(p).isChecked(), true, 'kutu ilk kullanımda işaretlidir');
+  assert.deepEqual([await isleri(p), await sayilari(p)], HEPSI);
+  assert.match((await kart(p).locator('.mylist').textContent())!, /#288.*Etiketlendiklerim\s*#301/);
   const once = await kayitlar(p), rev = async () => (await cagir<{ rev: number }>(p, 'boot')).rev, ilk = await rev();
   const sekmede = async () => { await dugme(p, 'GitLab').click(); await p.locator('.gl-read').getByText('Son okuma').waitFor(); const x = await p.locator('main').innerText(); await dugme(p, 'Planım').click(); return x.replace(/Son okuma.*/, ''); };
   const ekip = await sekmede(), oneriler = await grup(p, 'offers' as 'pool').innerText();
 
-  await etiketliler(p).check();
-  // #142 ve #205 hem atanmış hem anılmıştır, yine bir kez görünür. #305’te yalnız bir yorumda anılmıştır.
-  assert.deepEqual([await isleri(p), await sayilari(p)], [[...ATANAN, '#301 Batarya 21 Ara', '#305 Sensör Kartı 6 Oca'], ['10', '2 geciken']]);
-  assert.match((await kart(p).locator('.mylist').textContent())!, /#288.*Etiketlendiklerim\s*#301/);
+  // Kutu başlığın hemen sağındadır, geciken varken de ortaya kaymaz.
+  const aralik = () => kart(p).locator('.myhead').evaluate((x) => { const [ad, kutu, son] = ['h2', '.tagged', '.mylate'].map((s) => x.querySelector(s)!.getBoundingClientRect()); return { ad: kutu!.left - ad!.right, son: x.getBoundingClientRect().right - son!.right, sira: Math.abs(kutu!.top + kutu!.height / 2 - ad!.top - ad!.height / 2) }; });
+  const yer = await aralik();
+  assert.ok(yer.ad >= 0 && yer.ad <= 24 && yer.son <= 1 && yer.sira <= 3, JSON.stringify(yer));
+
+  await etiketliler(p).uncheck();
+  assert.deepEqual([await isleri(p), await sayilari(p)], [ATANAN, ['8', '1 geciken']]);
+  assert.equal(await kart(p).getByText('Etiketlendiklerim').count(), 0);
   assert.equal(await sekmede(), ekip, 'GitLab sekmesi aynı kalır');
   assert.equal(await grup(p, 'offers' as 'pool').innerText(), oneriler, 'öneriler aynı kalır');
 
   // Satır, işi tarayıcıda açar. Bakmak, süzmek ve açmak hiçbir kayıt yazmaz.
-  await kart(p).locator('[data-issue="301"]').click();
+  await kart(p).locator('[data-issue="212"]').click();
   await olana(async () => (await acilanlar(u)).length === 1, 'iş açıldı');
-  assert.deepEqual(await acilanlar(u), [`${git.url}/ekip/isler/-/issues/301`]);
+  assert.deepEqual(await acilanlar(u), [`${git.url}/ekip/isler/-/issues/212`]);
   assert.deepEqual([await kayitlar(p), await rev()], [once, ilk]);
 
   // Bağlı görevi bitirmek GitLab işini listeden düşürmez.
@@ -43,12 +50,11 @@ await dene('GitLab işlerim: atananlar tarih sırasıyla, etiketlenenler kutuyla
   assert.ok((await isleri(p)).includes('#205 Batarya Bugün'));
   await u.yeniden();
   await kart(u.p).locator('.mine').first().waitFor();
-  assert.equal(await etiketliler(u.p).isChecked(), true, 'seçim program kapanınca da durur');
+  assert.equal(await etiketliler(u.p).isChecked(), false, 'seçim program kapanınca da durur');
 });
 
-await dene('GitLab işlerim: sığmayan işler gerçek sayısıyla açılır, uzun ad klavyeyle tam okunur', async ({ app, p }) => {
+await dene('Issues: sığmayan işler gerçek sayısıyla açılır, uzun ad klavyeyle tam okunur', async ({ app, p }) => {
   const tamami = async () => { const n = Number(/\d+/.exec(await dugme(kart(p), /iş daha$/).innerText())![0]); return [(await isleri(p)).length + n, n > 0]; };
-  await etiketliler(p).check();
   for (const [en, boy] of [[1445, 815], [1280, 760], [1920, 1080]] as const) {
     await boyut(app, en, boy);
     await otur(p);
@@ -211,10 +217,12 @@ await dene('GitLab bağlı değilken, işi yokken ve sunucuya ulaşılamazken ka
   // Bağlandı ama ona ait iş yok.
   git.isler = git.isler.filter((i) => ![142, 205, 212, 233, 241, 271, 288, 318].includes(i.iid as number));
   await baglan(u.p);
+  await kart(u.p).locator('[data-issue="305"]').waitFor();
+  assert.deepEqual(await isleri(u.p), ['#301 Batarya 21 Ara', '#305 Sensör Kartı 6 Oca']);
+  await etiketliler(u.p).uncheck();
   await kart(u.p).getByText('Sana atanan açık iş yok. Etiketlendiğin işler kutuyu işaretleyince görünür.').waitFor();
   assert.deepEqual(await sayilari(u.p), ['0', '']);
   await etiketliler(u.p).check();
-  assert.deepEqual(await isleri(u.p), ['#301 Batarya 21 Ara', '#305 Sensör Kartı 6 Oca']);
 
   // Yorumlar okunamayınca eksik olduğu yazar, liste boş sanılmaz.
   git.araya = (yol, yanit) => yol.includes('/notes') && !!yanit.writeHead(500, { 'content-type': 'application/json' }).end('{}');

@@ -89,7 +89,7 @@ Kaynaktaki `light-dark()` çiftlerinin ilk değeri açık zemin içindir. Uygula
 |---|---|---|
 | Üst çubuk | 55 px yükseklik. Sağda pencere düğmelerine yer, aramanın solunda Ayarlar. Menüde beş bölüm olduğu için 905 px ve altında ikinci satıra iner. | Taslak üç bölümlü bir sayfaydı, uygulama bir penceredir. |
 | Vurgu rengi | Ayarlar’dan değişir. Odak rengi ondan etkilenmez. | Odağın rengi projeden gelir. |
-| Kalabalık gün | Toplantılar sığmazsa günün akışı kendi içinde kayar, altındaki GitLab işlerim ekranda kalır. | Taslak paneli 650 px’te kesiyordu, kutular alttaki kartların üstüne biniyordu. |
+| Kalabalık gün | Toplantılar sığmazsa günün akışı kendi içinde kayar, altındaki Issues ekranda kalır. | Taslak paneli 650 px’te kesiyordu, kutular alttaki kartların üstüne biniyordu. |
 | Kaldığın yer | Kartlar sol sütunda ikişerli durur, her biri iki satırdır. | Sağ sütun GitLab işlerine kaldı (K58). |
 | Uzun proje adı | Etikette en çok iki satır | Komşu sütuna taşmamalı. |
 | Klavye | Seçili düğmenin çevresinde çelik mavisi çizgi | Taslak bunu tarayıcıya bırakıyordu. |
@@ -97,7 +97,7 @@ Kaynaktaki `light-dark()` çiftlerinin ilk değeri açık zemin içindir. Uygula
 | Yazı ve genişlik | Yazı ekrana göre büyür: 1920×1080’de %125, 2560×1440’ta %165. İçerik pencerenin enine yayılır, yanlarda 13–20 px boşluk kalır, en çok 2100 px. | Taslağın sabit ölçüleri büyük ekranda küçük kalıyor, içerik ortada toplanıyordu. |
 | Proje simgeleri | Seçicinin başında motorlar ve işlemciler var, her simgenin adı üstüne gelince görünür. | Taslakta yalnız altı örnek projenin simgesi vardı. |
 | Hızlı ekle | **Plan** yerine tek tarih, **Son gün**. **Proje başlığı**, **GitLab işi** ve toplantıda **Konum** alanları. Anlaşılan proje, gün, saat, konum ve iş ayrı renkte. [Kendiliğinden dolan alanın](../Uygulama/hizli-ekle.png) yanında “otomatik”, konan tarihin yanında “esnek” yazar. | Teslim tarihi girilemiyordu, neyin anlaşıldığı görünmüyordu. |
-| Planım | Aynı başlığın görevleri tek blokta, günün toplantıları o gün biten işlerin altında. Tarihi geçen işler Bugün’ün üstünde, altlarında “2 gün gecikti” yazar. Sağda haftanın diğer toplantıları ve GitLab işlerim. Uzun liste kendi içinde kayar. | Kullanıcı istedi (K17, K18, K22, K28, K58). |
+| Planım | Aynı başlığın görevleri tek blokta, günün toplantıları o gün biten işlerin altında. Tarihi geçen işler Bugün’ün üstünde, altlarında “2 gün gecikti” yazar. Sağda haftanın diğer toplantıları ve Issues. Uzun liste kendi içinde kayar. | Kullanıcı istedi (K17, K18, K22, K28, K58). |
 | Proje ayrıntısı | Kaldığın yer alanı ve vurgular projenin renginde, **Notlar** bölümü var. | Kullanıcı istedi (K07, K21). |
 | Projeler | **Proje ekle**, proje ayrıntısında **Başlık ekle** | Taslağın proje listesi sabitti. |
 | Yeni ekranlar | İlk kurulum, karşılama, Geçmiş, Ayarlar, hatırlatma kartı | Aynı renk ve ölçülerle eklendi. |
@@ -115,7 +115,7 @@ Kaynaktaki `light-dark()` çiftlerinin ilk değeri açık zemin içindir. Uygula
 | Sütunlar | Planım’da işler ile ajanda 62 / 38, Günlük’te günler ile özet 76 / 24, Takvim’de ayın altındaki paneller 29 / 42 / 29. Planım’ın iki sütunu altta aynı hizada biter. |
 | Görev satırı | İki satır, 41 px. İşin adı 13,5 px, altındaki son gün ve numara 11,5 px. Düğmeler üzerine gelince ya da klavyeyle seçilince çıkar. |
 | Teslimin rengi | Geciken `#FF998B`, bugün biten `#FFCB76`, sonrası `#BBCDE8`. Yanında her zaman tarihi ya da sözü yazar. |
-| GitLab işlerim | Numara, en çok iki satır ad, proje ve gün. Yarım satır görünmez, kalanların sayısı yazar. |
+| Issues | Başlığın yanında küçük **Etiketlenenleri göster** kutusu, sağ uçta geciken sayısı. Satırda numara, en çok iki satır ad, proje ve gün. Yarım satır görünmez, kalanların sayısı yazar. |
 | Günlük | Gün başlığı 25 px, kayıt satırı 24 px. 1270 × 720’de yedi gün kaydırmadan görünür. Haftaların arasında 2 px çelik mavisi çizgi vardır. |
 | GitLab’a girilen satır | Kutu mat yeşildir. Yalnız işin adı çizilir, çizgi yaklaşık 1,5 px ve %85 opaktır. |
 | Ay | Pencerenin yarısını kaplar, hücre en az 63 px’tir. Toplantı ve teslim 18 px’lik şerittir, yazısı 12 px. |

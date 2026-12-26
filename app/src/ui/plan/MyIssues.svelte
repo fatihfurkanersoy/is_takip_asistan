@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Bana atanan açık GitLab işleri. Kutu işaretlenince yalnız `@` ile anıldıklarım da ardından gelir.
+  // Bana atanan açık GitLab işleri. Kutu işaretliyken yalnız `@` ile anıldıklarım da ardından gelir.
   // Yalnız gösterir: listeye bakmak, süzmek ya da işi açmak görev, öneri veya süre kaydı üretmez.
   import { tick } from 'svelte';
   import { diffDays, fmtFar, fmtNear, type Day } from '../../core/dates.ts';
@@ -53,9 +53,9 @@
   const connect = () => { a.go('settings'); a.light('gitlab'); };
 </script>
 
-<div class={['panel mycard', { open: a.allMine }]} role="group" aria-label="GitLab işlerim">
+<div class={['panel mycard', { open: a.allMine }]} role="group" aria-label="Issues">
   <div class="myhead">
-    <h2><Icon name="git" />GitLab işlerim{#if mine.state === 'ok'}<span class="count">{rows.length}</span>{/if}</h2>
+    <h2><Icon name="git" />Issues{#if mine.state === 'ok'}<span class="count">{rows.length}</span>{/if}</h2>
     {#if mine.state === 'ok'}
       <label class="tagged" title="Yalnız @ ile anıldığın işleri de göster"><input type="checkbox" checked={a.settings.tagged} onchange={(e) => a.set({ tagged: e.currentTarget.checked })}>Etiketlenenleri göster</label>
       {#if late}<span class="mylate">{late} geciken</span>{/if}

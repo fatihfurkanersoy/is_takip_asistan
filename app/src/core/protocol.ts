@@ -43,7 +43,7 @@ export interface TeamStatus {
   /** Anahtar bu projeyi artık okuyamıyor, eldeki bilgi de silindi. */
   denied: boolean;
 }
-/** GitLab sekmesinin, Planım’daki “GitLab işlerim” ile Takvim’in gösterdiği ekip bilgisi. Kayıtlara, aramaya ve önerilere geçmez. */
+/** GitLab sekmesinin, Planım’daki “Issues” ile Takvim’in gösterdiği ekip bilgisi. Kayıtlara, aramaya ve önerilere geçmez. */
 export interface TeamBox {
   status: TeamStatus; team: Team | null;
   /** Kişinin numarası → küçük fotoğrafı, `data:` adresi olarak. */

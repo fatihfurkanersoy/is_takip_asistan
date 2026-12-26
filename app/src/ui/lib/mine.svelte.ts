@@ -1,4 +1,4 @@
-// Planım’daki “GitLab işlerim” ile Takvim’deki teslimlerin ortak kaynağı: ekip okumasının son bilgisi.
+// Planım’daki “Issues” ile Takvim’deki teslimlerin ortak kaynağı: ekip okumasının son bilgisi.
 // Buradan istek gitmez, ne zaman okunacağına ana süreç karar verir. GitLab sekmesinin süzgeçleri bu listeyi değiştirmez.
 import type { Day } from '../../core/dates.ts';
 import { deliveries, myIssues } from '../../core/my-issues.ts';

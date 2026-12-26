@@ -45,7 +45,7 @@ Kullanıcının ekip yapısında iş planlama ve geliştirme farklı depolarda y
 
 **Ne okunur?** Ayarlar’da K projesinin adresi ve bir erişim anahtarı girilir (`read_api`, `read_user`). Uygulama 15 dakikada bir şunları okur: kullanıcıya atanmış açık işler, yerelde bir göreve ya da başlığa bağlı işler, kullanıcının gönderimleri ve birleştirilen istekleri. En son değişen işler önce istenir. Öneriler yalnız bu okumadan doğar, atananlar gelen cevapta bir kez daha denetlenir ([A24](Kararlar.md)). Anahtarın kime ait olduğu program açılınca bir kez sorulur. Atanmış iş yüzü geçerse, listede görünmeyen eski öneriler düşmeden önce numaralarıyla sorulur: bir okumada en çok 200 iş, dört istek.
 
-**Ekip okuması.** GitLab sekmesi, Planım’daki **GitLab işlerim** ve Takvim aynı bilgiyi gösterir. Aynı bağlantıyla ama ayrı isteklerle projenin bütün açık işleri, üyeleri, bu işlere kullanıcıların yazdığı yorumlar ve üyelerin fotoğrafları okunur. Okuma pencere açılınca başlar ([A25](Kararlar.md)). Bu bilgi kayıt dosyasına, geçmişe ve yedeklere girmez; öneri, görev ya da bağlantı oluşturmaz, var olanı kaldırmaz.
+**Ekip okuması.** GitLab sekmesi, Planım’daki **Issues** ve Takvim aynı bilgiyi gösterir. Aynı bağlantıyla ama ayrı isteklerle projenin bütün açık işleri, üyeleri, bu işlere kullanıcıların yazdığı yorumlar ve üyelerin fotoğrafları okunur. Okuma pencere açılınca başlar ([A25](Kararlar.md)). Bu bilgi kayıt dosyasına, geçmişe ve yedeklere girmez; öneri, görev ya da bağlantı oluşturmaz, var olanı kaldırmaz.
 
 | Soru | Cevabın kaynağı |
 |---|---|

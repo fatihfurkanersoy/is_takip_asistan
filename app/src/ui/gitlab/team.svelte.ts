@@ -1,4 +1,4 @@
-// GitLab sekmesinin durumu ve ekip bilgisi. Planım’daki “GitLab işlerim” ile Takvim de aynı bilgiye bakar (lib/mine.svelte.ts).
+// GitLab sekmesinin durumu ve ekip bilgisi. Planım’daki “Issues” ile Takvim de aynı bilgiye bakar (lib/mine.svelte.ts).
 // Bilgi yalnız burada durur: kayıtlara, aramaya ve Planım’ın önerilerine geçmez.
 import { noTeam, type Push, type TeamStatus } from '../../core/protocol.ts';
 import { dayOf, DAYS_MAX, DAYS_MIN, fmtSpread, homeOf, pinned, reachOf, SCALES, within, type Track } from '../../core/team-plan.ts';

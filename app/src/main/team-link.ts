@@ -1,4 +1,4 @@
-// Ekip okuması: projenin açık işleri, üyeleri, yorumlarda anılanlar ve fotoğraflar. GitLab sekmesi, Planım’daki “GitLab işlerim” ve Takvim aynı okumayı gösterir.
+// Ekip okuması: projenin açık işleri, üyeleri, yorumlarda anılanlar ve fotoğraflar. GitLab sekmesi, Planım’daki “Issues” ve Takvim aynı okumayı gösterir.
 // Kişisel kayıtlara erişimi bilerek yoktur: öneri, görev, bağlantı ya da geçmiş yazamaz. Öneriler gitlab-link.ts’nin kendi okumasından gelir.
 import fs from 'node:fs';
 import path from 'node:path';

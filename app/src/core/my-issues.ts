@@ -1,4 +1,4 @@
-// Kullanıcının kendi GitLab işleri. Planım’daki “GitLab işlerim” ile Takvim’deki teslimler aynı listeden gelir.
+// Kullanıcının kendi GitLab işleri. Planım’daki “Issues” ile Takvim’deki teslimler aynı listeden gelir.
 // Yalnız gösterir: görev, öneri ya da süre üretmez. GitLab sekmesinin kişi ve etiket seçimlerine de bakmaz.
 import { keysIn, linkKey, projectOfIssue, splitTitle } from './gitlab.ts';
 import type { Day } from './dates.ts';

@@ -18,7 +18,7 @@ export interface Settings {
   meetings: boolean;
   /** GitLab ve yapay zekâ önerileri. Kapalıyken silinmez, yalnız gizlenir. */
   offers: boolean;
-  /** Planım’daki “GitLab işlerim”de yalnız `@` ile anıldığım işler de görünsün. GitLab sekmesinin seçimi ayrıdır. */
+  /** Planım’daki “Issues” kartında yalnız `@` ile anıldığım işler de görünsün. GitLab sekmesinin seçimi ayrıdır. */
   tagged: boolean;
   /** Günlükteki fazla mesai hesabı için normal çalışma düzeni. Kullanıcı süre yazana kadar hesaplanmaz. */
   norm: Norm;
@@ -75,7 +75,7 @@ export const nextTextSize = (now: number, step: 1 | -1): number =>
 
 export const defaultSettings: Settings = {
   textSize: 0, accent: ACCENTS[0], drawing: true, recent: true, rows: 0,
-  waits: true, chat: true, meetings: true, offers: true, tagged: false, norm: { minutes: 0, days: '012345', saturday: 300 },
+  waits: true, chat: true, meetings: true, offers: true, tagged: true, norm: { minutes: 0, days: '012345', saturday: 300 },
   lead: 10, remind: 'card', sound: true, tray: true, autostart: false, hotkey: HOTKEYS[0],
   gitlab: { on: false, url: '', project: '' },
   rocket: { on: false, url: '', name: '' },
@@ -118,13 +118,16 @@ function merge<T extends object>(base: T, saved: unknown, rules: Record<string, 
 const OLD_ACCENT = '#71ebc4';
 /** 1.6.1’e kadar cumartesinin kendi süresi yoktu, varsayılan düzen hafta içiydi. Buna dokunmamış olana cumartesi de eklenir, günlerini seçmiş olanınki durur. */
 const OLD_DAYS = '01234';
+/** 1.8.0’a kadar etiketlenen işler Planım’da kapalı gelirdi. Bütün ayarlar birlikte yazıldığı için o “kapalı”nın seçilip seçilmediği bilinmez, bir kez açılır. */
+const TAGGED_FORMAT = 3;
 export function readSettings(saved: unknown): Settings {
   const s = merge(defaultSettings, saved, RULES);
   if (!isObject(saved)) return s;
+  if (!(Number(saved.format) >= TAGGED_FORMAT)) s.tagged = defaultSettings.tagged;
   if (!saved.format && s.accent === OLD_ACCENT) s.accent = defaultSettings.accent;
   if (isObject(saved.norm) && !('saturday' in saved.norm) && s.norm.days === OLD_DAYS) s.norm.days = defaultSettings.norm.days;
   return s;
 }
-/** Kayda yazılan hâl. Biçim numarası, bundan sonra seçilen yeşili 1.0.0’dan kalandan ayırır. */
-export const storedSettings = (settings: Settings) => ({ format: 2, ...settings });
+/** Kayda yazılan hâl. Biçim numarası, kullanıcının seçtiğini eski sürümün varsayılanından ayırır: 2 vurgu rengini, 3 etiketlenen işleri. */
+export const storedSettings = (settings: Settings) => ({ format: TAGGED_FORMAT, ...settings });
 export const patchSettings = (current: Settings, patch: SettingsPatch): Settings => merge(current, patch, RULES);

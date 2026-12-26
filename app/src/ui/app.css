@@ -728,12 +728,16 @@ body{overflow:hidden;user-select:none;-webkit-user-select:none}
 .iz .laterrow .where{flex:0 1 auto;max-width:40%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11.5px;color:var(--soft)}
 .iz .laterday .none{padding:2px 0;color:var(--soft)}
 
-/* GitLab işlerim. Satırlar numara, başlık, proje ve tarih sütunlarını paylaşır. Kartın boyuna sığmayanı düğme sayar. */
+/* Issues: kullanıcının GitLab işleri. Satırlar numara, başlık, proje ve tarih sütunlarını paylaşır. Kartın boyuna sığmayanı düğme sayar. */
 .iz .mycard{display:flex;flex-direction:column;gap:5px;padding:10px var(--in) 9px;min-width:0}
-.iz .myhead{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:2px 14px;min-height:26px}
+.iz .myhead{display:flex;flex-wrap:wrap;align-items:center;gap:2px 12px;min-height:26px}
 .iz .myhead h2{display:flex;align-items:center;gap:8px;font-size:15px;--sz:17px}
-.iz .tagged{display:flex;align-items:center;gap:7px;font-size:12.5px;color:var(--ink);cursor:pointer}
-.iz .mylate{font-size:12px;font-weight:560;color:var(--overdue);font-variant-numeric:tabular-nums}
+/* Kutu başlığın hemen yanında ve küçüktür, geciken sayısı sağ uçta durur. */
+.iz .tagged{display:flex;align-items:center;gap:5px;min-height:24px;font-size:11.5px;color:var(--sub);cursor:pointer}
+.iz .tagged:hover{color:var(--ink)}
+.iz .tagged input[type=checkbox]{width:13px;height:13px;border-width:1px;border-radius:4px}
+.iz .tagged input[type=checkbox]:checked:after{width:7px;height:4px;border-width:0 0 1.5px 1.5px}
+.iz .mylate{margin-left:auto;font-size:12px;font-weight:560;color:var(--overdue);font-variant-numeric:tabular-nums}
 .iz .mylist{position:relative;display:grid;grid-template-columns:max-content minmax(0,1fr) fit-content(36%) max-content;column-gap:12px;align-content:start;font-variant-numeric:tabular-nums}
 .iz .mylist h3{grid-column:1/-1;padding:9px 0 3px;font-size:12px;font-weight:600;color:var(--sub);border-top:1px solid var(--hair)}
 .iz .mine{display:grid;grid-column:1/-1;grid-template-columns:subgrid;align-items:last baseline;padding:4px 0 5px;border-radius:0;text-align:left;line-height:1.3}

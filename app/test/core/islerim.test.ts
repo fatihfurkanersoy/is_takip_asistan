@@ -25,7 +25,7 @@ const gorev = (title: string, due: Day | null, link: IssueLink | null = null, ek
 const liste = (s: State, t = ekip()) => myIssues(s, t, SUNUCU).map((m) => (m.mention ? `@${m.issue.iid}` : `${m.issue.iid}`)).join(' ');
 const takvim = (s: State, from: Day, to: Day, t = ekip()) => deliveries(s, myIssues(s, t, SUNUCU), from, to).map((d) => `${d.day.slice(5)} ${d.mine ? `#${d.mine.issue.iid}` : d.tasks[0]!.title}${d.mine && d.tasks.length ? ` (${d.tasks.map((x) => x.title).join(', ')})` : ''}`);
 
-test('GitLab işlerim: atananlar önce, anıldıklarım arkada; ikisinde de geciken, bugün, ileri ve tarihsiz sırası', () => {
+test('Issues: atananlar önce, anıldıklarım arkada; ikisinde de geciken, bugün, ileri ve tarihsiz sırası', () => {
   // 56 yalnız yorumda, 38 ile 2 yalnız açıklamada anılıyor. 47 hem atanmış hem anılmış, bir kez görünür.
   assert.equal(liste(emptyState()), '47 52 1 @38 @2 @56 @61');
   assert.equal(liste(emptyState(), ekip([...ornekIsler(), ornekIs(90, 'Tarihsiz iş', '2026-12-01', null, [deniz]), ornekIs(91, 'Bugün biten', '2026-12-01', BUGUN, [deniz, eda], '@deniz')])), '47 91 52 1 90 @38 @2 @56 @61');

@@ -7,7 +7,7 @@ test('kayıt yokken tasarımdaki hâl geçerlidir, dış bağlantılar kapalıd�
   assert.deepEqual(a, defaultSettings);
   assert.deepEqual([a.accent, a.drawing, a.recent, a.lead], ['#7e9fd0', true, true, 10]);
   assert.deepEqual([a.gitlab.on, a.ai.on, a.mirror.on, a.autostart], [false, false, false, false]);
-  assert.deepEqual([a.tagged, a.norm.minutes], [false, 0], 'etiketlenen işler Planım’da kapalı gelir, normal çalışma süresi tahmin edilmez');
+  assert.deepEqual([a.tagged, a.norm.minutes], [true, 0], 'etiketlenen işler Planım’da açık gelir, normal çalışma süresi tahmin edilmez');
 });
 
 test('eksik ve bozuk alanlar varsayılana döner, tanınmayan alan atılır', () => {
@@ -38,6 +38,13 @@ test('bu sürümde seçilen her vurgu, eski yeşil de olsa korunur', () => {
     assert.equal(readSettings(kayit).accent, accent);
     assert.deepEqual(Object.keys(readSettings(kayit)), Object.keys(defaultSettings));
   }
+});
+
+test('etiketlenen işler 1.8.0’dan gelirken bir kez açılır, sonra kapatanın seçimi durur', () => {
+  // 1.8.0 bütün ayarları birlikte yazardı: kutuya hiç dokunmayanın kaydında da “kapalı” durur.
+  assert.equal(readSettings({ ...defaultSettings, format: 2, tagged: false }).tagged, true);
+  const kapali = JSON.parse(JSON.stringify(storedSettings(patchSettings(defaultSettings, { tagged: false }))));
+  assert.equal(readSettings(kapali).tagged, false);
 });
 
 test('yazı ekranla birlikte büyür, küçük ekranda tasarımdaki boyunda kalır', () => {
