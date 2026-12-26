@@ -9,7 +9,8 @@ const MINUTE = 60_000;
 export const REDIRECTS = 'Bu adres başka yere yönlendiriyor. Sunucunun API adresini yapıştır.';
 const NEEDS_KEY = 'Bu sunucu erişim anahtarı istiyor.';
 export const BAD_KEY = 'Erişim anahtarı geçersiz ya da süresi dolmuş.', NO_SERVER = 'Bu adreste bir model sunucusu bulunamadı.';
-const NO_REPLY = 'Yapay zekâ sunucusuna ulaşılamadı. Açık mı?', LATE = 'Model zamanında yanıt vermedi.';
+const NO_REPLY = 'Yapay zekâ sunucusuna ulaşılamadı. Açık mı?';
+export const LATE = 'Yapay zekâ API’si zaman aşımına uğradı.';
 
 /** Kullanıcıya gösterilecek tek cümle. Sunucu hiç yanıt vermediyse `status` sıfırdır. */
 export class AiError extends Refusal {
@@ -72,7 +73,7 @@ export async function callAi(fetch: Fetch, server: Server, path: string, { body,
   if (status === 401 || status === 403) throw new AiError(server.key ? BAD_KEY : NEEDS_KEY, status);
   if (type === 'opaqueredirect' || (status >= 300 && status < 400)) throw new AiError(REDIRECTS, 302);
   if (status === 404 || status === 405) throw new AiError(NO_SERVER, 404);
-  if (!reply.ok) throw new AiError(status === 429 ? 'Model sunucusu bir süre bekletiyor.' : `Model yanıt vermedi (${status}).`, status, { wait: waitOf(reply) });
+  if (!reply.ok) throw new AiError(status === 429 ? 'Yapay zekâ API’si istek sınırına ulaştı (429).' : `Yapay zekâ API’si hata verdi (${status}).`, status, { wait: waitOf(reply) });
   let text: string;
   try {
     text = await reply.text();

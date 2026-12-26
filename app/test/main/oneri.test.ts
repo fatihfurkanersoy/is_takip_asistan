@@ -455,7 +455,7 @@ test('incelemede eski bilgiyi okumak ve kuyruk üç saniyeyi uzatmaz, yanıt erk
   assert.deepEqual([(await erken)!.by, no(await erken), saat.simdi - once], ['model', 18, 2.5 * SN]);
 });
 
-test('sekiz saniye yanıt yoksa istek bırakılır: yeni iş önerilmez, bir dakika sorulmaz', async () => {
+test('sekiz saniye yanıt yoksa istek bırakılır: yeni iş önerilmez, yazarken on saniye sorulmaz, inceleme beklemez', async () => {
   const { sor, yaz, saat, defter, iste, oneri } = await kur();
   asili();
   const a = sor(YENI);
@@ -470,48 +470,87 @@ test('sekiz saniye yanıt yoksa istek bırakılır: yeni iş önerilmez, bir dak
   m.araya = null;
   m.cevap = () => yanit(TASLAK);
   assert.equal(await yaz(YENI), null);
-  // Kullanıcının tıklaması da sunucunun dinlenmesini atlamaz, nedeni söylenir.
-  const tik = await iste(YENI);
-  assert.match(tik!.problem!, /^Az önce yanıt alınamadı\. \d+ sn sonra yeniden denenebilir\.$/);
-  assert.deepEqual([tik!.draft, tik!.issue, tik!.by, sorular().length], [null, null, 'silent', 1]);
-  // Model susarken de yerelde bilinen iş gösterilir, taslağa dönüşmez.
-  const yerel = await iste(YAKIN);
-  assert.deepEqual([yakin(yerel), yerel!.draft, !!yerel!.problem, sorular().length], [[18], null, true, 1]);
-  await saat.ilerle(DK);
+  await saat.ilerle(LIMITS.rests[0]);
   assert.equal(sorular().length, 1, 'süre dolunca kendiliğinden denenmez');
-  assert.equal((await yaz(YENI))!.draft!.title, TASLAK.baslik);
+  // Yazarken gelmeyen yanıt, kullanıcının istediği incelemeyi bekletmez.
+  asili();
+  void sor('KTR konektörünü değiştirdim');
+  await saat.ilerle(9 * SN);
+  assert.deepEqual([sorular().length, defter.log.rows[0]!.end], [2, 'timeout']);
+  m.araya = null;
+  const tik = await iste(YENI);
+  assert.deepEqual([tik!.problem, tik!.draft!.title, tik!.by, sorular().length], [null, TASLAK.baslik, 'model', 3]);
 });
 
-test('429, 5xx, bozuk yanıt ve gönderilmemiş numara: yineleme yok, bekleme 1, 2 ve en çok 5 dakika', async () => {
+test('kullanıcının isteği hiçbir beklemeye takılmaz: hata, zaman aşımı ve Retry-After sonrasında da hemen gider, nedeni yazar', async () => {
+  const { yaz, iste, saat, oneri, durul } = await kur();
+  hata(429, { 'retry-after': '600' });
+  await yaz(YENI);
+  assert.deepEqual([(await iste(YENI))!.problem, sorular().length], ['Yapay zekâ API’si istek sınırına ulaştı (429).', 2]);
+  hata(503);
+  assert.deepEqual([(await iste(YENI))!.problem, sorular().length], ['Yapay zekâ API’si hata verdi (503).', 3]);
+  // Model susarken yerelde bilinen iş görünür, taslağa dönüşmez. Süre dolunca nedeni yazar.
+  asili();
+  const a = iste(YAKIN);
+  await saat.ilerle(LIMITS.reviewWait);
+  assert.deepEqual([(await a)!.by, yakin(await a), (await a)!.draft], ['late', [18], null]);
+  const gec = oneri.later('panel');
+  await saat.ilerle(LIMITS.askedWait);
+  assert.deepEqual([(await gec)!.problem, yakin(await gec), (await gec)!.draft], ['Yapay zekâ API’si zaman aşımına uğradı.', [18], null]);
+  m.araya = null;
+  assert.deepEqual([await yaz('KTR konektörünü değiştirdim'), sorular().length], [null, 4], 'yazarken yine beklenir');
+  m.cevap = () => yanit({ eslesme: 'guclu', is: 18 });
+  const b = iste(YAKIN);
+  await durul();
+  assert.deepEqual([no(await b), sorular().length], [18, 5]);
+});
+
+test('yazarken sorulan yanıt vermezken inceleme sıra beklemez: süren istek bırakılır, hata sayılmaz', async () => {
+  const { sor, iste, saat, durul, oneri, defter, yaz } = await kur();
+  asili();
+  void sor('KTR konektörünü değiştirdim');
+  await saat.ilerle(LIMITS.matchWait);
+  const gec = oneri.later('form');
+  m.araya = null;
+  m.cevap = () => yanit(TASLAK);
+  const tik = iste(YENI);
+  await durul();
+  assert.deepEqual([(await tik)!.draft!.title, (await tik)!.took.queue < 50, await gec, sorular().length], [TASLAK.baslik, true, null, 2]);
+  assert.deepEqual(defter.log.rows.map((r) => r.end), ['seen', 'cancelled']);
+  await saat.ilerle(5 * SN);
+  assert.equal((await yaz('KTR konektörünü söktüm'))!.draft!.title, TASLAK.baslik, 'bırakmak beklemeye yol açmaz');
+});
+
+test('429, 5xx, bozuk yanıt ve gönderilmemiş numara: yineleme yok, yazarken bekleme 10, 30 ve en çok 60 saniye', async () => {
   const { yaz, saat, defter } = await kur();
-  const dene = async (dk: number, i: number) => {
+  const dene = async (sn: number, i: number) => {
     const once = sorular().length;
     assert.equal(await yaz(`KTR ${i}. düzeneği kurdum`), null);
     assert.equal(sorular().length, once + 1);
-    await saat.ilerle(defter.log.rows[0]!.at + dk * DK - SN - saat.simdi);
+    await saat.ilerle(defter.log.rows[0]!.at + (sn - 1) * SN - saat.simdi);
     assert.equal(await yaz(`KTR ${i}. düzeneği söktüm`), null);
-    assert.equal(sorular().length, once + 1, `${dk} dakika dolmadan sorulmaz`);
+    assert.equal(sorular().length, once + 1, `${sn} saniye dolmadan sorulmaz`);
     await saat.ilerle(SN);
   };
   hata(500);
-  await dene(1, 1);
+  await dene(10, 1);
   m.araya = null;
   m.cevap = () => 'Bence bu iş #12 ile ilgili.';
-  await dene(2, 2);
+  await dene(30, 2);
   m.cevap = () => yanit({ eslesme: 'guclu', is: 4711 });
-  await dene(5, 3);
+  await dene(60, 3);
   hata(429);
-  await dene(5, 4);
+  await dene(60, 4);
   assert.deepEqual(defter.log.rows.map((r) => r.end), ['error', 'broken', 'broken', 'error']);
   // Başarı sayacı sıfırlar.
   m.araya = null;
   m.cevap = () => yanit();
   await yaz('KTR beşinci düzeneği kurdum');
   hata(500);
-  await dene(1, 6);
+  await dene(10, 6);
 });
 
-test('Retry-After daha uzunsa o beklenir', async () => {
+test('Retry-After daha uzunsa yazarken o beklenir', async () => {
   const { yaz, saat } = await kur();
   hata(429, { 'retry-after': '600' });
   await yaz(YENI);

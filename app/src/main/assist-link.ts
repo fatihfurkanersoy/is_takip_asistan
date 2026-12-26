@@ -225,7 +225,7 @@ export class Assist {
   #withMates(ask: Ask, seat: Form, free: () => void, local: Advice, mates: Mate[], ranked: Ranked[], said: (answer: Answer | null) => Id[]): Advice {
     const { pool, records } = this.#o, now = pool.look(), epoch = this.#epoch, parts: Part[] = ['group'], project = records.store.state.projects[ask.projectId ?? '']?.name ?? null;
     const subject: Subject = { text: normalText(ask.text), project, issues: [], labels: { S1: [], S2: [], S3: [] }, prefs: [], mates }, job = this.#spec(parts, subject, ranked, now, 'log');
-    if (job === 'big' || (this.#queue.resting && !this.#queue.knows(job.key))) return local;
+    if (job === 'big') return local;
     const request = this.#queue.request(job, seat, true);
     free();
     seat.later = request.then((outcome) => {

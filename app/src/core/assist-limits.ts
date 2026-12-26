@@ -19,8 +19,8 @@ export const LIMITS = {
   sparing: 2 / 3,
   /** Model için en uzun bekleme: yazarken ve kullanıcı özellikle isteyince. Süresi dolan eşleştirmenin yanıtı arkada bu kadar beklenir. */
   autoWait: 8 * SECOND, askedWait: 60 * SECOND,
-  /** Üst üste geçici hatada bekleme. Sonuncusu en uzunudur. */
-  rests: [MINUTE, 2 * MINUTE, 5 * MINUTE],
+  /** Üst üste geçici hatada yazarken sorulanların bekleyişi. Sonuncusu en uzunudur. Kullanıcının istediği hiç beklemez. */
+  rests: [10 * SECOND, 30 * SECOND, MINUTE],
   cache: 50, cacheFor: 10 * MINUTE,
   /** Tek istekte modele giden en çok iş ve grup başına en çok etiket. */
   candidates: 15, labels: 40,

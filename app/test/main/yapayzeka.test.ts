@@ -177,7 +177,7 @@ test('elle çalıştırınca özetlenecek bir şey yoksa da modelin yanıt verdi
   assert.deepEqual(cumleler(records), []);
   m.araya = (_, yanit) => !!yanit.writeHead(500).end();
   await yz.run(true);
-  assert.match(yz.status.problem!, /yanıt vermedi/);
+  assert.match(yz.status.problem!, /hata verdi \(500\)/);
 });
 
 test('bağlantı kesilince anahtar silinir, adres formda kalır', async () => {
@@ -236,7 +236,7 @@ test('model kapalıysa ya da saçmalarsa kayıtlar değişmez', async () => {
   m.araya = (_, yanit) => !!yanit.writeHead(500).end();
   await yz.run();
   assert.deepEqual([cumleler(records), yz.status.busy], [[], false]);
-  assert.match(yz.status.problem!, /yanıt vermedi/);
+  assert.match(yz.status.problem!, /hata verdi \(500\)/);
   m.araya = null;
   m.cevap = () => '{"cumle":"Sınır 90 A olarak ölçüldü."}';
   saat.simdi += 60 * DK;

@@ -1,5 +1,5 @@
 // Öneri isteklerinin modele gittiği tek kuyruk. Pencerelerin hepsi buradan geçer: aynı anda tek istek, yazarken bütçe,
-// geçici hatada bekleme, aynı içerik için tek çağrı. Ne sorulduğunu ve yanıttan ne çıkacağını assist-link.ts bilir.
+// geçici hatada bekleme, aynı içerik için tek çağrı. Bütçe ve bekleme yalnız yazarken sorulanlar içindir, kullanıcının istediği hep hemen gider. Ne sorulduğunu ve yanıttan ne çıkacağını assist-link.ts bilir.
 import type { AiEnd, AiPlace, Tokens } from '../core/ai-log.ts';
 import type { PromptBook, PromptId } from '../core/ai-prompts.ts';
 import { guessTokens } from '../core/assist.ts';
@@ -7,7 +7,7 @@ import { LIMITS } from '../core/assist-limits.ts';
 import type { Id } from '../core/model.ts';
 import type { AiSettings } from '../core/settings.ts';
 import type { AiBook } from './ai-book.ts';
-import { AiError, callAi, chatAnswer, chatBodies, type Prompt, type Server } from './ai-client.ts';
+import { AiError, callAi, chatAnswer, chatBodies, LATE, type Prompt, type Server } from './ai-client.ts';
 import type { Clock } from './clock.ts';
 import type { Fetch } from './outside.ts';
 
@@ -41,7 +41,7 @@ export interface Spec {
   row: { job: (raw: string) => { job: PromptId; end: AiEnd; iid: number | null }; place: AiPlace; parts: PromptId[]; prompts: PromptBook; scanned: number; sent: number; labels: number; prefs: number; shortened: boolean };
 }
 interface Job extends Spec {
-  /** Kullanıcı mı istedi? Yalnız yazarken sorulanlar bütçeye girer. */
+  /** Kullanıcı mı istedi? Yalnız yazarken sorulanlar bütçeye girer ve hatadan sonra bekler. */
   asked: boolean;
   /** Sıraya girdiği an. */
   made: number;
@@ -53,8 +53,7 @@ interface Job extends Spec {
 
 /** Hatanın metni günlükten ya da modelin yanıtından parça taşıyabilir. Hata kaydına yalnız türü gider. */
 export const kindOf = (error: unknown) => (error instanceof Error ? [error.name, (error as { code?: unknown }).code].filter(Boolean).join(' ') : 'bilinmeyen hata');
-export const PROBLEMS = { timeout: 'Yanıt gelmedi.', broken: 'Model beklenen biçimde yanıt vermedi.', shape: 'Model isteğin biçimini kabul etmedi. Yeniden dene.', big: 'Bu istek modelin sınırına sığmıyor.' };
-const resting = (left: number) => `Az önce yanıt alınamadı. ${left > 90_000 ? `${Math.ceil(left / 60_000)} dk` : `${Math.ceil(left / 1000)} sn`} sonra yeniden denenebilir.`;
+export const PROBLEMS = { timeout: LATE, broken: 'Model beklenen biçimde yanıt vermedi.', shape: 'Model isteğin biçimini kabul etmedi. Yeniden dene.', big: 'Bu istek modelin sınırına sığmıyor.' };
 
 export class AssistQueue {
   #o: QueueOptions;
@@ -68,7 +67,7 @@ export class AssistQueue {
   /** Son yanıtın süresi. Sunucu hızlıysa yazarken sık sorulabilir, yavaşsa ya da hızı bilinmiyorsa seyrek sorulur. */
   #speed: number | null = null;
   #cache = new Map<string, { at: number; outcome: Outcome }>();
-  /** Geçici hatadan sonra hiçbir istek bu andan önce başlamaz. */
+  /** Geçici hatadan sonra yazarken bu andan önce sorulmaz. */
   #rest = { until: 0, count: 0 };
   /** Sunucu anahtarı kabul etmedi. Ayar değişene ya da kullanıcı kendisi deneyene kadar yazarken sorulmaz. */
   #barred = false;
@@ -106,7 +105,7 @@ export class AssistQueue {
   soon(key: string, until: number) {
     return !!this.answer(key) || ((this.#speed ?? 0) + (this.#running ? this.#o.clock.now() : this.#allowed) < until);
   }
-  /** Aynı içerik bellekteyse hemen döner, soruluyorsa ona katılır. Formdan çıkılırsa ya da sunucu dinleniyorsa null döner. */
+  /** Aynı içerik bellekteyse hemen döner, soruluyorsa ona katılır. Formdan çıkılırsa ya da yazarken sunucu dinleniyorsa null döner. */
   request(spec: Spec, seat: Seat, asked: boolean): Promise<Outcome | null> {
     const held = this.answer(spec.key), made = this.#o.clock.now();
     if (held) return Promise.resolve(held);
@@ -121,7 +120,11 @@ export class AssistQueue {
         resolve(null);
         if (!job.seats.size) this.#abandon(job, stop);
       };
-      if (!same && asked) this.#queue.push(job);
+      if (!same && asked) {
+        this.#queue.push(job);
+        // Yazarken sorulan başka bir şey yanıt bekliyorsa bırakılır, kullanıcının istediği onun süresini beklemez.
+        if (this.#running && !this.#running.asked) this.#running.halt('cancelled');
+      }
       if (!same && !asked) {
         this.#dismiss(this.#latest);
         this.#latest = job;
@@ -169,11 +172,9 @@ export class AssistQueue {
     if (this.#running) return;
     const { clock } = this.#o, now = clock.now();
     if (now < this.#rest.until) {
-      // Bekleme süresince hiçbir istek çıkmaz ve sonraya yığılmaz.
+      // Yazarken sorulan bekleme süresince çıkmaz ve sonraya yığılmaz.
       this.#dismiss(this.#latest);
       this.#latest = null;
-      for (const job of this.#queue.splice(0)) this.#settle(job, { text: null, problem: resting(this.#rest.until - now), row: null, tokens: null, ms: 0, queue: 0, cached: false });
-      return;
     }
     const asked = this.#queue.shift(), job = asked ?? this.#latest;
     if (!job) return;
@@ -266,7 +267,7 @@ export class AssistQueue {
     this.#settle(job, outcome);
     this.#pump();
   }
-  /** Geçici hata: 1, 2, sonra 5 dakika. Sunucu daha uzun istediyse o geçerlidir. Süre dolunca kendiliğinden denenmez. */
+  /** Geçici hata: 10 saniye, 30 saniye, sonra 1 dakika. Sunucu daha uzun istediyse o geçerlidir. Süre dolunca kendiliğinden denenmez. */
   #cool(wait: number) {
     const { count } = this.#rest, least = LIMITS.rests[Math.min(count, LIMITS.rests.length - 1)]!;
     this.#rest = { until: this.#o.clock.now() + Math.max(least, wait), count: count + 1 };

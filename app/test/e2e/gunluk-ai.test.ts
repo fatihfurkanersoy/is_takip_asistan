@@ -349,13 +349,14 @@ await dene('hata “uyan iş yok” sayılmaz ve yinelenmez; model ya da GitLab 
 
   await dugme(p, 'AI ile incele').click();
   // Model yanıt vermese de eldeki işler görünür: nedeni yazar, yakın iş listededir, yeni iş önerilmez.
-  await panel(p).getByText(/^Az önce yanıt alınamadı\. .*Yakın bir iş var ama aynı iş olduğu kesin değil\.$/).waitFor();
+  await panel(p).getByText('Yapay zekâ API’si hata verdi (503). Yakın bir iş var ama aynı iş olduğu kesin değil.').waitFor();
+  assert.equal(sorular().length, 2, 'yazarken alınan hata incelemeyi bekletmez');
   assert.deepEqual(await panel(p).getByRole('listbox', { name: 'Yakın işler' }).getByRole('option').allInnerTexts().then((x) => x.map((y) => y.replace(/\s+/g, ' ').trim())), ['#18 KTR | Kablo demeti çizimi']);
   assert.equal(await panel(p).getByRole('group', { name: 'Yeni issue önerisi' }).count(), 0);
   await cek(p, 'ai-yanitsiz');
   await dugme(panel(p), 'Yeniden dene').click();
-  await panel(p).getByText(/^Az önce yanıt alınamadı/).waitFor();
-  assert.equal(sorular().length, 1, 'sunucunun beklemesi tıklamayla da atlanmaz');
+  await olana(() => sorular().length === 3, 'Yeniden dene hemen gönderdi');
+  await panel(p).getByText(/^Yapay zekâ API’si hata verdi \(503\)\./).waitFor();
   // Taslak modelsiz de hazırlanır: başlığı kullanıcı yazar.
   await dugme(panel(p), 'Yeni issue aç').click();
   const taslak = panel(p).getByRole('group', { name: 'Yeni issue', exact: true });
@@ -413,7 +414,7 @@ await dene('hata “uyan iş yok” sayılmaz ve yinelenmez; model ya da GitLab 
   const metin = (await p.locator('.mdview').textContent())!;
   for (const ad of [YAKIN, KENDI, 'Bilinmeyen işe çalıştım', 'Kutuyu hazırla']) assert.ok(metin.includes(ad), ad);
   assert.deepEqual((await defter(p)).map((x) => [x[1], x[2]]), [[90, null], [null, null], [null, 12], [null, 777]]);
-  assert.equal(sorular().length, 1);
+  assert.equal(sorular().length, 4);
 });
 
 await dene('yazım önerisi önceki ve sonraki hâliyle görünür, yalnız günlükteki metni değiştirir', async ({ p, ktr }) => {
