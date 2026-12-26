@@ -106,17 +106,19 @@ Boş bir zaman hücresinden, aydaki günün artısından veya **Toplantı ekle**
 
 ### Çalışma Günlüğü
 
-![Çalışma Günlüğü’nde tek satırlık gün başlıkları, girilen işlerin yeşil kutuları ve çizili adları, sağda dönemin özeti](Uygulama/gunluk.png)
+![Çalışma Günlüğü’nde tek satırlık gün başlıkları, girilen işlerin yeşil kutuları ve çizili adları, sağda GitLab ilerlemesi, dönemin özeti ve kayıt farkları](Uygulama/gunluk.png)
 
 **Planım’dan.** Görevin [halkasına](Uygulama/planim-sure.png) basınca çalışma tarihi ve süre sorulur, kaydedince iş o günün altında görünür. Süre GitLab’daki gibi tek kutuya yazılır: `2`, `2h15`, `2h15m` ya da `2sa15dk`. Kutudan çıkınca `2h`, `2h 15m` olur. O gün için kayıt varsa süresi hazır gelir ve kaydedince yenisi geçerli olur. Formda günün şimdiki ve kaydedince olacak toplamı yazar. Tarih listesinde pazarlar soluk durur ama seçilir. Çalışma tarihi görevin planını, son gününü ve odağı değiştirmez. Bildirimdeki **Günlükte gör** satırı gösterir. Aynı form odakta ve proje sayfasında da vardır. Görevin ve başlığının GitLab işi yoksa uyan iş formda önerilir. **Bağla** denirse yalnız günlük satırına yazılır (A44).
 
-**Günlükte.** En yeni gün üsttedir. **Bugün** son 10 günü, **Hafta** ve **Ay** o dönemi gösterir, **Önceki günleri göster** aşağıya devam eder. Oklar ve klavyede `←` `→` dönemi kaydırır, tarihe basınca istenen güne gidilir. Sağda GitLab’a girilen çalışmalar, günlerin durumu ve kayıtlı süre yazar, bir güne basınca oraya gidilir.
+**Günlükte.** En yeni gün üsttedir. **Bugün** son 10 günü, **Hafta** ve **Ay** o dönemi gösterir, **Önceki günleri göster** aşağıya devam eder. Oklar ve klavyede `←` `→` dönemi kaydırır, tarihe basınca istenen güne gidilir. Sağda GitLab’a girilen çalışmalar, dönemin net mesaisi ile kayıtlı süresi ve **Kayıt farkları** durur. Oradaki güne basınca o güne gidilir (A60).
 
 | Eylem | Sonuç |
 |---|---|
 | Günün başlığındaki **+** (**Çalışma ekle**), süreyi yaz, `Tab`, adı yaz, `Enter` | Satır eklenir, sıradaki iş için form açık kalır. Yalnız ad zorunludur, süreyi hatırlamıyorsan doğrudan adı yaz. Proje, görev, GitLab işi ve not da eklenebilir. Görev ya da GitLab işi oluşmaz. |
 | Süreye bas, klavyede seçiliyken rakam yaz | Yerinde değişir. `Enter` kaydeder, `Esc` vazgeçer. Okunamayan süre kaydedilmez, nedeni yazar. |
 | İşin adına bas | Ad, süre, gün, proje, görev, GitLab işi ve not düzeltilir. Görevin kendi adı değişmez. Görevin o gün başka kaydı varsa süreler toplanır ya da yenisi yazılır, iki not da kalır. Birlikte sığmayan notlar **Notları birlikte düzenle** ile kısaltılır. |
+| Günün adına bas | Satırları kapanır ya da açılır. Toplamlar değişmez, yarım kalan form durur (A58). |
+| Başlıktaki **Mola**’ya bas | 0 dk, 30 dk, 1 sa, 1 sa 30 dk ya da 2 sa seçilir ve hemen kaydedilir. Başka bir süre saatlere basınca yazılır (A59). |
 | Saatlere bas | Giriş, çıkış ve mola yazılır, gün izinli ya da tatil yapılır. Mola yeni mesaide `1h` yazılı gelir, süre gibi değiştirilir: `45m`, `1h15` ya da `0`. Pazar, bir şey yazılmadıkça tatil görünür. Net mesai ile yazılan işlerin farkı “3 sa eksik” gibi görünür. |
 | Satırın başındaki kutuyu işaretle | “GitLab’a girdim” demektir. Kutu yeşile döner, işin adı çizilir. Görevi, GitLab’daki işi ve sunucuyu değiştirmez. Süre sonradan değişirse çizgi ve yeşil kalkar, satır eskisini, yenisini ve farkı yazar, GitLab’ı kontrol etmeni ister. GitLab’dan alınan satır “GitLab’dan” yazısıyla ve işaretli gelir. |
 | **GitLab’a girilecekler** | Yalnız işaretlenmemiş ve süresi değişmiş satırlar kalır. Günlerin toplamı değişmez. |
@@ -200,7 +202,7 @@ Bağlı projenin açık ve tamamlanmamış işlerini gösterir, yalnız okur. Kl
 
 - **Hatırlatma.** Toplantıya 10 dakika kala ekranın sağ altında bir kart çıkar. **Tamam** kapatır, **5 dk sonra** erteler, başlığa tıklamak takvimi açar. Pencere kapalıyken uygulama saatin yanında bekler ve hatırlatmayı sürdürür. Süre, ses ve Windows bildirimi seçeneği Ayarlar’dadır. Windows bildirimi gösteremezse yine bu kart çıkar.
 - **Geçmiş.** Her işlem saatiyle listelenir. **Buraya dön** kayıtları o ana götürür, **Bir hafta önceye dön** aynı işi tek adımda yapar. İkisi de geri alınabilir.
-- **Ayarlar.** Yazı boyutu ve görev listesinin boyu seçilir. Bekleyenler, görev listesindeki toplantılar, öneriler, Rocket.Chat, işlemci çizimi ve Kaldığın yer kartları kapatılabilir. Yedek, örnek veriler, GitLab, Rocket.Chat ve yapay zekâ bağlantıları da buradadır. GitLab ve Rocket.Chat’in nasıl bağlanacağı orada adım adım yazar. Etiket düzeni, etiketlerden proje ekleme ve geçmiş süreleri alma da GitLab’ın altındadır.
+- **Ayarlar.** En üstte tema (Açık ya da Koyu), yazı tipi ve yazı boyutu durur, seçince hemen değişir. Görev listesinin boyu da seçilir. Bekleyenler, görev listesindeki toplantılar, öneriler, Rocket.Chat, işlemci çizimi ve Kaldığın yer kartları kapatılabilir. Yedek, örnek veriler, GitLab, Rocket.Chat ve yapay zekâ bağlantıları da buradadır. GitLab ve Rocket.Chat’in nasıl bağlanacağı orada adım adım yazar. Etiket düzeni, etiketlerden proje ekleme ve geçmiş süreleri alma da GitLab’ın altındadır.
 
 ## Örnek verilerle kabul kontrolü
 
@@ -223,7 +225,7 @@ Uygulamada **Örnek verilerle gez** dört projeli bir haftayı bugünün tarihiy
 
 ## Çalışma Günlüğü’nün kabul kontrolü
 
-[On günlük örnek günlükle](../app/test/core/calisma-ornek.ts), 23 Aralık 2026 akşamında denenir. Pencerede: [gunluk](../app/test/e2e/gunluk.test.ts), [gunluk-ekran](../app/test/e2e/gunluk-ekran.test.ts), [gunluk-aktar](../app/test/e2e/gunluk-aktar.test.ts) ve [gunluk-gezinme](../app/test/e2e/gunluk-gezinme.test.ts). Kurallar ve veritabanı: [core](../app/test/core/calisma.test.ts) ve [main](../app/test/main/calisma.test.ts).
+[On günlük örnek günlükle](../app/test/core/calisma-ornek.ts), 23 Aralık 2026 akşamında denenir. Pencerede: [gunluk](../app/test/e2e/gunluk.test.ts), [gunluk-ekran](../app/test/e2e/gunluk-ekran.test.ts), [gunluk-aktar](../app/test/e2e/gunluk-aktar.test.ts), [gunluk-gezinme](../app/test/e2e/gunluk-gezinme.test.ts) ve [gunluk-baslik](../app/test/e2e/gunluk-baslik.test.ts). Kurallar ve veritabanı: [core](../app/test/core/calisma.test.ts) ve [main](../app/test/main/calisma.test.ts).
 
 | No | Deneme | Beklenen sonuç |
 |---|---|---|
@@ -239,6 +241,8 @@ Uygulamada **Örnek verilerle gez** dört projeli bir haftayı bugünün tarihiy
 | S21 | On günün istatistiklerine bak | Toplamlar günlüktekilerle aynıdır. Mesaisi bilinmeyen gün net mesaiyle karşılaştırılmaz. Normal süre yazılıysa 5 saatlik cumartesi fazla mesai vermez, 6 saatlik 1 saat verir. |
 | S22 | Yılbaşını içeren haftayı, ayı ve tek günü aktar, sonra kaydetmekten vazgeç | Gün eksilmez, satır yinelenmez, Türkçe harfler durur. Vazgeçince dosya oluşmaz. |
 | S23 | Görevi yeniden aç ve sil, geçmişte bir ana dön, yedeği yükle, 1.2.0 ve 1.3.0’ın veritabanını yükselt | Yazılmış süreler durur. Eski görevlerden kayıt üretilmez. |
+| S74 | Molayı başlıktan beş süreyle değiştir, geri al, mesaiden uzun mola seç, 45 dakikalık molanın listesini aç ve vazgeç | Net süre her seferinde değişir. Uzun mola kaydedilmez, 45 dakika aynı kalır. |
+| S75 | Bir günü yarım formla kapat, dönemi ve ekranı değiştir, sonra Kayıt farkları’ndan o güne git | Gün kapalı kalır, toplamlar değişmez. Güne gidince açılır, yazılanlar yerindedir. |
 
 ## GitLab sekmesinin kabul kontrolü
 
@@ -318,6 +322,16 @@ Sahte modele ve sahte GitLab’a bağlı gerçek pencerede denenir: [hizli-ekle]
 | S69 | Aynı gün üç toplantı, bir GitLab teslimi ve ona bağlı görev koy, güne bas | Hücrede toplantı da teslim de görünür, gerisi gerçek sayısıyla yazar. Ortak teslim bir kez sayılır, ay yerinde kalır. Son günü geçen görev bugünün altındadır, ayın listesine yalnız GitLab işi girer. |
 | S70 | Aralıktan ocağa ve altı satırlı bir aya geç, haftada bir güne 16 teslim koy | Üç panel birlikte değişir. Haftanın teslimleri kısalır ve açılır, saatlerin ölçeği değişmez. |
 | S71 | Üç ekranı 1920 × 1080’de, dar pencerede ve büyütülmüş yazıyla aç | Sütunlar daralınca alt alta gelir. Hiçbir düğme taşmaz ve üst üste binmez. |
+
+## Tema ve yazı tipinin kabul kontrolü
+
+Gerçek pencerede denenir: [gorunum](../app/test/e2e/gorunum.test.ts) ve [okunurluk](../app/test/e2e/okunurluk.test.ts). Kurallar: [ayar](../app/test/core/ayar.test.ts).
+
+| No | Deneme | Beklenen sonuç |
+|---|---|---|
+| S76 | Programı ilk kez aç, sonra 1.9.0’dan kalan kayıtlarla aç | İlki açık tema, DM Sans, %110 ve kararlaştırılan çalışma süreleriyle gelir (K60, K61). İkincisinde görünüm ve süreler değişmez. |
+| S77 | Temayı ve yazı tipini değiştir, programı kapatıp aç, ağı kapat | Bütün pencereler hemen değişir, açılışta öbür tema görünmez. Dört yazı tipi de ağsız gelir. |
+| S78 | Bütün ekranları iki temada, beş yazı tipinde ve büyütülmüş yazıyla aç | Yazılar zeminden yeterince ayrılır, hiçbir düğme taşmaz. |
 
 ## Uygulamada ayrıca doğrulananlar
 

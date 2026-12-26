@@ -20,7 +20,7 @@ Node.js 24 ya da yenisi gerekir, 26.15 ile denendi. Komutlar bu klasörde çalı
 
 `npm run paket` “Can’t open output file” diye durursa virüs tarayıcı yeni yazılan dosyayı o an tutuyordur. Komutu yeniden çalıştır.
 
-**Yeni sürüm yayımlamak.** `npm version --no-git-tag-version 1.9.1` ile numarayı değiştir, `npm run test:paket` geçince commit’le. Önceki sürümün üstüne kurmayı GitHub da dener, kayıt kaybolursa yayımlamaz. Sonra `git tag -a v1.9.1` ve `git push origin main v1.9.1`. GitHub [aynı kodu dener, paketler](../.github/workflows/surum.yml) ve [Releases](https://github.com/fatihfurkanersoy/is_takip_asistan/releases) bölümüne koyar. Etiketin açıklamasındaki satırlar “Yenilikler” olur. Pencere denemeleri orada çalışmaz.
+**Yeni sürüm yayımlamak.** `npm version --no-git-tag-version 1.10.1` ile numarayı değiştir, `npm run test:paket` geçince commit’le. Önceki sürümün üstüne kurmayı GitHub da dener, kayıt kaybolursa yayımlamaz. Sonra `git tag -a v1.10.1` ve `git push origin main v1.10.1`. GitHub [aynı kodu dener, paketler](../.github/workflows/surum.yml) ve [Releases](https://github.com/fatihfurkanersoy/is_takip_asistan/releases) bölümüne koyar. Etiketin açıklamasındaki satırlar “Yenilikler” olur. Pencere denemeleri orada çalışmaz.
 
 ## Nerede ne var?
 
@@ -62,6 +62,7 @@ GitLab, Rocket.Chat ve yapay zekâdan gelen bilgi `Store.external` ile yazılır
 - İşlem geçmişine (`ai-log.ts`) günlük metni, istek ya da yanıt yazılmaz ([K45](../Docs/Kararlar.md)).
 - Ana pencere tepside beklerken yok olabilir ([A15](../Docs/Kararlar.md)). Ekranın hatırlaması gereken yeni bir alan `app.svelte.ts` içindeki `KEPT` listesine eklenir. Yeniden kurulamayan yarım iş varsa `#rest` pencereyi bıraktırmaz.
 - Deneme bayrakları: `--ornek` örnek veri, `--tepsi` pencere açmadan başlangıç, `--hizli` yalnız hızlı ekleme.
-- Elle bakmak için: `node test/e2e/bak.ts takvim 1024 784 "tık:Takvim"`. Görüntü `test/e2e/cikti/` içine düşer. `GUNLUK=1` ortam değişkeni on günlük örnek günlüğü yükler ([calisma-ornek.ts](test/core/calisma-ornek.ts)).
+- Elle bakmak için: `node test/e2e/bak.ts takvim 1024 784 "tık:Takvim"`. Görüntü `test/e2e/cikti/` içine düşer. `GUNLUK=1` ortam değişkeni on günlük örnek günlüğü yükler ([calisma-ornek.ts](test/core/calisma-ornek.ts)), `TEMA=light` ve `YAZI=dm-sans` görünümü seçer.
 - Taslakla karşılaştırmak için: `node scripts/derle.ts && node test/e2e/karsilastir.ts`. Sonuna `--yaz` eklenirse tasarım rehberindeki taslak görselleri de yenilenir.
-- Renkler: genel vurgu `--steel` (projenin sayfasında o projenin rengi), projeninki `--pc`, odaktaki `--focus`. Yeni bir ekran sabit renk yazmaz, bunları kullanır ([K07](../Docs/Kararlar.md)). Onaylanmış ayrı renkleri olan tek yer GitLab sekmesidir, `--gl-` ile başlarlar ve dışarıda geçmezler.
+- Yazı tipleri `src/ui/fonts/` içindedir, lisansları pakete girer. Pencere açılmadan tema ve yazı tipi `pages.ts` ile sayfaya yazılır, böylece öbür tema görünüp kaybolmaz. `settings.ts` içinde `firstSettings` yalnız ilk kurulumda geçer, güncelleyen kullanıcı için varsayılan değiştirilmez ([K60](../Docs/Kararlar.md)).
+- Renkler: genel vurgu `--steel` (projenin sayfasında o projenin rengi), projeninki `--pc`, odaktaki `--focus`. Yeni bir ekran sabit renk yazmaz, bunları kullanır ([K07](../Docs/Kararlar.md)). Gerekirse iki temanın rengi `light-dark(açık, koyu)` ile yan yana yazılır. Onaylanmış ayrı renkleri olan tek yer GitLab sekmesidir, `--gl-` ile başlarlar ve dışarıda geçmezler.

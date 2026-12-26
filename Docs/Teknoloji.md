@@ -2,7 +2,7 @@
 
 [Başlangıç](README.md) · [Karar K11](Kararlar.md) · [Veri ve entegrasyonlar](Veri-ve-entegrasyonlar.md) · [Kodla çalışmak](../app/README.md)
 
-**Seçim yapıldı.** Kullanıcı 22 Aralık 2026’da teknolojiyi ve geliştirmeyi Claude’a bıraktı. Uygulama aynı gün yazıldı, güncel sürümü 1.9.0. Bu sayfa seçimin nedenini, ölçülen sonuçları ve kabul edilen ödünleri tutar.
+**Seçim yapıldı.** Kullanıcı 22 Aralık 2026’da teknolojiyi ve geliştirmeyi Claude’a bıraktı. Uygulama aynı gün yazıldı, güncel sürümü 1.10.0. Bu sayfa seçimin nedenini, ölçülen sonuçları ve kabul edilen ödünleri tutar.
 
 ## Seçim
 

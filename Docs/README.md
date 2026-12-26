@@ -1,6 +1,6 @@
 # Asistan
 
-Kişisel, çevrimdışı proje ve görev takibi · Sürüm 1.9.0 · 26 Aralık 2026
+Kişisel, çevrimdışı proje ve görev takibi · Sürüm 1.10.0 · 26 Aralık 2026
 
 **[Kararlar](Kararlar.md)** · [Akışlar](Akislar.md) · [Tasarım](Tasarim/README.md) · [Kod](../app/README.md)
 
@@ -10,7 +10,7 @@ Asistan, birden fazla projeyi aynı hafta yürüten kişinin hangi işe dönece�
 
 ## Kur ve başla
 
-1. [Releases sayfasından](https://github.com/fatihfurkanersoy/is_takip_asistan/releases/latest) `Asistan-Kurulum-1.9.0.exe` dosyasını indir ve çalıştır. Kurulum internet ve yönetici izni istemez. Kurmadan kullanmak için `Asistan-Tasinabilir-1.9.0.zip` dosyasını indirip bir klasöre aç. Program imzasız olduğu için Windows uyarırsa **Ek bilgi**, sonra **Yine de çalıştır** de.
+1. [Releases sayfasından](https://github.com/fatihfurkanersoy/is_takip_asistan/releases/latest) `Asistan-Kurulum-1.10.0.exe` dosyasını indir ve çalıştır. Kurulum internet ve yönetici izni istemez. Kurmadan kullanmak için `Asistan-Tasinabilir-1.10.0.zip` dosyasını indirip bir klasöre aç. Program imzasız olduğu için Windows uyarırsa **Ek bilgi**, sonra **Yine de çalıştır** de.
 2. İlk açılışta [kurulum adımları](Akislar.md#kurulum-adımları) GitLab’ı, lokal yapay zekâyı, projelerini ve geçmiş sürelerini sorar. Her adım atlanır. Önce denemek istersen **Örnek verilerle gez** de, örnekler kendi kayıtlarınla karışmaz.
 3. `Ctrl N` ile aklındakini yaz. Aşağıdaki satırlar alanları kendisi doldurur. GitLab bağlıysa [uyan iş ve projesi de](Akislar.md#hızlı-ekle) kendiliğinden gelir.
 4. Pencereyi kapatınca Asistan saatin yanında bekler ve toplantıdan 10 dakika önce haber verir. Tamamen kapatmak için simgeye sağ tıkla, **Çıkış** de.
@@ -37,9 +37,10 @@ Asistan, birden fazla projeyi aynı hafta yürüten kişinin hangi işe dönece�
 
 ## Çalışma Günlüğü
 
-![Çalışma Günlüğü’nde yedi günün işleri, süreleri ve GitLab kutuları, sağda dönemin özeti](Uygulama/gunluk.png)
+![Çalışma Günlüğü’nde günlerin işleri, süreleri ve GitLab kutuları, sağda dönemin özeti ve kayıt farkları](Uygulama/gunluk.png)
 
 - Görevi bitirirken [ne kadar sürdüğünü ve hangi gün çalıştığını yaz](Uygulama/planim-sure.png), iş o günün altında görünür. Günler sonra da yazabilirsin.
+- Günün adına basınca satırları kapanır, molayı başlıktan seçersin. Sağda kaydı eksik ya da fazla olan günler durur.
 - Plansız iş için adını yazmak yeter. Süresini hatırlamıyorsan boş bırak.
 - Süreyi GitLab’a girince kutusunu işaretle, işin adı çizilir. Asistan oraya bir şey göndermez, süre sonradan değişirse uyarır.
 - **Dışa aktar** seçtiğin dönemi Obsidian’a yapıştıracağın metne çevirir.
@@ -70,13 +71,13 @@ Klavyede `5` ile açılır. Bütün eylemler [akışlarda](Akislar.md#gitlab-sek
 | Neden Electron ve Svelte? | [Teknoloji kaydı](Teknoloji.md) |
 | Kodu nasıl çalıştırır, dener ve paketlerim? | [Kodla çalışmak](../app/README.md) |
 
-**Son durum.** 1.9.0 çalışıyor ve Windows 11’de denendi. Yenilikleri:
+**Son durum.** 1.10.0 çalışıyor ve Windows 11’de denendi. Yenilikleri:
 
-- **AI ile incele** aynı işe benzeyen, GitLab’a girilmemiş kayıtları birlikte getiriyor. Yeni issue başlığı, dört etiketi ve şablonuyla açılıyor, dönünce tek tuşla hepsine bağlanıyor ([K64–K66](Kararlar.md)).
-- Etiketlerin ve şablonun nasıl seçileceği [Etiket düzeni](Akislar.md#günlükte-yapay-zekâ)’nden değişiyor ([A55, A56](Kararlar.md)).
-- GitLab’dan yalnız değişenler okunuyor, tam okuma günde bir ([K63](Kararlar.md)).
+- Ayarlar’dan açık ya da koyu tema ile dört yazı tipinden biri seçiliyor. Yeni kurulum açık tema, DM Sans ve %110 ile başlıyor, güncelleyenin görünümü değişmiyor ([K60](Kararlar.md)).
+- Yeni kurulumda günlük normal süre hazır geliyor: hafta içi 8 sa 45 dk, cumartesi 5 sa ([K61](Kararlar.md)).
+- Çalışma Günlüğü’nde günler kapatılıyor, mola başlıktan seçiliyor, sağda kaydı net mesaiyi tutmayan günler duruyor ([K62, A58–A60](Kararlar.md)).
 
-**Önceki sürümler.** 1.8.1’de Planım’daki kart Issues oldu, takvimde görevler günün altına indi, süre ve mola tek kutuya yazılır oldu ([K58, K59, A17, A19](Kararlar.md)). 1.8.0’da Planım, Takvim ve Çalışma Günlüğü yeni düzenine geçti, işler son gününe göre sıralandı, Diğer işler geldi, Asistan’ın koyduğu tarih gecikme saydırmaz oldu ([K54–K59, A54, K43](Kararlar.md)). 1.7.0’da uyan iş yapay zekâ kapalıyken de bulunur oldu, Hızlı ekle kendisi dolmaya başladı, kurulum adımları geldi, yönergelerin tamamı açıldı, ekipte kişi sırası seçilir oldu ([K47–K53](Kararlar.md)). 1.6.2’de takvim ayla açılır oldu, günlükte kutu başa geçti, mola saatle yazıldı, cumartesinin normali 5 saat oldu, ekipte yalnız açık işi olanlar kaldı ([A04, A19, A21, A27, A34, K29](Kararlar.md)). 1.6.1 not kaybı, yanlış güne bağlanan toplantı kaydı ve karışan GitLab önerileri gibi hataları giderdi ([A18, A22, A24, A26](Kararlar.md)). Çalışma Günlüğü’ne yapay zekâ desteği 1.6.0’da geldi ([K40–K45](Kararlar.md)). Ekip planı 1.5.1’de sıklaştı ve fareyle yakınlaşır oldu ([A28, A30, A31](Kararlar.md)). GitLab sekmesi 1.5.0’da geldi ([K30–K34](Kararlar.md)), günü geçen işler 1.4.1’de Gecikenler’e ayrıldı ([K28](Kararlar.md)), Çalışma Günlüğü 1.4.0’da geldi ([K24–K27](Kararlar.md)).
+**Önceki sürümler.** 1.9.0’da AI ile incele aynı işe benzeyen kayıtları birlikte getirir, yeni issue etiketleri ve şablonuyla açılır, GitLab’dan yalnız değişenler okunur oldu ([K63–K66, A55–A57](Kararlar.md)). 1.8.1’de Planım’daki kart Issues oldu, takvimde görevler günün altına indi, süre ve mola tek kutuya yazılır oldu ([K58, K59, A17, A19](Kararlar.md)). 1.8.0’da Planım, Takvim ve Çalışma Günlüğü yeni düzenine geçti, işler son gününe göre sıralandı, Diğer işler geldi, Asistan’ın koyduğu tarih gecikme saydırmaz oldu ([K54–K59, A54, K43](Kararlar.md)). 1.7.0’da uyan iş yapay zekâ kapalıyken de bulunur oldu, Hızlı ekle kendisi dolmaya başladı, kurulum adımları geldi, yönergelerin tamamı açıldı, ekipte kişi sırası seçilir oldu ([K47–K53](Kararlar.md)). 1.6.2’de takvim ayla açılır oldu, günlükte kutu başa geçti, mola saatle yazıldı, cumartesinin normali 5 saat oldu, ekipte yalnız açık işi olanlar kaldı ([A04, A19, A21, A27, A34, K29](Kararlar.md)). 1.6.1 not kaybı, yanlış güne bağlanan toplantı kaydı ve karışan GitLab önerileri gibi hataları giderdi ([A18, A22, A24, A26](Kararlar.md)). Çalışma Günlüğü’ne yapay zekâ desteği 1.6.0’da geldi ([K40–K45](Kararlar.md)). Ekip planı 1.5.1’de sıklaştı ve fareyle yakınlaşır oldu ([A28, A30, A31](Kararlar.md)). GitLab sekmesi 1.5.0’da geldi ([K30–K34](Kararlar.md)), günü geçen işler 1.4.1’de Gecikenler’e ayrıldı ([K28](Kararlar.md)), Çalışma Günlüğü 1.4.0’da geldi ([K24–K27](Kararlar.md)).
 
 **Şirkette denenmeyi bekleyen.** Kullanıcı 1.1.0’ı şirketin GitLab’ına bağladı. Ondan sonra gelen GitLab özellikleri, yapay zekâ ve Rocket.Chat yalnız sahte sunucularla denendi ([B01, B02, B04, B07–B11](Kararlar.md)).
 
