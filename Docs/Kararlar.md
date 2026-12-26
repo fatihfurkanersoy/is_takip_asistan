@@ -86,6 +86,8 @@
 | K76 | Bir GitLab işine ya da bağlı projeye bağlı olmayan satırın kutusu **kesik çizgilidir**. Tiklenince yeşile dönmez, her tikte ekranın altında tek satırlık “Bu iş GitLab’a bağlanmadan tiklendi, süresi gönderilmedi” uyarısı çıkar, 4–5 saniyede kapanır ve zilin geçmişinde kalır. Satıra yazı eklenmez. | Kullanıcı üç örnekten bunu seçti. Süresi gitmeyen iş gitmiş gibi görünmemeli, günlük de sade kalmalı. **Tikle süre gönder** kapalıyken ve GitLab bağlı değilken kutu elle işarettir, eskisi gibi yeşile döner (A66). |
 | K77 | GitLab’daki süre, başka bir günün satırıyla **hiç eşleştirilmez**. Kendi gününe, kendi açıklamasıyla eklenir. Adı da süresi de aynı olan başka bir gün varsa yalnız haber verilir: “Sorun var mı?” **Böyle kalsın** ikisini de bırakır. | 1.11.0, 21 Aralık’a yazılan süre için 25 Aralık’taki satırı öneriyordu. Aynı işi aynı süreyle iki gün yapmak olağandır, karar kullanıcınındır. |
 | K78 | Günlüğün sağındaki **GitLab** kartında **Son gelenler** durur: gelen, süresi değişen ve GitLab’da silinen çalışmalar. İstenmeyen `×` ile oradan kaldırılır. Kontrol bekleyenler aynı kartta renkli zeminle öne çıkar. | Eşitleme sessizce satır ekliyordu, neyin geldiği ancak uyarı paneli açılınca görülüyordu. |
+| K79 | **Planlandı · Chat** GitLab’ın yanında ayrı bir ekran olacak. Grup seçmeden ve Asistan’da proje açmadan kullanılabilecek. Yapay zekâ konuşmaları konularına göre gruplayacak. Asistan’da kendiliğinden proje açılmayacak. | Aynı proje birkaç grupta, aynı saha grubunda da birden çok proje konuşulabiliyor. **Özelleştir** altında yapay zekânın önerdiği grup ve proje eşleşmelerini onaylamak ya da düzeltmek isteğe bağlı olacak. Eşleşmeyen konular da görünecek. |
+| K80 | **Planlandı · Konuşmanın kaynağı.** Chat’te bir konunun ana mesajı, yanıtları ve ekleri birlikte incelenebilecek. Asistan’da incelemek Rocket.Chat’teki okunmamış durumunu ve bildirimleri değiştirmemeli (K08, B12). | Toplantının son saati veya güncel dosya yorumlarda belli olabiliyor. Fotoğrafı büyütmek için Rocket.Chat odası açılmamalı. |
 
 ## Taslağın gösterdiği ayrıntılar
 
@@ -187,6 +189,7 @@
 | B09 | Gerçek GitLab’da yeni issue formu | Yalnız sahte sunucuyla denendi. Şablon, başlık ve en alttaki `/label` satırı forma birlikte geliyor mu, gönderince etiketler ekleniyor mu, şablon şirketteki adlarla doğru seçiliyor mu? GitLab 18.6 öncesi ile sonrası bu formu farklı dolduruyor. |
 | B10 | Gerçek GitLab’da sürelerin okunması | Yalnız sahte sunucuyla denendi. Şirketin GitLab’ı 15.0 ya da yenisi mi, anahtar süre kayıtlarını gösteriyor mu, günler doğru güne düşüyor mu? |
 | B11 | Gerçek S3 etiketleri | Şirketteki adlar `S3::Motor ECU` biçiminde mi, kaçı proje, kaçı iş türü? |
+| B12 | Chat’te fotoğraf ve okundu bilgisi | Şirket sunucusu izinli fotoğrafı Asistan içinde göstermeye elverişli mi? Deneme grubunda ve özel mesajda, kaynağı açmadan önce, yanıtları getirdikten sonra ve fotoğrafı büyüttükten sonra oda ve yorum zincirinin okunmamış durumunu, bildirimleri ve varsa gönderenin gördüğü okundu bilgisini karşılaştır. [Yanıtları getirme](https://docs.rocket.chat/apidocs/get-thread-messages), [dosya erişimi](https://docs.rocket.chat/docs/file-storage), [okunmamış alanları](https://docs.rocket.chat/apidocs/subscription-schema). |
 
 ## Yön değişiklikleri
 
