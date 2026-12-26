@@ -1,12 +1,14 @@
 // İsteğe bağlı bağlantılar. Hepsi kapalı gelir ve yalnız kullanıcının kendi kayıtlarıyla çalışır, örnek veriyle değil.
 import { session, shell } from 'electron';
+import type { PoolIssue } from '../core/match.ts';
 import type { Status } from '../core/protocol.ts';
 import { AiBook } from './ai-book.ts';
 import { AiLink } from './ai-link.ts';
 import { Assist } from './assist-link.ts';
 import { realClock } from './clock.ts';
-import { now, system } from './env.ts';
+import { now, pause, system } from './env.ts';
 import { GitLabLink } from './gitlab-link.ts';
+import { IssueDesk } from './issue-desk.ts';
 import { IssuePool } from './issue-pool.ts';
 import { log } from './log.ts';
 import { Mirror } from './mirror.ts';
@@ -24,10 +26,11 @@ import { aiVault, gitlabVault, rocketVault } from './vault.ts';
 const fetchOutside: Fetch = (url, init) => session.fromPartition('baglanti', { cache: false }).fetch(url, init);
 
 export class Links {
-  /** Ana pencere ekranda mı? Tepside beklerken Planım ile Takvim için okunmaz. */
+  /** Ana pencere ekranda mı? Tepside beklerken Planım ile Takvim için okunmaz, yalnız gecenin tam okuması yapılır. */
   isShown = () => false;
   onStatus = () => {};
   onTeam: (news: TeamNews) => void = () => {};
+  onOpened: (issue: PoolIssue) => void = () => {};
   readonly gitlab: GitLabLink;
   readonly team: TeamLink;
   readonly times: PastTimes;
@@ -36,6 +39,8 @@ export class Links {
   readonly book: AiBook;
   /** Günlükteki aramanın baktığı işler. Yeni bir eşitleme değildir, öbür okumaların sonucunu kullanır. */
   readonly pool: IssuePool;
+  /** Yeni issue’nun etiketleri ve şablonu. */
+  readonly desk: IssueDesk;
   readonly assist: Assist;
   readonly mirror: Mirror;
   #records: Records;
@@ -46,20 +51,22 @@ export class Links {
     this.gitlab = new GitLabLink({ ...common, vault: gitlabVault, onAccount: () => {
       this.team.reset();
       this.pool.reset();
+      this.desk.reset();
       this.assist.reset();
       this.times.reset();
     }, onRead: () => this.keepFresh() });
     this.times = new PastTimes({ records, client: () => this.gitlab.client(), now });
     // Ekip okumasına kayıtlar verilmez, yalnız bağlantının yeri ve ekranın seçimleri verilir.
     this.team = new TeamLink({
-      place: () => records.settings.gitlab, client: () => this.gitlab.client(), folder: system, now, log, onNews: (news) => this.onTeam(news),
+      place: () => records.settings.gitlab, client: () => this.gitlab.client(), folder: system, now, pause, log, onNews: (news) => this.onTeam(news),
       load: () => records.own.getMeta('team'), save: (choices) => records.own.setMeta('team', choices),
     });
     this.rocket = new RocketLink({ ...common, vault: rocketVault });
     this.book = new AiBook(records, now);
     this.ai = new AiLink({ ...common, vault: aiVault, book: this.book, onConnect: () => this.assist.reset() });
-    this.pool = new IssuePool({ records, gitlab: this.gitlab, team: this.team, clock, log });
-    this.assist = new Assist({ records, book: this.book, pool: this.pool, clock, log, fetch: fetchOutside, access: () => this.ai.access(), open: (url) => shell.openExternal(url) });
+    this.pool = new IssuePool({ records, gitlab: this.gitlab, team: this.team, clock, log, onOpened: (issue) => this.onOpened(issue) });
+    this.desk = new IssueDesk({ records, gitlab: this.gitlab, pool: this.pool, folder: system, now, log });
+    this.assist = new Assist({ records, book: this.book, pool: this.pool, desk: this.desk, clock, log, fetch: fetchOutside, access: () => this.ai.access(), open: (url) => shell.openExternal(url) });
     this.mirror = new Mirror(common);
   }
   get status(): Pick<Status, 'gitlab' | 'rocket' | 'ai' | 'mirror'> {
@@ -75,7 +82,7 @@ export class Links {
   }
   /** Her dakika, kişisel okumadan sonra ve pencereye dönünce. Ekip okuması önce başlar, havuz listeyi ondan alır ve ikinci kez istemez. */
   async keepFresh() {
-    if (this.isShown() && !this.#records.demo) await this.team.tick();
+    if (!this.#records.demo) await this.team.tick(this.isShown());
     await this.team.peek().listing;
     this.pool.tick();
   }

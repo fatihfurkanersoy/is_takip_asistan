@@ -10,8 +10,28 @@ import { api } from './bridge.ts';
 
 /** Yapay zekâ açık mı? Kapalıyken düğmeleri de yerleri de görünmez. Sunucunun o an yanıt vermemesi kapalı olmak değildir. */
 export const aiOn = () => a.settings.ai.on && !!a.settings.ai.model && !a.demo;
+/** Yeni işin başlığı, etiketleri ve şablonu hazırlansın mı? Değilse form boş açılır. */
+export const drafts = () => aiOn() && a.settings.ai.drafts && hasProject();
 /** Yeni iş formu açılabilecek proje. Yapay zekâdan bağımsızdır. */
 export const hasProject = () => a.settings.gitlab.on && !!a.settings.gitlab.project && !a.demo;
+
+/** İnceleme panelinden açılan form. Tarayıcıdan dönünce onunla oluşturulan issue bulunursa `issue` dolar; bağı kullanıcı kurar. */
+class OpenedIssue {
+  /** Aynı issue’ya bağlanacak kayıtlar. Form açılırken seçili olanlardır. */
+  ids = $state.raw<Id[]>([]);
+  issue = $state.raw<PoolIssue | null>(null);
+  constructor() {
+    window.asistan.on((event) => {
+      if (event.type === 'opened' && this.ids.length) this.issue = event.issue;
+      else if (event.type === 'reload') this.wait([]);
+    });
+  }
+  wait(ids: Id[]) {
+    this.ids = ids;
+    this.issue = null;
+  }
+}
+export const opened = new OpenedIssue();
 
 export class Adviser {
   /** Ekranda duran öneri. */
@@ -20,6 +40,8 @@ export class Adviser {
   typed = $state<string | null>(null);
   /** Elle yazılanın yanında duran yeni öneri. */
   other = $state<string | null>(null);
+  /** Aynı işe girebilecek öbür günlük kayıtları. Taslak yeniden istenirken kullanıcının seçimi durur. */
+  mates = $state.raw<Id[]>([]);
   /** Kullanıcının istediği inceleme sürüyor. Yazarken sorulan beklenirken ekranda hiçbir şey değişmez. */
   busy = $state(false);
   /** Kullanıcının istediği incelemede süre doldu: eldeki bilgi görünüyor, modelin yanıtı gelince yerine geçer. */
@@ -53,13 +75,19 @@ export class Adviser {
     const found = await api.laterAdvice(this.#form).catch(() => null);
     if (turn !== this.#turn) return;
     this.#waiting = this.late = false;
-    if (found && (asked || says(found))) this.advice = found;
+    if (found && (asked || says(found))) this.#show(found);
+  }
+  #show(found: Advice) {
+    this.advice = found;
+    this.mates = found.mates;
   }
   async ask(question: Omit<Ask, 'form'>) {
     this.#clear();
+    if (!question.with) this.mates = [];
     const found = await this.#send(question);
     // Yazarken gösterilecek bir şey yoksa yer boş kalır. İstenen inceleme ise nedenini söyler.
     if (found !== undefined) this.advice = question.asked || says(found) ? found : null;
+    if (found && !question.with) this.mates = found.mates;
   }
   /** Sözcükten sonra boşluk bırakıldı, devamı gelecek: yanıt daha gelmediyse biraz daha beklenir. Ekrandaki öneri durur. */
   hold(question: Omit<Ask, 'form'>) {
@@ -86,6 +114,7 @@ export class Adviser {
   drop(stop = false) {
     this.cancel(stop);
     this.#clear();
+    this.mates = [];
   }
   #clear() {
     this.advice = this.typed = this.other = null;
@@ -122,4 +151,4 @@ export const whoOf = (i: PoolIssue) => (i.tie === 'assigned' ? '' : peopleOf(i))
 /** İşin yanında yazan kısa bilgi: açık değilse durumu, açıksa ve kullanıcının değilse kimin olduğu. */
 export const sideOf = (i: PoolIssue) => (i.done ? DONE_NAMES[i.done] : whoOf(i));
 /** Bağlı projenin boş iş formu. Yazılan çalışma adrese girmez. */
-export const openBlankForm = () => void api.openIssueForm('', null, true).catch((error: Error) => a.say(error.message, { warn: true }));
+export const openBlankForm = () => void api.openIssueForm('', null, true, null).catch((error: Error) => a.say(error.message, { warn: true }));

@@ -53,6 +53,7 @@ export class Desktop {
     links.isShown = () => !!this.#main && this.#main.isVisible() && !this.#main.isMinimized();
     links.onStatus = () => this.report();
     links.onTeam = (box) => send(this.#main, { type: 'team', box });
+    links.onOpened = (issue) => send(this.#main, { type: 'opened', issue });
     this.#watch = new ReminderWatch({
       // Örnek veriler gezilirken de kullanıcının kendi toplantıları hatırlatılır.
       state: () => records.own.state, now, lead: () => records.settings.lead,

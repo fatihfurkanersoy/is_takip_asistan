@@ -2,7 +2,7 @@
 // Aynı iş için en yeni bilgi geçerlidir. Buradan kayıtlara, önerilere ya da ekibin önbelleğine bilgi dönmez.
 import { isDay, type Day } from './dates.ts';
 import { knownIssues, linkKey, pathOf, projectOfIssue, siteOf, type RawIssue } from './gitlab.ts';
-import type { Done, Pool, PoolIssue, Tie } from './match.ts';
+import { normalText, type Done, type Pool, type PoolIssue, type Tie } from './match.ts';
 import type { IssueLink, State, WorkLink } from './model.ts';
 import { donePercent, mentionsIn, type Names, type RawPerson, type RawTeamIssue, type Team } from './team.ts';
 import { clean, fold } from './text.ts';
@@ -32,7 +32,7 @@ export interface Sources {
   dated: readonly number[]; ended: readonly number[];
   /** O okumanın gördüğü işler: bana atanmış olanlar ile görevlerime bağlı olanlar. */
   personal: { at: number; issues: RawIssue[]; linked: RawIssue[] } | null;
-  /** GitLab sekmesinin okuması: projenin bütün açık işleri, yanında %100 tamamlananlar. */
+  /** Ekip okuması: projenin bütün açık işleri, yanında %100 tamamlananlar ve son tam okumadan sonra kapananlar. */
   team: Team | null; finished: SeenIssue[];
   /** Havuzun kendi okuması: projenin açık işleri, en son değişen önce. `whole` değilse liste yarımdır. */
   listed: { at: number; whole: boolean; issues: SeenIssue[] } | null;
@@ -128,4 +128,18 @@ export function buildPool({ state, home, at, me, whole, dated, ended, personal, 
     scope: site ? `${site}#${me ?? team?.me ?? '?'}` : 'yerel', issues: all.filter(isHere), others: all.filter((i) => !isHere(i)),
     at: home ? Math.max(team?.at ?? 0, listed?.at ?? 0, ...latest) || null : null, known, read: !known ? 'none' : team || listed?.whole ? 'project' : 'part',
   };
+}
+
+/** Tarayıcıda açılan form: gönderilen başlık, açıldığı an ve o sırada bilinen işler. */
+export interface Watched { title: string; since: number; known: ReadonlySet<number> }
+/** Bilgisayarın saati sunucununkinden bu kadar ayrılabilir. */
+const SKEW = 10 * 60_000;
+/**
+ * Formla açılan iş hangisi? Önceden bilinmeyen ve başkasının açtığı yazmayan işlerden adı aynı olan,
+ * başlık GitLab’da değiştirildiyse kullanıcının formdan sonra açtığı. Kimin açtığı bilinmiyorsa yalnız ada bakılır.
+ */
+export function openedIssue({ title, since, known }: Watched, me: number | null, newest: readonly { issue: RawTeamIssue; by: number | null }[]): number | null {
+  const fresh = newest.filter((x) => !known.has(x.issue.iid) && (me === null || x.by === null || x.by === me)), nameOf = (t: string) => fold(normalText(t));
+  const same = fresh.find((x) => title && nameOf(x.issue.title) === nameOf(title)), mine = fresh.filter((x) => me !== null && x.by === me && timeOf(x.issue.created_at) >= since - SKEW);
+  return (same ?? mine.sort((a, b) => b.issue.iid - a.issue.iid)[0])?.issue.iid ?? null;
 }

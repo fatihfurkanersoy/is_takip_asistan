@@ -4,7 +4,6 @@ import { app, BrowserWindow, clipboard, dialog, ipcMain, shell } from 'electron'
 import { DEFAULTS } from '../core/ai-prompts.ts';
 import { Refusal } from '../core/commands.ts';
 import { dayAt, isDay, type Day } from '../core/dates.ts';
-import { labelText } from '../core/issue-form.ts';
 import { noTeam, type Api, type Push, type Reply } from '../core/protocol.ts';
 import { START_CHOICE } from '../core/team.ts';
 import { workFileName, workMarkdown } from '../core/work-markdown.ts';
@@ -168,11 +167,16 @@ export function serveApi(records: Records, desktop: Desktop, links: Links) {
     settleAdvice: (id, end, record) => assist.settle(id, end, record),
     checkDraft: (id) => assist.checkDraft(id),
     findIssues: (text, how) => assist.find(text, how),
-    openIssueForm: (title, advice, sure) => assist.openForm(title, advice, sure),
-    async copyLabels(labels) {
-      const text = labelText(labels);
-      if (!text) throw new Refusal('Önce bir etiket seç.');
-      await copy(text);
+    async openIssueForm(title, advice, sure, form) {
+      const opened = await assist.openForm(title, advice, sure, form);
+      if (opened.paste) await copy(opened.paste);
+      return opened;
+    },
+    issueForm: (labels, template) => links.desk.form(labels, template),
+    labelDesk: (again) => links.desk.view(again),
+    keepLabels(patch) {
+      links.desk.save(patch);
+      return links.desk.view(false);
     },
     aiLog: () => book.log,
     clearAiLog: () => book.clearLog(),

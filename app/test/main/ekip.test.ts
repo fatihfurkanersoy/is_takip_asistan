@@ -7,10 +7,13 @@ import { setTimeout as bekle } from 'node:timers/promises';
 import { knownIssues, unplaced, workIssues } from '../../src/core/gitlab.ts';
 import type { TeamBox } from '../../src/core/protocol.ts';
 import { START_CHOICE, teamView, type Team } from '../../src/core/team.ts';
+import { addDays } from '../../src/core/dates.ts';
+import { LIMITS } from '../../src/core/assist-limits.ts';
 import { GitLab } from '../../src/main/gitlab.ts';
 import { GitLabLink } from '../../src/main/gitlab-link.ts';
 import { Records } from '../../src/main/records.ts';
 import { TeamLink, type TeamNews } from '../../src/main/team-link.ts';
+import { sweep } from '../../src/main/update.ts';
 import { gelene } from '../bekle.ts';
 import { ahmet, BUGUN, deniz, eda, ornekIs, osman, uyeler, type OrnekKisi } from '../ekip-ornek.ts';
 import { ANAHTAR, ekibiKur, ekipIsi, sahteGitLab } from '../sahte-gitlab.ts';
@@ -26,21 +29,22 @@ after(async () => {
 
 /** Uygulamadaki gibi: kişisel okuma ile ekip okuması aynı istemciyi paylaşır, ekip okumasına kayıtlar verilmez. */
 function kur(kasa = bellek(), klasor = fs.mkdtempSync(path.join(os.tmpdir(), 'asistan-ekip-'))) {
-  const saat = { simdi: an(BUGUN, '09:50') }, now = () => saat.simdi, records = new Records(klasor, now), haberler: TeamNews[] = [], sorunlar: unknown[] = [];
+  const saat = { simdi: an(BUGUN, '09:50') }, now = () => saat.simdi, records = new Records(klasor, now), haberler: TeamNews[] = [], sorunlar: unknown[] = [], araliklar: number[] = [];
   const git: GitLabLink = new GitLabLink({ records, vault: kasa, now, onAccount: () => ekip.reset() });
   const ekip = new TeamLink({
-    place: () => records.settings.gitlab, client: () => git.client(), folder: path.join(klasor, 'sistem'), now, log: (_, e) => sorunlar.push(e), onNews: (x) => haberler.push(x),
+    place: () => records.settings.gitlab, client: () => git.client(), folder: path.join(klasor, 'sistem'), now, pause: async (ms) => { araliklar.push(ms); }, log: (_, e) => sorunlar.push(e), onNews: (x) => haberler.push(x),
     load: () => records.own.getMeta('team'), save: (x) => records.own.setMeta('team', x),
   });
   temizlik.push(() => { records.close(); fs.rmSync(klasor, { recursive: true, force: true }); });
   const son = <K extends keyof TeamBox>(alan: K) => haberler.findLast((x) => alan in x)?.[alan] as TeamBox[K];
   /** Sekmeyi açar ve süren okumayı bekler. */
   const ac = async () => { const ilk = await ekip.open(); await ekip.read(); return ilk; };
-  return { records, git, ekip, saat, kasa, klasor, haberler, sorunlar, son, ac, bagla: (anahtar = ANAHTAR, proje = 'ekip/isler') => git.connect(`${s.url}/${proje}`, anahtar) };
+  return { records, git, ekip, saat, kasa, klasor, haberler, sorunlar, araliklar, son, ac, bagla: (anahtar = ANAHTAR, proje = 'ekip/isler') => git.connect(`${s.url}/${proje}`, anahtar) };
 }
 const nolar = (t: Team | null) => t!.issues.map((i) => i.iid).sort((a, b) => a - b);
 const kim = (t: Team | null, iid: number) => { const i = t!.issues.find((x) => x.iid === iid)!; return [i.assigned, i.mentioned]; };
 const yollar = (parca: string) => s.istekler.filter((x) => x.yol.includes(parca)).map((x) => decodeURIComponent(x.yol));
+const GUN = 86_400_000;
 const HEPSI = { ...START_CHOICE, people: null, text: '', label: null, late: false };
 /** Kişisel kayıtların tamamı: öneriler, görevler, bağlar, sayılar ve geçmiş. */
 const kisisel = (r: Records) => structuredClone({
@@ -136,7 +140,7 @@ test('yalnız başkalarının 120 işi: ekipte hepsi, önerilerde hiçbiri', asy
   // Yeniden açılış: bilgi önbellekten gelir, kişisel okuma yine boş döner.
   const { records, kasa, klasor, saat } = ilk;
   const git: GitLabLink = new GitLabLink({ records, vault: kasa, now: () => saat.simdi }), ekip = new TeamLink({
-    place: () => records.settings.gitlab, client: () => git.client(), folder: path.join(klasor, 'sistem'), now: () => saat.simdi, load: () => undefined, save: () => {},
+    place: () => records.settings.gitlab, client: () => git.client(), folder: path.join(klasor, 'sistem'), now: () => saat.simdi, pause: async () => {}, load: () => undefined, save: () => {},
   });
   s.istekler = [];
   dene((await ekip.open()).team!, records);
@@ -305,15 +309,16 @@ function yorumlat() {
   s.yorumlar = Object.fromEntries(s.isler.map((i) => [i.iid as number, [{ id: i.iid as number, system: false, body: i.iid === 71 ? '@deniz bakar mısın' : 'not' }]]));
   for (const i of s.isler) i.user_notes_count = 1;
 }
-test('yorumlar birkaç istekle okunur, değişmeyen iş yeniden okunmaz', async () => {
+test('yorumlar tek tek okunur, değişmeyen iş yeniden okunmaz', async () => {
   yorumlat();
-  const { bagla, ac, ekip, son } = kur();
+  s.yorumlar[38]![0]!.body = '@yeni sana bırakıyorum';
+  const { bagla, ac, ekip, son, saat, araliklar } = kur();
   await bagla();
-  Object.assign(s, { enCok: 0, gecikme: 25 });
+  Object.assign(s, { enCok: 0, gecikme: 5 });
   await ac();
   s.gecikme = 0;
   assert.deepEqual([yollar('/notes').length, kim(son('team'), 71), son('team')!.gaps.notes], [12, [[eda.id], [deniz.id]], 0]);
-  assert.ok(s.enCok >= 3 && s.enCok <= 6, `aynı anda ${s.enCok} istek`);
+  assert.deepEqual([s.enCok, araliklar.length, new Set(araliklar)], [1, 13, new Set([LIMITS.pause])], 'istekler üst üste binmez, her birinden önce durulur');
   s.istekler = [];
   await ekip.read(true);
   assert.deepEqual(yollar('/notes'), []);
@@ -322,12 +327,132 @@ test('yorumlar birkaç istekle okunur, değişmeyen iş yeniden okunmaz', async 
   s.isler.find((i) => i.iid === 71)!.updated_at = '2026-12-23T07:30:00Z';
   await ekip.read(true);
   assert.deepEqual([yollar('/notes').map((y) => /issues\/(\d+)/.exec(y)![1]), kim(son('team'), 71)], [['71'], [[eda.id], []]]);
-  // Ekibe katılanın adı eski yorumlarda da aranır.
+  // Ekibe katılanın adı eski yorumlarda da bulunur, yorumlar yeniden istenmez.
   s.istekler = [];
-  s.yorumlar[38]![0]!.body = '@yeni sana bırakıyorum';
   s.uyeler = [...uyeler, { id: 400, username: 'yeni', name: 'Yeni Kişi', avatar_url: null }];
+  saat.simdi += GUN;
   await ekip.read(true);
-  assert.deepEqual([yollar('/notes').length, kim(son('team'), 38)], [12, [[], [deniz.id, 400]]]);
+  assert.deepEqual([yollar('/notes'), yollar('/members').length, kim(son('team'), 38)], [[], 1, [[], [deniz.id, 400]]]);
+});
+
+/** Ekip okumasının istekleri: tam liste, yalnız değişenler, üyeler ve yorumlar. */
+const okumalar = () => [yollar('state=opened&scope=all').length, yollar('updated_after=').filter((y) => y.includes('/issues?')).length, yollar('/members').length, yollar('/notes').length];
+const degis = (iid: number, ek: Record<string, unknown>, an = '2026-12-23T08:00:00Z') => Object.assign(s.isler.find((i) => i.iid === iid)!, { updated_at: an, ...ek });
+
+test('ilk okumadan sonra yalnız değişenler istenir: kapanan, tamamlanan, yeni açılan ve atanan iş', async () => {
+  yorumlat();
+  const { bagla, ac, ekip, son } = kur();
+  await bagla();
+  s.istekler = [];
+  await ac();
+  assert.deepEqual(okumalar(), [1, 0, 1, 12]);
+  const oku = async () => { s.istekler = []; await ekip.read(true); return okumalar(); };
+  assert.deepEqual([await oku(), s.istekler.length], [[0, 1, 0, 0], 1], 'bir şey değişmediyse tek istek');
+  const sinir = new URL(yollar('updated_after=')[0]!.replaceAll('+', '%2B'), s.url).searchParams.get('updated_after')!;
+  const enYeni = Math.max(...s.isler.filter((i) => i.state === 'opened').map((i) => Date.parse(i.updated_at as string)));
+  assert.equal(Date.parse(sinir), enYeni - LIMITS.overlap, 'sınır sunucunun saatine göredir');
+  degis(38, { state: 'closed' });
+  degis(42, { description: 'Tamamlanan Kısım: 100' });
+  degis(47, { title: 'Yeni ad', due_date: '2027-02-01' });
+  s.isler.push({ ...ekipIsi(s, ornekIs(300, 'Yeni iş', BUGUN, null, [{ id: 555, username: 'disaridan', name: 'Dış Kişi', avatar_url: null }], '@eda')), updated_at: '2026-12-23T08:00:00Z' });
+  assert.deepEqual(await oku(), [0, 1, 0, 1], 'değişen açık işlerden yorumu olan okunur');
+  const t = son('team')!;
+  assert.deepEqual(nolar(t), [1, 2, 47, 49, 52, 56, 61, 67, 71, 75, 300]);
+  assert.deepEqual([t.issues.find((i) => i.iid === 47)!.title, t.issues.find((i) => i.iid === 47)!.due, kim(t, 300), t.people.some((p) => p.id === 555)], ['Yeni ad', '2027-02-01', [[555], [eda.id]], true]);
+  assert.deepEqual(ekip.peek().finished.filter((i) => [38, 42].includes(i.iid)).map((i) => [i.iid, i.done]), [[42, 'finished'], [38, 'closed']]);
+  // Yeniden açılan iş geri gelir.
+  degis(38, { state: 'opened' }, '2026-12-23T09:00:00Z');
+  await oku();
+  assert.deepEqual([nolar(son('team')).includes(38), ekip.peek().finished.some((i) => i.iid === 38)], [true, false]);
+});
+
+test('program yeniden açılınca saklanan liste sürer, tam okuma yapılmaz', async () => {
+  yorumlat();
+  const ilk = kur();
+  await ilk.bagla();
+  await ilk.ac();
+  const ac = () => new TeamLink({ place: () => ilk.records.settings.gitlab, client: () => ilk.git.client(), folder: path.join(ilk.klasor, 'sistem'), now: () => ilk.saat.simdi, pause: async () => {}, load: () => undefined, save: () => {} });
+  const ikinci = ac();
+  degis(38, { state: 'closed' });
+  s.istekler = [];
+  ilk.saat.simdi += 20 * 60_000;
+  await ikinci.open(false);
+  await ikinci.read();
+  assert.deepEqual([okumalar(), nolar(ikinci.peek().team).includes(38), kim(ikinci.peek().team, 71)], [[0, 1, 0, 0], false, [[eda.id], [deniz.id]]]);
+  // Güncelleme önbelleği siler, yorumlarda yazan adlar kalır: liste yeniden okunur, yorumlar okunmaz.
+  sweep(path.join(ilk.klasor, 'sistem'));
+  const yeni = ac();
+  assert.equal(yeni.peek().team, null);
+  s.istekler = [];
+  await yeni.read();
+  assert.deepEqual([okumalar(), kim(yeni.peek().team, 71)], [[1, 0, 1, 0], [[eda.id], [deniz.id]]]);
+  // Bozuk dosya yok sayılır.
+  for (const ad of ['ekip.json', 'ekip-yorumlari.json']) fs.writeFileSync(path.join(ilk.klasor, 'sistem', ad), '{"version":2,"url":');
+  s.istekler = [];
+  await ac().read();
+  assert.deepEqual(okumalar(), [1, 0, 1, 11]);
+});
+
+test('tam okuma gecedir: program açıksa pencere gizliyken de, yavaş yavaş ve gecede bir kez', async () => {
+  const { bagla, ac, ekip, saat, son, araliklar } = kur();
+  await bagla();
+  await ac();
+  // Silinen iş değişenler arasında gelmez, tam okumada düşer.
+  s.isler.splice(s.isler.findIndex((i) => i.iid === 38), 1);
+  const bak = async (gun: string, saati: string, gorunur: boolean) => { saat.simdi = an(gun, saati); s.istekler = []; araliklar.length = 0; await ekip.tick(gorunur); if (ekip.peek().listing) await ekip.read(); return okumalar().slice(0, 3); };
+  const YARIN = addDays(BUGUN, 1);
+  assert.deepEqual([await bak(BUGUN, '18:00', true), nolar(son('team')).includes(38)], [[0, 1, 0], true]);
+  assert.deepEqual([await bak(BUGUN, '23:00', false), await bak(YARIN, '03:59', false)], [[0, 0, 0], [0, 0, 0]], 'pencere gizliyken başka saatte istek gitmez');
+  assert.deepEqual([await bak(YARIN, '04:10', false), new Set(araliklar), nolar(son('team')).includes(38)], [[1, 0, 1], new Set([LIMITS.nightPause]), false]);
+  assert.deepEqual([await bak(YARIN, '04:40', false), await bak(YARIN, '05:59', false), await bak(YARIN, '09:00', true), await bak(YARIN, '20:00', true)], [[0, 0, 0], [0, 0, 0], [0, 1, 0], [0, 1, 0]], 'o gün bir daha yapılmaz');
+});
+
+test('gece kapalıysa tam okuma gündüze kalır; sabah erken ve gece geç saatte yapılmaz', async () => {
+  const { bagla, ac, ekip, saat, araliklar } = kur();
+  await bagla();
+  await ac();
+  const bak = async (gun: string, saati: string) => { saat.simdi = an(gun, saati); s.istekler = []; araliklar.length = 0; await ekip.tick(); if (ekip.peek().listing) await ekip.read(); return okumalar().slice(0, 3); };
+  const YARIN = addDays(BUGUN, 1), OBUR = addDays(BUGUN, 2);
+  assert.deepEqual([await bak(YARIN, '07:30'), await bak(YARIN, '09:00')], [[0, 1, 0], [0, 1, 0]], 'üstünden bir gün geçmedi');
+  assert.deepEqual([await bak(YARIN, '10:00'), new Set(araliklar)], [[1, 0, 1], new Set([LIMITS.pause])]);
+  assert.deepEqual([await bak(OBUR, '02:00'), await bak(addDays(BUGUN, 3), '07:59'), await bak(addDays(BUGUN, 3), '21:00'), await bak(addDays(BUGUN, 4), '08:00')], [[0, 1, 0], [0, 1, 0], [0, 1, 0], [1, 0, 1]]);
+});
+
+test('bin işlik projede bir iş gününün istekleri', async () => {
+  s.isler = Array.from({ length: 1000 }, (_, i) => ({ ...ekipIsi(s, ornekIs(i + 1, `İş ${i + 1}`, '2026-12-01', null, [])), user_notes_count: 0, updated_at: new Date(Date.parse('2026-12-01T08:00:00Z') + i * 20 * 60_000).toISOString() }));
+  const { bagla, ac, ekip, saat } = kur();
+  await bagla();
+  s.istekler = [];
+  await ac();
+  assert.deepEqual([okumalar(), s.istekler.length], [[10, 0, 1, 0], 11], 'ilk okuma');
+  saat.simdi = an(addDays(BUGUN, 1), '04:00');
+  await ekip.tick(false);
+  await ekip.read();
+  s.istekler = [];
+  // Pencere 08.00 – 18.00 arasında açık, saatte bir iş değişiyor ve ona yorum yazılıyor.
+  for (let dk = 0; dk < 600; dk++) {
+    saat.simdi = an(addDays(BUGUN, 1), '08:00') + dk * 60_000;
+    if (dk % 60 === 30) degis(dk / 30 | 0 || 1, { user_notes_count: 1 }, new Date(saat.simdi).toISOString());
+    await ekip.tick();
+    if (ekip.peek().listing) await ekip.read();
+  }
+  assert.deepEqual([okumalar(), s.istekler.length], [[0, 40, 0, 10], 50], 'her seferinde listenin tamamı istenseydi 450 olurdu');
+});
+
+test('uzun yorum taraması sürerken liste yine yenilenir, taranan yarıda kalınca kaldığı yerden sürer', async () => {
+  yorumlat();
+  const { bagla, ekip, son, saat } = kur();
+  await bagla();
+  let kez = 0;
+  s.istekler = [];
+  s.araya = (yol) => {
+    if (yol.includes('/notes') && ++kez === 3) { degis(38, { state: 'closed' }); void ekip.read(true); }
+    if (kez === 6) { kez++; degis(42, { state: 'closed' }); saat.simdi += 15 * 60_000; }
+    return false;
+  };
+  await ekip.open();
+  await ekip.read();
+  assert.deepEqual([okumalar().slice(0, 3), nolar(son('team')).filter((n) => [38, 42].includes(n)), son('team')!.gaps.notes], [[1, 2, 1], [], 0]);
 });
 
 test('temel liste yorumları beklemez, tarama sürerken eksik sayısı yazar', async () => {
@@ -429,7 +554,7 @@ test('kesintide son bilgi saatiyle durur, yeniden açılınca da görünür', as
   await ekip.read();
   assert.deepEqual([ekip.status.problem, ekip.status.denied, haberler.some((x) => 'team' in x)], ['GitLab yanıt vermiyor (503).', false, false]);
   const git: GitLabLink = new GitLabLink({ records, vault: kasa, now: () => saat.simdi });
-  const yeni = new TeamLink({ place: () => records.settings.gitlab, client: () => git.client(), folder: path.join(klasor, 'sistem'), now: () => saat.simdi, load: () => undefined, save: () => {} });
+  const yeni = new TeamLink({ place: () => records.settings.gitlab, client: () => git.client(), folder: path.join(klasor, 'sistem'), now: () => saat.simdi, pause: async () => {}, load: () => undefined, save: () => {} });
   const { team, status } = await yeni.open();
   assert.deepEqual([nolar(team).length, team!.at, kim(team, 56), status.reading], [12, an(BUGUN, '09:50'), [[eda.id], [deniz.id]], 'issues']);
   await yeni.read();

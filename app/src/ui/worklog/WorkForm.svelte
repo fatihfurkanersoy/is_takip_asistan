@@ -3,11 +3,11 @@
   import { onMount, tick, untrack } from 'svelte';
   import { FIRST_DAY, type Merge } from '../../core/commands.ts';
   import { addDays, dayAt, fmtDay, fmtFar, isDay, type Day } from '../../core/dates.ts';
-  import { isAskable, normalText, type PoolIssue } from '../../core/match.ts';
+  import { isAskable, isMeaningful, normalText, type PoolIssue } from '../../core/match.ts';
   import { activeProjects, byPos, type Id, type Task, type WorkEntry, type WorkLink } from '../../core/model.ts';
   import { clean } from '../../core/text.ts';
   import { joinNotes, markNote, markOf, readSpan, shortSpan, WORK_NOTE_MAX } from '../../core/work.ts';
-  import { Adviser, aiOn, hasProject, hush, isHushed, openBlankForm, settle } from '../lib/advice.svelte.ts';
+  import { Adviser, aiOn, drafts, hasProject, hush, isHushed, openBlankForm, settle } from '../lib/advice.svelte.ts';
   import { a, nameOf } from '../lib/app.svelte.ts';
   import { ISSUE_HELP, issueName, issueOptions, readIssue } from '../lib/options.ts';
   import Icon from '../parts/Icon.svelte';
@@ -160,6 +160,14 @@
     if (more.issue && near === found && !f.issue) return void (more.issue = false);
     near = found;
     void reveal('issue');
+  }
+  /** Yazılan çalışma için yeni iş taslağı. Hazırlanamayacaksa boş form açılır. */
+  async function newIssue() {
+    if (!drafts() || !isMeaningful(f.title)) return openBlankForm();
+    more.issue = false;
+    asked = normalText(f.title);
+    drafting = true;
+    await adviser.ask({ place: 'add', text: f.title, projectId: f.projectId, want: 'draft', asked: true });
   }
   // Yapay zekâ kapanınca, bağlantı ya da proje değişince ve form kapanınca bekleyen de ekrandaki de düşer.
   $effect(() => {
@@ -333,6 +341,7 @@
         <button type="button" class="link" aria-expanded={more.note} onclick={() => toggle('note')}><Icon name="list" />Not</button>
       </div>
     </div>
+    {#if drafting && adviser.busy && !adviser.advice}<p class="small muted" role="status">Yeni issue hazırlanıyor…</p>{/if}
     {#if drafting && adviser.advice?.draft}
       <Draft {adviser} place="add" text={f.title} projectId={f.projectId} onlink={(i) => choose(i.link)} onclose={() => { drafting = false; titleInput?.focus({ preventScroll: true }); }} />
     {/if}
@@ -340,7 +349,7 @@
       <div class="issuerow">
         <IssueSearch bind:this={search} bind:text={() => f.issue ?? '', (v) => set({ issue: v.trim() ? v : null })} label="GitLab işi" placeholder="GitLab işi · #142 veya bağlantı" floating {near} onpick={(i) => choose(i.link)} />
         <button type="button" class="ghost" onclick={linkTyped}>Bağla</button>
-        {#if hasProject()}<button type="button" class="link" onclick={openBlankForm}>Yeni issue aç<Icon name="out" /></button>{/if}
+        {#if hasProject()}<button type="button" class="link" onclick={newIssue}>Yeni issue aç{#if !drafts()}<Icon name="out" />{/if}</button>{/if}
       </div>
     {/if}
     {#if more.task || more.note}<div class="formrow" bind:this={extra}>{#if more.task}{@render task()}{/if}{#if more.note}{@render note()}{/if}</div>{/if}

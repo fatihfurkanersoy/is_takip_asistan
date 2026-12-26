@@ -1,9 +1,10 @@
 // Yazılan çalışmaya uyan işin arandığı yerel havuz. Bakmak (`look`) istek göndermez, yazmak hiçbir okuma başlatmaz.
-// Kendi okumaları üçtür: arka planda projenin açık listesi ile son kapananlar (`tick`), kullanıcı bir iş ararken bilgi eskiyse tek sayfa (`fresh`) ve özellikle istenen arama (`search`).
+// Kendi okumaları dörttür: arka planda projenin açık listesi ile son kapananlar (`tick`), kullanıcı bir iş ararken bilgi eskiyse tek sayfa (`fresh`),
+// özellikle istenen arama (`search`) ve inceleme panelinden açılan formla oluşturulan iş (`watch`).
 // Sonuç bellekte durur: kayıtlara, Planım önerilerine ve ekibin önbelleğine yazılmaz.
 import { LIMITS } from '../core/assist-limits.ts';
-import { searchWords } from '../core/match.ts';
-import { buildPool, seenIssue, type FullPool, type SeenIssue, type Sources } from '../core/pool.ts';
+import { searchWords, type PoolIssue } from '../core/match.ts';
+import { buildPool, openedIssue, seenIssue, type FullPool, type SeenIssue, type Sources, type Watched } from '../core/pool.ts';
 import { namesOf, type RawTeamIssue } from '../core/team.ts';
 import type { Clock } from './clock.ts';
 import { GitLabError, type GitLab } from './gitlab.ts';
@@ -11,7 +12,10 @@ import type { GitLabLink, LastRead } from './gitlab-link.ts';
 import type { Records } from './records.ts';
 import type { TeamLink } from './team-link.ts';
 
-interface Options { records: Records; gitlab: Pick<GitLabLink, 'personal' | 'wait' | 'client'>; team: Pick<TeamLink, 'peek'>; clock: Clock; log?: (where: string, error: unknown) => void }
+interface Options { records: Records; gitlab: Pick<GitLabLink, 'personal' | 'wait' | 'client'>; team: Pick<TeamLink, 'peek'>; clock: Clock; log?: (where: string, error: unknown) => void;
+  /** Panelden açılan formla oluşturulan iş bulundu. */
+  onOpened?: (issue: PoolIssue) => void;
+}
 interface Home { url: string; project: string }
 /** Bu proje ve hesap için havuzun kendi okudukları. */
 interface Own extends Home, Pick<Sources, 'listed' | 'pages' | 'closed'> { user: number | null }
@@ -43,6 +47,9 @@ export class IssuePool {
   /** Uygulamanın bir penceresi önde. Arkadayken açık liste yalnız hiç yoksa okunur. */
   #front = false;
   #returning: (() => void) | null = null;
+  /** Panelden açılan form. İşi bulunana ya da süresi dolana kadar pencereye her dönüşte bakılır. */
+  #watch: Watched & { until: number; next: number; gap: number } | null = null;
+  #seeking: (() => void) | null = null;
 
   constructor(options: Options) {
     this.#o = options;
@@ -80,11 +87,11 @@ export class IssuePool {
 
   /**
    * Her dakika ve kişisel okumadan sonra çağrılır: projenin açık listesi yoksa ya da eskidiyse okunur, böylece GitLab sekmesi hiç açılmasa da ekip işi bulunur.
-   * Sekmenin okuması yeterliyse açık liste ayrıca istenmez. Son kapananları başka hiçbir okuma getirmez, onlar kendi saatiyle yenilenir.
+   * Ekip okuması yeterliyse açık liste ayrıca istenmez, son kapananlar da bir kez istenir.
    * Sekme okurken ya da yazarken öneri istenmiyorsa istek gitmez.
    */
   tick() {
-    const { records, clock, team } = this.#o, { ai } = records.settings, home = this.#home, now = clock.now(), { team: seen, listing } = team.peek(), own = this.#ownOf(home);
+    const { records, clock, team } = this.#o, { ai } = records.settings, home = this.#home, now = clock.now(), { team: seen, whole, listing } = team.peek(), own = this.#ownOf(home);
     if (!home || !(ai.typing || ai.fill) || this.#work || listing || now < this.#next(home.url)) return;
     /** Bilgi hiç yoksa her zaman, eskidiyse pencere öndeyken istenir. */
     const isDue = (what: 'listed' | 'closed', at: number) => now >= this.#tried[what] + LIMITS.stale && now - at >= LIMITS.stale && (this.#front || !at);
@@ -96,7 +103,9 @@ export class IssuePool {
         return (own, at) => ({ ...own, listed: { at, whole, issues: digest(issues) } });
       });
     }
-    if (isDue('closed', own?.closed?.at ?? 0)) {
+    // Ekip okuması, son tam okumadan sonra kapananları da getirir. Son kapananlar o andan sonra bir kez okunduysa yeniden istenmez.
+    const closed = own?.closed?.at ?? 0;
+    if (isDue('closed', closed && whole && closed >= whole ? Math.max(closed, seen?.at ?? 0) : closed)) {
       this.#tried.closed = now;
       reads.push(async (git, digest) => {
         const issues = await git.recent(home.project, LIMITS.closedPage, true);
@@ -191,6 +200,37 @@ export class IssuePool {
   opened() {
     if (this.#home) this.#mark = { until: this.#o.clock.now() + LIMITS.returnFor, left: this.#away };
   }
+  /** İnceleme panelinden açılan form. Dönüşte açık liste yerine yalnız en son açılan işlere bakılır. */
+  watch(title: string) {
+    const now = this.#o.clock.now();
+    this.#mark = null;
+    if (this.#home) this.#watch = { title, since: now, known: new Set(this.look().issues.map((i) => i.iid)), until: now + LIMITS.returnFor, next: 0, gap: LIMITS.watchGap };
+  }
+  /** Kullanıcı formu göndermeden dönmüş olabilir: bulunamadıysa sonraki dönüşte yeniden bakılır. */
+  #seek() {
+    const watch = this.#watch, home = this.#home, { clock, gitlab, team, onOpened } = this.#o, now = clock.now();
+    if (!watch || !home || this.#seeking) return;
+    if (now > watch.until) return void (this.#watch = null);
+    const left = Math.max(watch.next, this.#wait, gitlab.wait, team.peek().wait) - now;
+    if (left > 0) return void (this.#seeking = clock.after(left, () => { this.#seeking = null; this.#seek(); }));
+    watch.next = now + watch.gap;
+    watch.gap = Math.min(2 * watch.gap, LIMITS.readGap);
+    const busy = (this.#seeking = () => {});
+    let iid: number | null = null;
+    void this.#fetch(home, async (git, digest) => {
+      const newest = await git.newest(home.project, LIMITS.newest);
+      iid = openedIssue(watch, (await git.me())?.id ?? null, newest);
+      return (own, at) => ({ ...own, pages: [...own.pages.filter((p) => p.latest), ...own.pages.filter((p) => !p.latest).slice(1 - PAGES), { at, latest: false, issues: digest(newest.map((x) => x.issue)) }] });
+    }).then(() => {
+      if (this.#seeking === busy) this.#seeking = null;
+      // Bu arada başka bir form açıldıysa ya da bağlantı değiştiyse eski aramanın sonucu söylenmez.
+      if (this.#watch !== watch) return;
+      const found = iid === null ? undefined : this.look().issues.find((i) => i.iid === iid);
+      if (!found) return;
+      this.#watch = null;
+      onOpened?.(found);
+    });
+  }
   /** Uygulamanın hiçbir penceresi önde değil. */
   blur() {
     this.#away = true;
@@ -201,6 +241,7 @@ export class IssuePool {
     const mark = this.#mark, { clock } = this.#o, back = clock.now();
     this.#away = false;
     this.#front = true;
+    this.#seek();
     if (!mark?.left) return;
     this.#mark = null;
     const home = this.#home;
@@ -228,7 +269,8 @@ export class IssuePool {
   #forget() {
     this.#epoch++;
     this.#returning?.();
-    this.#returning = this.#mark = this.#own = this.#built = null;
+    this.#seeking?.();
+    this.#returning = this.#seeking = this.#watch = this.#mark = this.#own = this.#built = null;
     this.#tried = { listed: -Infinity, closed: -Infinity };
   }
 }

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { DEFAULTS, systemOf } from '../../src/core/ai-prompts.ts';
 import type { Pref } from '../../src/core/ai-memory.ts';
 import { compose, fits, guess, guessTokens, judge, readAnswer, type Part, type Subject, type Verdict } from '../../src/core/assist.ts';
-import { issueFormUrl, labelText } from '../../src/core/issue-form.ts';
+import { issueForm } from '../../src/core/issue-form.ts';
 import { groupLabels, rank, type PoolIssue } from '../../src/core/match.ts';
 import { changedIn, safeFix } from '../../src/core/wording.ts';
 
@@ -53,7 +53,7 @@ test('sığmayan istek kısalır: önce ayrıntı, sonra tercih; çalışma ve i
 });
 
 test('yanıt: yalnız gönderilen iş, yalnız bilinen etiket', () => {
-  assert.deepEqual(oku({ ...yok, eslesme: 'guclu', is: 12 }), { match: 'strong', iid: 12, title: null, labels: { S1: null, S2: null, S3: null }, text: null });
+  assert.deepEqual(oku({ ...yok, eslesme: 'guclu', is: 12 }), { match: 'strong', iid: 12, title: null, labels: { S1: null, S2: null, S3: null }, mates: null, text: null });
   assert.equal(oku({ ...yok, eslesme: 'guclu', is: 99 }), null, 'gönderilmeyen numara');
   assert.equal(oku({ ...yok, eslesme: 'belirsiz', is: 99 }), null);
   assert.equal(oku({ ...yok, eslesme: 'guclu' }), null, 'numarasız güçlü eşleşme');
@@ -85,7 +85,7 @@ test('başlık yolda eksilmez: geçerli olan forma harfi harfine gider, yapılan
     'KTR | Yedek pil kartı tasarımı', 'KTR | Yedek pil & şarj | güç kartı', 'KTR | Çığ, İĞÜŞÖÇ ığüşöç: yedek pil + %10 #3?', '[KTR] Yedek pil kartı', 'Yedek pil kartı', '“Yedek” pil “kartı”', uzun(255),
   ]) {
     assert.equal(baslik(tam, { text: 'KTR için 10 yedek pil kartını tasarladım, 3 kez denedim' }), tam);
-    assert.equal(new URL(issueFormUrl(yer, tam)).searchParams.get('issue[title]'), tam);
+    assert.equal(new URL(issueForm(yer, { title: tam, template: null, labels: [], version: null }).url).searchParams.get('issue[title]'), tam);
   }
   assert.equal(baslik('KTR | 3*3 tuş takımı', { text: 'KTR 3*3 tuş takımını denedim' }), 'KTR | 3*3 tuş takımı');
   assert.deepEqual(['**KTR | Yedek pil kartı**', '*KTR | Yedek pil kartı*', '`KTR` | Yedek pil kartı …'].map((b) => baslik(b)), Array(3).fill('KTR | Yedek pil kartı'), 'yalnız biçim işaretleri atılır');
@@ -151,11 +151,17 @@ test('yazım düzeltmesi: anlamı, kodu, sayıyı ya da adı değiştiren göste
   assert.deepEqual(changedIn('Masada ki vidaları değiştirdm', 'Masadaki vidaları değiştirdim'), [{ text: 'Masadaki', changed: true }, { text: 'vidaları', changed: false }, { text: 'değiştirdim', changed: true }]);
 });
 
-test('yeni iş formu: taban yolu ve alt grup korunur, adrese yalnız başlık girer', () => {
-  const yer = { url: 'https://git.test/kod', project: 'ekip/alt grup/isler' };
-  assert.equal(issueFormUrl(yer), 'https://git.test/kod/ekip/alt%20grup/isler/-/issues/new');
-  const u = new URL(issueFormUrl(yer, 'KTR | A&B #1?\n“ığüşöç”'));
-  assert.deepEqual([...u.searchParams], [['issue[title]', 'KTR | A&B #1? “ığüşöç”']]);
-  assert.equal(u.hash, '');
-  assert.equal(labelText(['S1::Donanım', null, 'S3::Mekanik', 'S1::Donanım']), 'S1::Donanım, S3::Mekanik');
+test('ortak kayıtlar: numarayla sorulur, kimlik gitmez; bilinmeyen numara atılır, başlık onlara da dayanabilir', () => {
+  const mates = [{ title: 'KTR şarj devresini çizdim', day: '2026-12-21', project: 'KTR' }, { title: 'KTR haftalık toplantısı', day: '2026-12-20', project: null }], P: Part[] = ['match', 'group', 'issue'];
+  const veri = JSON.parse(compose(P, konu({ mates, notes: { 'S1::Donanım': 'kart, devre', 'S1::Silinmiş': 'x' } }), undefined, GENIS).user);
+  assert.deepEqual(veri.kayitlar, [{ kayit: 1, is: 'KTR şarj devresini çizdim', gun: '2026-12-21', proje: 'KTR' }, { kayit: 2, is: 'KTR haftalık toplantısı', gun: '2026-12-20' }]);
+  assert.deepEqual(veri.etiket_notlari, { 'S1::Donanım': 'kart, devre' }, 'yalnız gönderilen etiketin notu');
+  assert.deepEqual(oku({ ...yok, ayni: [1, 7, 0, '1', null] }, { mates }, P)!.mates, [0]);
+  assert.deepEqual([oku({ ...yok, ayni: [] }, { mates }, P)!.mates, oku(yok, { mates }, P)!.mates, oku({ ...yok, ayni: 'hepsi' }, { mates }, P)!.mates], [[], null, null]);
+  // Yalnız bu soruldu, liste gelmedi: eldeki benzerlik geçerlidir. Bozuk sayılsaydı beklemeye girilir, sonraki kaydın incelemesi de dururdu.
+  assert.equal(oku({ ...yok }, { mates }, ['group'])!.mates, null);
+  assert.equal(readAnswer('liste yok', ['group'], konu({ mates })), null, 'JSON olmayan yanıt yine bozuktur');
+  assert.equal(oku({ ...yok, ayni: [1], baslik: 'KTR | Şarj devresi çizimi' }, { mates }, P)!.title, 'KTR | Şarj devresi çizimi');
+  const birlikte = JSON.parse(compose(['issue'], konu({ chosen: ['KTR şarj devresini çizdim'] }), undefined, GENIS).user);
+  assert.deepEqual([birlikte.birlikte, 'kayitlar' in birlikte, 'etiket_notlari' in birlikte], [['KTR şarj devresini çizdim'], false, false]);
 });

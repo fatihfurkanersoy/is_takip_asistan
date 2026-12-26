@@ -4,6 +4,8 @@ import type { Pref } from './ai-memory.ts';
 import type { PromptId, PromptTexts } from './ai-prompts.ts';
 import type { Command } from './commands.ts';
 import type { Day } from './dates.ts';
+import type { TemplateBy } from './issue-form.ts';
+import type { LabelPlan, Pairs, PlanPatch } from './label-plan.ts';
 import type { LabelName, ProjectLabel } from './label-projects.ts';
 import type { Group, Labels, PoolIssue } from './match.ts';
 import type { Change, Id, State } from './model.ts';
@@ -66,14 +68,57 @@ export interface Ask {
   asked: boolean;
   /** “Yeniden öner” denen başlık. */
   avoid?: string;
+  /** İncelenen kayıt. Aynı işe girebilecek öbür kayıtlar buna göre aranır. */
+  record?: Id;
+  /** Kullanıcının aynı iş için seçili bıraktığı kayıtlar. Yeni taslağın başlığı onları da kapsar. */
+  with?: Id[];
 }
 export interface IssueDraft {
   title: string;
   /** Başlık önerilemedi. `title` yalnız alışılmış başlangıçtır ya da boştur, yapılan işi kullanıcı yazar. */
   partial: boolean;
+  /** S2 yazılandan ya da tek seçenek kaldığından anlaşılmadıysa boştur, kullanıcı seçer. */
   labels: Labels;
   /** Projede bilinen etiketler. */
   choices: Record<Group, string[]>;
+  /** Ürün → kullanıldığı platformlar. Ürün değişince S2 adayları bununla yeniden bulunur. */
+  pairs: Pairs;
+  /** Modelin S2 için dediği. Yalnız adayların sırasını değiştirir. */
+  hint: string | null;
+  notes: LabelPlan['notes'];
+  /** Takım etiketi ve yerine seçilebilecek öbür grupsuz etiketler. */
+  team: string | null; plain: string[];
+}
+export type FormLabels = Labels & { team: string | null };
+/** Formun açıklamasına ne konacak? */
+export interface FormView {
+  template: string | null; by: TemplateBy | null;
+  /** Projenin şablonları. */
+  names: string[];
+  /** Şablonda olmayan, en alta eklenecek etiketler. */
+  adds: string[];
+  /** Şablonlar neden okunamadı? */
+  problem: string | null;
+}
+/** Taslakta seçilenler. `template`: null şablonsuz, yazmıyorsa kendiliğinden seçilir. */
+export interface FormChoice {
+  labels: FormLabels; template?: string | null;
+  /** Dönünce açılan issue aransın, `opened` haberiyle gelsin. */
+  watch: boolean;
+}
+export interface OpenedForm extends DraftCheck {
+  opened: boolean;
+  /** Adrese sığmadığı için panoya kopyalanan etiket satırı. */
+  paste: string | null;
+}
+/** Ayarlar’daki etiket düzeni: projede bilinenler ve kullanıcının değiştirdikleri. */
+export interface LabelDesk {
+  groups: Record<Group, string[]>; plain: string[]; plan: LabelPlan;
+  /** Geçerli düzen ve yalnız eski issue’lardan çıkan hâli. */
+  pairs: Pairs; found: Pairs;
+  /** Kendiliğinden bulunan takım etiketi. */
+  team: string | null;
+  templates: string[]; problem: string | null;
 }
 /**
  * Kararı kim verdi? `model`: adayları model değerlendirdi. `local`: modele gerek kalmadı ya da model kapalı. `silent`: model yanıt veremedi, eldeki bilgiye bakıldı.
@@ -88,6 +133,8 @@ export interface Advice {
   near: PoolIssue[];
   /** Uyan güçlü bir iş çıkmadıysa açılabilecek yeni iş. */
   draft: IssueDraft | null;
+  /** Aynı işe girdiği düşünülen öbür günlük kayıtları. Seçili gelir, bağlamadan önce kullanıcı düzeltir. */
+  mates: Id[];
   /** Yazımı düzeltilmiş metin. */
   text: string | null;
   /** Model neden yanıt veremedi? Yalnız kullanıcı istediyse dolar. Eldeki işlerden bulunanlar yine de yanındadır. */
@@ -259,9 +306,13 @@ export interface Api {
   checkDraft(id: Id): Promise<DraftCheck>;
   /** Elle arama. Boş metin son kullanılanları verir. */
   findIssues(text: string, how: FindHow): Promise<FoundIssues>;
-  /** Bağlı projenin yeni iş formunu tarayıcıda açar. `sure` değilse ve bu arada uyan bir iş geldiyse açmaz, onu döndürür. */
-  openIssueForm(title: string, advice: Id | null, sure: boolean): Promise<DraftCheck & { opened: boolean }>;
-  copyLabels(labels: string[]): Promise<void>;
+  /** Bağlı projenin yeni iş formunu tarayıcıda açar. `sure` değilse ve bu arada uyan bir iş geldiyse açmaz, onu döndürür. `form` yoksa boş açılır. */
+  openIssueForm(title: string, advice: Id | null, sure: boolean, form: FormChoice | null): Promise<OpenedForm>;
+  /** Etiketlere uyan şablon. Şablonlar GitLab’dan ancak burada ve Ayarlar’da okunur. */
+  issueForm(labels: FormLabels, template?: string | null): Promise<FormView>;
+  /** Ayarlar’daki etiket düzeni. `again` yeniden okutur. */
+  labelDesk(again: boolean): Promise<LabelDesk>;
+  keepLabels(patch: PlanPatch): Promise<LabelDesk>;
   aiLog(): AiLog;
   clearAiLog(): void;
   /** Bu hesap ve projede kabul edilen tercihler. */
@@ -300,6 +351,8 @@ export type Push =
   /** Ekip okumasından yenilik. Yazmayan alan değişmemiştir. */
   | { type: 'team'; box: Pick<TeamBox, 'status'> & Partial<TeamBox> }
   | { type: 'place'; place: Place }
+  /** İnceleme panelinden açılan formla oluşturulan issue bulundu. Bağı kullanıcı kurar. */
+  | { type: 'opened'; issue: PoolIssue }
   | { type: 'cards'; view: CardView }
   /** Pencere bir süredir gizli, bırakılabilir mi? */
   | { type: 'rest' }

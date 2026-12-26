@@ -9,6 +9,7 @@ import { DEFAULTS, systemOf, type PromptId } from '../../src/core/ai-prompts.ts'
 import { EXAMPLES } from '../../src/core/assist.ts';
 import { Refusal, type Command } from '../../src/core/commands.ts';
 import { knownIssues } from '../../src/core/gitlab.ts';
+import type { PoolIssue } from '../../src/core/match.ts';
 import type { Advice, Ask } from '../../src/core/protocol.ts';
 import { LIMITS } from '../../src/core/assist-limits.ts';
 import { START_CHOICE, teamView } from '../../src/core/team.ts';
@@ -16,6 +17,7 @@ import { AiBook } from '../../src/main/ai-book.ts';
 import { AiLink } from '../../src/main/ai-link.ts';
 import { Assist } from '../../src/main/assist-link.ts';
 import { GitLabLink } from '../../src/main/gitlab-link.ts';
+import { IssueDesk } from '../../src/main/issue-desk.ts';
 import { IssuePool } from '../../src/main/issue-pool.ts';
 import { Records } from '../../src/main/records.ts';
 import { TeamLink } from '../../src/main/team-link.ts';
@@ -46,13 +48,13 @@ async function kur({ gitlab = true, ai = true, ekipli = true } = {}) {
   const klasor = fs.mkdtempSync(path.join(os.tmpdir(), 'asistan-oneri-')), { fetch, durul, yolda } = denemeAgi(), sorunlar: unknown[] = [], acilan: string[] = [];
   const saat = elSaati(an(BUGUN, '11:00'), durul), { now } = saat, records = new Records(klasor, now), kasa = bellek();
   records.own.run({ type: 'project.add', name: 'KTR', color: '#ff7b61', icon: 'chip' });
-  const git: GitLabLink = new GitLabLink({ records, vault: bellek(), now, fetch, onAccount: () => { ekip.reset(); havuz.reset(); oneri.reset(); } });
-  const ekip: TeamLink = new TeamLink({ place: () => records.settings.gitlab, client: () => git.client(), folder: path.join(klasor, 'sistem'), now, load: () => undefined, save: () => {} });
-  const havuz: IssuePool = new IssuePool({ records, gitlab: git, team: ekip, clock: saat }), defter = new AiBook(records, now);
+  const git: GitLabLink = new GitLabLink({ records, vault: bellek(), now, fetch, onAccount: () => { ekip.reset(); havuz.reset(); masa.reset(); oneri.reset(); } });
+  const ekip: TeamLink = new TeamLink({ place: () => records.settings.gitlab, client: () => git.client(), folder: path.join(klasor, 'sistem'), now, pause: async () => {}, load: () => undefined, save: () => {} });
+  const bulunan: PoolIssue[] = [], havuz: IssuePool = new IssuePool({ records, gitlab: git, team: ekip, clock: saat, onOpened: (i) => bulunan.push(i) }), masa = new IssueDesk({ records, gitlab: git, pool: havuz, now, folder: path.join(klasor, 'sistem') }), defter = new AiBook(records, now);
   const yz: AiLink = new AiLink({ records, vault: kasa, now, book: defter, fetch, onConnect: () => oneri.reset() });
   let acilir = true;
   const oneri: Assist = new Assist({
-    records, book: defter, pool: havuz, clock: saat, fetch, access: () => yz.access(), log: (_, e) => sorunlar.push(e),
+    records, book: defter, pool: havuz, desk: masa, clock: saat, fetch, access: () => yz.access(), log: (_, e) => sorunlar.push(e),
     open: async (url) => { if (!acilir) throw Error('tarayıcı yok'); acilan.push(url); },
   });
   temizlik.push(() => { records.close(); fs.rmSync(klasor, { recursive: true, force: true }); });
@@ -84,7 +86,7 @@ async function kur({ gitlab = true, ai = true, ekipli = true } = {}) {
   const kos = (c: Command) => records.own.run(c).created!;
   const ekle = (title: string, ek: Partial<Extract<Command, { type: 'work.add' }>> = {}) => kos({ type: 'work.add', day: BUGUN, title, minutes: 60, ...ek });
   const ayarla = (ayar: object) => { records.saveSettings({ ai: ayar }); yz.apply(); oneri.apply(); };
-  return { records, git, ekip, havuz, defter, yz, oneri, saat, kasa, durul, yolda, sorunlar, acilan, proje, sor, yaz, iste, suren, kos, ekle, ayarla, klasor, kapaTarayici: () => (acilir = false) };
+  return { records, git, ekip, havuz, masa, bulunan, defter, yz, oneri, saat, kasa, durul, yolda, sorunlar, acilan, proje, sor, yaz, iste, suren, kos, ekle, ayarla, klasor, kapaTarayici: () => (acilir = false) };
 }
 const sorular = () => m.istekler.filter((x) => x.yol.endsWith('/chat/completions'));
 const veri = (n = -1) => JSON.parse(sorular().at(n)!.govde!.messages[1]!.content) as { calisma: string; isler?: { no: number }[]; etiketler?: Record<string, string[]>; tercihler?: string[] };
@@ -411,7 +413,7 @@ test('iki saniye dolunca yerel sonuç gelir; geç yanıt değişen metne, kapana
   }
 });
 
-test('tıklanan aramada da eski bilgiyi okumak ve kuyruk iki saniyeyi uzatmaz', async () => {
+test('incelemede eski bilgiyi okumak ve kuyruk üç saniyeyi uzatmaz, yanıt erken gelirse o an görünür', async () => {
   const { iste, saat, oneri, durul } = await kur(), YANIT = yanit({ eslesme: 'guclu', is: 18 });
   let birak = asili(YANIT);
   // Bilgi eski, GitLab yanıt vermiyor, modelin önünde de başka bir istek var.
@@ -422,14 +424,35 @@ test('tıklanan aramada da eski bilgiyi okumak ve kuyruk iki saniyeyi uzatmaz', 
   let an = 0;
   void a.then(() => (an = saat.simdi - basla));
   await saat.ilerle(5 * SN);
-  assert.deepEqual([(await a)!.by, yakin(await a), an, (await a)!.took.wait, sorular().length], ['late', [18], LIMITS.matchWait, LIMITS.readShare, 1]);
+  assert.deepEqual([(await a)!.by, yakin(await a), an, (await a)!.took.wait, sorular().length], ['late', [18], LIMITS.reviewWait, LIMITS.readShare, 1]);
   const sonra = oneri.later('panel');
   birak();
   birak = asili(YANIT);
   await durul();
   assert.deepEqual([sorular().length, veri().calisma], [2, YAKIN]);
   birak();
-  assert.deepEqual([no(await sonra), (await sonra)!.by, (await sonra)!.took.queue > LIMITS.matchWait], [18, 'model', true], 'sırası gelince asıl yanıt da görünür');
+  assert.deepEqual([no(await sonra), (await sonra)!.by, (await sonra)!.took.queue > LIMITS.reviewWait], [18, 'model', true], 'sırası gelince asıl yanıt da görünür');
+  // Üst sınır yalnız incelemeyi ilgilendirir. Yanıt gelmişse dolması beklenmez.
+  g.araya = null;
+  for (const [ek, sinir] of [[{}, LIMITS.reviewWait], [{ place: 'quick', form: 'hizli' }, LIMITS.matchWait]] as const) {
+    oneri.clear();
+    await saat.ilerle(10 * SN);
+    birak = asili(YANIT);
+    const once = saat.simdi, b = iste(YAKIN, ek);
+    let gelen = 0;
+    void b.then(() => (gelen = saat.simdi - once));
+    await saat.ilerle(5 * SN);
+    assert.deepEqual([(await b)!.by, gelen], ['late', sinir]);
+    birak();
+    await durul();
+  }
+  oneri.clear();
+  await saat.ilerle(10 * SN);
+  birak = asili(YANIT);
+  const once = saat.simdi, erken = iste(YAKIN);
+  await saat.ilerle(2.5 * SN);
+  birak();
+  assert.deepEqual([(await erken)!.by, no(await erken), saat.simdi - once], ['model', 18, 2.5 * SN]);
 });
 
 test('sekiz saniye yanıt yoksa istek bırakılır: yeni iş önerilmez, bir dakika sorulmaz', async () => {
@@ -568,7 +591,7 @@ test('modele en çok on beş iş, tek istekte gider; ekipten ancak güçlü kan�
   await ekip.read(true);
   g.istekler = [];
   await yaz(YAKIN);
-  assert.deepEqual([sorular().length, veri().isler!.length, veri().isler!.some((i) => [31, 33, 40].includes(i.no)), defter.log.rows[0]!.scanned, defter.log.rows[0]!.sent], [1, 15, false, 31, 15]);
+  assert.deepEqual([sorular().length, veri().isler!.length, veri().isler!.some((i) => [31, 33, 40].includes(i.no)), defter.log.rows[0]!.scanned, defter.log.rows[0]!.sent], [1, 15, false, 32, 15]);
   assert.ok(!veri().isler!.some((i) => [51, 53].includes(i.no)), 'kapalı ve tamamlanmış iş gitmez');
 });
 
@@ -663,7 +686,7 @@ test('içerideki talimat, adres ve uydurma etiket işe yaramaz', async () => {
   assert.equal(no(a), 12, 'açık numara yalnız öneri olur');
   assert.deepEqual([acilan, new Set(g.istekler.map((x) => x.yontem))], [[], new Set()]);
   const b = await yaz('KTR yedek pil kutusunu tasarladım');
-  assert.deepEqual(b!.draft!.labels, { S1: null, S2: 'S2::Belge', S3: null }, 'yalnız projede bulunan etiket, oradaki yazılışıyla');
+  assert.deepEqual([b!.draft!.labels, b!.draft!.hint], [{ S1: null, S2: null, S3: null }, 'S2::Belge'], 'yalnız projede bulunan etiket, oradaki yazılışıyla; platform seçilmez, öne alınır');
 });
 
 // Bilinçli istek
@@ -692,7 +715,7 @@ test('yazarken başlayan isteğe tıklama katılınca bekleme uzar', async () =>
   await saat.ilerle(5 * SN);
   const tik = iste(YENI);
   await durul();
-  await saat.ilerle(LIMITS.matchWait);
+  await saat.ilerle(LIMITS.reviewWait);
   assert.equal((await tik)!.by, 'late');
   const gec = oneri.later('panel');
   await saat.ilerle(40 * SN);
@@ -774,7 +797,7 @@ test('kontrol tamamlanamazsa bildirilir, form yine açılır; tarayıcı açılm
   const a = (await iste(YENI))!;
   saat.simdi += 16 * DK;
   g.araya = (_, y) => { y.writeHead(503).end('{}'); return true; };
-  assert.deepEqual(await oneri.openForm(a.draft!.title, a.id, false), { issues: [], fresh: false, opened: true });
+  assert.deepEqual(await oneri.openForm(a.draft!.title, a.id, false), { issues: [], fresh: false, opened: true, paste: null });
   assert.equal(acilan.length, 1);
   havuz.reset();
   kapaTarayici();
@@ -1112,4 +1135,113 @@ test('dönüş başarısızsa kayıtlar, süren inceleme ve havuz olduğu gibi k
   assert.deepEqual([hal(), own.rev, own.state], [SON, once[1], once[2]]);
   kos({ type: 'task.add', title: 'Sürüyor', projectId: null });
   assert.equal(own.rev, once[1] + 1);
+});
+
+// Yeni issue formu: etiketler, şablon ve dönüş
+
+const SABLON = { 'Yazılım': '## Özet\n\n/label ~"S1::Yazılım" ~takim', 'Donanım': '## Devre\n\n/label ~"S1::Donanım"', 'Genel': '## Konu' };
+const ETIKET = { S1: 'S1::Donanım', S2: null, S3: 'S3::Analog', team: 'takim' };
+const formIstekleri = () => g.istekler.map((x) => decodeURIComponent(x.yol)).map((y) => (/templates\/issues\/([^/?]+)$/.exec(y)?.[1] ?? /\/(templates\/issues|repository\/tree|version|labels)\b/.exec(y)?.[1] ?? 'başka'));
+
+test('şablonlar bir kez okunur ve saklanır: gün içinde istek gitmez, ertesi gün yalnız değişenin içi istenir', async () => {
+  g.sablonlar = { ...SABLON };
+  const { masa, saat, git, havuz, records, klasor } = await kur({ ai: false });
+  const ilk = await masa.form(ETIKET, undefined);
+  assert.deepEqual([ilk.template, ilk.by, ilk.names, ilk.adds, ilk.problem], ['Donanım', 'label', ['Yazılım', 'Donanım', 'Genel'], ['S3::Analog', 'takim'], null]);
+  assert.deepEqual(formIstekleri().sort(), ['Donanım', 'Genel', 'Yazılım', 'repository/tree', 'templates/issues', 'version']);
+  g.istekler = [];
+  await saat.ilerle(20 * 60 * DK);
+  assert.equal((await masa.form({ ...ETIKET, S1: 'S1::Yazılım' }, undefined)).template, 'Yazılım');
+  // Program yeniden açılınca da saklanan kullanılır.
+  const yeni = new IssueDesk({ records, gitlab: git, pool: havuz, now: () => saat.simdi, folder: path.join(klasor, 'sistem') });
+  assert.equal((await yeni.form(ETIKET, undefined)).template, 'Donanım');
+  assert.deepEqual(formIstekleri(), []);
+  g.sablonlar.Genel = '## Yeni konu\n\n/label ~"S1::Donanım"';
+  await saat.ilerle(5 * 60 * DK);
+  assert.deepEqual([(await yeni.form(ETIKET, undefined)).template, formIstekleri().sort()], [null, ['Genel', 'başka', 'repository/tree', 'templates/issues', 'version']], 'artık iki şablon eşit uyuyor, eski issue’lara bir kez bakılır');
+  // Okunamazsa eldeki durur ve nedeni söylenir.
+  await saat.ilerle(25 * 60 * DK);
+  g.araya = (_, y) => !!y.writeHead(503).end();
+  const kesik = await yeni.form({ ...ETIKET, S1: 'S1::Yazılım' }, undefined);
+  assert.deepEqual([kesik.template, kesik.problem], ['Yazılım', 'GitLab yanıt vermiyor (503).']);
+  g.araya = null;
+  yeni.reset();
+  assert.ok(!fs.existsSync(path.join(klasor, 'sistem/issue-formu.json')), 'bağlantı değişince bir şey kalmaz');
+});
+
+test('gruptan gelen şablonun dosyası görünmez, içi günde bir okunur; “Yeniden oku” beklemez', async () => {
+  Object.assign(g, { sablonlar: { ...SABLON }, depo: false, etiketler: [{ name: 'S2::Kule', open_issues_count: 0 }, { name: 'takim', open_issues_count: 4 }] });
+  const { masa } = await kur({ ai: false });
+  const a = await masa.view(false);
+  assert.deepEqual([a.templates, a.problem, a.groups.S2.includes('S2::Kule'), a.plain], [['Yazılım', 'Donanım', 'Genel'], null, true, ['takim']]);
+  g.istekler = [];
+  await masa.view(false);
+  assert.deepEqual(formIstekleri(), []);
+  await masa.view(true);
+  assert.deepEqual(formIstekleri().sort(), ['Donanım', 'Genel', 'Yazılım', 'labels', 'repository/tree', 'templates/issues', 'version']);
+});
+
+test('etiketi söylemeyen şablonlarda eski issue’lara bir kez bakılır', async () => {
+  g.sablonlar = { A: '## Devre\n## Ölçüm', B: '## Kod\n## Deneme' };
+  Object.assign(g.isler.find((i) => i.iid === 12)!, { description: '## Devre\nyazıldı\n## Ölçüm\ntamam' });
+  const { masa } = await kur({ ai: false }), etiket = { ...ETIKET, S2: 'S2::Doğrulama' };
+  assert.deepEqual([(await masa.form(etiket, undefined)).template, (await masa.form(etiket, undefined)).by], ['A', 'like']);
+  assert.equal(formIstekleri().filter((x) => x === 'başka').length, 1);
+});
+
+test('GitLab’da aç: başlık, şablon ve eksik etiketler hazır gelir; elle seçilen şablon hatırlanır', async () => {
+  g.sablonlar = { ...SABLON };
+  const { oneri, acilan, masa, saat } = await kur({ ai: false }), adres = () => Object.fromEntries(new URL(acilan.at(-1)!).searchParams);
+  const ac = (template: string | null | undefined) => oneri.openForm('KTR | Yedek pil ölçer', null, true, { labels: ETIKET, template, watch: false });
+  assert.deepEqual([(await ac(undefined)).paste, adres()], [null, { 'issue[title]': 'KTR | Yedek pil ölçer', issuable_template: 'Donanım', 'issue[description]': '\n\n/label ~"S3::Analog" ~"takim"\n' }]);
+  assert.deepEqual(masa.plan.templates, {});
+  await ac('Genel');
+  assert.deepEqual([adres().issuable_template, adres()['issue[description]']], ['Genel', '\n\n/label ~"S1::Donanım" ~"S3::Analog" ~"takim"\n']);
+  assert.deepEqual([(await masa.form(ETIKET, undefined)).template, (await masa.form(ETIKET, undefined)).by], ['Genel', 'own']);
+  await ac(null);
+  assert.deepEqual([adres().issuable_template, (await masa.form(ETIKET, undefined)).template], [undefined, 'Genel'], 'şablonsuz açmak seçimi değiştirmez');
+  // Açıklamanın şablonun yerine geçtiği sunucuda şablonun şimdiki metni de gönderilir. Şablon değişmez, yalnız etiket satırı eklenir.
+  g.yayin = '18.6.0';
+  await masa.view(true);
+  g.sablonlar.Genel = '## Güncel konu';
+  await saat.ilerle(20 * DK);
+  g.istekler = [];
+  await ac(undefined);
+  assert.deepEqual([adres()['issue[description]'], adres().issuable_template, formIstekleri()], ['## Güncel konu\n\n/label ~"S1::Donanım" ~"S3::Analog" ~"takim"\n', undefined, ['Genel']]);
+});
+
+test('formdan dönünce açılan issue bulunur; açılmadıysa her dönüşte istek yağmaz', async () => {
+  const { oneri, havuz, bulunan, saat, durul } = await kur({ ai: false }), don = async () => { havuz.blur(); havuz.focus(); await durul(); };
+  const bakis = () => g.istekler.filter((x) => x.yol.includes('order_by=created_at')).length;
+  await oneri.openForm('KTR | Yedek pil ölçer', null, true, { labels: ETIKET, template: undefined, watch: true });
+  g.istekler = [];
+  for (let i = 0; i < 5; i++) await don();
+  assert.deepEqual([bakis(), bulunan], [1, []]);
+  // Aralar uzar: 5, 10, 20, 40, sonra 60 saniye.
+  await saat.ilerle(80 * SN);
+  assert.equal(bakis(), 2, 'pencerede beklerken yalnız ertelenen bakış yapılır');
+  for (let i = 0; i < 300; i++) { await don(); await saat.ilerle(SN); }
+  assert.ok(bakis() <= 9, `${bakis()} bakış`);
+  g.isler.push(ekipIsi(g, ornekIs(77, 'KTR | Yedek pil ölçer', BUGUN, null, [eda], null, { created_at: new Date(saat.simdi).toISOString(), updated_at: new Date(saat.simdi).toISOString() })));
+  await saat.ilerle(60 * SN);
+  await don();
+  assert.deepEqual(bulunan.map((i) => [i.iid, i.title]), [[77, 'KTR | Yedek pil ölçer']]);
+  g.istekler = [];
+  await don();
+  assert.equal(g.istekler.length, 0, 'bulununca bir daha bakılmaz');
+});
+
+// Aynı işin öbür kayıtları
+
+test('incelemede GitLab’a girilmemiş öbür kayıtlar da sorulur; aynı işe girenler işaretli gelir, hiçbir kayıt değişmez', async () => {
+  const { iste, ekle, records, kos } = await kur(), bas = ekle(YENI), bir = ekle('KTR yedek pil kartının şemasını çizdim', { day: '2026-12-22' }), iki = ekle('Haftalık toplantı', { day: '2026-12-22' });
+  const girilen = ekle('KTR yedek pil kartını sipariş ettim');
+  kos({ type: 'work.mark', id: girilen, done: true });
+  m.cevap = () => yanit({ ...TASLAK, ayni: [1] });
+  const once = structuredClone(records.own.state.workEntries), a = (await iste(YENI, { record: bas }))!;
+  const kayitlar = (veri() as unknown as { kayitlar: { kayit: number; is: string }[] }).kayitlar;
+  assert.equal(sorular().length, 1, 'iş, taslak ve ortak kayıtlar tek istekte sorulur');
+  assert.ok(!JSON.stringify(kayitlar).includes('sipariş'), 'GitLab’a girilmiş kayıt sorulmaz');
+  assert.deepEqual([a.mates.includes(bir), a.mates.includes(iki), a.mates.includes(bas), a.draft!.title], [true, false, false, TASLAK.baslik]);
+  assert.deepEqual(records.own.state.workEntries, once);
 });

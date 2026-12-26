@@ -3,8 +3,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 const STAMP = 'surum';
-/** Anahtarlar, onları açan şifre (Local State) ve programın ikinci kez açılmasını önleyen kilit. */
-const STAYS = /^(.+\.anahtar|Local State|lockfile|Singleton.+)$/;
+/**
+ * Anahtarlar, onları açan şifre (Local State) ve programın ikinci kez açılmasını önleyen kilit.
+ * İş yorumlarında yazan adlar da kalır: yeniden okumak, yorumu olan her iş için GitLab’a bir istek demektir. Biçimi değiştiyse team-link.ts onu yok sayar.
+ */
+const STAYS = /^(.+\.anahtar|Local State|lockfile|Singleton.+|ekip-yorumlari\.json)$/;
 
 /** Klasörü en son başka bir sürüm kullandıysa doğrudur. Kurulum dosyası damgayı sildiği için aynı sürüm yeniden kurulunca da öyledir. */
 export function isUpdate(system: string, version: string) {

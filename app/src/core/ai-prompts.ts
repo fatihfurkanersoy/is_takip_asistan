@@ -2,7 +2,7 @@
 // Kullanıcı her bölümü değiştirebilir. İş numarası, yetki, yanıt biçimi ve onay denetimleri kodda sürer (assist.ts, brief.ts, notes.ts);
 // hiçbir yönerge onları kaldıramaz.
 
-export const PROMPT_IDS = ['match', 'issue', 'text', 'status', 'day', 'notes', 'ideas', 'projects', 'probe'] as const;
+export const PROMPT_IDS = ['match', 'group', 'issue', 'text', 'status', 'day', 'notes', 'ideas', 'projects', 'probe'] as const;
 export type PromptId = (typeof PROMPT_IDS)[number];
 /** Boş metin varsayılan demektir. */
 export type Prompts = Record<PromptId, string>;
@@ -18,18 +18,19 @@ const KEPT_IN = { start: 'promptStarts', own: 'prompts', end: 'promptEnds' } as 
 export const PROMPT_MAX = 4000;
 
 export const PROMPT_NAMES: Record<PromptId, string> = {
-  match: 'Issue eşleştirme', issue: 'Yeni issue önerisi', text: 'Yazım düzeltmesi', status: 'Proje özeti', day: 'Günün özeti', notes: 'Nottan görev çıkarma', ideas: 'Notlardan iş önerisi',
+  match: 'Issue eşleştirme', group: 'Ortak kayıtlar', issue: 'Yeni issue önerisi', text: 'Yazım düzeltmesi', status: 'Proje özeti', day: 'Günün özeti', notes: 'Nottan görev çıkarma', ideas: 'Notlardan iş önerisi',
   projects: 'Etiketten proje adı', probe: 'Bağlantı denemesi',
 };
 /** “Örnekle dene” ve önizleme için, alan boş bırakılırsa. */
 export const PROMPT_SAMPLES: Prompts = {
-  match: 'XYZ proje toplantısı', issue: 'Ölçüm altyapısını geliştirdim', text: 'Test masasında ki vidaları değiştirdm', status: 'Kart revizyonu bitti, ölçüm kaldı',
+  match: 'XYZ proje toplantısı', group: 'XYZ ölçüm yazılımını geliştirdim', issue: 'Ölçüm altyapısını geliştirdim', text: 'Test masasında ki vidaları değiştirdm', status: 'Kart revizyonu bitti, ölçüm kaldı',
   day: 'Raporu yazdım, kabloları değiştirdim', notes: 'Eda raporu cumaya kadar gönderecek', ideas: 'Yedek konnektör sipariş edilecek', projects: 'S3::Motor_ECU', probe: '',
 };
 
 /** Bir isteğin yanıtında bulunan alanlar. Metindeki `{{biçim}}` bunlarla dolar: birlikte sorulan işlerin alanları tek nesnede birleşir. */
 const FIELDS: Record<PromptId, Record<string, string>> = {
   match: { eslesme: '"guclu" | "belirsiz" | "yok"', is: 'sayı | null' },
+  group: { ayni: '[sayı]' },
   issue: { baslik: 'metin | null', s1: 'metin | null', s2: 'metin | null', s3: 'metin | null' },
   text: { metin: 'metin | null' },
   status: { cumle: 'metin' }, day: { cumle: 'metin' },
@@ -65,11 +66,22 @@ export const DEFAULTS: Record<PromptId, PromptTexts> = {
       '“eslesme”: işlerden biri açıkça bu çalışmaysa "guclu"; birden çok iş yakınsa ya da emin değilsen "belirsiz"; hiçbiri uymuyorsa "yok". “is”: yalnız “isler” listesindeki bir “no”, "yok" ise null.',
       ONLY),
   },
+  group: {
+    start: lines(DIARY, '“kayitlar” kullanıcının henüz bir işe bağlamadığı öbür çalışmalarıdır: “kayit” numarası, “is” yapılan iş, “gun” günü.', 'Ortak kayıtlar:'),
+    own: lines(
+      '“calisma” ile aynı GitLab işinde toplanması gereken kayıtları bul: aynı ürünün aynı konusunda, birbirini sürdüren çalışmalar.',
+      'Uyan: “XYZ ölçüm yazılımını geliştirdim” ile “XYZ ölçüm ekranındaki hatayı düzelttim”.',
+      'Uymayan: “XYZ haftalık toplantısı” ya da “XYK ölçüm yazılımı”. Ürünün aynı olması tek başına yetmez; toplantı, yazışma ve kısa destek ayrı iştir.',
+      'Emin olmadığın kaydı yazma.'),
+    end: lines(RULES_HEAD, '“ayni”: yalnız “kayitlar” listesindeki “kayit” numaraları, uyan yoksa boş liste.', ONLY),
+  },
   issue: {
-    start: lines(DIARY, '“etiketler” projede kullanılan etiket adlarıdır. “begenilmeyen_baslik” yazıyorsa ondan farklı bir başlık bul.', 'Yeni iş:'),
+    start: lines(DIARY,
+      '“etiketler” projede kullanılan etiket adlarıdır, “etiket_notlari” kullanıcının onlar için yazdığı açıklamalar. “birlikte” yazıyorsa aynı işe girecek öbür çalışmalardır. “begenilmeyen_baslik” yazıyorsa ondan farklı bir başlık bul.', 'Yeni iş:'),
     own: lines(
       'Uygun iş yoksa açılacak yeni iş için kısa bir başlık yaz: önce ürün ya da bileşen adı, sonra yapılan iş. “XXX ölçüm altyapısını geliştirdim” için “XXX | Ölçüm Altyapısı Geliştirme”. Listedeki başlıkların yazılışına uy.',
-      'S1, S2 ve S3 etiketlerini birbirinden bağımsız seç. Uygun etiket yoksa o alanı boş bırak.',
+      'Aynı işe birden çok çalışma giriyorsa başlık hepsini kapsasın, tek tek sayma.',
+      'Etiketleri sırayla seç: önce S3 ürün, sonra S2 o ürünün kullanıldığı platform, en son S1 işin türü. Türü seçerken “etiket_notlari”na bak. Uygun etiket yoksa ya da platform yazılandan anlaşılmıyorsa o alanı boş bırak.',
       'Toplantı, yazışma ya da kısa destek gibi ayrı iş gerektirmeyen çalışmada başlığı boş bırak.'),
     end: lines(RULES_HEAD,
       '“baslik”: yeni işin tek satırlık başlığı. “eslesme” de isteniyorsa yalnız o "yok" iken yaz, değilse null. Metinde olmayan sayı, tarih ya da ad ekleme.',

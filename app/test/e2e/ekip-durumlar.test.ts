@@ -74,13 +74,23 @@ await dene('bağlı değilken, boş projede, erişim kalkınca ve ağ yokken ne 
 
   // İlk okuma sürerken söylenir, liste yorumları beklemeden gelir.
   git.gecikme = 250;
+  // İki yazı da görülene kadar yanıt tutulur: örnek proje küçük, yük altında yazılar görülmeden geçiyordu.
+  const okunuyor = Promise.withResolvers<void>(), yorumlarda = Promise.withResolvers<void>();
+  git.araya = (yol, yanit) => {
+    const is = /issues\/(\d+)\/notes/.exec(yol)?.[1], uye = yol.includes('/members/all');
+    if (!is && !uye) return false;
+    void (is ? yorumlarda : okunuyor).promise.then(() => yanit.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify(is ? (git.yorumlar[Number(is)] ?? []) : git.uyeler)));
+    return true;
+  };
   await baglan(u.p, undefined, false);
   await dugme(u.p, 'GitLab').click();
   await u.p.getByRole('heading', { name: 'Ekibin işleri okunuyor…' }).waitFor();
+  okunuyor.resolve();
   await u.p.getByText(/^Yorumlar okunuyor, \d+ iş kaldı$/).waitFor();
   assert.equal((await cizelge(u.p)).length, 1);
+  yorumlarda.resolve();
   await okundu(u.p);
-  git.gecikme = 0;
+  Object.assign(git, { gecikme: 0, araya: null });
 
   // Ağ yokken açılınca son bilgi okunduğu saatle görünür.
   git.araya = (_, yanit) => (yanit.destroy(), true);

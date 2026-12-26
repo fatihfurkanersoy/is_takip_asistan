@@ -1,4 +1,5 @@
 // Denemeler için küçük bir GitLab. Gerçek bir sunucuya hiç gidilmez.
+import { createHash } from 'node:crypto';
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tutuldu } from './ag.ts';
@@ -29,6 +30,12 @@ export interface Sahte {
   uyeler: OrnekKisi[] | null;
   /** Projenin etiketleri: adı ve açık iş sayısı. Null ise anahtar listeyi göremez. */
   etiketler: { name: string; open_issues_count?: number }[] | null;
+  /** Projenin iş şablonları: adı ve içeriği. Null ise anahtar göremez. */
+  sablonlar: Record<string, string> | null;
+  /** Şablonlar bu projenin deposunda mı? Gruptan geliyorsa dosyaları görünmez. */
+  depo: boolean;
+  /** `/version` yanıtı. Null ise söylenmez. */
+  yayin: string | null;
   /** 7 numaralı projedeki süre kayıtları. Null ise sunucunun sürümü bunları vermez. */
   sureler: SahteSure[] | null;
   /** Sunucunun sürümü. 15.0 süreleri verir ama toplam sayılarını söylemez. */
@@ -49,7 +56,7 @@ export interface Sahte {
 export async function sahteGitLab(): Promise<Sahte> {
   const s: Sahte = {
     url: '', istekler: [], isler: [], birlesenler: [], olaylar: [], projeler: { 7: 'ekip/isler', 8: 'gomulu/ecu' }, wikiler: {},
-    hesaplar: { [ANAHTAR]: deniz }, uyeler: [], etiketler: [], sureler: [], surum: '16.0', yorumlar: {}, fotograflar: {}, enCok: 0, gecikme: 0, araya: null,
+    hesaplar: { [ANAHTAR]: deniz }, uyeler: [], etiketler: [], sablonlar: {}, depo: true, yayin: '17.4.2-ee', sureler: [], surum: '16.0', yorumlar: {}, fotograflar: {}, enCok: 0, gecikme: 0, araya: null,
     kapat: () => new Promise((r) => { sunucu.closeAllConnections(); sunucu.close(() => r()); }),
   };
   let acik = 0;
@@ -84,6 +91,17 @@ export async function sahteGitLab(): Promise<Sahte> {
     }
     if (u.pathname === '/api/graphql') return gonder(sureSorgusu(s, u.searchParams));
     if (u.pathname === '/api/v4/user' && ben) return gonder(ben);
+    if (/^\/api\/v4\/(?:version|metadata)$/.test(u.pathname)) return s.yayin ? gonder({ version: s.yayin, revision: 'abc' }) : gonder({ message: '403 Forbidden' }, 403);
+    // Dosyanın kimliği içeriğine bağlıdır.
+    const agac = /^\/api\/v4\/projects\/[^/]+\/repository\/tree$/.test(u.pathname);
+    if (agac) return s.sablonlar && s.depo ? sayfala(Object.entries(s.sablonlar).map(([name, ic]) => ({ name: `${name}.md`, type: 'blob', id: createHash('sha1').update(ic).digest('hex') }))) : gonder({ message: '404 Tree Not Found' }, 404);
+    const sablon = /^\/api\/v4\/projects\/([^/]+)\/templates\/issues(?:\/([^/]+))?$/.exec(u.pathname);
+    if (sablon) {
+      if (!s.sablonlar) return gonder({ message: '403 Forbidden' }, 403);
+      const adi = sablon[2] && decodeURIComponent(sablon[2]);
+      if (!adi) return sayfala(Object.keys(s.sablonlar).map((name) => ({ key: name, name })));
+      return adi in s.sablonlar ? gonder({ name: adi, content: s.sablonlar[adi] }) : gonder({ message: '404 Template Not Found' }, 404);
+    }
     const proje = /^\/api\/v4\/projects\/([^/]+)(\/issues(?:\/(\d+)\/notes)?|\/members\/all|\/labels)?$/.exec(u.pathname);
     if (proje) {
       const ad = decodeURIComponent(proje[1]!), giris = Object.entries(s.projeler).find(([id, yol]) => id === ad || yol === ad);
@@ -96,9 +114,11 @@ export async function sahteGitLab(): Promise<Sahte> {
       const iidler = u.searchParams.getAll('iids[]').map(Number), durum = u.searchParams.get('state'), kisisel = u.searchParams.get('scope') === 'assigned_to_me' && ben;
       // Gerçek sunucu gibi: aranan sözcüklerin hepsi başlıkta ya da açıklamada geçer.
       const aranan = (u.searchParams.get('search') ?? '').toLocaleLowerCase('tr').split(/\s+/).filter(Boolean), metni = (i: Kayit) => `${i.title} ${i.description ?? ''}`.toLocaleLowerCase('tr');
-      const uyan = s.isler.filter((i) => !i || i.project_id === Number(giris[0]) && (!iidler.length || iidler.includes(i.iid as number)) && (!durum || i.state === durum) && aranan.every((a) => metni(i).includes(a))
+      const degisen = Date.parse(u.searchParams.get('updated_after') ?? '');
+      const etiketi = (u.searchParams.get('labels') ?? '').split(',').filter(Boolean), sira = u.searchParams.get('order_by') as 'updated_at' | 'created_at' | null;
+      const uyan = s.isler.filter((i) => !i || i.project_id === Number(giris[0]) && (!iidler.length || iidler.includes(i.iid as number)) && (!durum || i.state === durum) && (!degisen || Date.parse(i.updated_at as string) >= degisen) && aranan.every((a) => metni(i).includes(a)) && etiketi.every((e) => (i.labels as string[]).includes(e))
         && (!kisisel || (i.assignees as OrnekKisi[]).some((p) => p.id === ben.id)));
-      return sayfala(u.searchParams.get('order_by') === 'updated_at' ? uyan.sort((a, b) => String(b?.updated_at).localeCompare(String(a?.updated_at))) : uyan);
+      return sayfala(sira ? uyan.sort((a, b) => String(b?.[sira]).localeCompare(String(a?.[sira]))) : uyan);
     }
     if (u.pathname === '/api/v4/merge_requests') return sayfala(s.birlesenler);
     if (u.pathname === '/api/v4/events') return sayfala(s.olaylar);
@@ -150,6 +170,6 @@ export const ekipIsi = (s: Sahte, i: OrnekIs): Kayit => ({
 });
 /** Sunucuyu deneme ekibiyle ya da verilen işlerle doldurur: anahtar Deniz’indir. */
 export function ekibiKur(s: Sahte, isler?: OrnekIs[]) {
-  Object.assign(s, { hesaplar: { [ANAHTAR]: deniz }, uyeler, yorumlar: isler ? {} : ornekYorumlar(), fotograflar: {}, istekler: [], birlesenler: [], olaylar: [], araya: null, enCok: 0, gecikme: 0 });
+  Object.assign(s, { hesaplar: { [ANAHTAR]: deniz }, uyeler, yorumlar: isler ? {} : ornekYorumlar(), fotograflar: {}, etiketler: [], sablonlar: {}, depo: true, yayin: '17.4.2-ee', istekler: [], birlesenler: [], olaylar: [], araya: null, enCok: 0, gecikme: 0 });
   s.isler = (isler ?? ornekIsler()).map((i) => ekipIsi(s, i));
 }

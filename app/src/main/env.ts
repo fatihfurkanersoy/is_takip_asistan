@@ -22,6 +22,8 @@ export const REST_AFTER = testing && env.ASISTAN_BIRAK ? Number(env.ASISTAN_BIRA
 
 export const shift = testing && env.ASISTAN_SAAT ? Date.parse(env.ASISTAN_SAAT) - Date.now() : 0;
 export const now = () => Date.now() + shift;
+/** Sunucuya art arda giden istekler arasında durur. Denemeler gerçek saniyeleri beklemez. */
+export const pause = (ms: number) => new Promise<void>((go) => void setTimeout(go, testing ? ms / 100 : ms));
 
 function dataFolder() {
   if (testing && env.ASISTAN_KLASOR) return env.ASISTAN_KLASOR;

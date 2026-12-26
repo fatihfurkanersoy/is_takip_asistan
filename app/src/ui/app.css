@@ -325,6 +325,18 @@ body{overflow:hidden;user-select:none;-webkit-user-select:none}
 .iz .draftside{margin-top:-6px;line-height:1.45;overflow-wrap:anywhere}
 .iz .draftside .link{color:var(--hi)}
 .iz .draftlabels{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px 14px}
+.iz .draftlabel{display:grid;align-content:start;gap:6px;min-width:0;font-size:12.5px;color:var(--sub)}
+.iz .draftside code{font:inherit;font-size:12px;color:var(--sub);overflow-wrap:anywhere}
+/* Ürünün platformları: en olası üçü düğme, kalanı listede. */
+.iz .platforms{display:flex;flex-wrap:wrap;align-items:center;gap:6px;min-width:0}
+.iz .pill{display:inline-flex;align-items:center;gap:5px;max-width:100%;min-height:31px;padding:3px 11px;border-radius:8px;font-size:13px;color:var(--ink);background:var(--field,transparent);box-shadow:inset 0 0 0 1px var(--stroke);overflow-wrap:anywhere;text-align:left}
+.iz button.pill:hover{box-shadow:inset 0 0 0 1px var(--hi)}
+.iz .pill[aria-pressed=true]{background:var(--strong);color:var(--on-strong);box-shadow:none}
+.iz .pill.fixed{min-height:27px;padding:2px 4px 2px 9px;font-size:12.5px;--sz:11px}
+.iz .pill.fixed button{min-height:20px;padding:0 4px;color:var(--soft)}
+.iz .pill.fixed button:hover{color:var(--ink)}
+.iz .draftbox .field.morepick,.iz .field.morepick{width:auto;min-width:0;max-width:92px;min-height:31px;padding-block:3px;font-size:12.5px}
+.iz .platforms .which{color:var(--hi)}
 .iz .draftfoot{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
 .iz .wide .draftmore{margin-right:auto}
 .iz .draftmore{min-height:24px;display:flex;align-items:center}
@@ -357,6 +369,7 @@ body{overflow:hidden;user-select:none;-webkit-user-select:none}
 .iz .reviewpane h3{font-size:19px;font-weight:610;letter-spacing:-.025em;line-height:1.3;overflow-wrap:anywhere}
 .iz .reviewline{display:flex;align-items:center;gap:7px;margin-bottom:-4px;font-size:13px;color:var(--hi);font-variant-numeric:tabular-nums;--sz:15px}
 .iz .reviewabout{margin-top:-8px;font-size:13.5px;color:var(--sub);overflow-wrap:anywhere}
+.iz .draftbox .alsorows{margin:0}
 .iz .alsorows .pickrow{align-items:flex-start;padding:7px 2px}
 .iz .alsorows .pickrow input{margin-top:1px}
 .iz .reviewacts{gap:8px 18px;margin-top:3px}
@@ -370,7 +383,7 @@ body{overflow:hidden;user-select:none;-webkit-user-select:none}
 .iz .review .find+.find{border-top:1px solid var(--hair);border-radius:0}
 .iz .review .findfoot{padding-inline:3px}
 .iz .review .draftlabels{grid-template-columns:minmax(0,1fr);gap:9px}
-.iz .review .draftlabels label{grid-template-columns:22px minmax(0,1fr);align-items:center;gap:10px}
+.iz .review .draftlabel{grid-template-columns:86px minmax(0,1fr);align-items:center;gap:10px}
 .iz .fixpair{display:grid;gap:5px;margin:2px 0 6px}
 .iz .fixpair dt{font-size:12px;color:var(--soft)}
 .iz .fixpair dd{margin:0 0 8px;font-size:16.5px;line-height:1.55;overflow-wrap:anywhere}
@@ -1112,6 +1125,19 @@ body{overflow:hidden;user-select:none;-webkit-user-select:none}
   .iz .labelrow>.icon{grid-column:3;grid-row:1}
   .iz .labelto{display:none}
 }
+/* Etiket düzeni: ürün → platformları, etiketlerin açıklamaları */
+.iz .setupbody>.small{max-width:760px;color:var(--sub);line-height:1.45}
+.iz .plansection{display:grid;gap:9px}
+.iz .plansection h2{display:flex;align-items:baseline;gap:9px;font-size:15px}
+.iz .plansection>.small,.iz .guide>.small{color:var(--sub);line-height:1.45}
+.iz .guide h3{margin:12px 0 6px;font-size:13px;color:var(--sub)}
+.iz .guide>.small{margin-top:9px}
+.iz .pairlist,.iz .notelist{display:grid;margin:0;padding:0;list-style:none;border-block:1px solid var(--line)}
+.iz .pairlist li{display:grid;grid-template-columns:minmax(0,200px) minmax(0,1fr) auto;align-items:center;gap:6px 14px;min-height:41px;padding:5px 2px;font-size:13px;--sz:13px}
+.iz .pairlist li+li,.iz .notelist li+li{border-top:1px solid var(--hair)}
+.iz .pairlist b{font-weight:560}
+.iz .notelist label{display:grid;grid-template-columns:minmax(0,200px) minmax(0,1fr);align-items:center;gap:14px;padding:5px 2px;font-size:13px;color:var(--ink)}
+.iz .notelist .field{padding-block:6px;font-size:13px}
 /* Geçmiş süreler: kutu, gün, süre, iş ve projesi */
 .iz .timerows{display:grid;gap:18px}
 .iz .timehead{gap:2px 14px;padding-bottom:7px;border-bottom:1px solid var(--line)}

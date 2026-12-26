@@ -94,7 +94,7 @@ await dene('yönerge denenir, kaydedilir, geri alınır; deneme hiçbir şey olu
 
   await ayar(p, 'Promptlar');
   const liste = p.getByRole('navigation', { name: 'Promptlar' }), alan = p.getByRole('textbox', { name: 'Issue eşleştirme, Benim talimatlarım' }), ilk = await alan.inputValue();
-  assert.deepEqual((await liste.getByRole('button').allTextContents()).map((x) => x.trim()), ['Issue eşleştirme', 'Yeni issue önerisi', 'Yazım düzeltmesi', 'Proje özeti', 'Günün özeti', 'Nottan görev çıkarma', 'Notlardan iş önerisi', 'Etiketten proje adı', 'Bağlantı denemesi']);
+  assert.deepEqual((await liste.getByRole('button').allTextContents()).map((x) => x.trim()), ['Issue eşleştirme', 'Ortak kayıtlar', 'Yeni issue önerisi', 'Yazım düzeltmesi', 'Proje özeti', 'Günün özeti', 'Nottan görev çıkarma', 'Notlardan iş önerisi', 'Etiketten proje adı', 'Bağlantı denemesi']);
   assert.ok(await dugme(p, 'Kaydet').isDisabled() && await dugme(p, 'Varsayılana dön, Benim talimatlarım').isDisabled());
   await alan.fill(`${ilk}\n${EK}`);
   // Yarım kalan yazı başka yönergeye, sekmeye ya da ekrana geçince kaybolmaz.
@@ -423,6 +423,54 @@ await dene('üst ve alt bölüm de açılıp değişir; önizleme gidecek metnin
   await dugme(p, 'Varsayılana dön, Başlangıç').click();
   await dugme(p, 'Kaydet').click();
   await p.getByRole('navigation', { name: 'Promptlar' }).getByText('Değişti').waitFor({ state: 'detached' });
+});
+
+await dene('Etiket düzeni: platformlar eski issue’lardan çıkar, kullanıcı düzeltir; taslak ona göre seçer', async (u) => {
+  const { app, p } = u;
+  Object.assign(git, { sablonlar: { 'Donanım': '## Devre', 'Yazılım': '## Kod' }, etiketler: [...['S1::Donanım', 'S1::Yazılım', 'S2::Doğrulama', 'S2::Belge', 'S2::Geliştirme', 'S2::Kule', 'S3::Analog', 'S3::Mekanik', 'S3::Sürücü', 'takim'].map((name, i) => ({ name, open_issues_count: 9 - i }))] });
+  const sayfa = async () => {
+    await dugme(p, 'Ayarlar').click();
+    await p.locator('.panel', { hasText: 'GitLab' }).first().waitFor();
+    await dugme(p, /Etiket düzeni/).click();
+    await p.getByRole('list', { name: 'Ürünlerin platformları' }).waitFor();
+  };
+  await sayfa();
+  const urun = (ad: string) => p.getByRole('list', { name: 'Ürünlerin platformları' }).getByRole('listitem').filter({ has: p.locator('b', { hasText: ad }) }), rozet = (ad: string) => urun(ad).locator('.pill').allTextContents().then((x) => x.map((y) => y.trim()));
+  assert.deepEqual([await rozet('Analog'), await rozet('Mekanik'), await rozet('Sürücü')], [['Doğrulama'], [], ['Geliştirme']]);
+  await p.getByText('Projede 2 şablon var.', { exact: false }).waitFor();
+  await p.getByLabel('Platform ekle, Analog').selectOption('S2::Kule');
+  await olana(async () => (await rozet('Analog')).join() === 'Doğrulama,Kule', 'platform eklendi');
+  await dugme(p, 'Çıkar, Analog: Doğrulama').click();
+  await olana(async () => (await rozet('Analog')).join() === 'Kule', 'platform çıkarıldı');
+  await p.getByLabel('Takım etiketi').selectOption('takim');
+  const notu = p.getByRole('list', { name: 'İşin türü açıklamaları' }).getByLabel('Yazılım');
+  await notu.fill('tasarladım, kod');
+  await notu.press('Tab');
+  await cek(p, 'ayar-etiket-duzeni');
+  for (const en of [1100, 700]) {
+    await boyut(app, en, 850);
+    assert.equal(await p.evaluate(() => document.documentElement.scrollWidth > innerWidth), false, `${en}: sayfa taşmaz`);
+  }
+  await cek(p, 'ayar-etiket-duzeni-dar');
+  await boyut(app, 1551, 850);
+  // Kaydedilen düzen programda durur ve taslakta kullanılır: tek platform sorulmadan seçilir.
+  model.cevap = () => yanit({ ...TASLAK, s1: undefined });
+  await ekle(p);
+  await ad(p).fill(YENI);
+  await dugme(serit(p), 'İncele, Yeni issue önerisi').click();
+  const taslak = p.getByRole('group', { name: 'Yeni issue önerisi' });
+  await taslak.getByLabel('Şablon').waitFor();
+  assert.deepEqual([await taslak.getByLabel('S3 etiketi').inputValue(), await taslak.locator('.pill[aria-pressed="true"]').allTextContents(), await taslak.getByLabel('S1 etiketi').inputValue(), await taslak.getByLabel('Takım etiketi').inputValue()], ['S3::Analog', ['Kule'], 'S1::Yazılım', 'takim']);
+  // Elle seçilen şablon formu açınca hatırlanır, Ayarlar’dan unutulur.
+  await taslak.getByLabel('Şablon').selectOption('Donanım');
+  await dugme(taslak, 'GitLab’da aç').click();
+  await taslak.getByText('Form tarayıcıda açıldı.').waitFor();
+  await cek(p, 'ai-taslak-form');
+  await sayfa();
+  const hatirlanan = p.getByRole('list', { name: 'Hatırlanan şablonlar' });
+  assert.match((await hatirlanan.textContent())!, /Yazılım.*Kule.*Donanım/);
+  await dugme(hatirlanan, /^Unut/).click();
+  await hatirlanan.waitFor({ state: 'detached' });
 });
 
 await git.kapat();

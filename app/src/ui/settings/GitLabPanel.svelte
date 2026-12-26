@@ -57,6 +57,9 @@
       <Row title="Etiketlerden proje ekle" hint="S3 etiketlerindeki adlarla, hepsi birden">
         <button type="button" class="ghost" data-opens="projects" onclick={() => (a.gitlabPage = 'projects')}>Aç</button>
       </Row>
+      <Row title="Etiket düzeni" hint="Yeni issue’ya konacak ürün, platform, iş türü ve şablon">
+        <button type="button" class="ghost" data-opens="labels" aria-label="Aç, Etiket düzeni" onclick={() => (a.gitlabPage = 'labels')}>Aç</button>
+      </Row>
       <Row title="Geçmiş süreleri al" hint="Son iki ayda yazdıkların, onayınla günlüğe girer">
         <button type="button" class="ghost" data-opens="times" onclick={() => (a.gitlabPage = 'times')}>Aç</button>
       </Row>

@@ -16,7 +16,7 @@ export { acilanlar, cagir, pano } from './yardim.ts';
 export const git = await sahteGitLab(), model = await sahteModel();
 export const BUGUN = '2026-12-23', DUN = '2026-12-22';
 /** Modelin vereceği yanıt. Verilmeyen parça için önerisi yoktur. */
-export const yanit = (ek: { eslesme?: 'guclu' | 'belirsiz' | 'yok'; is?: number; baslik?: string; s1?: string; s2?: string; s3?: string; metin?: string } = {}) =>
+export const yanit = (ek: { eslesme?: 'guclu' | 'belirsiz' | 'yok'; is?: number; baslik?: string; s1?: string; s2?: string; s3?: string; metin?: string; ayni?: number[] } = {}) =>
   JSON.stringify({ eslesme: 'yok', is: null, baslik: null, s1: null, s2: null, s3: null, metin: null, ...ek });
 export const TASLAK = { baslik: 'KTR | Yedek pil ölçer kartı tasarımı', s1: 'S1::Donanım', s3: 'S3::Analog' };
 
@@ -29,7 +29,11 @@ interface Secim extends Acilis {
 }
 /** Modele ve GitLab’a giden istekler. Bağlanırken yapılanlar ve bağlantının “tamam” denemesi sayılmaz. */
 export const sorular = () => model.istekler.filter((x) => x.yol.endsWith('/chat/completions') && !x.govde!.messages.at(-1)!.content.includes('“tamam”'));
-export const okumalar = () => git.istekler;
+/** Yeni issue formunun okumaları: şablonlar, sürüm, etiketler ve aynı etiketli eski issue’lar. */
+const FORM = /\/(?:templates\/issues|repository\/tree|version|metadata|labels)\b|[?&]labels=/;
+export const formOkumalari = () => git.istekler.filter((x) => FORM.test(x.yol));
+/** Formun dışındaki GitLab okumaları. */
+export const okumalar = () => git.istekler.filter((x) => !FORM.test(x.yol));
 
 /** Bağlı, boş bir uygulama açar. Projeler: KTR kullanıcının, Pompa sürücüsü ekibin ürünü. */
 export async function kurulu({ gitlab = true, ai = true, ekipli = true, isler = oneriIsleri(), ...acilis }: Secim = {}): Promise<Uygulama & { ktr: string }> {

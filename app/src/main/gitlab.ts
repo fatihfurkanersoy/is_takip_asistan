@@ -43,6 +43,10 @@ const TIMES_OF = 'timelogs(username: $user, projectId: $project, startDate: $fro
 const TIMES = `${TIMES_ASK}, $after: String) { ${TIMES_OF}first: 100, after: $after) { pageInfo { hasNextPage endCursor } nodes {
   id spentAt timeSpent summary user { username } issue { iid title webUrl labels { nodes { title } } } mergeRequest { iid } } } }`;
 const TIMES_COUNT = `${TIMES_ASK}) { ${TIMES_OF}first: 1) { count } }`;
+/** Saklanan şablon. `file` dosyasının depodaki kimliğidir, içi değişince o da değişir. */
+export interface StoredTemplate { name: string; text: string; file: string | null }
+/** İki istek arasındaki bekleyiş. */
+type Rest = () => Promise<void>;
 const isForbidden = (error: unknown) => error instanceof GitLabError && [400, 403, 404].includes(error.status);
 
 export interface PersonalReading {
@@ -126,11 +130,12 @@ export class GitLab {
   }
   /**
    * Listenin bütün sayfaları, aynı kayıt bir kez. Bir sayfa okunamazsa, yinelenirse ya da liste bitmezse hata verir:
-   * yarım liste tamammış gibi dönmez.
+   * yarım liste tamammış gibi dönmez. `rest` verilirse sonraki sayfadan önce beklenir.
    */
-  async #all<T extends object>(path: string, query: Query, parse: (row: Row) => T | null, idOf: (item: T) => number): Promise<T[]> {
+  async #all<T extends object>(path: string, query: Query, parse: (row: Row) => T | null, idOf: (item: T) => number, rest?: Rest): Promise<T[]> {
     const out = new Map<number, T>(), pages = new Set<string>();
     for (let page = 1; page;) {
+      if (page > 1) await rest?.();
       const { data, next } = await this.#get(path, { ...query, per_page: PAGE, page });
       if (!Array.isArray(data)) throw new GitLabError(NOT_GITLAB);
       const rows = data.filter(isRow), mark = rows.map((x) => `${x.id}/${x.iid}`).join();
@@ -166,6 +171,55 @@ export class GitLab {
   async labels(project: string): Promise<ProjectLabel[]> {
     const parse = (x: Row) => ({ id: number(x.id), name: text(x.name), open: typeof x.open_issues_count === 'number' ? x.open_issues_count : null });
     return (await this.#all(`projects/${encodeURIComponent(project)}/labels`, { with_counts: 'true' }, parse, (x) => x.id)).map(({ name, open }) => ({ name, open })).filter((x) => x.name);
+  }
+
+  // Yeni iş formu için (issue-desk.ts). Yalnız kullanıcı taslağı ya da etiket düzenini açınca okunur.
+
+  /** Sunucunun sürümü. Söylemiyorsa null. */
+  async version(): Promise<string | null> {
+    for (const path of ['version', 'metadata']) {
+      const found = await this.#get(path).then(({ data }) => text(row(data).version), (error) => { if (isForbidden(error)) return ''; throw error; });
+      if (found) return found;
+    }
+    return null;
+  }
+  /**
+   * Projenin iş şablonları, en çok `most` tanesi içeriğiyle. Şablonu olmayan projede boş.
+   * `known` saklananlardır: dosyası değişmeyenin içi yeniden istenmez. Gruptan gelen şablonun dosyası görünmez, onun içi her seferinde okunur.
+   */
+  async templates(project: string, most: number, known: readonly StoredTemplate[] = []): Promise<StoredTemplate[]> {
+    const at = `projects/${encodeURIComponent(project)}/templates/issues`;
+    const names = await this.#list(at, {}, (x) => ({ key: text(x.key) || text(x.name), name: text(x.name) || text(x.key) }), 1).then((x) => x.items.filter((t) => t.key).slice(0, most), (error) => { if (isForbidden(error)) return []; throw error; });
+    if (!names.length) return [];
+    const files = await this.#list(`projects/${encodeURIComponent(project)}/repository/tree`, { path: '.gitlab/issue_templates' }, (x) => [text(x.name).replace(/\.md$/i, ''), text(x.id)] as const, 1).then((x) => new Map(x.items), (error) => { if (isForbidden(error)) return new Map<string, string>(); throw error; });
+    const out: StoredTemplate[] = [];
+    for (const { key, name } of names) {
+      const file = files.get(key) || null, same = file && known.find((t) => t.name === name && t.file === file);
+      // Bu arada silinen tek şablon öbürlerini düşürmez.
+      out.push(same || { name, file, text: (await this.template(project, key)) ?? '' });
+    }
+    return out;
+  }
+  /** Tek şablonun şimdiki içi. Silindiyse null. */
+  async template(project: string, key: string): Promise<string | null> {
+    try {
+      return text(row((await this.#get(`projects/${encodeURIComponent(project)}/templates/issues/${encodeURIComponent(key)}`)).data).content);
+    } catch (error) {
+      if (isForbidden(error)) return null;
+      throw error;
+    }
+  }
+  /** Verilen etiketlerin hepsini taşıyan en yeni işlerin açıklamaları, kapalılar da içinde: tek istek, tek sayfa. */
+  async descriptions(project: string, labels: string[], count: number): Promise<string[]> {
+    const { data } = await this.#get(issuesOf(project), { labels: labels.join(','), scope: 'all', order_by: 'created_at', sort: 'desc', per_page: count, page: 1 });
+    if (!Array.isArray(data)) throw new GitLabError(NOT_GITLAB);
+    return data.filter(isRow).map((x) => text(x.description)).filter(Boolean);
+  }
+  /** En son açılan işler ve açanların numarası: tek istek, tek sayfa. */
+  async newest(project: string, count: number): Promise<{ issue: RawTeamIssue; by: number | null }[]> {
+    const { data } = await this.#get(issuesOf(project), { scope: 'all', order_by: 'created_at', sort: 'desc', per_page: count, page: 1 });
+    if (!Array.isArray(data)) throw new GitLabError(NOT_GITLAB);
+    return data.filter(isRow).flatMap((x) => { const issue = toTeamIssue(x); return issue ? [{ issue, by: toPerson(x.author)?.id ?? null }] : []; });
   }
 
   /** Wiki sayfalarının adları. İçerikleri istenmez. */
@@ -319,29 +373,33 @@ export class GitLab {
 
   // Ekip okuması. Yalnız GitLab sekmesi içindir, sonucu kişisel kayıtlara hiç verilmez.
 
-  /** Projenin açık işlerinin tamamı, üyeleri ve oturumdaki kullanıcı. */
-  async team(project: string): Promise<TeamReading> {
-    const at = `projects/${encodeURIComponent(project)}`;
-    const [me, members, issues] = await Promise.all([
-      this.me(), this.#members(at),
-      this.#all(`${at}/issues`, { state: 'opened', scope: 'all', order_by: 'created_at', sort: 'asc' }, toTeamIssue, (i) => i.iid),
-    ]);
-    return { me, members, issues };
+  /** Projenin açık işlerinin tamamı, üyeleri ve oturumdaki kullanıcı. İstekler sırayla gider, `rest` aralarında bekletir. */
+  async team(project: string, rest?: Rest): Promise<TeamReading> {
+    const me = await this.me(), issues = await this.#all(issuesOf(project), { state: 'opened', scope: 'all', order_by: 'created_at', sort: 'asc' }, toTeamIssue, (i) => i.iid, rest);
+    await rest?.();
+    return { me, members: await this.#members(project, rest), issues };
+  }
+  /**
+   * `since` anından sonra değişen işler, kapananlar da içinde. Hiçbir şey değişmediyse tek, boş bir yanıttır.
+   * Açılış sırasıyla istenir: okurken değişen iş sayfaları kaydırsa da hiçbiri atlanmaz.
+   */
+  async changed(project: string, since: number, rest?: Rest): Promise<RawTeamIssue[]> {
+    return this.#all(issuesOf(project), { updated_after: new Date(since).toISOString(), scope: 'all', order_by: 'created_at', sort: 'asc' }, toTeamIssue, (i) => i.iid, rest);
   }
   /** Gruptan gelen üyeler de içindedir. Engellenen hesaplar ve erişim anahtarlarının robotları kişi sayılmaz. Liste görünmüyorsa null. */
-  async #members(at: string): Promise<RawPerson[] | null> {
+  async #members(project: string, rest?: Rest): Promise<RawPerson[] | null> {
     const isOut = (x: Row) => (x.state !== undefined && x.state !== 'active') || /^(?:project|group)_\d+_bot/.test(text(x.username));
     try {
-      return await this.#all(`${at}/members/all`, {}, (x) => (isOut(x) ? null : toPerson(x)), (p) => p.id);
+      return await this.#all(`projects/${encodeURIComponent(project)}/members/all`, {}, (x) => (isOut(x) ? null : toPerson(x)), (p) => p.id, rest);
     } catch (error) {
       if (isForbidden(error)) return null;
       throw error;
     }
   }
   /** Bir işe kullanıcıların yazdığı yorumlar. “Atandı” gibi sistem notları alınmaz. */
-  async comments(project: string, iid: number): Promise<string[]> {
+  async comments(project: string, iid: number, rest?: Rest): Promise<string[]> {
     const path = `projects/${encodeURIComponent(project)}/issues/${iid}/notes`;
-    const notes = await this.#all(path, { activity_filter: 'only_comments', order_by: 'created_at', sort: 'asc' }, (x) => ({ id: number(x.id), said: text(x.body), system: x.system === true }), (x) => x.id);
+    const notes = await this.#all(path, { activity_filter: 'only_comments', order_by: 'created_at', sort: 'asc' }, (x) => ({ id: number(x.id), said: text(x.body), system: x.system === true }), (x) => x.id, rest);
     return notes.filter((n) => !n.system).map((n) => n.said);
   }
   /**

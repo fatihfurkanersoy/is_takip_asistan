@@ -1,13 +1,13 @@
 <script lang="ts">
   // Seçili kaydın GitLab işi: önerilen iş, elle arama ya da yeni iş taslağı. Bağı yalnız kullanıcı kurar, değiştirir ve kaldırır.
-  // Bağlamak süreye, güne ve “GitLab’a girdim” kutusuna dokunmaz.
+  // Bağlamak süreye, güne ve “GitLab’a girdim” kutusuna dokunmaz. Aynı işe benzeyen öbür kayıtlar işaretli gelir, kullanıcı yanlış geleni çıkarır.
   import { tick, untrack } from 'svelte';
   import { LIMITS } from '../../core/assist-limits.ts';
   import { fmtDay } from '../../core/dates.ts';
-  import { bareIssue, DONE_NAMES, normalText, TIE_NAMES, type PoolIssue } from '../../core/match.ts';
+  import { bareIssue, DONE_NAMES, TIE_NAMES, type PoolIssue } from '../../core/match.ts';
   import type { Id, WorkEntry } from '../../core/model.ts';
-  import { sameWorks, shortSpan } from '../../core/work.ts';
-  import { Adviser, hasProject, openBlankForm, peopleOf, settle, titleOf, whyOf } from '../lib/advice.svelte.ts';
+  import { markOf, sameWorks, shortSpan } from '../../core/work.ts';
+  import { Adviser, drafts, hasProject, openBlankForm, opened, peopleOf, settle, titleOf, whyOf } from '../lib/advice.svelte.ts';
   import { a } from '../lib/app.svelte.ts';
   import { api } from '../lib/bridge.ts';
   import { openLink } from '../lib/menus.ts';
@@ -30,9 +30,13 @@
   let pausing = $state(false);
   /** Kullanıcı bağı kaldırdı ya da incelemeyi bıraktı: kendiliğinden yeniden sorulmaz. */
   let resting = $state(false);
-  /** Aynı işin birlikte bağlanacak başka günleri. Her biri ayrıca seçilir, süreleri ayrı kalır. */
-  let also = $state<Id[]>([]);
-  const others = $derived(sameWorks(a.state, entry));
+  /** Bu kayıtla birlikte seçilmiş hâlde açılan formun issue’su. */
+  const mine = $derived(!!opened.issue && opened.ids.includes(entry.id));
+  /** Birlikte bağlanabilecek öbür kayıtlar: GitLab’a girilmemiş, aynı işe benzeyenler ve aynı çalışmanın başka günleri. Süreleri ayrı kalır. */
+  const others = $derived([...new Set([...adviser.mates, ...(mine ? opened.ids : []), ...sameWorks(a.state, entry).map((e) => e.id)])].flatMap((id) => { const e = a.state.workEntries[id]; return e && !e.link && e.id !== entry.id ? [e] : []; }));
+  /** Kullanıcının değiştirdiği işaretler. Dokunulmayan kayıt, GitLab’a girilmediyse işaretlidir. */
+  let marks = $state<Record<Id, boolean>>({});
+  const also = $derived(others.filter((e) => marks[e.id] ?? (mine ? opened.ids.includes(e.id) : markOf(e) === 'open')).map((e) => e.id));
 
   const advice = $derived(adviser.advice), waiting = $derived(pausing || adviser.busy);
   const issue = $derived(picked ?? (linked ? null : (advice?.issue ?? null)));
@@ -61,8 +65,19 @@
   function ask() {
     resting = pausing = false;
     picked = null;
-    void adviser.ask({ place: 'review', text: entry.title, projectId: entry.projectId, want: 'issue', asked: true });
+    void adviser.ask({ place: 'review', text: entry.title, projectId: entry.projectId, want: 'issue', asked: true, record: entry.id });
   }
+  /** Uyan iş olsa da yenisi istenebilir. Taslak, seçili kayıtların hepsi için hazırlanır. */
+  function fresh() {
+    if (!drafts()) return openBlankForm();
+    resting = pausing = false;
+    picked = null;
+    void adviser.ask({ place: 'review', text: entry.title, projectId: entry.projectId, want: 'draft', asked: true, with: also });
+  }
+  // Tarayıcıdan dönünce açılan issue bağlanmaya hazır gelir. Basılmadan hiçbir kayıt bağlanmaz.
+  $effect(() => {
+    if (mine && !untrack(() => linked)) picked = opened.issue;
+  });
   function stop() {
     adviser.cancel();
     resting = true;
@@ -72,7 +87,8 @@
   $effect(() => {
     void [basis, adviser.ground];
     further = null;
-    if (linked || !hasProject() || untrack(() => resting)) return;
+    marks = {};
+    if (linked || !hasProject() || untrack(() => resting || mine)) return;
     const timer = setTimeout(ask, untrack(() => (first ? wait : LIMITS.quiet)));
     first = false;
     pausing = true;
@@ -97,12 +113,13 @@
 
   async function link(to: PoolIssue) {
     // Bağlanınca ekrandaki öneri düşer, kimliği önceden alınır.
-    const days = others.filter((o) => also.includes(o.id)).map((o) => o.id), { id } = entry, from = advice && [...(advice.issue ? [advice.issue] : []), ...near].includes(to) ? advice.id : null;
+    const days = [...also], { id } = entry, from = advice && [...(advice.issue ? [advice.issue] : []), ...near].includes(to) ? advice.id : null;
     if (!(await a.run({ type: 'work.link', ids: [id, ...days], link: to.link }))) return;
     settle(from, 'linked', id);
+    if (mine) opened.wait([]);
     picked = null;
     changing = false;
-    [query, also] = ['', []];
+    [query, marks] = ['', {}];
     onlinked();
   }
   async function unlink() {
@@ -125,6 +142,20 @@
 {/snippet}
 {#snippet seeIt(url: string)}<button type="button" class="link" onclick={() => openLink(url)}>GitLab’da gör<Icon name="out" /></button>{/snippet}
 
+{#snippet together()}
+  {#if others.length}
+    <div class="alsorows" role="group" aria-label="Aynı işe benzeyenler">
+      <p class="small muted">Aynı işe benzeyenler</p>
+      {#each others as o (o.id)}
+        <label class="pickrow">
+          <input type="checkbox" checked={also.includes(o.id)} onchange={(e) => (marks[o.id] = e.currentTarget.checked)}>
+          <span class="pickname">{o.title}<span class="small muted">{[fmtDay(o.day), o.minutes === null ? 'Süresiz' : shortSpan(o.minutes), a.project(o.projectId)?.name, markOf(o) === 'open' ? '' : 'GitLab’a girilmiş'].filter(Boolean).join(' · ')}</span></span>
+        </label>
+      {/each}
+    </div>
+  {/if}
+{/snippet}
+
 <div class="reviewpane" {hidden} bind:this={pane}>
   {#if stage === 'linked' && entry.link}
     {@render head(known ?? bareIssue(entry.link, 'linked'), 'Kayıt bağlı')}
@@ -134,25 +165,19 @@
       <button type="button" class="link" onclick={unlink}>Bağı kaldır</button>
     </div>
   {:else if issue}
-    {@render head(issue, issue.done ? DONE_NAMES[issue.done] : issue.title ? TIE_NAMES[issue.tie] : '')}
-    {#if others.length}
-      <div class="alsorows" role="group" aria-label="Aynı işin öbür günleri">
-        {#each others as o (o.id)}
-          <label class="pickrow">
-            <input type="checkbox" value={o.id} bind:group={also}>
-            <span class="pickname">{fmtDay(o.day)} kaydını da bağla<span class="small muted">{o.minutes === null ? 'Süresiz' : shortSpan(o.minutes)} · {normalText(o.title) === normalText(entry.title) ? 'Aynı çalışma' : o.title}</span></span>
-          </label>
-        {/each}
-      </div>
-    {/if}
+    {@render head(issue, mine && issue === opened.issue ? 'Yeni açıldı' : issue.done ? DONE_NAMES[issue.done] : issue.title ? TIE_NAMES[issue.tie] : '')}
+    {@render together()}
     {#if entry.link}<p class="reviewabout">Şu an #{entry.link.iid} bağlı, basınca yerine bu geçer.</p>{/if}
     <div class="row wrap reviewacts">
-      <button type="button" class="solid" onclick={() => link(issue)}><Icon name="link" />Bağla</button>
+      <button type="button" class="solid" onclick={() => link(issue)}><Icon name="link" />{also.length ? `${also.length + 1} kaydı bağla` : 'Bağla'}</button>
       {@render seeIt(issue.link.url)}
-      {#if picked}<button type="button" class="link" onclick={() => (picked = null)}>Vazgeç</button>{/if}
+      {#if picked}<button type="button" class="link" onclick={() => (picked = null)}>Vazgeç</button>
+      {:else if drafts()}<button type="button" class="link" onclick={fresh}>Yeni issue aç</button>{/if}
     </div>
   {:else if stage === 'draft'}
-    <Draft bind:this={draft} {adviser} place="review" text={entry.title} projectId={entry.projectId} onlink={link} />
+    <Draft bind:this={draft} {adviser} place="review" text={entry.title} projectId={entry.projectId} mates={also} onlink={link} onopened={() => opened.wait([entry.id, ...also])}>
+      {@render together()}
+    </Draft>
   {:else}
     <h3>GitLab işi seç</h3>
     <div class="reviewwhy" role="status">
@@ -170,7 +195,7 @@
       {#if stage === 'draft' && further}<span class="small muted" role="status">{furtherNote}</span>{/if}
       {#if stage === 'pick' && !waiting && !adviser.late}<button type="button" class="link" onclick={ask}><Icon name="refresh" />{advice ? 'Yeniden dene' : 'Öneri iste'}</button>{/if}
       {#if !further && !waiting && !query.trim()}<button type="button" class="link" title="Kapanmış ve eski işler bu adla GitLab’da aranır" onclick={lookFurther}><Icon name="search" />Eski işlerde de ara</button>{/if}
-      {#if stage === 'pick'}<button type="button" class="link" onclick={openBlankForm}>Yeni issue aç<Icon name="out" /></button>{/if}
+      {#if stage === 'pick'}<button type="button" class="link" onclick={fresh}>Yeni issue aç{#if !drafts()}<Icon name="out" />{/if}</button>{/if}
     </div>
   {/if}
 </div>

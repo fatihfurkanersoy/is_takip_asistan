@@ -29,7 +29,7 @@ async function kur({ bagli = true } = {}) {
   const klasor = fs.mkdtempSync(path.join(os.tmpdir(), 'asistan-havuz-')), { fetch, durul } = denemeAgi(), saat = elSaati(an(BUGUN, '09:50'), durul), { now } = saat, records = new Records(klasor, now), sorunlar: unknown[] = [];
   const git: GitLabLink = new GitLabLink({ records, vault: bellek(), now, fetch, onAccount: () => { ekip.reset(); havuz.reset(); } });
   const ekip: TeamLink = new TeamLink({
-    place: () => records.settings.gitlab, client: () => git.client(), folder: path.join(klasor, 'sistem'), now, load: () => records.own.getMeta('team'), save: (x) => records.own.setMeta('team', x),
+    place: () => records.settings.gitlab, client: () => git.client(), folder: path.join(klasor, 'sistem'), now, pause: async () => {}, load: () => records.own.getMeta('team'), save: (x) => records.own.setMeta('team', x),
   });
   const havuz: IssuePool = new IssuePool({ records, gitlab: git, team: ekip, clock: saat, log: (_, e) => sorunlar.push(e) });
   temizlik.push(() => { records.close(); fs.rmSync(klasor, { recursive: true, force: true }); });
@@ -254,11 +254,11 @@ test('pencere görünürken ekip okuması önce başlar, havuz aynı listeyi iki
   const { havuz, ekip, durul, saat } = await kur();
   havuz.focus();
   /** Uygulamadaki sıra (links.ts): önce ekip, sonra havuz. */
-  const bak = async () => { s.istekler = []; await ekip.tick(); havuz.tick(); await durul(); return s.istekler.filter((x) => x.yol.includes('scope=all') && x.yol.includes('state=opened')).length; };
-  assert.equal(await bak(), 1);
-  for (let i = 0; i < 14; i++) { await saat.ilerle(DK); assert.equal(await bak(), 0); }
+  const bak = async () => { s.istekler = []; await ekip.tick(); await ekip.peek().listing; havuz.tick(); await durul(); return ['state=opened', 'updated_after=', 'state=closed'].map((ne) => s.istekler.filter((x) => x.yol.includes('scope=all') && x.yol.includes(ne)).length); };
+  assert.deepEqual(await bak(), [1, 0, 1]);
+  for (let i = 0; i < 14; i++) { await saat.ilerle(DK); assert.deepEqual(await bak(), [0, 0, 0]); }
   await saat.ilerle(DK);
-  assert.equal(await bak(), 1);
+  assert.deepEqual([await bak(), s.istekler.length], [[0, 1, 0], 1], 'sonra yalnız değişenler istenir, son kapananlar da onunla gelir');
 });
 
 test('açık liste okunamazsa on beş dakikadan önce yinelenmez, bilinenler durur', async () => {

@@ -132,16 +132,19 @@ export type Names = ReadonlyMap<string, number>;
 export const namesOf = (people: Pick<RawPerson, 'id' | 'username'>[]): Names => new Map(people.map((p) => [p.username.toLowerCase(), p.id]));
 
 /**
- * Metinde `@kullanıcıadı` ile anılan, bilinen kişiler. Her kişi bir kez döner.
- * E-posta, adres, kod, grup yolu ve daha uzun bir adın başı kişi sayılmaz.
+ * Metinde `@` ile yazılan adlar, küçük harfle ve birer kez. Kimin olduğuna `peopleOf` bakar: ekibe sonradan katılan da eski metin yeniden okunmadan bulunur.
+ * E-posta, adres, kod, grup yolu ve daha uzun bir adın başı ad sayılmaz.
  */
-export function mentionsIn(text: string | null, names: Names): number[] {
+export function handlesIn(text: string | null): string[] {
   if (!text?.includes('@')) return [];
+  return [...new Set([...plain(text).matchAll(/(?<![\p{L}\p{N}_.+\-/\\])@([A-Za-z0-9_][\w.-]*)(\/\w|[\p{L}\p{N}])?/gu)].flatMap(([, typed, more]) => (more ? [] : [typed!.toLowerCase()])))];
+}
+/** Yazılan adlardan bilinen kişiler. Her kişi bir kez döner. */
+export function peopleOf(handles: Iterable<string>, names: Names): number[] {
   const found = new Set<number>();
-  for (const [, typed, more] of plain(text).matchAll(/(?<![\p{L}\p{N}_.+\-/\\])@([A-Za-z0-9_][\w.-]*)(\/\w|[\p{L}\p{N}])?/gu)) {
-    if (more) continue;
+  for (const typed of handles) {
     // Cümlenin noktası ve kapanan eğik yazı ada dahil değildir.
-    for (let name = typed!.toLowerCase(); name; name = name.slice(0, -1)) {
+    for (let name = typed; name; name = name.slice(0, -1)) {
       const id = names.get(name);
       if (id !== undefined) found.add(id);
       if (id !== undefined || !/[._-]$/.test(name)) break;
@@ -149,6 +152,8 @@ export function mentionsIn(text: string | null, names: Names): number[] {
   }
   return [...found];
 }
+/** Metinde `@kullanıcıadı` ile anılan, bilinen kişiler. */
+export const mentionsIn = (text: string | null, names: Names): number[] => peopleOf(handlesIn(text), names);
 
 // Tamamlanma
 
