@@ -12,7 +12,7 @@ import type { Change, Id, State } from './model.ts';
 import type { NoteTask } from './notes.ts';
 import type { FontId, Settings, SettingsPatch, Theme } from './settings.ts';
 import type { Team, TeamChoice } from './team.ts';
-import type { TimePick, TimesReading } from './timelogs.ts';
+import type { Cover } from './time-cover.ts';
 import type { WikiPage } from './wiki.ts';
 
 export interface UndoLabel { text: string; about: string }
@@ -54,6 +54,33 @@ export interface TeamBox {
   choice: TeamChoice;
 }
 export const noTeam: TeamStatus = { ready: false, reading: null, problem: null, denied: false };
+
+/** Günlükteki tik GitLab’a süre yazar mı? `scope`: anahtarın `api` izni yok. `old`: sunucunun sürümü yetmiyor. */
+export type SendMode = 'on' | 'off' | 'scope' | 'old';
+/** Süren gönderim. `unsure`: yanıt gelmedi, GitLab yeniden okunana kadar sonucu bilinmiyor. */
+export type TimeWork = 'sending' | 'removing' | 'unsure';
+/** Süre eşitlemesinin durumu. Farkların kendisi kayıtlardan çıkar (time-view.ts). */
+export interface TimesView {
+  /** Projenin ve hesabın kaydı. Daha hiç okunmadıysa null. */
+  scope: string | null;
+  busy: boolean;
+  /** Hangi günler ne zaman kontrol edildi? */
+  covers: Cover[];
+  /** Son okuma neden tamamlanamadı? */
+  problem: string | null;
+  /** GitLab’dan eklenenlere en son ne zaman bakıldı? */
+  seen: number;
+  send: SendMode;
+  /** Çalışma satırı → süren gönderimi. */
+  working: Record<Id, TimeWork>;
+}
+export const noTimes: TimesView = { scope: null, busy: false, covers: [], problem: null, seen: 0, send: 'off', working: {} };
+/** `sent` yazıldı. `there` süre zaten GitLab’daydı, yeniden yazılmadı. `look` karşılığı belirsiz ya da farklı: kullanıcı bakmalı. */
+export type Sent = 'sent' | 'there' | 'look';
+
+/** Üst çubuktaki zilin bildirimi. Uyarı değildir: bekleyen GitLab farkları Çalışma Günlüğü’ndeki üçgende durur. */
+export interface BellItem { id: Id; at: number; text: string; about: string; go: 'times' | null }
+export interface BellView { items: BellItem[]; seen: number }
 
 /** Bir metin için istenen öneri. Kayıtlara dokunmaz. */
 export interface Ask {
@@ -202,7 +229,7 @@ export interface Status {
   gitlab: LinkStatus; rocket: LinkStatus; ai: LinkStatus; mirror: LinkStatus;
 }
 /** İlk açılıştaki kurulumun adımları, sırasıyla. Her biri ayrı atlanır. */
-export const SETUP_STEPS = ['gitlab', 'ai', 'projects', 'times'] as const;
+export const SETUP_STEPS = ['gitlab', 'ai', 'projects'] as const;
 export type SetupStep = (typeof SETUP_STEPS)[number];
 
 export interface BackupInfo { name: string; projects: number; tasks: number; meetings: number }
@@ -215,7 +242,7 @@ export type CardAction = 'ok' | 'later' | 'open' | 'quit';
 export interface CardView { cards: Card[]; shift: number; accent: string; theme: Theme; fontId: FontId; sound: boolean }
 
 export interface Boot {
-  rev: number; state: State; undo: UndoInfo; settings: Settings; status: Status; place: Place | null;
+  rev: number; state: State; undo: UndoInfo; settings: Settings; status: Status; times: TimesView; bell: BellView; place: Place | null;
   /** Tepside beklerken bırakılan pencerenin kaldığı yer. Yalnız arayüz anlar, bir kez verilir. */
   view: unknown;
   /** Deneme sırasında saate eklenen fark. Normalde sıfırdır. */
@@ -265,10 +292,22 @@ export interface Api {
   projectLabels(): Promise<ProjectLabel[]>;
   /** Modelin etiketlerden çıkardığı proje adları. Hiçbir şey eklemez. */
   nameLabels(labels: string[]): Promise<LabelName[]>;
-  /** Kullanıcının son iki ayda bağlı projeye yazdığı süreler. GitLab’ın sürümü vermiyorsa null. Günlüğe bir şey yazmaz. `again`, az önce okunmuş olsa da yeniden okutur. */
-  pastTimes(again: boolean): Promise<TimesReading | null>;
-  /** Önizlemede seçilen süreleri günlüğe alır. */
-  takeTimes(picks: TimePick[]): RunResult;
+  /** Çalışma Günlüğü’ne girildi: son iki hafta hemen, son iki ay ardından okunur. */
+  enterTimes(): void;
+  /** Dönem seçildi. Eksik ya da eskimiş bölümü sıranın önüne alınır, güncel bölümü için istek gitmez. */
+  lookTimes(from: Day, to: Day): void;
+  /** “Yenile”: dönem, az önce okunmuş olsa da yeniden okunur. */
+  readTimes(from: Day, to: Day): void;
+  /** Satırın süresini GitLab’a yazar. Önce o gün yeniden okunur, karşılığı varsa yazılmaz. */
+  sendTime(id: Id): Promise<Sent>;
+  /** Onaylanan düzeltme, işareti kaldırma ve satır silme. `sign` onaylanan plandır (planSign): bu arada değiştiyse hiçbir şey yazılmaz. */
+  fixTime(id: Id, sign: string): Promise<void>;
+  clearTime(id: Id, sign: string): Promise<void>;
+  dropTime(id: Id, sign: string): Promise<void>;
+  /** GitLab’dan eklenenlere bakıldı. */
+  seeTimes(): void;
+  seeBell(): void;
+  clearBell(): void;
   /** Wiki’nin sayfaları. Wiki bağlı GitLab’da değilse null döner. */
   wikiPages(address: string): Promise<WikiPage[] | null>;
   /** Pencere kurulunca ve GitLab sekmesi açılınca (`tab`). Eldeki bilgi hemen gelir; yoksa ya da eskidiyse okuma ayrıca başlar, sonucu `team` haberiyle gelir. */
@@ -350,6 +389,8 @@ export type Push =
   | { type: 'status'; status: Status }
   /** Ekip okumasından yenilik. Yazmayan alan değişmemiştir. */
   | { type: 'team'; box: Pick<TeamBox, 'status'> & Partial<TeamBox> }
+  | { type: 'times'; view: TimesView }
+  | { type: 'bell'; view: BellView }
   | { type: 'place'; place: Place }
   /** İnceleme panelinden açılan formla oluşturulan issue bulundu. Bağı kullanıcı kurar. */
   | { type: 'opened'; issue: PoolIssue }

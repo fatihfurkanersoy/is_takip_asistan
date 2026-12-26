@@ -1,0 +1,231 @@
+// GitLab süreleri: eşitleme, tikle gönderme, işareti kaldırma, silme ve gizleme, uyarı paneli, zil ve eksik izin. Hepsi sahte GitLab ile.
+import assert from 'node:assert/strict';
+import { dene, dugme, git, gunluk, kayit, kutu, madde, okundu, ornekHafta, panel, projeler, satir, sunucuda, sure, uyarilar, yaz, yazilan } from './sure-yardim.ts';
+import { cagir, kayitlar } from './yardim.ts';
+import { olana } from '../bekle.ts';
+
+const durum = (p: Parameters<typeof satir>[0], ad: string) => satir(p, ad).locator('.sync').innerText();
+const isaret = (p: Parameters<typeof satir>[0], ad: string) => kutu(p, ad).getAttribute('aria-checked');
+const kapat = (p: Parameters<typeof satir>[0]) => panel(p).getByRole('button', { name: 'Kapat' }).click();
+
+await dene('günlük açılınca eşitlenir: eksik olan eklenir, farklı olan uyarır, zile tek bildirim düşer', ornekHafta, async ({ p }) => {
+  assert.deepEqual([await durum(p, 'Sunucu bakımı desteği'), await isaret(p, 'Sunucu bakımı desteği')], ['GitLab’dan', 'true']);
+  assert.deepEqual([await durum(p, 'Sürücü kartı testleri'), await isaret(p, 'Sürücü kartı testleri')], ['GitLab’da 30 dk eksik', 'mixed']);
+  assert.equal(await satir(p, 'Isıl test ve raporu').locator('.sync').count(), 0, 'eşleşen satırda yazı yoktur');
+  assert.equal(await p.locator('.gitlabcard > :first-child span').innerText(), '20 / 22 eşleşti');
+  await p.locator('.gitlabcard').getByText('Son kontrol 13.42').waitFor();
+
+  // Üçgen İstatistikler’in hemen solundadır. Sayısı yalnız bekleyen farklardır, zil bunları saymaz.
+  assert.deepEqual(await p.locator('.warner').evaluate((x) => [x.textContent!.trim(), x.parentElement!.querySelector('.warner ~ button')!.textContent!.trim()]), ['1', 'İstatistikler']);
+  await dugme(p, 'Bildirimler, 1 yeni').click();
+  const zil = p.getByRole('dialog', { name: 'Bildirimler' });
+  await zil.getByText('2 çalışma günlüğe eklendi · 19 kayıt eşleşti').waitFor();
+  await dugme(p, 'Bildirimler').waitFor();
+  await zil.locator('.bellrow').click();
+  // Bildirim günlüğü ve uyarı panelini açar.
+  await panel(p).getByText('GitLab’dan eklenenler').waitFor();
+  assert.deepEqual(await panel(p).locator('.addedrow').allInnerTexts().then((x) => x.map((y) => y.replace(/\s+/g, ' '))), ['Sunucu bakımı desteği 30 dk', 'Yeni çalışana kurulum yardımı 30 dk']);
+
+  // Eksik süre tek tıkla eklenir, var olan kayıt durur.
+  await dugme(madde(p, 'Sürücü kartı testleri'), '30 dk ekle').click();
+  await madde(p, 'Sürücü kartı testleri').waitFor({ state: 'detached' });
+  await kapat(p);
+  assert.deepEqual([yazilan(), sunucuda().filter((x) => x[1] === '2026-12-26' && x[0] === 142)], [['ekle'], [[142, '2026-12-26', 60, 'Sürücü kartı testleri'], [142, '2026-12-26', 30, 'Sürücü kartı testleri']]]);
+  assert.deepEqual([await isaret(p, 'Sürücü kartı testleri'), await p.locator('.warner').innerText()], ['true', '']);
+  // Yeniden okumak bir şey eklemez, zil yeniden çalmaz.
+  const once = Object.keys((await kayitlar(p)).workEntries).length;
+  await dugme(p, 'Yenile').click();
+  await okundu(p);
+  assert.deepEqual([Object.keys((await kayitlar(p)).workEntries).length, await dugme(p, 'Bildirimler').count(), yazilan()], [once, 1, ['ekle']]);
+});
+
+await dene('boş kutu süreyi bir kez gönderir, işareti kaldırınca GitLab’daki kaydın akıbeti sorulur', async (p) => {
+  const k = await projeler(p);
+  await yaz(p, '2026-12-26', 'Ölçüm raporu', 45, 138, false, k['Motor ECU']);
+  await yaz(p, '2026-12-26', 'Süresiz iş', null, 138);
+  await yaz(p, '2026-12-26', 'Bağsız iş', 30);
+}, async ({ p }) => {
+  assert.equal(await durum(p, 'Ölçüm raporu'), 'GitLab’a gönder');
+  // Yanıt gecikirken yeniden basmak ikinci kayıt açmaz.
+  git.gecikme = 120;
+  await kutu(p, 'Ölçüm raporu').click();
+  await satir(p, 'Ölçüm raporu').getByText('Gönderiliyor…').waitFor();
+  await kutu(p, 'Ölçüm raporu').click();
+  await kutu(p, 'Ölçüm raporu').click();
+  await okundu(p);
+  git.gecikme = 0;
+  assert.deepEqual([yazilan(), sunucuda(), await isaret(p, 'Ölçüm raporu')], [['ekle'], [[138, '2026-12-26', 45, 'Ölçüm raporu']], 'true']);
+
+  // İşi olmayan satırın kutusu eskisi gibi yalnız işarettir. Süresi olmayan satır formunu açar.
+  await kutu(p, 'Bağsız iş').click();
+  assert.equal(await isaret(p, 'Bağsız iş'), 'true');
+  await kutu(p, 'Süresiz iş').click();
+  await p.getByText('Önce süresini yaz, sonra GitLab’a gönder.').waitFor();
+  await p.locator('.workform').getByRole('textbox', { name: 'Süre' }).waitFor();
+  await p.keyboard.press('Escape');
+  assert.equal(yazilan().length, 1);
+
+  // Vazgeç hiçbir şeyi değiştirmez, “Yalnızca işareti kaldır” kaydı GitLab’da bırakır.
+  const soru = p.getByRole('dialog', { name: 'GitLab’dan da silinsin mi?' });
+  await kutu(p, 'Ölçüm raporu').click();
+  await soru.getByText('26 Aralık 2026').waitFor();
+  await p.keyboard.press('Escape');
+  await soru.waitFor({ state: 'detached' });
+  assert.equal(await isaret(p, 'Ölçüm raporu'), 'true');
+  await kutu(p, 'Ölçüm raporu').click();
+  await dugme(soru, 'Yalnızca işareti kaldır').click();
+  await olana(async () => (await durum(p, 'Ölçüm raporu')) === 'GitLab’da kayıt var', 'uyarı yazdı');
+  assert.deepEqual([await isaret(p, 'Ölçüm raporu'), sunucuda().length], ['false', 1]);
+  // Eşitleme tercihi bozmaz. Yeniden tiklemek süreyi ikinci kez yazmaz.
+  await dugme(p, 'Yenile').click();
+  await okundu(p);
+  assert.equal(await durum(p, 'Ölçüm raporu'), 'GitLab’da kayıt var');
+  await kutu(p, 'Ölçüm raporu').click();
+  await p.getByText('Süre GitLab’da zaten vardı, yeniden yazılmadı.').waitFor();
+  assert.deepEqual([yazilan(), await isaret(p, 'Ölçüm raporu')], [['ekle'], 'true']);
+
+  await kutu(p, 'Ölçüm raporu').click();
+  await dugme(soru, 'GitLab’dan da sil').click();
+  await olana(async () => (await isaret(p, 'Ölçüm raporu')) === 'false' && !sunucuda().length, 'kayıt silindi');
+  await okundu(p);
+  assert.deepEqual([await durum(p, 'Ölçüm raporu'), (await kayit(p, 'Ölçüm raporu'))?.minutes, yazilan()], ['GitLab’a gönder', 45, ['ekle', 'sil']]);
+});
+
+await dene('silmek yerine gizleme önerilir, gizlenen Ayarlar’dan geri konur, silinen GitLab’dan da gider', async (p) => {
+  await yaz(p, '2026-12-25', 'Gizlenecek', 60, 142, true);
+  await yaz(p, '2026-12-25', 'Silinecek', 30, 138, true);
+  await yaz(p, '2026-12-25', 'Yalnız burada', 15);
+  git.sureler = [sure(142, '2026-12-25', 60, 'Gizlenecek'), sure(138, '2026-12-25', 30, 'Silinecek')];
+}, async ({ p }) => {
+  const sil = async (ad: string) => { await satir(p, ad).click({ button: 'right' }); await p.getByRole('menuitem', { name: /^Sil/ }).click(); };
+  const soru = p.getByRole('dialog', { name: 'Silmek yerine gizlensin mi?' });
+  // GitLab’da kaydı olmayan satır eskisi gibi hemen silinir.
+  await sil('Yalnız burada');
+  await satir(p, 'Yalnız burada').waitFor({ state: 'detached' });
+  await sil('Gizlenecek');
+  await soru.waitFor();
+  assert.equal(await p.evaluate(() => document.activeElement?.textContent?.trim()), 'Gizle', 'önerilen seçenek odaktadır');
+  await dugme(soru, 'Gizle').click();
+  await satir(p, 'Gizlenecek').waitFor({ state: 'detached' });
+  await sil('Silinecek');
+  await dugme(soru, 'GitLab’dan da sil').click();
+  await satir(p, 'Silinecek').waitFor({ state: 'detached' });
+  await okundu(p);
+  assert.deepEqual([yazilan(), sunucuda()], [['sil'], [[142, '2026-12-25', 60, 'Gizlenecek']]]);
+  // Gizlenen kayıt yeniden okununca günlüğe dönmez.
+  await dugme(p, 'Yenile').click();
+  await okundu(p);
+  assert.deepEqual(Object.keys((await kayitlar(p)).workEntries), []);
+  await dugme(p, 'Ayarlar').click();
+  await p.getByText('1 kayıt, GitLab’da duruyor ama günlükte görünmüyor').waitFor();
+  await p.locator('[data-opens=hidden]').click();
+  await dugme(p, 'Günlüğe geri koy, Gizlenecek').click();
+  await p.getByText(/^Gizlenmiş çalışma yok/).waitFor();
+  await p.keyboard.press('Escape');
+  await gunluk(p);
+  assert.deepEqual([await isaret(p, 'Gizlenecek'), yazilan().length], ['true', 1]);
+});
+
+await dene('karşılığı belli olmayan kayıt sorulur, fark iki yönden kapatılır ya da öyle bırakılır', async (p) => {
+  const k = await projeler(p), T = k.Telemetri!, M = k['Motor ECU']!;
+  await yaz(p, '2026-12-23', 'Kalibrasyon ölçümü', 60, 205, false, T);
+  await yaz(p, '2026-12-23', 'Kalibrasyon raporu', 60, 205, false, T);
+  await yaz(p, '2026-12-24', 'Fazla girilmiş', 60, 142, true, M);
+  await yaz(p, '2026-12-25', 'Kısa kalmış', 90, 142, true, M);
+  await yaz(p, '2026-12-26', 'Öyle kalacak', 120, 138, true, M);
+  git.sureler = [sure(205, '2026-12-23', 60, 'Kalibrasyon'), sure(142, '2026-12-24', 90, 'Fazla girilmiş'), sure(142, '2026-12-25', 60, 'Kısa kalmış'), sure(138, '2026-12-26', 90, 'Öyle kalacak'), sure(96, '2026-12-22', 28 * 60, 'Haftalık toplam')];
+}, async ({ p }) => {
+  assert.equal(await p.locator('.warner').innerText(), '5');
+  assert.equal(await kayit(p, 'Haftalık toplam'), undefined, '24 saati aşan tek kayıt eklenmez');
+  // Belirsiz satırın kutusu göndermez, seçimi açar.
+  await kutu(p, 'Kalibrasyon raporu').click();
+  await panel(p).locator('[data-now]').getByText('Bu kayıt hangi çalışmanın?').waitFor();
+  assert.ok(await dugme(panel(p), 'Eşleştir').isDisabled());
+  await panel(p).getByRole('radio', { name: /Kalibrasyon raporu/ }).check();
+  await dugme(panel(p), 'Eşleştir').click();
+  await olana(async () => (await isaret(p, 'Kalibrasyon raporu')) === 'true', 'eşleşti');
+  assert.equal(await isaret(p, 'Kalibrasyon ölçümü'), 'false');
+
+  // Fazla süre için kayıt silineceğinden ne olacağı yazar ve ayrıca onay istenir.
+  await dugme(madde(p, 'Fazla girilmiş'), 'GitLab’ı 1 sa yap').click();
+  await madde(p, 'Fazla girilmiş').getByText(/silinip yerine 1 sa yazılacak/).waitFor();
+  assert.deepEqual(yazilan(), []);
+  await dugme(madde(p, 'Fazla girilmiş'), 'Onayla').click();
+  await madde(p, 'Fazla girilmiş').waitFor({ state: 'detached' });
+  assert.deepEqual([yazilan(), sunucuda().filter((x) => x[1] === '2026-12-24')], [['sil', 'ekle'], [[142, '2026-12-24', 60, 'Fazla girilmiş']]]);
+  // Öbür yön GitLab’a istek göndermez.
+  await dugme(madde(p, 'Kısa kalmış'), 'Günlüğü 1 sa yap').click();
+  await madde(p, 'Kısa kalmış').waitFor({ state: 'detached' });
+  assert.deepEqual([(await kayit(p, 'Kısa kalmış'))?.minutes, await isaret(p, 'Kısa kalmış'), yazilan().length], [60, 'true', 2]);
+  // “Böyle kalsın” sayıdan düşer, satırdaki yazı kalır.
+  await dugme(madde(p, 'Öyle kalacak'), 'Böyle kalsın').click();
+  await panel(p).getByText('Böyle bırakılanlar').waitFor();
+  await kapat(p);
+  assert.deepEqual([await p.locator('.warner').innerText(), await durum(p, 'Öyle kalacak'), await satir(p, 'Öyle kalacak').locator('.sync.calm').count()], ['1', 'GitLab’da 30 dk eksik', 1]);
+  // Escape yalnız paneli kapatır.
+  await uyarilar(p);
+  await p.keyboard.press('Escape');
+  await panel(p).waitFor({ state: 'hidden' });
+  assert.equal(await p.locator('.loghead').count(), 1);
+});
+
+for (const [olay, ad] of [['kopuk', 'sunucuya varmadan kopan'], ['kayip', 'yazılıp yanıtı kaybolan']] as const) {
+  await dene(`${ad} gönderim kendiliğinden tekrarlanmaz, sonucu okununca belli olur`, (p) => yaz(p, '2026-12-26', 'Kopan gönderim', 60, 138).then(() => {}), async ({ p }) => {
+    git.yazmada = [olay];
+    await kutu(p, 'Kopan gönderim').click();
+    await p.getByText(/^GitLab’dan yanıt gelmedi/).waitFor();
+    // Tarayıcı motoru eski bir bağlantı kopunca isteği kendisi yineler. Süre yazan istek bunun dışındadır.
+    assert.equal(yazilan().length, 1, 'istek bir kez gitti');
+    if (olay === 'kopuk') await satir(p, 'Kopan gönderim').getByText('Sonuç belirsiz').waitFor();
+    await kutu(p, 'Kopan gönderim').click();
+    await dugme(p, 'Yenile').click();
+    if (olay === 'kayip') await olana(async () => (await isaret(p, 'Kopan gönderim')) === 'true', 'yazıldığı anlaşıldı');
+    await okundu(p);
+    assert.deepEqual([yazilan().length, sunucuda()], [1, olay === 'kayip' ? [[138, '2026-12-26', 60, 'Kopan gönderim']] : []]);
+  });
+}
+
+await dene('izni eksik anahtar uyarır ve yenilenir, kapatılan gönderim kutuyu elle işarete çevirir', async (p) => {
+  git.izinler = ['read_api', 'read_user'];
+  await yaz(p, '2026-12-26', 'Gönderilecek iş', 60, 138);
+}, async ({ p }) => {
+  await p.locator('.gitlabcard').getByText('Anahtarı güncelle').waitFor();
+  await kutu(p, 'Gönderilecek iş').click();
+  await p.getByRole('status').getByRole('button', { name: 'Anahtarı güncelle' }).or(p.locator('.notice').getByRole('button', { name: 'Anahtarı güncelle' })).first().click();
+  await p.getByRole('heading', { name: 'Anahtarı güncelle' }).waitFor();
+  assert.equal(await p.getByLabel('İş listesinin adresi').count(), 0, 'yalnız anahtar sorulur');
+  git.izinler = ['api'];
+  await p.getByLabel('Erişim anahtarı', { exact: true }).fill('glpat-deneme');
+  await p.keyboard.press('Enter');
+  await p.getByText('Anahtar güncellendi.').waitFor();
+  await p.getByText('Günlükte işaretlediğin çalışmanın süresi GitLab’a yazılır').waitFor();
+  assert.deepEqual(yazilan(), []);
+  // Kapalıyken tik yalnız kullanıcının beyanıdır.
+  await p.getByRole('switch', { name: 'Tikle süre gönder' }).click();
+  await gunluk(p);
+  assert.equal(await satir(p, 'Gönderilecek iş').locator('.sync').count(), 0);
+  await kutu(p, 'Gönderilecek iş').click();
+  await olana(async () => (await isaret(p, 'Gönderilecek iş')) === 'true', 'işaretlendi');
+  await kutu(p, 'Gönderilecek iş').click();
+  assert.deepEqual(yazilan(), []);
+  await cagir(p, 'settings', { gitlab: { send: true } });
+  await kutu(p, 'Gönderilecek iş').click();
+  await olana(() => sunucuda().length === 1, 'gönderildi');
+});
+
+await dene('formda kutu kaydettikten sonra gönderir, eşitleme açık formu bozmaz', (p) => yaz(p, '2026-12-26', 'Taslak iş', 30, 138).then(() => {}), async ({ p }) => {
+  await satir(p, 'Taslak iş').getByRole('button', { name: 'Taslak iş', exact: true }).click();
+  const form = p.locator('.workform'), ad = form.getByLabel('Yapılan iş');
+  await ad.fill('Düzeltilmiş iş');
+  git.sureler!.push(sure(142, '2026-12-26', 60, 'Araya giren'));
+  await dugme(p, 'Yenile').click();
+  await satir(p, 'Araya giren').waitFor();
+  assert.equal(await ad.inputValue(), 'Düzeltilmiş iş');
+  await form.getByRole('checkbox', { name: /Kaydedince GitLab’a gönder/ }).click();
+  assert.deepEqual(yazilan(), [], 'kaydetmeden gönderilmez');
+  await ad.press('Enter');
+  await olana(() => sunucuda().length === 2, 'kaydedince gönderildi');
+  assert.deepEqual(sunucuda()[1], [138, '2026-12-26', 30, 'Düzeltilmiş iş']);
+});
+
+await git.kapat();

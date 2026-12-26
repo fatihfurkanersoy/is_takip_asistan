@@ -117,13 +117,15 @@ function notlariYaz(klasor: string, ozet: string) {
   if (ozet) db.prepare('insert into activities (id, projectId, kind, text, url, at) values (?, null, ?, ?, null, ?)').run('ai:gun', 'day', ozet, an(BUGUN, '08:00'));
   db.close();
 }
-/** Günlüğün yedi günü: 13 çalışmanın 8’i GitLab’a girilmiş, bugünün 3 saati eksik, cumartesi yarım gün, pazar boş. */
+/** Günlüğün yedi günü: 13 çalışmanın 8’i GitLab’a girilmiş ve orada da duruyor, bugünün 3 saati eksik, cumartesi yarım gün, pazar boş. */
 export async function gunluk({ run, proje }: Pick<UcEkran, 'run' | 'proje'>) {
   const gun = async (day: string, saatler: [start: number, end: number, rest: number], ...islerim: [dk: number, title: string, p: string, iid: number, girildi: boolean][]) => {
     await run({ type: 'work.day', day, kind: 'work', start: saatler[0], end: saatler[1], rest: saatler[2] });
     for (const [minutes, title, p, iid, girildi] of islerim) {
       const id = await run({ type: 'work.add', day, title, minutes, projectId: proje[p]!, link: { project: 'ekip/isler', iid, url: `${git.url}/ekip/isler/-/issues/${iid}` } });
-      if (girildi) await run({ type: 'work.mark', id, done: true });
+      if (!girildi) continue;
+      await run({ type: 'work.mark', id, done: true });
+      git.sureler!.push({ id: 900 + git.sureler!.length, iid, at: `${day}T09:00:00Z`, sn: minutes * 60, ozet: title });
     }
   };
   const TAM = [510, 1110, 60] as [number, number, number];

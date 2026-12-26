@@ -1,4 +1,4 @@
-// İlk açılış: GitLab, lokal AI, projeler ve geçmiş süreler adım adım. Her adım atlanır, bağlantı düşerse yeniden denenir, biten kurulum geri gelmez.
+// İlk açılış: GitLab, lokal AI ve projeler adım adım. Her adım atlanır, bağlantı düşerse yeniden denenir, biten kurulum geri gelmez.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -56,9 +56,6 @@ async function modeleBaglan(p: Page) {
   await bagla(p, 'Sunucu adresi');
 }
 const sure = (id: number, iid: number, gun: string, dk: number, ek: Partial<SahteSure> = {}): SahteSure => ({ id, iid, at: `${gun}T09:00:00Z`, sn: dk * 60, ...ek });
-/** Geçmiş süreler tablosu, gruplarıyla. */
-const sureler = (p: Page) => p.locator('.timerows>div').evaluateAll((all) => all.map((g) => [g.querySelector('h3')!.firstChild!.textContent, ...[...g.querySelectorAll('.timerow')].map((li) =>
-  [...['.timeday', '.timespan', '.timename .ell'].map((x) => li.querySelector(x)!.textContent!.trim().replace(/\s+/g, ' ')), li.querySelector<HTMLInputElement>('input')!.checked])]));
 const gunluk = async (p: Page) => Object.values((await kayitlar(p)).workEntries).map((e) => [e.day, e.title, e.minutes, e.link?.iid ?? null, e.markedAt !== null, e.source?.ids ?? null]).sort((x, y) => String(x).localeCompare(String(y)));
 const oneriler = (p: Page) => p.locator('.line.offer').evaluateAll((all) => all.map((x) => [x.querySelector('.namebtn')!.textContent, x.querySelector('.tag')!.textContent]).sort());
 
@@ -87,10 +84,6 @@ await dene('GitLab, lokal AI ve projeler sırayla gelir, etiketler tek düğmeyl
   await dugme(p, 'Satır ekle').click();
   await p.keyboard.type('Ev otomasyonu');
   await dugme(p, '3 satırı ekle').click();
-  await baslik(p, 'Geçmiş süreler');
-  await p.getByText('Son iki ayda ekip/isler projesine süre yazmamışsın.').waitFor();
-  assert.equal(await p.locator('.setupfoot button.solid').count(), 0);
-  await dugme(p, 'Atla ve bitir').click();
 
   await planim(p);
   await p.getByText('3 proje eklendi.').waitFor();
@@ -128,13 +121,7 @@ await dene('bağlantı düşerse yeniden denenir ya da atlanır, sonra Ayarlar�
   await dugme(p, 'Etiketleri yeniden oku').click();
   await p.locator('.setupbody [role=alert]').getByText(/okuma izni yok/).waitFor();
   assert.equal(await p.locator('.labelrow').count(), 4, 'okunmuş satırlar durur');
-  git.araya = (yol, y) => yol.startsWith('/api/graphql') && !!y.writeHead(403, { 'content-type': 'application/json' }).end('{"error":"insufficient_scope"}');
-  await dugme(p, 'Bu adımı atla').click();
-  await baslik(p, 'Geçmiş süreler');
-  await p.locator('.setupbody [role=alert]').getByText(/okuma izni yok/).waitFor();
-  await dugme(p, 'Yeniden dene').waitFor();
   await dugme(p, 'Atla ve bitir').click();
-  git.araya = null;
   await planim(p);
   assert.deepEqual(await projeler(p), []);
 
@@ -151,95 +138,21 @@ await dene('bağlantı düşerse yeniden denenir ya da atlanır, sonra Ayarlar�
   await p.waitForFunction(() => document.activeElement?.matches('[data-opens=projects]'));
 });
 
-await dene('geçmiş süreler önizlenir, onaylananlar günlüğe girer, ikinci kez yazılmaz', async (u) => {
+await dene('kurulumdan sonra GitLab’daki süreler sorulmadan günlüğe gelir', async (u) => {
   const { p } = u;
-  // Günlük GitLab’a yazılmayan bir satırla başlar.
-  await komut(p, { type: 'work.add', day: '2026-12-21', title: 'Hücre ölçümü', minutes: 60 });
-  git.sureler = [
-    sure(1, 31, '2026-12-22', 90, { ozet: 'Isı odası' }), sure(2, 31, '2026-12-22', 30), sure(3, 32, '2026-12-21', 75), sure(4, 32, '2026-11-10', 45), sure(5, 31, '2026-12-22', 480, { kim: 'ahmet' }),
-    sure(6, 31, '2026-08-03', 60), sure(7, 31, '2026-12-15', 60, { gizli: true }), sure(8, 0, '2026-12-15', 60, { mr: 4 }),
-  ];
+  git.sureler = [sure(1, 31, '2026-12-22', 90, { ozet: 'Isı odası' }), sure(2, 31, '2026-12-22', 480, { kim: 'ahmet' })];
   await gitlabaBaglan(p);
   await baslik(p, 'Lokal AI bağlantısı');
+  assert.deepEqual(await p.locator('.setupnav button').count(), 3);
   await dugme(p, 'Bu adımı atla').click();
-  await dugme(p, 'Bu adımı atla').click();
-  await baslik(p, 'Geçmiş süreler');
-  await p.locator('.timerow').first().waitFor();
-  assert.deepEqual(await sureler(p), [
-    ['Günlükte olmayanlar', ['22 Ara Sal', '2 sa', 'Isıl test', true], ['10 Kas Sal', '45 dk', 'Hücre ölçümü', true]],
-    ['Günlükte benzeri var', ['21 Ara Pzt', '1 sa 15 dk', 'Hücre ölçümü', false]],
-  ]);
-  await p.getByText('Günlükte: 1 sa · Hücre ölçümü').waitFor();
-  await p.getByText('1 kayıt birleştirme isteğine yazılmış, alınmaz · 1 kayıt bu anahtarla görünmüyor').waitFor();
-  assert.equal((await gunluk(p)).length, 1, 'onaydan önce günlüğe bir şey yazılmaz');
-  // Kutuya basınca toplam değişir.
-  await dugme(p, '2 kaydı günlüğe al · 2 sa 45 dk').waitFor();
-  await p.locator('.timerow', { hasText: '10 Kas' }).getByRole('checkbox').uncheck();
-  await dugme(p, '1 kaydı günlüğe al · 2 sa').click();
-
+  await dugme(p, 'Atla ve bitir').click();
   await planim(p);
-  await p.getByText('1 kayıt GitLab’dan günlüğe alındı.').waitFor();
-  const elle = ['2026-12-21', 'Hücre ölçümü', 60, null, false, null], alinan = ['2026-12-22', 'Isıl test', 120, 31, true, [1, 2]];
-  assert.deepEqual(await gunluk(p), [elle, alinan]);
-  assert.deepEqual((await kayitlar(p)).workDays, {}, 'giriş, çıkış ve mola uydurulmaz');
-  // Satırın nereden geldiği görünür, GitLab’a yeniden girilmesi istenmez.
   await p.keyboard.press('4');
-  const satiri = p.locator('.workrow', { hasText: 'Isıl test' });
+  const satiri = p.locator('.workrow', { hasText: 'Isı odası' });
   await satiri.getByText('GitLab’dan', { exact: true }).waitFor();
-  assert.ok(await satiri.getByRole('checkbox', { name: 'GitLab’a girdim, Isıl test' }).isChecked());
-  assert.equal(await p.locator('.workrow .fromgit').count(), 1);
-
-  // Sonradan Ayarlar’dan: alınan yinelenmez, GitLab’da artan süre ayrı sorulur.
-  git.sureler.push(sure(9, 31, '2026-12-22', 15));
-  await dugme(p, 'Ayarlar').click();
-  await p.locator('[data-opens=times]').click();
-  await baslik(p, 'Geçmiş süreleri al');
-  await dugme(p, 'Süreleri yeniden oku').click();
-  await p.getByText('Günlükte 2 sa', { exact: true }).waitFor();
-  assert.deepEqual((await sureler(p)).at(-1), ['GitLab’da süresi değişenler', ['22 Ara Sal', '2 sa 15 dk', 'Isıl test', true]]);
-  await p.locator('.timerow', { hasText: '10 Kas' }).getByRole('checkbox').uncheck();
-  await dugme(p, '1 kaydı günlüğe al · 2 sa 15 dk').click();
-  await p.getByText('1 kaydın süresi yenilendi.').waitFor();
-  assert.deepEqual(await gunluk(p), [elle, ['2026-12-22', 'Isıl test', 135, 31, true, [1, 2, 9]]]);
-  await p.keyboard.press('Control+z');
-  await p.getByText('Günlükte 2 sa', { exact: true }).waitFor();
-  assert.deepEqual(await gunluk(p), [elle, alinan]);
-  await p.keyboard.press('Escape');
-  await p.waitForFunction(() => document.activeElement?.matches('[data-opens=times]'));
+  assert.deepEqual(await gunluk(p), [['2026-12-22', 'Isı odası', 90, 31, true, [1]]]);
+  assert.deepEqual((await kayitlar(p)).workDays, {}, 'giriş, çıkış ve mola uydurulmaz');
 }, { saat: '2026-12-23T18:00:05' });
-
-await dene('süreleri vermeyen sürümde adım kendiliğinden atlanır, kurulum biter', async (u) => {
-  const { p } = u;
-  git.sureler = null;
-  await gitlabaBaglan(p);
-  await baslik(p, 'Lokal AI bağlantısı');
-  await adimaGec(p, 'Projeler');
-  await dugme(p, 'Bu adımı atla').click();
-  await planim(p);
-  await p.getByText('Bu GitLab sürümü geçmiş süreleri vermiyor, o adım atlandı.').waitFor();
-  assert.deepEqual([await p.locator('.setupnav').count(), await gunluk(p)], [0, []]);
-  // Ayarlar’da nedeni yazar, günlük elle yazılabilir.
-  await dugme(p, 'Ayarlar').click();
-  await p.locator('[data-opens=times]').click();
-  await p.getByText(/^Bu GitLab sürümü süre kayıtlarını vermiyor/).waitFor();
-  assert.equal(await p.locator('.setupfoot button').count(), 0);
-});
-
-await dene('başka hesaba geçince önceki hesabın süreleri görünmez', async (u) => {
-  const { p } = u;
-  git.sureler = [sure(1, 31, '2026-12-22', 90), sure(2, 32, '2026-12-21', 30, { kim: 'ahmet' })];
-  await dugme(p, 'Ayarlar').click();
-  await gitlabaBaglan(p);
-  await p.locator('[data-opens=times]').click();
-  await p.locator('.timerow').first().waitFor();
-  assert.deepEqual(await sureler(p), [['Günlükte olmayanlar', ['22 Ara Sal', '1 sa 30 dk', 'Isıl test', true]]]);
-  await p.keyboard.press('Escape');
-  await dugme(p, 'Bağlantıyı kes').click();
-  await gitlabaBaglan(p, 'glpat-ahmet');
-  await p.locator('[data-opens=times]').click();
-  await p.locator('.timerow').first().waitFor();
-  assert.deepEqual(await sureler(p), [['Günlükte olmayanlar', ['21 Ara Pzt', '30 dk', 'Hücre ölçümü', true]]]);
-}, { ilk: false, saat: '2026-12-23T18:00:05' });
 
 await test('atlanan adımlar bir şey yazmaz, yarım kalan kurulum kaldığı adımdan sürer, biten bir daha açılmaz', async () => {
   sunucular();

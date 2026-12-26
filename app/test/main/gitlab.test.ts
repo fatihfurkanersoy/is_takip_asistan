@@ -28,12 +28,13 @@ test('yalnız GET gönderilir, anahtar başlıkta gider, adreste görünmez', as
   assert.ok(s.istekler.length >= 6);
   assert.deepEqual([...new Set(s.istekler.map((x) => x.yontem))], ['GET']);
   assert.ok(s.istekler.every((x) => x.anahtar === ANAHTAR && !x.yol.includes(ANAHTAR)));
-  // Kaynakta da yazma yolu bulunmaz.
-  for (const [dosya, kapi] of [['gitlab.ts', 1], ['gitlab-link.ts', 0], ['team-link.ts', 0], ['past-times.ts', 0]] as const) {
-    const metin = fs.readFileSync(path.join(import.meta.dirname, '../../src/main', dosya), 'utf8');
-    assert.doesNotMatch(metin, /POST|PUT|PATCH|DELETE|\bbody:/);
-    assert.deepEqual(metin.match(/\bmethod: .+?,|#fetch\(/g) ?? [], kapi ? ['#fetch(', "method: 'GET',"] : [], `${dosya}: ağa çıkan tek yer, tek yöntem`);
-  }
+  // Kaynakta tek yazma yolu vardır: süre ekler ya da siler, onu da yalnız time-send.ts çağırır.
+  const kaynak = fs.readdirSync(path.join(import.meta.dirname, '../../src/main')).filter((x) => x.endsWith('.ts')).map((dosya) => [dosya, fs.readFileSync(path.join(import.meta.dirname, '../../src/main', dosya), 'utf8')] as const);
+  const gecen = (parca: RegExp) => kaynak.filter(([, metin]) => parca.test(metin)).map(([dosya]) => dosya);
+  const git = kaynak.find(([dosya]) => dosya === 'gitlab.ts')![1];
+  assert.deepEqual(git.match(/#fetch\(|'(?:POST|PUT|PATCH|DELETE)'|mutation|#change\('?\w+/g), ['#fetch(', "'POST'", "#change('timelogCreate", "#change('timelogDelete", '#change(name', 'mutation'].sort((x, y) => git.indexOf(x) - git.indexOf(y)));
+  assert.deepEqual(gecen(/git\.(?:addTime|dropTime)\(/), ['time-send.ts']);
+  for (const dosya of ['gitlab-link.ts', 'team-link.ts', 'times.ts', 'issue-pool.ts']) assert.doesNotMatch(kaynak.find(([x]) => x === dosya)![1], /POST|PUT|PATCH|DELETE|\bbody:/, dosya);
 });
 
 test('bana atanmış açık işler sayfa sayfa, bağlı olanlar numarasıyla okunur', async () => {
@@ -104,7 +105,7 @@ test('bağlanınca işler öneri olarak gelir, anahtar kayıtlara yazılmaz', as
   const { records, git, kasa, klasor } = kur();
   await git.connect(`${s.url}/ekip/isler/-/issues`, ANAHTAR);
   assert.deepEqual(oneriler(records), ['X — Termokapül okuma']);
-  assert.deepEqual(records.settings.gitlab, { on: true, url: s.url, project: 'ekip/isler' });
+  assert.deepEqual(records.settings.gitlab, { on: true, url: s.url, project: 'ekip/isler', send: true });
   assert.deepEqual([git.status.ready, git.status.busy, git.status.problem, git.status.at], [true, false, null, an(PZT, '09:50')]);
   assert.ok(kasa.icerik!.includes(ANAHTAR));
   assert.equal(records.own.history().length, 0, 'okunan bilgi geçmişi doldurmaz');

@@ -1,16 +1,21 @@
 <script lang="ts">
-  // “Bu çalışmayı GitLab’a girdim” kutusu. Yalnız kullanıcının beyanıdır, sunucuya bir şey yazmaz.
+  // Günlük satırının GitLab kutusu. Basınca ne olacağına times.svelte.ts karar verir: bağlı projenin işinde süreyi GitLab’a yazar, öbürlerinde kullanıcının beyanıdır.
   import type { Mark } from '../../core/work.ts';
-  let { mark, label, taken = false, onclick }: {
+  let { mark, label, sends = false, busy = false, taken = false, onclick }: {
     mark: Mark; label: string;
-    /** Süre GitLab’dan alındı, kutuyu kullanıcı işaretlemedi. */
+    /** Boş kutu basınca süreyi GitLab’a gönderir. */
+    sends?: boolean;
+    /** Gönderiliyor, siliniyor ya da sonucu bekleniyor. */
+    busy?: boolean;
+    /** Süre GitLab’da kayıtlı, kutu kullanıcının beyanı değildir. */
     taken?: boolean; onclick: () => void;
   } = $props();
-  const STATE = { open: 'false', done: 'true', changed: 'mixed' } as const;
-  const HINT = { open: 'GitLab’a girdiysen işaretle', done: 'GitLab’a girdiğini işaretledin', changed: 'Süre değişti. GitLab’ı düzelttiysen yeniden işaretle' };
+  const STATE = { open: 'false', done: 'true', changed: 'mixed', kept: 'false' } as const;
+  const HINT = { open: 'GitLab’a girdiysen işaretle', done: 'GitLab’a girdiğini işaretledin', changed: 'Süre değişti. GitLab’ı düzelttiysen yeniden işaretle', kept: 'İşareti geri koy' };
+  const hint = $derived(busy ? 'GitLab’dan yanıt bekleniyor' : taken && mark === 'done' ? 'GitLab’da kayıtlı' : taken && mark === 'changed' ? 'GitLab’daki süre farklı' : sends && mark === 'open' ? 'Süreyi GitLab’a gönder' : HINT[mark]);
 </script>
 
 <!-- Süzgeçte işaretlenen satır kalkar. Çift tıklamanın ikincisi alttaki satırı işaretlemesin. -->
 <button
-  type="button" class={['markbox', mark]} role="checkbox" aria-checked={STATE[mark]} aria-label={label} title={taken && mark === 'done' ? 'GitLab’da zaten yazılı' : HINT[mark]}
-  onclick={(e) => e.detail < 2 && onclick()}><i></i></button>
+  type="button" class={['markbox', mark, { sends: sends && mark === 'open', busy }]} role="checkbox" aria-checked={STATE[mark]} aria-busy={busy || undefined} aria-label={label} title={hint}
+  onclick={(e) => e.detail < 2 && !busy && onclick()}><i></i></button>

@@ -1,0 +1,212 @@
+// Süre eşitlemesi: ne zaman hangi dönem okunur, sıra, gece taraması, yarım okuma, hesap değişimi. Sunucu sahtedir, bu dosyada hiçbir şey yazılmaz.
+import { after, afterEach, beforeEach, test } from 'node:test';
+import assert from 'node:assert/strict';
+import type { ServerResponse } from 'node:http';
+import path from 'node:path';
+import { checkedAt } from '../../src/core/time-cover.ts';
+import { ANAHTAR } from '../sahte-gitlab.ts';
+import { an } from '../core/yardim.ts';
+import { BUGUN, DAKIKA, kapat, kisa, kur, okunan, s, sifirla, sure, yazilan } from './sure-kur.ts';
+
+beforeEach(sifirla);
+afterEach(() => assert.deepEqual(yazilan(), [], 'eşitleme GitLab’a yazmaz'));
+after(kapat);
+const SON14 = '2026-12-11…2026-12-26', json = { 'content-type': 'application/json' };
+const graphql = (kod: number, govde: unknown) => (yol: string, yanit: ServerResponse) => yol.startsWith('/api/graphql') && !!yanit.writeHead(kod, json).end(typeof govde === 'string' ? govde : JSON.stringify(govde));
+
+test('açılış, günlüğe giriş, Yenile ve tepside geçen 30 dakika: dördü de yeni okuma başlatır', async () => {
+  const k = await kur();
+  k.times.tick();
+  await k.bitsin();
+  assert.deepEqual(okunan(), [SON14]);
+  k.times.tick();
+  await k.bitsin();
+  assert.equal(okunan().length, 1, 'süresi gelmeden yeniden okunmaz');
+  s.istekler.length = 0;
+  k.times.enter();
+  await k.bitsin();
+  // Önce son iki hafta, sonra küçük parçalarla iki aya kadar.
+  assert.deepEqual(okunan(), [SON14, '2026-11-27…2026-12-12', '2026-11-13…2026-11-28', '2026-10-30…2026-11-14', '2026-10-24…2026-10-31']);
+  s.istekler.length = 0;
+  k.times.enter();
+  await k.bitsin();
+  assert.deepEqual(okunan(), [SON14], 'güncel eski günler yeniden istenmez');
+  s.istekler.length = 0;
+  k.times.refresh('2026-12-21', '2026-12-27');
+  await k.bitsin();
+  assert.deepEqual(okunan(), ['2026-12-20…2026-12-26'], 'gelecek günler istenmez');
+  s.istekler.length = 0;
+  k.saat.simdi += 30 * DAKIKA;
+  k.times.tick();
+  await k.bitsin();
+  assert.deepEqual([okunan(), s.enCok], [[SON14], 1]);
+});
+
+test('seçilen dönem iki aylık taramanın önüne geçer, güncel dönem için istek gitmez', async () => {
+  const k = await kur();
+  k.durus.araya = () => { k.durus.araya = null; k.times.look('2026-11-02', '2026-11-08'); k.times.look('2026-08-03', '2026-08-09'); };
+  k.times.enter();
+  await k.bitsin();
+  // Zaten sırada olan parça ikinci kez istenmez, öne geçer.
+  assert.deepEqual(okunan().slice(0, 4), [SON14, '2026-10-30…2026-11-14', '2026-08-02…2026-08-10', '2026-11-27…2026-12-12']);
+  assert.equal(okunan().length, 6);
+  s.istekler.length = 0;
+  k.times.look('2026-11-02', '2026-11-08');
+  k.times.look('2026-12-21', '2026-12-27');
+  await k.bitsin();
+  assert.deepEqual(okunan(), []);
+  // İki aydan eski dönem ancak seçilince okunur, eskiyince yeniden.
+  k.times.look('2026-07-01', '2026-07-31');
+  await k.bitsin();
+  assert.deepEqual(okunan(), ['2026-06-30…2026-08-01']);
+  k.saat.simdi += 31 * DAKIKA;
+  k.times.look('2026-07-01', '2026-07-31');
+  await k.bitsin();
+  assert.equal(okunan().length, 2);
+});
+
+test('okunan süreler işaretli gelir, iki kez eşitlemek hiçbir şeyi yinelemez, zile tek bildirim düşer', async () => {
+  s.sureler = [sure(31, '2026-12-22', 30, 'Test'), sure(31, '2026-12-22', 45, 'Rapor'), sure(32, '2026-11-20', 60), sure(31, '2026-12-22', 480, '', { kim: 'ahmet' })];
+  const k = await kur(), id = k.yaz('2026-12-22', 'Rapor', 45);
+  for (let i = 0; i < 2; i++) {
+    k.times.enter();
+    await k.bitsin();
+    assert.deepEqual(kisa(k), [['Şarj eğrisi raporu', 60, 'done', null], ['Rapor', 45, 'done', null], ['Test', 30, 'done', null]]);
+  }
+  assert.deepEqual([k.bell.view.items.map((x) => x.about), k.records.own.state.workEntries[id]!.source!.ids.length, k.times.view.problem], [['2/1'], 1, null]);
+  assert.equal(checkedAt(k.times.view.covers, '2026-10-25', BUGUN), k.saat.simdi);
+  assert.equal(k.records.own.history().length, 1, 'eşitleme geri alma sırasına girmez');
+  // Kendi eklediğimiz satırı geri almak, süresi GitLab’da olduğu için satırı silmez.
+  const r = k.records.own.undo();
+  assert.match(r.notice!, /Süresi GitLab’da duran satır günlükte kaldı/);
+  assert.equal(kisa(k).length, 3);
+});
+
+test('gece bütün geçmiş yavaşça taranır, başka okuma sürerken bekler, sabah 07.30’da durur ve ertesi gece kaldığı yerden sürer', async () => {
+  s.sureler = [sure(31, '2026-10-20', 60, 'Eski'), sure(31, '2025-03-05', 45, 'Çok eski'), ...Array.from({ length: 130 }, () => sure(31, '2026-12-05', 1))];
+  const k = await kur({ saat: { simdi: an(BUGUN, '07:28') } }), dakika = async () => { k.times.tick(); await k.bitsin(); k.saat.simdi += DAKIKA; };
+  await dakika();
+  s.istekler.length = 0;
+  k.sessiz.evet = false;
+  await dakika();
+  assert.deepEqual(okunan(), []);
+  k.sessiz.evet = true;
+  k.saat.simdi = an(BUGUN, '07:29');
+  await dakika();
+  // Yüzden çok kayıt iki sayfadır, arasında en az beş saniye durulur.
+  assert.deepEqual([okunan(), k.durus.bekleme.filter((ms) => ms >= 5000).length], [['2026-11-24…2026-12-26', '2026-11-24…2026-12-26'], 1]);
+  for (let i = 0; i < 20; i++) await dakika();
+  assert.equal(okunan().length, 2, '07.30’dan sonra yeni parça başlamaz');
+  s.istekler.length = 0;
+  k.saat.simdi = an('2026-12-26', '02:00');
+  await dakika();
+  assert.deepEqual(okunan(), ['2026-12-12…2026-12-27'], 'gece de önce son iki hafta');
+  await dakika();
+  assert.equal(okunan()[1], '2026-10-24…2026-11-25', 'kaldığı yerden');
+  for (let i = 0; i < 60; i++) await dakika();
+  const hepsi = okunan(), kacta = s.istekler.length;
+  assert.ok(hepsi.some((x) => x.startsWith('1999-12-31')), 'ilk güne kadar gidildi');
+  assert.ok(kacta < 45, `boş yıllar büyük aralıklarla geçilir: ${kacta}`);
+  assert.deepEqual(kisa(k).slice(0, 2), [['Çok eski', 45, 'done', null], ['Eski', 60, 'done', null]]);
+  s.istekler.length = 0;
+  k.saat.simdi = an('2026-12-26', '05:00');
+  await dakika();
+  await dakika();
+  assert.deepEqual(okunan(), ['2026-12-12…2026-12-27'], 'gecede tek tur');
+});
+
+test('gece taraması kullanıcının seçtiği dönemi bekletmez', async () => {
+  s.sureler = Array.from({ length: 250 }, () => sure(31, '2026-12-01', 1));
+  const k = await kur({ saat: { simdi: an(BUGUN, '03:00') } });
+  k.times.tick();
+  await k.bitsin();
+  s.istekler.length = 0;
+  k.durus.araya = () => { k.durus.araya = null; k.times.look('2026-07-01', '2026-07-31'); };
+  k.times.tick();
+  await k.bitsin();
+  for (let i = 0; i < 20 && okunan().length < 2; i++) await k.bitsin();
+  assert.deepEqual(okunan().slice(0, 2), ['2026-11-24…2026-12-26', '2026-06-30…2026-08-01'], 'ikinci sayfa yerine seçilen dönem');
+});
+
+test('eksik okuma, yetki ve kesinti: günlük değişmez, nedeni yazar, sunucunun istediği kadar beklenir', async () => {
+  const k = await kur(), bir = [sure(31, '2026-12-22', 30, 'Test')];
+  k.yaz('2026-12-22', 'Test', 30, 31, true);
+  const once = JSON.stringify(k.records.own.state), dene = async () => { k.times.refresh('2026-12-12', BUGUN); await k.bitsin(); return k.times.view.problem; };
+  s.sureler = [...bir, sure(31, '2026-12-21', 60, '', { gizli: true })];
+  assert.match((await dene())!, /göstermedi, bu dönem karşılaştırılmadı/);
+  s.sureler = [...bir, sure(32, '2026-12-20', 60, '', { bozuk: true })];
+  assert.match((await dene())!, /göstermedi/);
+  s.sureler = bir;
+  for (const [yanit, neden] of [
+    [graphql(200, { data: { timelogs: { pageInfo: { hasNextPage: true, endCursor: null }, nodes: [] } } }), /tamamını göndermedi/],
+    [graphql(200, { data: { timelogs: { nodes: [] } } }), /süre kayıtlarını vermedi/],
+    [graphql(200, { data: { timelogs: null }, errors: [{ message: "The resource that you are attempting to access does not exist or you don't have permission to perform this action" }] }), /göremiyor olabilir/],
+    [graphql(403, { error: 'insufficient_scope' }), /okuma izni yok/], [graphql(502, 'x'), /yanıt vermiyor/], [graphql(404, '{}'), /GitLab 15\.0/],
+  ] as const) {
+    s.araya = yanit;
+    assert.match((await dene())!, neden);
+  }
+  assert.equal(JSON.stringify(k.records.own.state), once);
+  assert.deepEqual(k.times.view.covers, []);
+  s.araya = (yol, yanit) => yol.startsWith('/api/graphql') && !!yanit.writeHead(429, { ...json, 'retry-after': '600' }).end('{}');
+  assert.match((await dene())!, /bekletiyor/);
+  s.araya = null;
+  const kac = s.istekler.length;
+  k.saat.simdi += 5 * DAKIKA;
+  await dene();
+  k.times.tick();
+  await k.bitsin();
+  assert.equal(s.istekler.length, kac, 'beklenirken istek gitmez');
+  k.saat.simdi += 6 * DAKIKA;
+  assert.equal(await dene(), null);
+  assert.deepEqual(kisa(k), [['Test', 30, 'done', null]]);
+});
+
+test('GitLab 15.0 toplamı söylemez: bir kez denenir, sonra hiç sorulmaz', async () => {
+  s.surum = '15.0';
+  s.sureler = [sure(31, '2026-12-22', 90)];
+  const k = await kur();
+  k.times.refresh('2026-12-21', BUGUN);
+  await k.bitsin();
+  assert.deepEqual([kisa(k).length, okunan().length], [1, 2]);
+  k.times.refresh('2026-12-21', BUGUN);
+  await k.bitsin();
+  assert.equal(okunan().length, 3);
+});
+
+test('bağlı değilken, anahtarın sahibi bilinmezken ve örnek verilerde istek gitmez', async () => {
+  const hepsi = async (k: Awaited<ReturnType<typeof kur>>) => { k.times.tick(); k.times.enter(); k.times.look('2026-12-01', BUGUN); k.times.refresh('2026-12-01', BUGUN); await k.bitsin(); return okunan(); };
+  assert.deepEqual(await hepsi(await kur({ bagli: false })), []);
+  const adsiz = await kur({ anahtar: 'glpat-adsiz' });
+  assert.deepEqual(await hepsi(adsiz), []);
+  assert.match(adsiz.times.view.problem!, /kime ait/);
+  const k = await kur();
+  k.records.setDemo(true);
+  assert.deepEqual([await hepsi(k), k.bell.view.items, k.send.mode], [[], [], 'off']);
+});
+
+test('hesap değişince, bağlantı kesilince ve yedekten dönünce yoldaki yanıt kullanılmaz', async () => {
+  s.sureler = [sure(31, '2026-12-22', 90, 'Deniz’in'), sure(32, '2026-12-22', 30, 'Ahmet’in', { kim: 'ahmet' })];
+  const k = await kur(), yedek = path.join(k.klasor, 'geri.db');
+  k.records.own.backupTo(yedek);
+  for (const degis of [() => k.git.leave(), () => { k.records.restore(yedek); return Promise.resolve(); }]) {
+    const yolda = Promise.withResolvers<ServerResponse>();
+    s.araya = (yol, yanit) => { if (yol.startsWith('/api/graphql')) yolda.resolve(yanit); return yol.startsWith('/api/graphql'); };
+    k.times.refresh('2026-12-21', BUGUN);
+    const yanit = await yolda.promise;
+    await degis();
+    s.araya = null;
+    yanit.writeHead(200, json).end('{"data":{"timelogs":{"count":0,"pageInfo":{"hasNextPage":false,"endCursor":null},"nodes":[]}}}');
+    await k.bitsin();
+    assert.deepEqual([kisa(k), k.times.view.covers, k.times.view.problem], [[], [], null]);
+    await k.git.connect(`${s.url}/ekip/isler/-/issues`, ANAHTAR);
+  }
+  k.times.refresh('2026-12-21', BUGUN);
+  await k.bitsin();
+  await k.git.connect(`${s.url}/ekip/isler/-/issues`, 'glpat-ahmet');
+  assert.equal(k.times.view.covers.length, 1, 'yeni hesabın adı ilk okumada anlaşılır');
+  k.times.refresh('2026-12-21', BUGUN);
+  await k.bitsin();
+  assert.deepEqual([kisa(k).map((x) => x[0]).sort(), k.times.view.scope, k.times.view.covers.length], [['Ahmet’in', 'Deniz’in'], 'ekip/isler|ahmet', 1]);
+  assert.deepEqual(Object.values(k.records.own.state.timeLogs).map((t) => t.scope), ['ekip/isler|ahmet']);
+});

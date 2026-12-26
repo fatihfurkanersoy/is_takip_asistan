@@ -1,10 +1,11 @@
 // İsteğe bağlı bağlantılar. Hepsi kapalı gelir ve yalnız kullanıcının kendi kayıtlarıyla çalışır, örnek veriyle değil.
 import { session, shell } from 'electron';
 import type { PoolIssue } from '../core/match.ts';
-import type { Status } from '../core/protocol.ts';
+import type { Status, TimesView } from '../core/protocol.ts';
 import { AiBook } from './ai-book.ts';
 import { AiLink } from './ai-link.ts';
 import { Assist } from './assist-link.ts';
+import { Bell } from './bell.ts';
 import { realClock } from './clock.ts';
 import { now, pause, system } from './env.ts';
 import { GitLabLink } from './gitlab-link.ts';
@@ -13,10 +14,11 @@ import { IssuePool } from './issue-pool.ts';
 import { log } from './log.ts';
 import { Mirror } from './mirror.ts';
 import type { Fetch } from './outside.ts';
-import { PastTimes } from './past-times.ts';
 import type { Records } from './records.ts';
 import { RocketLink } from './rocket-link.ts';
 import { TeamLink, type TeamNews } from './team-link.ts';
+import { TimeSend } from './time-send.ts';
+import { Times } from './times.ts';
 import { aiVault, gitlabVault, rocketVault } from './vault.ts';
 
 /**
@@ -24,6 +26,13 @@ import { aiVault, gitlabVault, rocketVault } from './vault.ts';
  * Bu ayrı oturum diske bir şey yazmaz; şirketin sertifika ve vekil sunucu ayarlarını Windows’tan alır.
  */
 const fetchOutside: Fetch = (url, init) => session.fromPartition('baglanti', { cache: false }).fetch(url, init);
+/** GitLab’ın istekleri. Chromium, daha önce kullanılmış bir bağlantı yanıtsız kopunca isteği kendisi yineler ve süre iki kez yazılırdı. Yazan istek bu yüzden her seferinde yeni bağlantıyla gider. */
+const fetchGitLab: Fetch = async (url, init) => {
+  if ((init?.method ?? 'GET') === 'GET') return fetchOutside(url, init);
+  const once = session.fromPartition('yazma', { cache: false });
+  await once.closeAllConnections();
+  return once.fetch(url, init);
+};
 
 export class Links {
   /** Ana pencere ekranda mı? Tepside beklerken Planım ile Takvim için okunmaz, yalnız gecenin tam okuması yapılır. */
@@ -31,9 +40,13 @@ export class Links {
   onStatus = () => {};
   onTeam: (news: TeamNews) => void = () => {};
   onOpened: (issue: PoolIssue) => void = () => {};
+  onTimes: () => void = () => {};
   readonly gitlab: GitLabLink;
   readonly team: TeamLink;
-  readonly times: PastTimes;
+  /** Süre eşitlemesi, tikle gönderme ve zil. */
+  readonly times: Times;
+  readonly send: TimeSend;
+  readonly bell: Bell;
   readonly rocket: RocketLink;
   readonly ai: AiLink;
   readonly book: AiBook;
@@ -48,14 +61,22 @@ export class Links {
   constructor(records: Records) {
     this.#records = records;
     const common = { records, now, log, fetch: fetchOutside, onStatus: () => this.onStatus() }, clock = realClock(now);
-    this.gitlab = new GitLabLink({ ...common, vault: gitlabVault, onAccount: () => {
+    this.gitlab = new GitLabLink({ ...common, fetch: fetchGitLab, vault: gitlabVault, onAccount: () => {
       this.team.reset();
       this.pool.reset();
       this.desk.reset();
       this.assist.reset();
       this.times.reset();
-    }, onRead: () => this.keepFresh() });
-    this.times = new PastTimes({ records, client: () => this.gitlab.client(), now });
+      this.send.reset();
+    }, onRead: () => { void this.keepFresh(); this.send.tick(); } });
+    this.bell = new Bell(records, now);
+    this.times = new Times({
+      records, gitlab: this.gitlab, now, pause, log, isQuiet: () => !this.gitlab.status.busy && !this.team.status.reading, onView: () => this.onTimes(),
+      onNews: ({ added, matched }) => this.bell.ring({
+        text: 'GitLab süreleri eşitlendi', about: [added.length && `${added.length} çalışma günlüğe eklendi`, matched.length && `${matched.length} kayıt eşleşti`].filter(Boolean).join(' · '), go: 'times',
+      }),
+    });
+    this.send = new TimeSend({ records, times: this.times, now, log, onView: () => this.onTimes() });
     // Ekip okumasına kayıtlar verilmez, yalnız bağlantının yeri ve ekranın seçimleri verilir.
     this.team = new TeamLink({
       place: () => records.settings.gitlab, client: () => this.gitlab.client(), folder: system, now, pause, log, onNews: (news) => this.onTeam(news),
@@ -72,9 +93,14 @@ export class Links {
   get status(): Pick<Status, 'gitlab' | 'rocket' | 'ai' | 'mirror'> {
     return { gitlab: this.gitlab.status, rocket: this.rocket.status, ai: this.ai.status, mirror: this.mirror.status };
   }
+  get timesView(): TimesView {
+    return { ...this.times.view, send: this.send.mode, working: this.send.working };
+  }
   /** Her dakika ve uykudan dönünce. Zamanı gelmeyen iş hiçbir şey yapmaz. */
   tick() {
     void this.gitlab.tick();
+    this.times.tick();
+    this.send.tick();
     void this.rocket.tick();
     void this.ai.tick();
     void this.keepFresh();
@@ -91,6 +117,7 @@ export class Links {
     this.ai.apply();
     this.assist.apply();
     this.mirror.write();
+    this.onTimes();
   }
   stop() {
     this.mirror.stop();

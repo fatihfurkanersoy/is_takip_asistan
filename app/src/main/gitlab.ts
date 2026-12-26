@@ -1,4 +1,5 @@
-// GitLab’ı yalnız okur. Ağa çıkan tek yer `#send`, tek yöntem GET’tir; yazan bir yol bilerek yoktur.
+// GitLab’ı okur. Ağa çıkan tek yer `#send`dir. Yazan tek yol `#change`dir ve yalnız kullanıcının kendi süre kaydını ekler ya da siler (K68, K70).
+// Onu çağıran tek yer time-send.ts’tir: ekip okuması, öneriler, etiketler ve şablonlar GET dışında istek göndermez.
 // Kişisel okuma (`read`) ile ekip okuması (`team`, `comments`, `picture`) ayrıdır, dönüş tipleri de birbirinin yerine geçmez.
 import { Refusal } from '../core/commands.ts';
 import { addDays, type Day } from '../core/dates.ts';
@@ -6,6 +7,7 @@ import type { RawIssue, RawMerge, RawPush, Reading } from '../core/gitlab.ts';
 import type { ProjectLabel } from '../core/label-projects.ts';
 import type { RawPerson, RawTeamIssue, TeamReading } from '../core/team.ts';
 import type { RawTime, TimesAnswer } from '../core/timelogs.ts';
+import { clean } from '../core/text.ts';
 import { wikiPages, type RawPage, type WikiPage, type WikiPlace } from '../core/wiki.ts';
 import { BAD_CERTIFICATE, failure, isToken, type Fetch } from './outside.ts';
 
@@ -22,6 +24,16 @@ export class GitLabError extends Refusal {
     this.wait = wait;
   }
 }
+/** İstek gitti ama sonucu bilinmiyor: süre yazılmış da olabilir, yazılmamış da. GitLab yeniden okunmadan tekrarlanmaz. */
+export class UnsureError extends GitLabError {}
+/** Süre yazılamıyor: anahtarın `api` izni yok, projede yetki yok ya da sunucunun sürümü eski. */
+export class DeniedError extends GitLabError {
+  readonly why: 'old' | 'right';
+  constructor(why: 'old' | 'right') {
+    super(why === 'old' ? 'Süre göndermek için GitLab 15.3 ya da yenisi gerekiyor.' : 'GitLab bu anahtarla süre yazılmasına izin vermedi.', 403);
+    this.why = why;
+  }
+}
 const BAD_TOKEN = 'Erişim anahtarı geçersiz ya da süresi dolmuş.';
 const REDIRECTS = 'Bu adres başka yere yönlendiriyor. Tarayıcıda açılan son adresi yapıştır.';
 const NO_TIMES = 'GitLab süre kayıtlarını vermedi. Bu anahtar onları göremiyor olabilir.';
@@ -33,16 +45,17 @@ const MINE_PAGES = 5, RECHECK = 4 * CHUNK;
 const LAST_PAGE = 500;
 /** GitLab yüklenen fotoğrafı 200 KB ile sınırlar. Ekranda en çok 60 piksel görünür, büyük ekranda net kalsın diye 192 istenir. */
 const PICTURE = 200 * 1024, PICTURE_WIDTH = 192;
-/** İki ayın süreleri bir iki sayfadır. */
+/** Bir aralığın süreleri birkaç sayfadır. */
 const TIME_PAGES = 100;
 /**
  * Kişinin projeye yazdığı süreler. Yalnız GitLab 15.0’da da bulunan alanlar istenir: sürüm bir alanı tanımıyorsa sorgunun tamamı geri çevrilir.
- * Sunucunun saydığı toplam bu yüzden ayrı sorulur.
+ * Sunucunun saydığı toplam, onu tanıyan sürümde aynı istekle gelir.
  */
-const TIMES_OF = 'timelogs(username: $user, projectId: $project, startDate: $from, endDate: $to, ', TIMES_ASK = 'query($user: String!, $project: ProjectID!, $from: Time!, $to: Time!';
-const TIMES = `${TIMES_ASK}, $after: String) { ${TIMES_OF}first: 100, after: $after) { pageInfo { hasNextPage endCursor } nodes {
-  id spentAt timeSpent summary user { username } issue { iid title webUrl labels { nodes { title } } } mergeRequest { iid } } } }`;
-const TIMES_COUNT = `${TIMES_ASK}) { ${TIMES_OF}first: 1) { count } }`;
+const TIME_FIELDS = 'id spentAt timeSpent summary user { username } issue { iid title webUrl labels { nodes { title } } } mergeRequest { iid }';
+const timesAsk = (counted: boolean) => `query($user: String!, $project: ProjectID!, $from: Time!, $to: Time!, $after: String) {
+  timelogs(username: $user, projectId: $project, startDate: $from, endDate: $to, first: 100, after: $after) { ${counted ? 'count ' : ''}pageInfo { hasNextPage endCursor } nodes { ${TIME_FIELDS} } } }`;
+/** Yazılacak süre kaydı. `spentAt` türü sürüme göre değiştiği için değerler sorgunun içine yazılır. */
+export interface NewTime { issue: number; spent: string; at: string; summary: string }
 /** Saklanan şablon. `file` dosyasının depodaki kimliğidir, içi değişince o da değişir. */
 export interface StoredTemplate { name: string; text: string; file: string | null }
 /** İki istek arasındaki bekleyiş. */
@@ -66,6 +79,11 @@ export class GitLab {
   #fetch: Fetch;
   /** Depo numarası → yolu. */
   #paths = new Map<number, string>();
+  /** Projenin yolu → numarası ve işin adresi → sunucudaki kimliği. Değişmezler, her okumada yeniden sorulmazlar. */
+  #ids = new Map<string, number>();
+  #issues = new Map<string, { id: number; url: string }>();
+  /** Sunucu süre kayıtlarının toplamını söylüyor mu? */
+  #counts = true;
   #me: RawPerson | null = null;
   /** Bir okumaya sığmayan önerilerde sıra kimde? */
   #turn = 0;
@@ -78,20 +96,22 @@ export class GitLab {
     this.#fetch = fetch;
   }
 
-  async #send(url: URL, headers: Record<string, string>): Promise<Response> {
+  async #send(url: URL, headers: Record<string, string>, body?: string): Promise<Response> {
     let reply: Response;
     this.asked++;
     try {
       reply = await this.#fetch(url.href, {
-        method: 'GET', headers,
+        ...(body === undefined ? { method: 'GET', headers } : { method: 'POST', headers: { ...headers, 'content-type': 'application/json' }, body }),
         // Yönlendirme izlenmez, anahtar yalnız kullanıcının yazdığı sunucuya gider.
         redirect: 'manual', credentials: 'omit', cache: 'no-store', signal: AbortSignal.timeout(TIMEOUT),
       });
     } catch (error) {
       const cause = failure(error);
       if (cause === 'redirect') throw new GitLabError(REDIRECTS, 302);
+      if (cause !== 'certificate' && body !== undefined) throw new UnsureError(NO_REPLY);
       throw new GitLabError(cause === 'certificate' ? BAD_CERTIFICATE : NO_REPLY);
     }
+    if (body !== undefined && reply.status >= 500) throw new UnsureError(`GitLab yanıt vermiyor (${reply.status}).`, reply.status);
     if (!reply.ok) throw refusal(reply);
     return reply;
   }
@@ -328,19 +348,26 @@ export class GitLab {
     return data.filter(isRow).map(toTeamIssue).filter((i) => i !== null);
   }
 
-  // Geçmiş süreler. Yalnız kullanıcı isteyince okunur (past-times.ts).
+  // Süre kayıtları (times.ts).
 
-  /** Kullanıcının bu projedeki işlere `from` ile `to` arasında yazdığı süreler. Sunucunun sürümü bunu vermiyorsa null. Bir sayfa eksikse hata verir, yarım liste dönmez. */
-  async times(project: string, username: string, from: Day, to: Day): Promise<TimesAnswer | null> {
-    const { data: found } = await this.#get(`projects/${encodeURIComponent(project)}`), id = number(row(found).id);
-    if (!Number.isInteger(id) || id < 1) throw new GitLabError(NOT_GITLAB);
-    const place = { user: username, project: `gid://gitlab/Project/${id}`, from, to }, times = new Map<number, RawTime>(), seen = new Set<string>();
-    let unread = 0, after: string | null = null;
+  /**
+   * Kullanıcının bu projedeki işlere `from` ile `to` arasında yazdığı süreler. Sunucunun sürümü bunu vermiyorsa null.
+   * Bir sayfa eksikse hata verir, yarım liste dönmez. `rest` verilirse sonraki sayfadan önce beklenir.
+   */
+  async times(project: string, username: string, from: Day, to: Day, rest?: Rest): Promise<TimesAnswer | null> {
+    const place = { user: username, project: `gid://gitlab/Project/${await this.#idOf(project)}`, from, to }, times = new Map<number, RawTime>(), seen = new Set<string>();
+    let unread = 0, total: number | null = null, after: string | null = null;
     for (let page = 1; ; page++) {
-      const answer: Row | null = await this.#ask(TIMES, { ...place, after });
+      if (page > 1) await rest?.();
+      let answer: Row | null = await this.#ask(timesAsk(this.#counts), { ...place, after });
+      if (!answer && this.#counts && page === 1) {
+        answer = await this.#ask(timesAsk(false), { ...place, after });
+        if (answer) this.#counts = false;
+      }
       if (!answer) return null;
-      const { nodes, pageInfo } = answer, { hasNextPage, endCursor } = row(pageInfo);
+      const { nodes, pageInfo, count } = answer, { hasNextPage, endCursor } = row(pageInfo);
       if (!Array.isArray(nodes) || typeof hasNextPage !== 'boolean') throw new GitLabError(NO_TIMES);
+      if (typeof count === 'number') total = count;
       for (const time of nodes.map(toTime)) {
         if (time) times.set(time.id, time);
         else unread++;
@@ -350,8 +377,15 @@ export class GitLab {
       if (!after || seen.has(after) || page >= TIME_PAGES) throw new GitLabError(CUT);
       seen.add(after);
     }
-    const total = await this.#ask(TIMES_COUNT, place).then((x) => x?.count, () => null);
-    return { times: [...times.values()], unread, total: typeof total === 'number' ? total : null };
+    return { times: [...times.values()], unread, total };
+  }
+  async #idOf(project: string): Promise<number> {
+    const known = this.#ids.get(project);
+    if (known) return known;
+    const { data } = await this.#get(`projects/${encodeURIComponent(project)}`), id = number(row(data).id);
+    if (!Number.isInteger(id) || id < 1) throw new GitLabError(NOT_GITLAB);
+    this.#ids.set(project, id);
+    return id;
   }
   /** GraphQL sorusu da GET ile gider, GitLab bu yolla hiçbir şeyi değiştirmez. Sürüm soruyu tanımıyorsa null. */
   async #ask(query: string, variables: Record<string, string | null>): Promise<Row | null> {
@@ -365,10 +399,45 @@ export class GitLab {
       if (error instanceof GitLabError && error.status === 404) return null;
       throw error;
     }
-    const times = row(answer.data).timelogs, problems = Array.isArray(answer.errors) ? answer.errors.map((e) => text(row(e).message)) : [];
+    const times = row(answer.data).timelogs, problems = problemsOf(answer.errors);
     if (isRow(times)) return times;
-    if (problems.some((p) => /doesn't exist on type|doesn't accept argument|isn't a defined/i.test(p))) return null;
+    if (problems.some(isUnknown)) return null;
     throw new GitLabError(NO_TIMES);
+  }
+  /** İşin sunucudaki kimliği ve kendi adresi. */
+  async issueId(project: string, iid: number): Promise<{ id: number; url: string }> {
+    const key = `${project}#${iid}`, known = this.#issues.get(key);
+    if (known) return known;
+    const { data } = await this.#get(`${issuesOf(project)}/${iid}`), found = { id: number(row(data).id), url: webUrl(row(data).web_url) };
+    if (!Number.isInteger(found.id) || found.id < 1 || number(row(data).iid) !== iid || !found.url) throw new GitLabError(NOT_GITLAB);
+    this.#issues.set(key, found);
+    return found;
+  }
+  /** Anahtarın izinleri. Eski sunucu ve kişisel olmayan anahtar söylemez, o zaman null. */
+  async scopes(): Promise<string[] | null> {
+    const found = await this.#get('personal_access_tokens/self').then(({ data }) => row(data).scopes, (error) => { if (isForbidden(error)) return null; throw error; });
+    return Array.isArray(found) ? found.map(text) : null;
+  }
+  /** Süre kaydı ekler, sunucunun yazdığını döndürür. */
+  async addTime({ issue, spent, at, summary }: NewTime): Promise<RawTime> {
+    const input = `issuableId: "gid://gitlab/Issue/${issue}", timeSpent: ${JSON.stringify(spent)}, spentAt: ${JSON.stringify(at)}, summary: ${JSON.stringify(summary)}`;
+    const time = toTime((await this.#change('timelogCreate', input, TIME_FIELDS)).timelog);
+    if (!time) throw new UnsureError('GitLab süreyi yazıp yazmadığını söylemedi.');
+    return time;
+  }
+  async dropTime(no: number): Promise<void> {
+    await this.#change('timelogDelete', `id: "gid://gitlab/Timelog/${no}"`, 'id');
+  }
+  /** Tek istekte tek değişiklik. GitLab’ın yanıtı 200 olsa da hata taşıyabilir. */
+  async #change(name: 'timelogCreate' | 'timelogDelete', input: string, fields: string): Promise<Row> {
+    const reply = await this.#send(new URL(`${this.#access.url}/api/graphql`), { 'PRIVATE-TOKEN': this.#access.token, accept: 'application/json' }, JSON.stringify({ query: `mutation { ${name}(input: { ${input} }) { timelog { ${fields} } errors } }` }))
+      .catch((error) => { throw error instanceof GitLabError && !(error instanceof UnsureError) && (error.status === 403 || error.status === 404) ? new DeniedError('right') : error; });
+    const answer = row(await reply.json().catch(() => { throw new UnsureError(NO_REPLY); })), done = row(answer.data)[name], problems = [...problemsOf(answer.errors), ...(Array.isArray(row(done).errors) ? (row(done).errors as unknown[]).map(text) : [])];
+    if (problems.some(isUnknown)) throw new DeniedError('old');
+    if (problems.some((p) => /permission|not exist|insufficient|unauthorized/i.test(p))) throw new DeniedError('right');
+    if (problems.length) throw new GitLabError(`GitLab süreyi kabul etmedi: ${clean(problems[0]!, 160)}`, 422);
+    if (!isRow(done)) throw new UnsureError('GitLab süreyi yazıp yazmadığını söylemedi.');
+    return done;
   }
 
   // Ekip okuması. Yalnız GitLab sekmesi içindir, sonucu kişisel kayıtlara hiç verilmez.
@@ -454,6 +523,9 @@ const text = (x: unknown) => (typeof x === 'string' ? x : '');
 const textOrNull = (x: unknown) => (typeof x === 'string' ? x : null);
 const number = (x: unknown) => (typeof x === 'number' && Number.isFinite(x) ? x : 0);
 const row = (x: unknown): Row => (isRow(x) ? x : {});
+const problemsOf = (errors: unknown) => (Array.isArray(errors) ? errors.map((e) => text(row(e).message)) : []);
+/** Sunucunun sürümü bu alanı ya da işlemi tanımıyor. */
+const isUnknown = (problem: string) => /doesn't exist on type|doesn't accept argument|isn't a defined/i.test(problem);
 const webUrl = (x: unknown) => (/^https?:\/\//i.test(text(x)) ? text(x) : '');
 const isReal = (i: RawIssue) => Number.isInteger(i.iid) && i.iid > 0;
 const issuesOf = (project: string) => `projects/${encodeURIComponent(project)}/issues`;

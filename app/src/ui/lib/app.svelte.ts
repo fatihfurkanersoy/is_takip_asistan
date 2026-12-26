@@ -4,10 +4,9 @@ import { Refusal, type Command } from '../../core/commands.ts';
 import { addDays, clock, dateOf, dayAt, daysInMonth, diffDays, fmtShort, makeDay, minutesAt, monthOf, weekOf, yearOf, type Day } from '../../core/dates.ts';
 import { applyChanges, emptyState, type Change, type Id, type NotePage, type ProjectIcon, type State, type Suggestion, type Task } from '../../core/model.ts';
 import { attendedIn, dayOf, focused, offers, planned, planView, toAttend } from '../../core/plan.ts';
-import { noLink, type Place, type Push, type RunResult, type SetupStep, type Status, type UndoInfo } from '../../core/protocol.ts';
+import { noLink, noTimes, type BellView, type Place, type Push, type RunResult, type SetupStep, type Status, type TimesView, type UndoInfo } from '../../core/protocol.ts';
 import { defaultSettings, type Settings, type SettingsPatch } from '../../core/settings.ts';
 import type { Who } from '../../core/team.ts';
-import type { TimePick } from '../../core/timelogs.ts';
 import { NEAR, periodOf, shiftPeriod, type Period, type Span } from '../../core/work-period.ts';
 import { api } from './bridge.ts';
 import type { IconName } from '../design/cizim.ts';
@@ -29,8 +28,8 @@ export type Dialog =
   | { type: 'project'; id: Id | null; name?: string }
   /** `ref` doluysa metni gelmeyen mesajın metni yazılır. */
   | { type: 'message'; projectId: Id; ref?: string };
-/** `work` doluysa bildirimden günlükteki o satıra gidilir. */
-export interface Notice { id: number; text: string; undo: boolean; warn: boolean; work: Id | null }
+/** `work` doluysa bildirimden günlükteki o satıra gidilir. `act` bildirimin kendi düğmesidir. */
+export interface Notice { id: number; text: string; undo: boolean; warn: boolean; work: Id | null; act: { label: string; run: () => void } | null }
 
 /** Görev ya da toplantı satırında açılan süre formu. Kaydedilene kadar hiçbir şey yazmaz. */
 export interface Logging {
@@ -68,7 +67,7 @@ export interface LogView {
 export interface LogReview { id: Id | null; tab: 'issue' | 'text' }
 /** Ayarlar’ın içindeki yapay zekâ sayfaları. */
 export type AiPage = 'home' | 'prompts' | 'memory' | 'log';
-export type GitLabPage = 'projects' | 'times' | 'labels';
+export type GitLabPage = 'projects' | 'labels' | 'hidden' | 'key';
 export type StatsView = { span: Span; at: Day | null } | ({ span: 'range' } & Period);
 export const LOG_START: LogView = { span: 'days', at: null, more: 0, waiting: false, folded: [], exporting: false, stats: null, review: null, top: 0 };
 /** GitLab sekmesinde kalınan yer. Uygulama kapanınca unutulur; görünüm, kişiler, ölçek ve tarihsizler ekip için ayrıca saklanır. */
@@ -108,6 +107,9 @@ class Asistan {
   demo = $state(false);
   info = $state.raw({ version: '', folder: '' });
   status = $state.raw<Status>({ platform: '', hotkey: 'off', backup: { last: null, failed: false }, textSize: 100, gitlab: noLink, rocket: noLink, ai: noLink, mirror: noLink });
+  /** GitLab süre eşitlemesi ve üst çubuktaki zil. */
+  times = $state.raw<TimesView>(noTimes);
+  bell = $state.raw<BellView>({ items: [], seen: 0 });
 
   now = $state(Date.now());
   today = $derived(dayAt(this.now));
@@ -186,6 +188,8 @@ class Asistan {
     this.demo = boot.demo;
     this.info = { version: boot.version, folder: boot.folder };
     this.status = boot.status;
+    this.times = boot.times;
+    this.bell = boot.bell;
     this.setup = boot.setup;
     this.touch();
     const view = boot.view as View | null;
@@ -212,6 +216,8 @@ class Asistan {
     if (event.type === 'changes') this.#accept(event.rev, event.changes, event.undo);
     else if (event.type === 'settings') this.settings = event.settings;
     else if (event.type === 'status') this.status = event.status;
+    else if (event.type === 'times') this.times = event.view;
+    else if (event.type === 'bell') this.bell = event.view;
     else if (event.type === 'place') this.#move(() => this.#visit(event.place));
     else if (event.type === 'rest') this.#rest();
     else if (event.type === 'reload') {
@@ -222,7 +228,7 @@ class Asistan {
   /** Pencere bir süredir gizli. Yeniden kurulunca aynen gelmeyecek bir şey açıksa yanıt verilmez, pencere bellekte kalır. */
   #rest() {
     const busy = this.dialog || this.entry || this.menu || drag.cargo || !['today', 'projects', 'calendar', 'worklog', 'gitlab'].includes(this.nav)
-      || document.querySelector('form, .review, :popover-open') || (this.nav === 'projects' && document.querySelector('[aria-expanded=true]'));
+      || document.querySelector('form, .review, dialog[open], :popover-open') || (this.nav === 'projects' && document.querySelector('[aria-expanded=true]'));
     if (busy) return;
     const view = { ...Object.fromEntries(KEPT.map((key) => [key, this[key]])), scroll: scrollers().map((x) => x.scrollTop) };
     void api.rest(view).catch(() => {});
@@ -262,10 +268,6 @@ class Asistan {
   run(command: Command) {
     return this.#attempt(() => api.run(command), true, LOGS.includes(command.type));
   }
-  /** GitLab’daki geçmiş sürelerden seçilenler. Satırları ana süreç kendi okumasından kurar. */
-  takeTimes(picks: TimePick[]) {
-    return this.#attempt(() => api.takeTimes(picks), true);
-  }
   undo() {
     return this.#attempt(() => api.undo(), false);
   }
@@ -282,8 +284,8 @@ class Asistan {
       this.say(error instanceof Error ? error.message : String(error), { warn: true });
     }
   }
-  say(text: string, { undo = false, warn = false, work = null }: { undo?: boolean; warn?: boolean; work?: Id | null } = {}) {
-    this.notice = { id: ++this.#notices, text, undo, warn, work };
+  say(text: string, { undo = false, warn = false, work = null, act = null }: Partial<Pick<Notice, 'undo' | 'warn' | 'work' | 'act'>> = {}) {
+    this.notice = { id: ++this.#notices, text, undo, warn, work, act };
   }
 
   // Gezinme
@@ -415,6 +417,14 @@ class Asistan {
     this.log = { ...(here ? { ...this.log, waiting: false, exporting: false, stats: null } : day > addDays(this.today, -NEAR) ? LOG_START : { ...LOG_START, at: day }), folded };
     if (this.nav !== 'worklog') this.go('worklog');
     this.light(at);
+  }
+  /** Ayarlar’ın GitLab sayfalarından birini açar. */
+  openGitLab(page: GitLabPage) {
+    this.#move(() => {
+      this.dialog = this.entry = this.logging = this.aiPage = null;
+      this.nav = 'settings';
+      this.gitlabPage = page;
+    });
   }
   /** Kaydı günlükteki yerinde gösterir ve kısa süre vurgular. */
   openWork(id: Id) {

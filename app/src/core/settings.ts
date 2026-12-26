@@ -33,7 +33,8 @@ export interface Settings {
   /** Her yerden hızlı ekleme kısayolu. Boşsa kapalı. */
   hotkey: string;
   // İsteğe bağlı bağlantılar. Kimlik bilgisi burada tutulmaz.
-  gitlab: { on: boolean; url: string; project: string };
+  /** `send`: Çalışma Günlüğü’nde tiklenen satırın süresi GitLab’a yazılır. Kapalıyken kutu yalnız “girdim” demektir. */
+  gitlab: { on: boolean; url: string; project: string; send: boolean };
   /** `name`, Rocket.Chat’teki kullanıcı adı. Ayarlar’da hangi hesapla bağlanıldığını gösterir. */
   rocket: { on: boolean; url: string; name: string };
   ai: AiSettings;
@@ -81,12 +82,12 @@ export const autoTextSize = (width: number, height: number) =>
 export const nextTextSize = (now: number, step: 1 | -1): number =>
   (step > 0 ? TEXT_SIZES.find((x) => x > now) : TEXT_SIZES.findLast((x) => x < now)) ?? TEXT_SIZES.at(step > 0 ? -1 : 0)!;
 
-/** Kayıtta olmayan alanın yerine geçer. Eski kurulumun görünümü ve hesapları güncellemeyle değişmesin diye önceki sürümlerin değerleridir. */
+/** Kayıtta olmayan alanın yerine geçer. Eski kurulumun görünümü ve hesapları güncellemeyle değişmesin diye önceki sürümlerin değerleridir, yazı tipi dışında (K71). */
 export const defaultSettings: Settings = {
-  theme: 'dark', fontId: 'current', textSize: 0, accent: ACCENTS[0], drawing: true, recent: true, rows: 0,
+  theme: 'dark', fontId: 'dm-sans', textSize: 0, accent: ACCENTS[0], drawing: true, recent: true, rows: 0,
   waits: true, chat: true, meetings: true, offers: true, tagged: true, norm: { minutes: 0, days: '012345', saturday: 300 },
   lead: 10, remind: 'card', sound: true, tray: true, autostart: false, hotkey: HOTKEYS[0],
-  gitlab: { on: false, url: '', project: '' },
+  gitlab: { on: false, url: '', project: '', send: true },
   rocket: { on: false, url: '', name: '' },
   ai: {
     on: false, url: 'http://localhost:11434/v1', model: '', status: true, tasks: false, day: true,
@@ -134,14 +135,17 @@ const OLD_ACCENT = '#71ebc4';
 const OLD_DAYS = '01234';
 /** 1.8.0’a kadar etiketlenen işler Planım’da kapalı gelirdi. Bütün ayarlar birlikte yazıldığı için o “kapalı”nın seçilip seçilmediği bilinmez, bir kez açılır. */
 const TAGGED_FORMAT = 3;
+/** 1.10.0’a kadar güncelleyenin yazı tipi değişmiyordu. DM Sans onlarda da bir kez seçilir, sonra seçilen durur (K71). */
+const FONT_FORMAT = 4;
 export function readSettings(saved: unknown): Settings {
   const s = merge(defaultSettings, saved, RULES);
   if (!isObject(saved)) return s;
   if (!(Number(saved.format) >= TAGGED_FORMAT)) s.tagged = defaultSettings.tagged;
+  if (!(Number(saved.format) >= FONT_FORMAT)) s.fontId = defaultSettings.fontId;
   if (!saved.format && s.accent === OLD_ACCENT) s.accent = defaultSettings.accent;
   if (isObject(saved.norm) && !('saturday' in saved.norm) && s.norm.days === OLD_DAYS) s.norm.days = defaultSettings.norm.days;
   return s;
 }
-/** Kayda yazılan hâl. Biçim numarası, kullanıcının seçtiğini eski sürümün varsayılanından ayırır: 2 vurgu rengini, 3 etiketlenen işleri. */
-export const storedSettings = (settings: Settings) => ({ format: TAGGED_FORMAT, ...settings });
+/** Kayda yazılan hâl. Biçim numarası, kullanıcının seçtiğini eski sürümün varsayılanından ayırır: 2 vurgu rengini, 3 etiketlenen işleri, 4 yazı tipini. */
+export const storedSettings = (settings: Settings) => ({ format: FONT_FORMAT, ...settings });
 export const patchSettings = (current: Settings, patch: SettingsPatch): Settings => merge(current, patch, RULES);

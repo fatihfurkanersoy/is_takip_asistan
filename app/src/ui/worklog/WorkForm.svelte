@@ -10,6 +10,7 @@
   import { Adviser, aiOn, drafts, hasProject, hush, isHushed, openBlankForm, settle } from '../lib/advice.svelte.ts';
   import { a, nameOf } from '../lib/app.svelte.ts';
   import { ISSUE_HELP, issueName, issueOptions, readIssue } from '../lib/options.ts';
+  import { times } from '../lib/times.svelte.ts';
   import Icon from '../parts/Icon.svelte';
   import IssueSearch from '../parts/IssueSearch.svelte';
   import Tip from '../parts/Tip.svelte';
@@ -39,6 +40,8 @@
   const span = $derived(readSpan(f.span));
   /** Alana dokunulmadıysa satırın kendi işi durur. */
   const link = $derived(f.issue === null ? f.link : f.issue.trim() ? readIssue(f.issue) : null);
+  /** Kutunun kaydederken yapacağı iş: bağlı projenin işinde süre kaydedince gönderilir. Süresi GitLab’da duran satırın kutusu yalnız satırdadır. */
+  const sends = $derived(!!first && markOf(first) === 'open' && times.sends(link)), boxed = $derived(!first?.source?.ids.length);
   const dayProblem = $derived(!isDay(f.day) || f.day < FIRST_DAY ? 'Geçerli bir tarih seç.' : f.day > a.today ? 'Gelecek bir güne çalışma yazılamaz.' : null);
   const problem = $derived(!f.title.trim() ? 'Yapılan işi yaz.' : (span.problem ?? dayProblem ?? (f.issue?.trim() && !link ? (first ? ISSUE_HELP : 'Listeden bir iş seç ya da numarasını yaz, örneğin #31.') : null)));
   /** Bir görevin bir günde tek satırı olur. Varsa ne yapılacağını kullanıcı seçer. */
@@ -190,12 +193,16 @@
       ? {
           type: 'work.edit', id: first.id, merge, mergedNote, ...(title.trim() !== first.title && { title }), ...(minutes !== first.minutes && { minutes }), ...(f.day !== first.day && { day: f.day }),
           ...(projectId !== ownProject && { projectId }), ...(taskId !== first.taskId && { taskId }), ...(note.trim() !== first.note && { note }),
-          ...(link?.url !== first.link?.url && { link }), ...(box !== null && { marked: box }),
+          ...(link?.url !== first.link?.url && { link }), ...(box !== null && !sends && { marked: box }),
         }
       : { type: 'work.add', day: f.day, title, minutes, projectId, taskId, link, note, merge, mergedNote });
     busy = false;
     if (!r) return;
-    if (first) return onclose();
+    if (first) {
+      onclose();
+      if (box && sends) await times.send(r.created ?? first.id);
+      return;
+    }
     const by = f.issue ? { id: null } : origin;
     if (link && by) settle(by.id, 'linked', r.created);
     if (fix) settle(fix, 'applied', r.created);
@@ -217,7 +224,7 @@
     write(event.data!);
     titleInput!.focus();
   }
-  const remove = async () => void ((await a.run({ type: 'work.remove', id: first!.id })) && onclose());
+  const remove = async () => void ((await times.remove(first!)) && onclose());
   onMount(() => {
     // Yeni çalışma soldan başlayarak yazılır: süre, Tab, ad. Var olanın adına basılmıştır, imleç oradadır.
     const start = (first ? titleInput : spanInput)!;
@@ -296,10 +303,12 @@
   {#if first}
     <div class="pair"><h3>Çalışmayı düzenle</h3><button type="button" class="icon" aria-label="Kapat" onclick={onclose}><Icon name="x" /></button></div>
     <div class="formrow">
-      <div class="markcell">
-        <span aria-hidden="true">GitLab</span>
-        <MarkBox mark={box === null ? markOf(first) : box ? 'done' : 'open'} label="GitLab’a girdim, {first.title}" onclick={() => (box = !(box ?? markOf(first) === 'done'))} />
-      </div>
+      {#if boxed}
+        <div class="markcell">
+          <span aria-hidden="true">{sends ? 'Gönder' : 'GitLab'}</span>
+          <MarkBox mark={box === null ? markOf(first) : box ? 'done' : 'open'} {sends} label="{sends ? 'Kaydedince GitLab’a gönder' : 'GitLab’a girdim'}, {first.title}" onclick={() => (box = !(box ?? markOf(first) === 'done'))} />
+        </div>
+      {/if}
       <label class="short">Süre<input bind:this={spanInput} class="field" autocomplete="off" maxlength="24" placeholder="Süre gir" value={f.span} oninput={(e) => set({ span: valueOf(e) })}></label>
       <label class="wider">Yapılan iş<input bind:this={titleInput} class="field" maxlength="200" autocomplete="off" value={f.title} oninput={(e) => set({ title: valueOf(e) })}></label>
       <label class="short">Çalışma tarihi<input bind:this={dateInput} class="field" type="date" min={FIRST_DAY} max={a.today} value={f.day} oninput={(e) => set({ day: valueOf(e) })}></label>

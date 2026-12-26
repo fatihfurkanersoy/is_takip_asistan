@@ -68,6 +68,8 @@ await dene('Issues: sığmayan işler gerçek sayısıyla açılır, uzun ad kla
   await dugme(kart(p), /iş daha$/).click();
   assert.equal((await isleri(p)).length, 30);
   await kart(p).locator('.mine').last().scrollIntoViewIfNeeded();
+  // “GitLab bağlandı” bildirimi düğmenin üstüne gelebilir.
+  if (await p.locator('.notice').count()) await p.locator('.notice .icon').click();
   await dugme(kart(p), 'Daha az').click();
   await otur(p);
   assert.equal((await isleri(p)).length, once);

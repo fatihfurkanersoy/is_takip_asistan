@@ -9,9 +9,11 @@ import { placeOffers, sameIssue, sameName, splitTitle } from './gitlab.ts';
 import { firstPlace, groupOf, planned } from './plan.ts';
 import { MESSAGE_MAX, messageLink, messageName } from './rocket.ts';
 import { capitalize, clean, cleanLines, fold } from './text.ts';
-import type { WorkImport } from './timelogs.ts';
+import { isBacked, minutesOf, takeIn, tie } from './time-sync.ts';
+import { gapOf, signOf } from './time-view.ts';
 import { wikiAddress } from './wiki.ts';
 import { hoursProblem, joinNotes, markOf, shortSpan, spanProblem, WORK_NOTE_MAX } from './work.ts';
+import { bottom, newWork, top, worksOn, type WorkFields } from './work-rows.ts';
 
 /** Kullanıcıya olduğu gibi gösterilebilecek ret nedeni. */
 export class Refusal extends Error {
@@ -122,11 +124,18 @@ export type Command =
     }
   /** Seçilen kayıtların GitLab işi. Birkaç günün kaydı tek işlemde bağlanır; tarihleri, süreleri ve kutuları değişmez. */
   | { type: 'work.link'; ids: Id[]; link: WorkLink | null }
-  /** GitLab’daki geçmiş sürelerden seçilenler, hepsi tek işlemde. Aynı süre kaydı ikinci kez yazılmaz; zaten GitLab’da oldukları için girilmesi de istenmez. */
-  | { type: 'work.import'; rows: WorkImport[] }
-  /** “Bu çalışmayı GitLab’a girdim” kutusu. O andaki süre de saklanır. */
+  /** “Bu çalışmayı GitLab’a girdim” kutusu. O andaki süre de saklanır. GitLab’a bir şey göndermez, gönderen time-send.ts’tir. */
   | { type: 'work.mark'; id: Id; done: boolean }
   | { type: 'work.remove'; id: Id }
+  /** GitLab’da kaydı olan satırı günlükten kaldırır. GitLab’daki durur, eşitleme onu yeniden eklemez. */
+  | { type: 'work.hide'; id: Id }
+  | { type: 'work.unhide'; id: Id }
+  /** “Eşleştir”: GitLab’daki kayıt bu satırındır. Eksi düzeltme satırın süresinden düşer. */
+  | { type: 'time.match'; log: Id; entry: Id }
+  /** “Ayrı çalışma”: kayıt günlüğe kendi satırıyla eklenir. */
+  | { type: 'time.apart'; log: Id }
+  /** “Böyle kalsın”: fark durur, uyarı sayılmaz. Satır ya da GitLab kaydı verilir. */
+  | { type: 'time.leave'; id: Id }
   /** Günün mesaisi. Verilmeyen saatler olduğu gibi kalır. Türü boş verilirse mesai kaydı silinir, işleri durur. */
   | { type: 'work.day'; day: Day; kind: DayKind | null; start?: number | null; end?: number | null; rest?: number | null };
 
@@ -182,8 +191,6 @@ function sectionNamed(d: Draft, text: string, projectId: Id | null, ctx: Context
   d.put('sections', { id, projectId, title, pos: bottom(d.all('sections')), link: null });
   return id;
 }
-const top = (rows: { pos: number }[]) => Math.min(0, ...rows.map((r) => r.pos)) - 1;
-const bottom = (rows: { pos: number }[]) => Math.max(0, ...rows.map((r) => r.pos)) + 1;
 
 /** `before` kaydının hemen önüne düşen sıra değeri. Boşsa en sona koyar. */
 function place(d: Draft, t: 'tasks' | 'projects' | 'sections', id: Id, before: Id | null): number {
@@ -282,7 +289,6 @@ function workNote(text: string | undefined) {
   if (note.length > WORK_NOTE_MAX) throw new Refusal(`Not çok uzun. En çok ${WORK_NOTE_MAX} harf sığar.`);
   return note;
 }
-const worksOn = (d: Draft, day: Day) => d.all('workEntries').filter((e) => e.day === day);
 const worksOfMeeting = (d: Draft, meetingId: Id, day?: Day) => d.all('workEntries').filter((e) => e.meetingId === meetingId && (!day || e.meetingDay === day));
 /** Görevin o gündeki başka satırı. Bir görevin bir günde en çok bir satırı olur. */
 const twinOf = (d: Draft, e: Pick<WorkEntry, 'id' | 'taskId' | 'day'>) => d.all('workEntries').find((x) => x.taskId && x.taskId === e.taskId && x.day === e.day && x.id !== e.id);
@@ -291,16 +297,20 @@ const spanOr = (minutes: number | null) => (minutes === null ? 'süresiz' : shor
 /** GitLab kutusu: işaretlenince o andaki süre de saklanır. Süresi değişmemiş işaretin tarihi yenilenmez. */
 function boxed(e: WorkEntry, done: boolean | undefined, ctx: Context): Partial<WorkEntry> {
   if (done === undefined || (done && markOf(e) === 'done')) return {};
-  return done ? { markedAt: ctx.now, markedMinutes: e.minutes } : { markedAt: null, markedMinutes: null };
+  // Karşılığı bulunamamış işaret kalkınca ya da yenilenince o arayış da biter. GitLab’daki kayıt ise bilinmeye devam eder.
+  const lost = e.source && !isBacked(e) && { source: null };
+  return done ? { markedAt: ctx.now, markedMinutes: isBacked(e) ? e.source!.minutes : e.minutes, ...lost } : { markedAt: null, markedMinutes: null, ...lost };
 }
-function newWork(d: Draft, ctx: Context, fields: Pick<WorkEntry, 'day' | 'title' | 'minutes'> & Partial<WorkEntry>): WorkEntry {
-  return {
-    id: ctx.id(), projectId: null, projectName: null, taskId: null, meetingId: null, meetingDay: null, link: null, note: '', markedAt: null, markedMinutes: null, source: null,
-    pos: bottom(worksOn(d, fields.day)), createdAt: ctx.now, updatedAt: ctx.now, ...fields,
-  };
+/** Günü ya da işi değişen satırın GitLab’daki karşılığı eski yerindedir. Yeri unutulmaz, karşılığı olmayan işaret ise yeniden aranır. */
+function sourced(e: WorkEntry, next: Pick<WorkEntry, 'day' | 'link'>): Pick<WorkEntry, 'source'> {
+  const { source } = e, moved = next.day !== e.day;
+  if (!source || (!moved && next.link?.iid === e.link?.iid && next.link?.url === e.link?.url)) return { source };
+  if (!isBacked(e)) return { source: null };
+  const { late, ...rest } = source;
+  return { source: { ...rest, ...(late && !moved && { late }), ...(rest.iid === undefined && e.link && { iid: e.link.iid }) } };
 }
 /** Görevden ya da toplantıdan gelen kayıt: o günün satırı varsa yalnız süresi değişir, yoksa günün başına yeni satır eklenir. */
-function writeWork(d: Draft, ctx: Context, there: WorkEntry | undefined, fields: Pick<WorkEntry, 'day' | 'title' | 'minutes'> & Partial<WorkEntry>) {
+function writeWork(d: Draft, ctx: Context, there: WorkEntry | undefined, fields: WorkFields) {
   const { day, minutes } = fields, when = fmtFar(day, ctx.today);
   if (!there) {
     const e = newWork(d, ctx, { ...fields, pos: top(worksOn(d, day)) });
@@ -308,7 +318,7 @@ function writeWork(d: Draft, ctx: Context, there: WorkEntry | undefined, fields:
     return { id: e.id, text: `${when} günlüğüne ${minutes === null ? 'süresiz' : shortSpan(minutes)} eklendi.` };
   }
   if (there.minutes === minutes && there.day === day) return { id: there.id, text: `${when} kaydı aynı kaldı, ${spanOr(minutes)}.` };
-  d.patch('workEntries', there.id, { minutes, updatedAt: ctx.now, ...(there.day !== day && { day, pos: top(worksOn(d, day)) }) });
+  d.patch('workEntries', there.id, { minutes, updatedAt: ctx.now, ...(there.day !== day && { day, pos: top(worksOn(d, day)), ...sourced(there, { ...there, day }) }) });
   return { id: there.id, text: `${when} kaydı güncellendi, ${spanOr(there.minutes)} → ${spanOr(minutes)}.` };
 }
 function logTask(d: Draft, ctx: Context, t: Task, c: { day: Day; minutes: number | null; link?: WorkLink | null }) {
@@ -316,20 +326,27 @@ function logTask(d: Draft, ctx: Context, t: Task, c: { day: Day; minutes: number
   const done = writeWork(d, ctx, there, { day, title: t.title, minutes: spent(c.minutes), taskId: t.id, ...projectOf(d, t.projectId), link });
   // Seçilen iş yalnız günlüğe yazılır, görev bağsız kalır. Satırın kendi işi varsa o durur.
   if (own || !link || there?.link) return done;
-  if (there) d.patch('workEntries', there.id, { link, updatedAt: ctx.now });
+  if (there) d.patch('workEntries', there.id, { link, updatedAt: ctx.now, ...sourced(there, { day: there.day, link }) });
   return { ...done, text: `${done.text} #${link.iid} bağlandı.` };
 }
 /** Birleşen iki satırın GitLab’daki kayıtları da birlikte sayılır, hiçbiri yeniden alınmaz. */
-const bothSources = (a: WorkSource | null, b: WorkSource | null) => (a && b && a.site === b.site ? { ...a, ids: [...new Set([...a.ids, ...b.ids])], minutes: a.minutes + b.minutes } : (a ?? b));
+function bothSources(a: WorkSource | null, b: WorkSource | null): WorkSource | null {
+  const [one, two] = [a, b].filter((x) => x?.ids.length) as [WorkSource?, WorkSource?];
+  if (!one || !two || one.site !== two.site) return one ?? a ?? b;
+  const { calm: _, half: __, ...rest } = one;
+  return { ...rest, ids: [...new Set([...one.ids, ...two.ids])], minutes: one.minutes + two.minutes };
+}
 /** Aynı görevin aynı gündeki iki satırı birleşir. GitLab’a girildiği söylenen süreler de toplanır, girilen saat ikinci kez istenmez. */
 function mergeWork(d: Draft, ctx: Context, into: WorkEntry, e: WorkEntry, edited: Partial<WorkEntry>, { merge, mergedNote }: { merge?: Merge; mergedNote?: string }) {
   const adding = merge === 'add', marked = [into, e].filter((x) => x.markedAt !== null), both = joinNotes(into.note, e.note);
   if (mergedNote === undefined && both.length > WORK_NOTE_MAX) throw new Refusal(`İki not birlikte ${both.length} harf, en çok ${WORK_NOTE_MAX} harf sığar. Önce birini kısalt.`);
   if (adding && (into.minutes === null || e.minutes === null)) throw new Refusal('Süresi bilinmeyen kayıt toplanamaz.');
-  const minutes = adding ? spent(into.minutes! + e.minutes!) : e.minutes, one = into.markedAt === null ? e : into;
+  const minutes = adding ? spent(into.minutes! + e.minutes!) : e.minutes, one = into.markedAt === null ? e : into, source = bothSources(into.source, e.source);
   d.patch('workEntries', into.id, {
-    ...edited, minutes, note: mergedNote === undefined ? both : workNote(mergedNote), source: bothSources(into.source, e.source), updatedAt: ctx.now,
-    ...(adding
+    ...edited, minutes, note: mergedNote === undefined ? both : workNote(mergedNote), source, updatedAt: ctx.now,
+    ...(source?.ids.length
+      ? { markedAt: marked.length ? Math.max(...marked.map((x) => x.markedAt!)) : null, markedMinutes: marked.length ? source.minutes : null }
+      : adding
       ? {
           markedAt: marked.length ? Math.max(...marked.map((x) => x.markedAt!)) : null,
           markedMinutes: marked.length && marked.every((x) => x.markedMinutes !== null) ? marked.reduce((sum, x) => sum + x.markedMinutes!, 0) : null,
@@ -338,6 +355,12 @@ function mergeWork(d: Draft, ctx: Context, into: WorkEntry, e: WorkEntry, edited
   });
   d.remove('workEntries', e.id);
   return { text: `${fmtFar(into.day, ctx.today)} kaydı güncellendi, ${spanOr(into.minutes)} → ${spanOr(minutes)}.`, about: edited.title ?? into.title, created: into.id };
+}
+/** Henüz hiçbir satıra bağlanmamış süre kaydı. */
+function freeLog(d: Draft, id: Id) {
+  const t = need(d, 'timeLogs', id);
+  if ([...d.all('workEntries'), ...d.all('hiddenWorks')].some((e) => e.source?.site === t.site && e.source.ids.includes(t.no))) throw new Refusal('Bu süre zaten eşleşmiş.');
+  return t;
 }
 const already = (e: WorkEntry, ctx: Context) => new Refusal(`Bu görevin ${fmtFar(e.day, ctx.today)} günü için ${e.minutes === null ? 'süresiz' : `${shortSpan(e.minutes)} süreli`} kaydı var.`);
 
@@ -806,6 +829,7 @@ const handlers: Handlers = {
       ...(c.taskId !== undefined && { taskId: c.taskId === null ? null : need(d, 'tasks', c.taskId).id }), ...(c.link !== undefined && { link: bare(c.link) }),
       ...(c.note !== undefined && { note: workNote(c.note) }),
     };
+    Object.assign(next, sourced(e, next));
     Object.assign(next, boxed(next, c.marked, ctx));
     if (same(next, e)) return { text: 'Kayıt aynı kaldı', about: e.title, quiet: true, created: e.id };
     const twin = twinOf(d, next), moved = next.day !== e.day;
@@ -824,27 +848,8 @@ const handlers: Handlers = {
   'work.link'(d, c, ctx) {
     const all = [...new Set(c.ids)].map((id) => need(d, 'workEntries', id)), link = bare(c.link);
     if (!all.length) throw new Refusal('Önce bir kayıt seç.');
-    for (const e of all) if (!same(e.link, link)) d.patch('workEntries', e.id, { link, updatedAt: ctx.now });
+    for (const e of all) if (!same(e.link, link)) d.patch('workEntries', e.id, { link, updatedAt: ctx.now, ...sourced(e, { day: e.day, link }) });
     return { text: link ? `#${link.iid} ${all.length > 1 ? `${all.length} kayda ` : ''}bağlandı` : 'GitLab bağlantısı kaldırıldı', about: all[0]!.title, quiet: true, created: all[0]!.id };
-  },
-  'work.import'(d, c, ctx) {
-    if (!c.rows?.length) throw new Refusal('Önce bir satır seç.');
-    let added = 0, renewed = 0;
-    for (const row of c.rows) {
-      const { site, ids } = row.source, there = row.id === null ? null : need(d, 'workEntries', row.id);
-      if (!site || !ids.length || !ids.every(Number.isSafeInteger)) throw new Refusal('Bu süre kaydının kaynağı okunamadı.');
-      if (d.all('workEntries').some((e) => e.id !== there?.id && e.source?.site === site && e.source.ids.some((id) => ids.includes(id)))) continue;
-      const minutes = spent(row.minutes), taken = { minutes, source: { site, ids, day: worked(row.source.day, ctx), minutes: row.source.minutes }, markedAt: ctx.now, markedMinutes: minutes, updatedAt: ctx.now };
-      if (there) {
-        d.patch('workEntries', there.id, taken);
-        renewed++;
-      } else {
-        d.put('workEntries', newWork(d, ctx, { day: worked(row.day, ctx), title: titled(row.title), note: workNote(row.note), link: bare(row.link), ...projectOf(d, row.projectId), ...taken }));
-        added++;
-      }
-    }
-    const parts = [...(added ? [`${added} kayıt GitLab’dan günlüğe alındı`] : []), ...(renewed ? [`${renewed} kaydın süresi yenilendi`] : [])];
-    return { text: parts.length ? `${parts.join(', ')}.` : 'Bu süreler zaten günlükte, bir şey değişmedi.' };
   },
   'work.mark'(d, c, ctx) {
     const e = need(d, 'workEntries', c.id);
@@ -855,6 +860,46 @@ const handlers: Handlers = {
     const e = need(d, 'workEntries', c.id);
     d.remove('workEntries', e.id);
     return { text: 'Çalışma kaydı silindi', about: e.title };
+  },
+  'work.hide'(d, c, ctx) {
+    const e = need(d, 'workEntries', c.id);
+    if (!isBacked(e)) throw new Refusal('GitLab’da kaydı olmayan satır gizlenmez, silinir.');
+    d.remove('workEntries', e.id);
+    d.put('hiddenWorks', { ...e, hiddenAt: ctx.now });
+    return { text: 'Satır gizlendi', about: e.title };
+  },
+  'work.unhide'(d, c, ctx) {
+    const { hiddenAt: _, ...e } = need(d, 'hiddenWorks', c.id), there = <T extends TableName>(t: T, id: Id | null) => (d.get(t, id) ? id : null);
+    const taskId = there('tasks', e.taskId), meetingId = there('meetings', e.meetingId), twin = taskId && worksOn(d, e.day).some((x) => x.taskId === taskId);
+    const met = meetingId && worksOfMeeting(d, meetingId, e.meetingDay!).length;
+    d.remove('hiddenWorks', c.id);
+    d.put('workEntries', { ...e, projectId: there('projects', e.projectId), taskId: twin ? null : taskId, ...(met || !meetingId ? { meetingId: null, meetingDay: null } : {}), updatedAt: ctx.now });
+    return { text: `${fmtFar(e.day, ctx.today)} günlüğüne geri kondu`, about: e.title, created: e.id };
+  },
+  'time.match'(d, c, ctx) {
+    const t = freeLog(d, c.log), e = need(d, 'workEntries', c.entry), was = isBacked(e) ? e.source!.minutes : 0;
+    if (t.seconds < 0 && !was) throw new Refusal('Bu satırın GitLab’da kaydı yok, düzeltme ondan düşülemez.');
+    const share = Math.max(0, was + (t.seconds < 0 ? Math.round(t.seconds / 60) : minutesOf([t]))), follows = t.seconds < 0 && !e.source!.own && e.minutes === was && share > 0;
+    tie(d, ctx, e, [t], share, { ...((e.source?.late || (!was && e.day !== t.day)) && { late: true }) });
+    if (follows) d.patch('workEntries', e.id, { minutes: share, updatedAt: ctx.now });
+    return { text: `#${t.iid} süresi eşleşti`, about: e.title, quiet: true, created: e.id };
+  },
+  'time.apart'(d, c, ctx) {
+    const t = freeLog(d, c.log), day = worked(t.day, ctx);
+    if (t.seconds < 0) throw new Refusal('Eksi düzeltme ayrı bir çalışma olamaz.');
+    spent(minutesOf([t]));
+    const e = takeIn(d, ctx, [t]);
+    return { text: `${fmtFar(day, ctx.today)} günlüğüne ${spanOr(e.minutes)} eklendi`, about: e.title, quiet: true, created: e.id };
+  },
+  'time.leave'(d, c, ctx) {
+    const t = d.get('timeLogs', c.id);
+    if (t) {
+      d.patch('timeLogs', t.id, { leftAt: ctx.now });
+      return { text: `#${t.iid} süresi böyle kaldı`, about: t.summary || t.title, quiet: true };
+    }
+    const e = need(d, 'workEntries', c.id), gap = gapOf(e, Object.fromEntries(d.all('timeLogs').map((x) => [x.id, x])));
+    if (gap) d.patch('workEntries', e.id, { source: { ...e.source!, calm: signOf(e, gap) } });
+    return { text: 'GitLab farkı böyle kaldı', about: e.title, quiet: true, created: e.id };
   },
   'work.day'(d, c, ctx) {
     const day = worked(c.day, ctx), there = d.get('workDays', day), when = fmtFar(day, ctx.today);

@@ -76,7 +76,7 @@ await dene('tema ve yazı tipi Ayarlar’ın en üstündedir, klavyeyle değişi
   await p.keyboard.press('ArrowLeft');
   await olunca(() => gorunen(p).then((x) => x.slice(0, 3)), ACIK);
   assert.deepEqual([await tema(p, 'Açık').isChecked(), await p.evaluate(() => (document.activeElement as HTMLInputElement).value)], [true, 'light'], 'odak seçilen düğmede kalır');
-  assert.deepEqual([(await ayar(p)).accent, (await ayar(p)).textSize, (await ayar(p)).fontId], ['#b99afe', 140, 'current']);
+  assert.deepEqual([(await ayar(p)).accent, (await ayar(p)).textSize, (await ayar(p)).fontId], ['#b99afe', 140, 'dm-sans']);
 
   const secim = p.getByLabel('Yazı tipi', { exact: true }), ornek = p.locator('.specimen');
   assert.deepEqual(await secim.locator('option').allTextContents(), ['DM Sans', 'Inter', 'Manrope', 'Source Sans 3', 'Mevcut']);

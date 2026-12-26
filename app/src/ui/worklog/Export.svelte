@@ -97,7 +97,7 @@
     </div>
     <div class="exportpart">
       <h3 class="row"><Icon name="git" />GitLab işaretleri</h3>
-      <p class="small">İşaretli satırlar, GitLab’a girdiğini belirttiğin çalışmaları gösterir.</p>
+      <p class="small">İşaretli satırlar, süresi GitLab’a girilmiş çalışmalardır.</p>
     </div>
   </div>
   <div class="exportview">

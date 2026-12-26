@@ -1,0 +1,264 @@
+// GitLab’daki sürelerin okunması ve günlükle karşılaştırılması: hangi dönem, ne zaman, hangi sırayla (K67, K69).
+// Süre işlerinin hepsi buradaki tek sıradan geçer: aynı anda tek istek gider, gönderim (time-send.ts) bekleyen okumaların önüne girer.
+// Karşılaştırmanın kuralları time-sync.ts’tedir. Sonuç kayıtlara dış bilgi olarak yazılır, geri almaya girmez.
+import { LIMITS } from '../core/assist-limits.ts';
+import { FIRST_DAY, Refusal } from '../core/commands.ts';
+import { addDays, dayAt, diffDays, minutesAt, type Day } from '../core/dates.ts';
+import { siteOf } from '../core/gitlab.ts';
+import { newId } from '../core/ids.ts';
+import type { TimesView } from '../core/protocol.ts';
+import { cover, staleIn, type Cover } from '../core/time-cover.ts';
+import { reconcile, type TimeNews } from '../core/time-sync.ts';
+import { scopeOf, sortTimes, timesSpan, type TimesRead } from '../core/timelogs.ts';
+import type { GitLabLink } from './gitlab-link.ts';
+import { GitLabError, type GitLab } from './gitlab.ts';
+import type { Records } from './records.ts';
+
+export interface TimesOptions {
+  records: Records; gitlab: Pick<GitLabLink, 'client' | 'wait'>; now: () => number;
+  /** İki istek arasında durur. */
+  pause: (ms: number) => Promise<void>;
+  /** Başka bir GitLab okuması sürmüyor mu? Gece taraması öbürlerini bekler. */
+  isQuiet?: () => boolean;
+  onView?: () => void;
+  /** Sıra bitti ve günlükte bir şey değişti. */
+  onNews?: (news: TimeNews) => void;
+  log?: (where: string, error: unknown) => void;
+}
+/** Okumanın ya da gönderimin yapıldığı yer. Bağlantı değişince geçersiz olur. */
+export interface Place { git: GitLab; server: string; project: string; user: string; site: string; scope: string; epoch: number }
+/** Gecenin taraması. `to` sıradaki parçanın son günüdür, `done` turun bittiği gece. */
+interface Night { to: Day; span: number; done: Day | null }
+/** Saklanan durum. Yalnız günler ve zamanlar durur, süreler kayıtlardadır. */
+interface Kept { site: string; scope: string; covers: Cover[]; night: Night | null }
+export const RANK = { write: 0, asked: 1, recent: 2, fill: 3, night: 4 } as const;
+interface Job { rank: number; range: [Day, Day] | null; run: () => Promise<void>; done: PromiseWithResolvers<void> }
+
+const KEPT = 'times', SEEN = 'timesSeen';
+const DEMO = 'Örnek veriler gezilirken GitLab süreleri okunmaz.', MOVED = 'Bağlantı ya da kayıtlar bu arada değişti.';
+const TOO_OLD = 'Süreleri karşılaştırmak için GitLab 15.0 ya da yenisi gerekiyor.', PARTIAL = 'GitLab bazı süre kayıtlarını göstermedi, bu dönem karşılaştırılmadı.';
+/** Sunucu bütün kayıtları göstermedi. Eksik bilgiyle hiçbir satır değişmez. */
+class Unseen extends GitLabError {}
+/** Gece okuması, öne geçen bir iş için sayfaların arasında bırakıldı. */
+class Yield extends Error {}
+
+export class Times {
+  /** Okunan her dönem. Sonucu bilinmeyen gönderimler bununla çözülür. */
+  onRead: (read: TimesRead, started: number) => void = () => {};
+  #o: TimesOptions;
+  /** Bağlantı, hesap ya da kayıtlar değişince artar: yoldaki yanıtlar kullanılmaz. */
+  #epoch = 0;
+  #jobs: Job[] = [];
+  #job: Job | null = null;
+  #next = 0;
+  /** Gece okunamadıysa bu ana kadar beklenir. */
+  #nightAt = 0;
+  #problem: string | null = null;
+  #news: TimeNews = { added: [], matched: [] };
+
+  constructor(options: TimesOptions) {
+    this.#o = options;
+    options.records.onRestore(() => this.reset());
+  }
+  /** Bağlantı kuruldu, kesildi ya da yedekten dönüldü. */
+  reset() {
+    this.#epoch++;
+    for (const job of this.#jobs.splice(0)) job.done.reject(new Refusal(MOVED));
+    this.#next = this.#nightAt = 0;
+    this.#problem = null;
+    this.#news = { added: [], matched: [] };
+    this.#o.onView?.();
+  }
+  get #on() {
+    return this.#o.records.settings.gitlab.on && !this.#o.records.demo;
+  }
+  get #kept(): Kept | null {
+    const { url, project } = this.#o.records.settings.gitlab, kept = this.#o.records.own.getMeta<Kept>(KEPT);
+    return kept && kept.site === siteOf(url) && kept.scope.startsWith(`${project.toLowerCase()}|`) ? kept : null;
+  }
+  #keep(patch: Pick<Kept, 'site' | 'scope'> & Partial<Kept>) {
+    const kept = this.#kept, same = kept?.scope === patch.scope && kept.site === patch.site;
+    this.#o.records.own.setMeta(KEPT, { covers: [], night: null, ...(same && kept), ...patch } satisfies Kept);
+  }
+  get view(): Omit<TimesView, 'send' | 'working'> {
+    const kept = this.#on ? this.#kept : null, isRead = (j: Job | null) => !!j?.range && j.rank < RANK.night;
+    return { scope: kept?.scope ?? null, busy: isRead(this.#job) || this.#jobs.some(isRead), covers: kept?.covers ?? [], problem: this.#on ? this.#problem : null, seen: this.#o.records.own.getMeta<number>(SEEN) ?? 0 };
+  }
+  see() {
+    this.#o.records.own.setMeta(SEEN, this.#o.now());
+    this.#o.onView?.();
+  }
+
+  // Ne zaman?
+
+  /** Her dakika ve uykudan dönünce, tepside de. */
+  tick() {
+    const t = this.#o.now();
+    if (!this.#on || t < this.#o.gitlab.wait) return;
+    if (t >= this.#next) this.#recent(RANK.recent);
+    else if (!this.#job && !this.#jobs.length && t >= this.#nightAt && isNight(t) && (this.#o.isQuiet?.() ?? true)) void this.#night(t);
+  }
+  /** Çalışma Günlüğü’ne her girişte. Son iki hafta beklemeden okunur, iki aya kadar olan eski günler küçük parçalarla ardından gelir. */
+  enter() {
+    if (!this.#on) return;
+    const today = dayAt(this.#o.now()), [from] = timesSpan(today);
+    this.#recent(RANK.asked);
+    this.#fill(from, addDays(today, -LIMITS.timesDays), LIMITS.timesDays, RANK.fill);
+  }
+  /** Seçilen dönemin eksik ve eskimiş bölümleri sıranın önüne geçer. */
+  look(from: Day, to: Day) {
+    if (this.#on) this.#fill(from, min(to, dayAt(this.#o.now())), LIMITS.timesPiece, RANK.asked);
+  }
+  /** “Yenile”. Süren okumaya katılmaz: kullanıcı GitLab’da az önce bir şey değiştirmiş olabilir. */
+  refresh(from: Day, to: Day) {
+    const last = min(to, dayAt(this.#o.now()));
+    if (this.#on && from <= last) void this.#queue(RANK.asked, () => this.#check(from, last), [from, last], false).catch(() => {});
+  }
+  #recent(rank: number) {
+    const today = dayAt(this.#o.now()), from = addDays(today, 1 - LIMITS.timesDays);
+    this.#next = this.#o.now() + LIMITS.timesEvery;
+    this.#queue(rank, () => this.#check(from, today), [from, today]).catch(() => { this.#next = Math.min(this.#next, this.#o.now() + LIMITS.timesRetry); });
+  }
+  #fill(from: Day, to: Day, most: number, rank: number) {
+    if (from > to) return;
+    for (const [a, b] of staleIn(this.#kept?.covers ?? [], from, to, this.#o.now() - LIMITS.timesEvery, most)) void this.#queue(rank, () => this.#check(a, b), [a, b]).catch(() => {});
+  }
+  /** Bugünden geriye doğru tek parça. Yarım kalan tur sonraki gece kaldığı yerden sürer, biten tur o gece yeniden başlamaz. */
+  async #night(t: number) {
+    const kept = this.#kept, tonight = dayAt(t);
+    if (!kept || kept.night?.done === tonight) return;
+    const { to, span } = kept.night && !kept.night.done ? kept.night : { to: tonight, span: LIMITS.timesPiece }, from = max(FIRST_DAY, addDays(to, 1 - span));
+    await this.#queue(RANK.night, async () => {
+      const place = await this.open();
+      let empty = false;
+      try {
+        empty = !(await this.read(place, from, to, true)).logs.length;
+      } catch (error) {
+        // Bir bölümü görünmeyen eski dönem atlanır, öbür dönemleri bekletmez.
+        if (!(error instanceof Unseen)) throw error;
+      }
+      this.#keep({ ...pick(place), night: { to: addDays(from, -1), span: empty ? Math.min(span * 2, LIMITS.timesNightMost) : LIMITS.timesPiece, done: from === FIRST_DAY ? tonight : null } });
+    }, [from, to]).catch(() => { this.#nightAt = this.#o.now() + LIMITS.timesRetry; });
+  }
+
+  // Sıra
+
+  /** Aynı dönem zaten sıradaysa ya da okunuyorsa yenisi eklenmez, bekleyen öne geçer. */
+  #queue(rank: number, run: () => Promise<void>, range: [Day, Day], join = true): Promise<void> {
+    const holds = (j: Job | null) => !!j?.range && j.range[0] <= range[0] && j.range[1] >= range[1], there = this.#jobs.find(holds);
+    if (there) there.rank = Math.min(there.rank, rank);
+    const running = join && this.#job && holds(this.#job) && this.#job.rank < RANK.night ? this.#job : null;
+    return (there ?? running)?.done.promise ?? this.add(rank, run, range);
+  }
+  add(rank: number, run: () => Promise<void>, range: [Day, Day] | null = null): Promise<void> {
+    const job: Job = { rank, range, run, done: Promise.withResolvers() };
+    this.#jobs.push(job);
+    void this.#pump();
+    return job.done.promise;
+  }
+  async #pump() {
+    if (this.#job) return;
+    for (let first = true; this.#jobs.length; first = false) {
+      // Kimsenin beklemediği okumaların arasında durulur, o sırada gelen istek öne geçer.
+      if (!first && this.#jobs.every((j) => j.rank >= RANK.fill)) await this.#o.pause(LIMITS.pause);
+      const job = this.#jobs.sort((a, b) => a.rank - b.rank)[0];
+      if (!job || this.#job) return;
+      this.#jobs.shift();
+      this.#job = job;
+      this.#o.onView?.();
+      try {
+        await job.run();
+        job.done.resolve();
+      } catch (error) {
+        job.done.reject(error);
+      }
+      this.#job = null;
+    }
+    this.#o.onView?.();
+    const { added, matched } = this.#news;
+    this.#news = { added: [], matched: [] };
+    if (added.length || matched.length) this.#o.onNews?.({ added, matched });
+  }
+
+  // Okuma
+
+  /** Bağlantı, hesap ve istemci. Sunucu beklettiyse istek göndermez. */
+  async open(): Promise<Place> {
+    const { records, gitlab, now } = this.#o, epoch = this.#epoch, { url: server, project } = records.settings.gitlab;
+    if (records.demo) throw new Refusal(DEMO);
+    if (now() < gitlab.wait) throw new GitLabError('GitLab bir süre bekletiyor.', 429, gitlab.wait - now());
+    const git = await gitlab.client();
+    if (!git) throw new Refusal(records.settings.gitlab.on ? 'GitLab erişim anahtarını yeniden yaz.' : 'Önce GitLab’a bağlan.');
+    const user = (await git.me())?.username;
+    if (!user) throw new Refusal('GitLab bu anahtarın kime ait olduğunu söylemedi. Süreler hesap bilinmeden karşılaştırılmaz.');
+    const place = { git, server, project, user, site: siteOf(server), scope: scopeOf(project, user), epoch };
+    this.hold(place);
+    return place;
+  }
+  /** Bağlantı bu arada değiştiyse yanıt kullanılmaz, yeni istek gönderilmez. */
+  hold({ epoch }: Pick<Place, 'epoch'>) {
+    if (epoch !== this.#epoch || this.#o.records.demo) throw new Refusal(MOVED);
+  }
+  get context() {
+    const now = this.#o.now();
+    return { now, today: dayAt(now), id: () => newId(now) };
+  }
+  /** Dönemi okur ve günlüğe işler. Eksik okuma hata verir, hiçbir şeyi değiştirmez. */
+  async read(place: Place, from: Day, to: Day, slow = false): Promise<TimesRead> {
+    const { now, pause, records: { own } } = this.#o, started = now(), { server, project, user } = place;
+    const rest = async () => {
+      await pause(slow ? LIMITS.nightPause : LIMITS.pause);
+      this.hold(place);
+      if (slow && this.#jobs.length) throw new Yield();
+    };
+    // Sunucunun günü bu bilgisayarınkinden farklı başlayabilir: bir gün geniş istenir, fazlası ayıklanır.
+    const answer = await place.git.times(project, user, addDays(from, -1), addDays(to, 1), rest);
+    this.hold(place);
+    if (!answer) throw new GitLabError(TOO_OLD);
+    const read = sortTimes(answer, { server, project, user, from, to });
+    if (!read.whole) throw new Unseen(PARTIAL);
+    const { changes, news } = reconcile(own.state, read, this.context);
+    own.external(changes);
+    this.#keep({ ...pick(place), covers: cover(this.#kept?.scope === place.scope ? this.#kept.covers : [], from, to, now()) });
+    this.onRead(read, started);
+    this.#news.added.push(...news.added);
+    this.#news.matched.push(...news.matched);
+    return read;
+  }
+  /** Okunamazsa nedeni ekranda yazar, eldeki karşılaştırma durur. */
+  async #check(from: Day, to: Day) {
+    const epoch = this.#epoch;
+    try {
+      await this.read(await this.open(), from, to);
+      this.#problem = null;
+    } catch (error) {
+      if (epoch === this.#epoch) {
+        this.failed(error);
+        // Sunucu yanıt vermiyorken sıradaki dönemler de denenmez, her biri ayrıca beklerdi.
+        const left = this.#jobs.filter((j) => j.range && !(error instanceof Unseen));
+        this.#jobs = this.#jobs.filter((j) => !left.includes(j));
+        for (const job of left) job.done.reject(error);
+      }
+      throw error;
+    }
+  }
+  failed(error: unknown) {
+    if (error instanceof GitLabError) this.#o.gitlab.wait = Math.max(this.#o.gitlab.wait, this.#o.now() + error.wait);
+    else if (!(error instanceof Refusal)) this.#o.log?.('süreler', error);
+    this.#problem = error instanceof Refusal ? error.message : 'GitLab’dan beklenmeyen bir yanıt geldi.';
+  }
+  /** Gönderimden önce: o günler `within` içinde okunmadıysa yeniden okunur. Uzak günler ayrı ayrı istenir. */
+  async renew(place: Place, days: Day[], within: number) {
+    const all = [...new Set(days)].sort(), since = this.#o.now() - within, near = diffDays(all[0]!, all.at(-1)!) < LIMITS.timesPiece;
+    const isFresh = (from: Day, to: Day) => within > 0 && !staleIn(this.#kept?.scope === place.scope ? this.#kept.covers : [], from, to, since, LIMITS.timesNightMost).length;
+    for (const [from, to] of near ? [[all[0]!, all.at(-1)!] as const] : all.map((d) => [d, d] as const)) if (!isFresh(from, to)) await this.read(place, from, to);
+  }
+  /** Sonucu bilinmeyen gönderim için dakika başı beklenmeden, sunucuya zaman tanıyarak yeniden bakılır. */
+  soon() {
+    this.#next = Math.min(this.#next, this.#o.now() + LIMITS.timesSettle);
+  }
+}
+const pick = ({ site, scope }: Place) => ({ site, scope });
+const min = (a: Day, b: Day) => (a < b ? a : b), max = (a: Day, b: Day) => (a > b ? a : b);
+/** Son saatte yeni parça başlatılmaz. */
+const isNight = (t: number) => { const hour = minutesAt(t) / 60; return hour >= LIMITS.timesNight[0] && hour < LIMITS.timesNight[1]; };

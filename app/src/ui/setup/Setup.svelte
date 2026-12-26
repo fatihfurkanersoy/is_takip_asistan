@@ -1,5 +1,5 @@
 <script lang="ts">
-  // İlk kurulum: GitLab, lokal AI, projeler ve GitLab bağlandıysa geçmiş süreler. Planım’ın yerinde durur, menüdeki öbür ekranlar açıktır.
+  // İlk kurulum: GitLab, lokal AI ve projeler. Planım’ın yerinde durur, menüdeki öbür ekranlar açıktır.
   // Hangi adımda kalındığı saklanır. Bitince ya da geçilince bir daha açılmaz.
   import { tick, untrack } from 'svelte';
   import type { SetupStep } from '../../core/protocol.ts';
@@ -10,7 +10,6 @@
   import GitLabForm from '../settings/GitLabForm.svelte';
   import Row from '../settings/Row.svelte';
   import LabelProjects from './LabelProjects.svelte';
-  import PastTimes from './PastTimes.svelte';
   let { step: kept }: { step: SetupStep } = $props();
 
   const id = $props.id();
@@ -19,19 +18,13 @@
     { step: 'gitlab', name: 'GitLab bağlantısı', done: git },
     { step: 'ai', name: 'Lokal AI bağlantısı', done: ai },
     { step: 'projects', name: 'Projeler', done: Object.keys(a.state.projects).length > 0 },
-    ...(a.settings.gitlab.on ? [{ step: 'times' as const, name: 'Geçmiş süreler', done: Object.values(a.state.workEntries).some((e) => e.source) }] : []),
   ]);
-  /** Bağlantı bu arada kesildiyse kaldığı adım artık listede olmayabilir. */
+  /** Eski sürümde kalınan adım artık listede olmayabilir. */
   const step = $derived(steps.some((x) => x.step === kept) ? kept : 'projects');
   const at = $derived(steps.findIndex((x) => x.step === step)), last = $derived(at === steps.length - 1);
 
   /** Verilen adımın ardındakine geçer, sonuncudan sonra kurulum biter. Bağlantı uzun sürerken kullanıcı başka adıma geçtiyse orada kalır. */
   const next = (from: SetupStep) => { if (step === from && a.setup) a.toSetup(steps[steps.findIndex((x) => x.step === from) + 1]?.step ?? null); };
-
-  function skipTimes() {
-    next('times');
-    a.say('Bu GitLab sürümü geçmiş süreleri vermiyor, o adım atlandı.');
-  }
 
   // Basılan düğme adımla birlikte gider, odak yeni adımın başlığına geçer.
   let heading = $state<HTMLElement>(), before: SetupStep = untrack(() => step);
@@ -65,7 +58,7 @@
     {/each}
   </nav>
   <section class="panel spaced setupbody" aria-labelledby="{id}-ad">
-    <div class="pair"><h2 id="{id}-ad" tabindex="-1" bind:this={heading}>{steps[at]?.name}</h2>{#if step === 'gitlab'}<span class="count">Yalnız okur</span>{/if}</div>
+    <div class="pair"><h2 id="{id}-ad" tabindex="-1" bind:this={heading}>{steps[at]?.name}</h2>{#if step === 'gitlab'}<span class="count">Okur, süre yazar</span>{/if}</div>
     {#if step === 'gitlab'}
       {#if git}
         <Row title={a.settings.gitlab.project} warn={!!a.status.gitlab.problem} hint={a.status.gitlab.problem ?? 'Bağlı. Sana atanan işler Planım’da öneri olarak çıkar.'} />
@@ -76,10 +69,8 @@
         <Row title={a.settings.ai.model} warn={!!a.status.ai.problem} hint={a.status.ai.problem ?? 'Bağlı. Neyin açık olacağı Ayarlar’daki Yapay zekâ sayfasında.'} />
       {:else}<AiForm onconnect={() => next('ai')} />{/if}
       <div class="row wrap setupfoot">{@render onward(ai)}</div>
-    {:else if step === 'projects'}
-      <LabelProjects onadd={() => next('projects')}>{@render onward(steps[at]?.done ?? false, true)}</LabelProjects>
     {:else}
-      <PastTimes ontake={() => next('times')} onmissing={skipTimes}>{@render onward(steps[at]?.done ?? false, true)}</PastTimes>
+      <LabelProjects onadd={() => next('projects')}>{@render onward(steps[at]?.done ?? false, true)}</LabelProjects>
     {/if}
   </section>
 </div>

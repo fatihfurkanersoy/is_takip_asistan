@@ -79,14 +79,29 @@ const kaydet = (a: typeof defaultSettings) => readSettings(JSON.parse(JSON.strin
 test('ilk kurulum açık tema, DM Sans, %110 ve kararlaştırılan çalışma düzeniyle başlar', () => {
   const a = kaydet(patchSettings(defaultSettings, firstSettings));
   assert.deepEqual([a.theme, a.fontId, a.textSize, a.norm], ['light', 'dm-sans', 110, { minutes: 525, days: '012345', saturday: 300 }]);
-  assert.deepEqual({ ...a, theme: 'dark', fontId: 'current', textSize: 0, norm: defaultSettings.norm }, defaultSettings, 'başka ayar değişmez');
+  assert.deepEqual({ ...a, theme: 'dark', textSize: 0, norm: defaultSettings.norm }, defaultSettings, 'başka ayar değişmez');
 });
 
-test('teması olmayan eski kayıt koyu kalır, boyutu ve çalışma düzeni aynen döner', () => {
-  const { theme: _, fontId: __, ...eski } = storedSettings(patchSettings(defaultSettings, { accent: '#b99afe', norm: { minutes: 0, days: '01234' } })) as unknown as Record<string, unknown>;
+test('teması olmayan eski kayıt koyu kalır, DM Sans’a geçer, boyutu ve çalışma düzeni aynen döner', () => {
+  const { theme: _, fontId: __, format: ___, ...eski } = storedSettings(patchSettings(defaultSettings, { accent: '#b99afe', norm: { minutes: 0, days: '01234' } })) as unknown as Record<string, unknown>;
   const a = readSettings(eski);
-  assert.deepEqual([a.theme, a.fontId, a.textSize, a.accent, a.norm], ['dark', 'current', 0, '#b99afe', { minutes: 0, days: '01234', saturday: 300 }]);
-  assert.deepEqual([readSettings({}).theme, readSettings({}).fontId], ['dark', 'current'], 'boş kayıt ilk kurulum sayılmaz');
+  assert.deepEqual([a.theme, a.fontId, a.textSize, a.accent, a.norm], ['dark', 'dm-sans', 0, '#b99afe', { minutes: 0, days: '01234', saturday: 300 }]);
+  assert.deepEqual([readSettings({}).theme, readSettings({}).fontId], ['dark', 'dm-sans'], 'boş kayıt ilk kurulum sayılmaz');
+});
+
+test('DM Sans güncelleyende bir kez seçilir, sonraki seçim ve öbür ayarlar durur', () => {
+  // 1.10.0 bütün ayarları birlikte yazardı: yazı tipine hiç dokunmayanın kaydında da “Mevcut” durur.
+  const eski = { ...patchSettings(defaultSettings, { theme: 'light', textSize: 140, accent: '#b99afe', tagged: false }), format: 3 };
+  for (const fontId of ['current', 'inter'] as const) {
+    const a = readSettings({ ...eski, fontId });
+    assert.deepEqual([a.fontId, a.theme, a.textSize, a.accent, a.tagged], ['dm-sans', 'light', 140, '#b99afe', false]);
+    assert.equal(kaydet(patchSettings(a, { fontId })).fontId, fontId, 'geçişten sonra seçilen yazı tipi kalır');
+  }
+});
+
+test('GitLab’a süre gönderme açık gelir, kapatanın seçimi durur', () => {
+  assert.equal(readSettings({ gitlab: { on: true, url: 'https://git.test', project: 'ekip/isler' } }).gitlab.send, true);
+  assert.equal(kaydet(patchSettings(defaultSettings, { gitlab: { send: false } })).gitlab.send, false);
 });
 
 test('her tema ve yazı tipi saklanır, bozuk değer son seçimi değiştirmez', () => {
@@ -96,5 +111,5 @@ test('her tema ve yazı tipi saklanır, bozuk değer son seçimi değiştirmez',
     const bozuk = patchSettings(a, { theme: 'sepya', fontId: 'comic-sans' } as never);
     assert.deepEqual([bozuk.theme, bozuk.fontId], [theme, fontId]);
   }
-  assert.deepEqual([readSettings({ theme: 1, fontId: 'x' }).theme, readSettings({ theme: 1, fontId: 'x' }).fontId], ['dark', 'current']);
+  assert.deepEqual([readSettings({ theme: 1, fontId: 'x' }).theme, readSettings({ theme: 1, fontId: 'x' }).fontId], ['dark', 'dm-sans']);
 });

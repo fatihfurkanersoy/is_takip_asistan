@@ -2,9 +2,10 @@
   import { tick, untrack } from 'svelte';
   import { clock, dayName, fmtDay, fmtFar, fmtNear, SUNDAY, weekday } from '../../core/dates.ts';
   import type { DayKind, Id } from '../../core/model.ts';
-  import { dayStatus, markOf, shortSpan, usualOf, type DayWork } from '../../core/work.ts';
+  import { dayStatus, shortSpan, usualOf, type DayWork } from '../../core/work.ts';
   import { a } from '../lib/app.svelte.ts';
   import { flash } from '../lib/flash.ts';
+  import { times } from '../lib/times.svelte.ts';
   import Icon from '../parts/Icon.svelte';
   import HoursForm from './HoursForm.svelte';
   import Pause from './Pause.svelte';
@@ -19,7 +20,7 @@
 
   const day = $derived(work.day), hours = $derived(work.hours), name = $derived(fmtDay(day)), title = $derived(`${fmtNear(day, a.today)} · ${dayName(day)}`);
   const status = $derived(dayStatus(work));
-  const rows = $derived(waiting ? work.entries.filter((e) => markOf(e) !== 'done' || e.id === editing) : work.entries);
+  const rows = $derived(waiting ? work.entries.filter((e) => times.isDue(e) || times.work(e.id) || e.id === editing) : work.entries);
   const off = $derived(!!hours && hours.kind !== 'work');
   const start = $derived(hours?.start ?? null), end = $derived(hours?.end ?? null);
   /** Saat girilmemiş. Yerinde yalnız soluk bir ipucu durur, kaydedilmedikçe hiçbir hesaba girmez. */
@@ -30,7 +31,7 @@
   const sunday = $derived(weekday(day) === SUNDAY), hint = $derived(sunday ? '' : usualOf(day).hint.map((n) => clock(n).replace(':', '.')).join(' – '));
   let timing = $state(false), adding = $state(false);
   let editing = $state<Id | null>(null);
-  const writing = $derived(timing || adding || !!editing);
+  const writing = $derived(timing || adding || work.entries.some((e) => e.id === editing));
   /** Satırları kapatılmış gün. Açık form gizlenir ama durur, yazılan kaybolmaz. */
   const closed = $derived(!!work.entries.length && a.log.folded.includes(day));
   /** Yazılacak bir şeyi olmayan gün tek satırdır. */

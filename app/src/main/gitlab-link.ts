@@ -188,7 +188,7 @@ export class GitLabLink {
       this.#o.onRead?.();
     } catch (error) {
       if (error instanceof GitLabError) {
-        this.wait = now() + error.wait;
+        this.wait = Math.max(this.wait, now() + error.wait);
         this.#next = Math.max(this.#next, this.wait);
       } else this.#o.log?.('gitlab', error);
       this.#report({ busy: false, ...(epoch === this.#epoch && { problem: error instanceof Refusal ? error.message : 'GitLab’dan beklenmeyen bir yanıt geldi.' }) });

@@ -25,6 +25,7 @@ export const PATHS = {
   wave: '<path d="M2 12h4l3-9 5 18 3.5-12 2 3H22"/>',
   gauge: '<path d="M3.3 18a10 10 0 1 1 17.4 0H3.3Z"/><path d="m12 14 4-5m-4-3v1M6.5 9l.8.8M5 13h1m12 0h1"/><circle cx="12" cy="14" r="1"/>',
   plug: '<path d="M8 3v5m8-5v5M5 8h14v3a7 7 0 0 1-14 0V8Zm7 10v4M3 8h18M9 12h6"/>',
+  caution: '<path d="M10.3 4.2 2.4 18a2 2 0 0 0 1.7 3h15.8a2 2 0 0 0 1.7-3L13.7 4.2a2 2 0 0 0-3.4 0ZM12 9.5v4.6m0 3.2v.1"/>',
   bell: '<path d="M4 18h16c-5-4 1-14-8-14S9 14 4 18Zm6 3h4M12 4V2"/>',
   wait: '<path d="M5 3h14M5 21h14M7 3v4c0 4 10 6 10 10v4M7 21v-4c0-4 10-6 10-10V3"/>',
   back: '<path d="m10 5-7 7 7 7M3 12h18"/>', edit: '<path d="m4 16-1 5 5-1L21 7l-4-4zm10-10 4 4"/>',

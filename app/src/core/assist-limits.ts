@@ -56,6 +56,18 @@ export const LIMITS = {
   /** Şablon anlaşılmadıysa aynı S1 ve S2’yi taşıyan bu kadar eski issue’nun açıklamasına bakılır. */
   alike: 10,
 
+  // Süre eşitlemesi
+  /** Hep güncel tutulan son günler, onların kendiliğinden okunma aralığı ve okunamayınca yeniden deneme. Bu kadar önce kontrol edilmiş dönem güncel sayılır. */
+  timesDays: 14, timesEvery: 30 * MINUTE, timesRetry: 5 * MINUTE,
+  /** Seçilen dönem en çok bu kadar günlük parçalarla okunur. */
+  timesPiece: 31,
+  /** Bütün geçmiş gecenin bu saatlerinde, dakikada en çok bir parça okunarak geriye doğru taranır. Boş çıkan parçanın bir sonraki iki katı uzundur, en çok bu kadar gün. */
+  timesNight: [2, 7.5], timesNightMost: 372,
+  /** Art arda gönderimlerde bu kadar önce okunmuş gün yeniden okunmaz. */
+  timesFresh: 15 * SECOND,
+  /** Yanıtı gelmeyen gönderim sunucuda sürüyor olabilir. Kaydın yazılmadığına ancak bu kadar sonra başlayan bir okumayla karar verilir. */
+  timesSettle: 45 * SECOND,
+
   // Hafıza ve geçmiş
   /** Hesap ve proje başına en çok tercih, bir istekte en çok örnek, kullanılmayanın unutulduğu gün. */
   memory: 100, examples: 5, forgetDays: 90,

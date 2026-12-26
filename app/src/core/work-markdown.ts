@@ -25,8 +25,9 @@ function shift({ hours, entries }: DayWork): string[] {
 /** İşaretli kutu, güncel süreyle GitLab’a girildi demektir. Süresi sonradan değişen satır açık kutuyla ve nedeniyle yazılır. */
 function line(e: WorkEntry): string {
   const mark = markOf(e), was = e.markedMinutes === null ? 'süresizdi' : fmtSpan(e.markedMinutes);
+  const why = e.source ? (e.source.ids.length ? `GitLab’da ${fmtSpan(e.source.minutes)}` : 'GitLab’da bulunamadı') : `GitLab kontrolü gerekli, önceki işaret ${was}`;
   return [
-    `- [${mark === 'done' ? 'x' : ' '}] (${e.minutes === null ? 'Süre girilmedi' : fmtSpan(e.minutes)}) ${plain(e.title)}${mark === 'changed' ? ` · GitLab kontrolü gerekli, önceki işaret ${was}` : ''}`,
+    `- [${mark === 'done' ? 'x' : ' '}] (${e.minutes === null ? 'Süre girilmedi' : fmtSpan(e.minutes)}) ${plain(e.title)}${mark === 'changed' ? ` · ${why}` : ''}`,
     ...(e.note ? [`  - ${plain(e.note)}`] : []),
   ].join('\n');
 }

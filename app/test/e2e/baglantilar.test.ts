@@ -7,7 +7,7 @@ import path from 'node:path';
 import type { Page } from 'playwright-core';
 import { ANAHTAR, sahteGitLab, sahteIs } from '../sahte-gitlab.ts';
 import { sahteModel } from '../sahte-model.ts';
-import { ac, cikti, dugme, grup, kayitlar, satir, type Uygulama } from './yardim.ts';
+import { ac, cagir, cikti, dugme, grup, kayitlar, satir, type Uygulama } from './yardim.ts';
 
 const git = await sahteGitLab(), model = await sahteModel(), kasa = fs.mkdtempSync(path.join(os.tmpdir(), 'asistan-kasa-'));
 
@@ -265,7 +265,8 @@ await dene('GitLab’da kapanan iş kendi satırında sorulur', async ({ p }) =>
   await satir(p, 'Termokapül okuma').getByText('bitti mi?').waitFor();
 });
 
-await dene('günlükteki süre, kutu ve bağ GitLab’a hiç istek göndermez, GitLab’daki süre de onları değiştirmez', async ({ p }) => {
+await dene('tikle gönderme kapalıyken kutu yalnız işarettir, GitLab’a yazılmaz ve süreden başka bir şey okunmaz', async ({ p }) => {
+  await cagir(p, 'settings', { gitlab: { send: false } });
   await projeEkle(p, 'Motor ECU');
   git.isler = [sahteIs(git, 31, 'Motor ECU — Termokapül okuma'), sahteIs(git, 32, 'Motor ECU — Sürücü'), sahteIs(git, 33, 'Motor ECU — Isıl test')];
   await baglan(p);
@@ -300,7 +301,7 @@ await dene('günlükteki süre, kutu ve bağ GitLab’a hiç istek göndermez, G
   await p.keyboard.press('Enter');
   await bugun.locator('.workrow', { hasText: 'Sürücü denemesi' }).locator('.issue', { hasText: '#32' }).waitFor();
   await p.keyboard.press('Escape');
-  assert.deepEqual(git.istekler.slice(once), [], 'sunucuya okuma isteği bile gitmez');
+  assert.deepEqual(git.istekler.slice(once).filter((x) => x.yontem !== 'GET' || !/timelogs|\/projects\/ekip%2Fisler$/.test(x.yol)), [], 'günlük açılınca yalnız süreler okunur');
 
   // İş orada kapansa ve süresi değişse de günlük aynı kalır.
   const gunluk = (await kayitlar(p)).workEntries;

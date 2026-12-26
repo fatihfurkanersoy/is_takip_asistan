@@ -11,7 +11,7 @@
   import Row from './Row.svelte';
 
   const s = $derived(a.settings.gitlab), status = $derived(a.status.gitlab);
-  const connected = $derived(s.on && status.ready);
+  const connected = $derived(s.on && status.ready), send = $derived(a.times.send), hidden = $derived(Object.keys(a.state.hiddenWorks).length);
   const problem = $derived(status.problem ?? status.note);
   const projects = $derived(Object.values(a.state.projects).filter((p) => !p.archivedAt).sort(byPos));
   /** Projesi bulunamayan işler: başlığının önünde tanınmayan bir ad olanlar ve hiç adı olmayanlar. */
@@ -33,7 +33,7 @@
 </script>
 
 <div class="panel spaced" data-flash={a.flash === 'gitlab' || undefined} {@attach flash('gitlab')}>
-  <div class="pair"><h2>GitLab</h2><span class="count">Yalnız okur</span></div>
+  <div class="pair"><h2>GitLab</h2><span class="count">{s.send ? 'Okur, süre yazar' : 'Yalnız okur'}</span></div>
   {#if connected}
     <div>
       <Row
@@ -60,8 +60,13 @@
       <Row title="Etiket düzeni" hint="Yeni issue’ya konacak ürün, platform, iş türü ve şablon">
         <button type="button" class="ghost" data-opens="labels" aria-label="Aç, Etiket düzeni" onclick={() => (a.gitlabPage = 'labels')}>Aç</button>
       </Row>
-      <Row title="Geçmiş süreleri al" hint="Son iki ayda yazdıkların, onayınla günlüğe girer">
-        <button type="button" class="ghost" data-opens="times" onclick={() => (a.gitlabPage = 'times')}>Aç</button>
+      <Row
+        title="Tikle süre gönder" warn={s.send && send !== 'on'} long={s.send && send !== 'on'}
+        hint={s.send && send === 'scope' ? 'Anahtarın süre yazma izni yok, api izinli bir anahtar gerekiyor' : s.send && send === 'old' ? 'GitLab 15.3 gerekiyor, tik şimdilik yalnız işarettir' : 'Günlükte işaretlediğin çalışmanın süresi GitLab’a yazılır'}>
+        <div class="row">
+          {#if s.send && send === 'scope'}<button type="button" class="ghost" data-opens="key" onclick={() => (a.gitlabPage = 'key')}>Anahtarı güncelle</button>{/if}
+          <Switch on={s.send} label="Tikle süre gönder" onchange={(on) => a.set({ gitlab: { send: on } })} />
+        </div>
       </Row>
       <!-- Yapay zekâ bağlıysa bu iki ayar onun sayfasındadır. -->
       {#if !aiOn()}
@@ -79,6 +84,13 @@
   {:else}
     <GitLabForm onconnect={() => a.say('GitLab bağlandı. Sana atanan işler Planım’da öneri olarak çıkar.')} />
   {/if}
+  {#if hidden}
+    <div>
+      <Row title="Gizlenen çalışmalar" hint="{hidden} kayıt, GitLab’da duruyor ama günlükte görünmüyor">
+        <button type="button" class="ghost" data-opens="hidden" aria-label="Aç, Gizlenen çalışmalar" onclick={() => (a.gitlabPage = 'hidden')}>Göster</button>
+      </Row>
+    </div>
+  {/if}
   <details class="guide" open={fresh}>
     <summary>İşlerimi nasıl bağlarım?</summary>
     <dl class="small">
@@ -93,7 +105,9 @@
       <dt>Ekibin işleri</dt>
       <dd>GitLab sekmesinde görünür. Orada bir işe bakmak onu Planım’a getirmez, yalnız sana atananlar önerilir.</dd>
       <dt>Bitince</dt>
-      <dd>İş GitLab’da kapanınca görevin yanında “bitti mi?” diye sorulur. Burada yaptığın hiçbir şey GitLab’a yazılmaz.</dd>
+      <dd>İş GitLab’da kapanınca görevin yanında “bitti mi?” diye sorulur. </dd>
+      <dt>Süreler</dt>
+      <dd>GitLab’a yazdığın süreler kendiliğinden Çalışma Günlüğü’ne gelir. Günlükte tiklediğin çalışmanın süresi de oraya yazılır. Bundan başka hiçbir şey GitLab’da değişmez.</dd>
     </dl>
   </details>
 </div>

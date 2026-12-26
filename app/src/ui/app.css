@@ -46,10 +46,10 @@ body{overflow:hidden;user-select:none;-webkit-user-select:none}
 .iz .picks{display:grid;max-height:40vh;overflow:hidden auto}
 .iz .pickrow{display:flex;align-items:center;gap:11px;min-height:38px;padding:5px 2px;font-size:13.5px;color:var(--ink);cursor:pointer;--sz:13px}
 .iz .pickrow+.pickrow{border-top:1px solid var(--hair)}
-.iz :is(.pickrow,.labelrow,.timerow,.tagged) input[type=checkbox]{appearance:none;flex:none;display:grid;place-items:center;width:17px;height:17px;margin:0;border:1.5px solid var(--soft);border-radius:5px;cursor:pointer}
-.iz :is(.pickrow,.tagged):hover input,.iz :is(.labelrow,.timerow) input[type=checkbox]:hover{border-color:var(--hi)}
-.iz :is(.pickrow,.labelrow,.timerow,.tagged) input[type=checkbox]:checked{background:var(--strong);border-color:var(--strong)}
-.iz :is(.pickrow,.labelrow,.timerow,.tagged) input[type=checkbox]:checked:after{content:"";width:9px;height:5px;border:solid var(--on-strong);border-width:0 0 2px 2px;transform:translateY(-1px) rotate(-45deg)}
+.iz :is(.pickrow,.labelrow,.tagged) input[type=checkbox]{appearance:none;flex:none;display:grid;place-items:center;width:17px;height:17px;margin:0;border:1.5px solid var(--soft);border-radius:5px;cursor:pointer}
+.iz :is(.pickrow,.tagged):hover input,.iz .labelrow input[type=checkbox]:hover{border-color:var(--hi)}
+.iz :is(.pickrow,.labelrow,.tagged) input[type=checkbox]:checked{background:var(--strong);border-color:var(--strong)}
+.iz :is(.pickrow,.labelrow,.tagged) input[type=checkbox]:checked:after{content:"";width:9px;height:5px;border:solid var(--on-strong);border-width:0 0 2px 2px;transform:translateY(-1px) rotate(-45deg)}
 .iz .solid:disabled{opacity:.45}
 /* Yalnız ekran okuyucunun okuduğu yazı. */
 .iz .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
@@ -261,7 +261,16 @@ body{overflow:hidden;user-select:none;-webkit-user-select:none}
 .iz .markbox.done i:after{content:"";width:8px;height:4px;border:solid light-dark(#fff,var(--ground));border-width:0 0 1.8px 1.8px;transform:translateY(-1px) rotate(-45deg)}
 .iz .markbox.changed i{background:var(--late);border-color:var(--late)}
 .iz .markbox.changed i:after{content:"";width:8px;height:2px;border-radius:1px;background:var(--ground)}
-.iz .fromgit{flex:none;margin-left:auto;font-size:11.5px;color:var(--soft)}
+.iz .markbox.sends i{border-color:var(--hi)}
+.iz .markbox.busy{cursor:progress;opacity:.55}
+/* Satırın GitLab durumu, numaranın solunda tek sözle: gönderilecek, farklı, oradan geldi. */
+.iz .sync{flex:none;display:inline-flex;align-items:center;gap:6px;min-height:20px;margin:0 13px 0 auto;padding:0;border-radius:5px;font-size:12.6px;font-weight:480;line-height:1.35;color:var(--sub);white-space:nowrap;font-variant-numeric:tabular-nums;--sz:13px}
+.iz .sync.late{color:var(--late);font-weight:530}
+.iz .sync.calm{color:var(--soft)}
+.iz .sync.send{color:var(--hi);font-weight:530}
+.iz button.sync:hover{color:var(--ink)}
+.iz .workrow.tosend{background:color-mix(in srgb,var(--steel) 9%,var(--surface))}
+.iz .workrow.tosend:hover{background:color-mix(in srgb,var(--steel) 15%,var(--surface))}
 .iz .marknote{grid-column:3/-1;display:flex;align-items:baseline;gap:7px;padding:0 0 3px;font-size:12.5px;line-height:1.35;color:var(--late);--sz:12px}
 .iz .marknote .ic{transform:translateY(2px)}
 .iz .late{color:var(--late)}
@@ -435,6 +444,16 @@ body{overflow:hidden;user-select:none;-webkit-user-select:none}
 .iz .stat.main{font-size:14.5px;font-weight:600;color:var(--ink)}
 .iz .stat.main b{font-weight:700}
 .iz .sidecard .small{margin-top:4px;font-size:12.5px;line-height:1.35}
+.iz .waitrow{width:calc(100% + 12px);min-height:26px;justify-content:flex-start;gap:7px;margin:1px -6px 0;padding:2px 6px;border-radius:6px;font-size:13.5px;font-weight:530;color:var(--late);--sz:14px}
+.iz .waitrow:hover{background:var(--hover)}
+.iz .waitrow .ic:last-child{margin-left:auto;--sz:13px}
+.iz .checkline{display:flex;align-items:center;justify-content:space-between;gap:12px;color:var(--sub);font-size:12.9px;font-variant-numeric:tabular-nums}
+.iz .gitlabcard .checkline{margin-top:7px;padding-top:8px;border-top:1px solid var(--line)}
+.iz .checkline .link{gap:7px;margin-right:-5px;padding:3px 5px;font-size:13.3px;font-weight:580;color:var(--hi);--sz:14px}
+.iz .checkline .link:hover{color:var(--ink)}
+.iz .checkline .link:disabled{color:var(--soft)}
+@media (prefers-reduced-motion:no-preference){.iz .checkline .busy .ic{animation:turn 1.1s linear infinite}}
+@keyframes turn{to{rotate:1turn}}
 /* Uzun ayda farklar kendi içinde kayar, üstlerindeki iki özet yerinde kalır. */
 .iz .gapcard{flex:0 1 auto;display:flex;flex-direction:column;padding-bottom:8px}
 .iz .gapcard:has(.gaprow:nth-of-type(2)){min-height:132px}
@@ -460,6 +479,113 @@ body{overflow:hidden;user-select:none;-webkit-user-select:none}
 .iz .loghead .link[aria-expanded=true]{color:var(--ink);background:var(--tint)}
 .iz .loghead .ghost{gap:8px;color:var(--hi);background:none;--sz:15px}
 .iz .loghead .ghost:is(:hover,[aria-expanded=true]){color:var(--ink);background:var(--hover)}
+
+/* Düğmesinin altında okla açılan kutu: GitLab uyarıları ve zil. Düğme kaydırılıp görünmüyorsa kutu sayfanın başında durur, ok gizlenir. */
+.iz .warner{anchor-name:--warner;position:relative;margin-right:5px;min-height:30px;font-variant-numeric:tabular-nums}
+.iz .loghead .warner{--sz:17px}
+.iz .loghead .warner b{font-weight:680;font-size:13.5px}
+.iz .loghead .warner.on{gap:8px;padding:4px 10px;color:light-dark(#7d4c08,#ffd08a);background:light-dark(#fdf0d2,#3a2c14);box-shadow:inset 0 0 0 1px light-dark(#d6a24a,#80601f)}
+.iz .loghead .warner.on:is(:hover,[aria-expanded=true]){background:light-dark(#fae5b6,#493718)}
+.iz .loghead .warner.idle{color:var(--soft)}
+.iz .freshdot{position:absolute;top:5px;right:5px;width:7px;height:7px;border-radius:50%;background:var(--hi);box-shadow:0 0 0 2px var(--ground)}
+.iz .bell{anchor-name:--bell;position:relative;--sz:19px}
+.iz .bell .freshdot{top:-1px;right:-2px;box-shadow:0 0 0 2px var(--mast)}
+.iz .bell[aria-expanded=true]{color:var(--hi)}
+.iz .popbox{--w:min(456px,100vw - 20px);--top:max(anchor(bottom) + 11px,66px);position:fixed;inset:auto;top:var(--top);left:max(10px,min(anchor(left) - 20px,100vw - var(--w) - 10px));width:var(--w);max-height:min(660px,100vh - 124px);margin:0;padding:0;overflow:visible;border:1px solid var(--border);border-radius:12px;background:var(--surface);color:var(--ink);box-shadow:0 20px 56px light-dark(#22335538,#000000b0);outline:none}
+.iz .popbox:popover-open{display:flex;flex-direction:column}
+.iz .timespanel{position-anchor:--warner}
+.iz .bellpanel{--w:min(350px,100vw - 20px);position-anchor:--bell;left:max(10px,min(anchor(center) - var(--w) / 2,100vw - var(--w) - 10px))}
+.iz .underarrow{position:fixed;top:calc(anchor(bottom) + 5px);left:calc(anchor(center) - 7px);width:13px;height:13px;border:1px solid var(--border);border-width:1px 0 0 1px;border-radius:3px 0 0;background:var(--surface);rotate:45deg;position-visibility:anchors-visible}
+.iz .timespanel .underarrow{position-anchor:--warner}
+.iz .bellpanel .underarrow{position-anchor:--bell}
+.iz .underhead{flex:none;position:relative;display:flex;align-items:center;justify-content:space-between;min-height:52px;padding:0 13px 0 20px;border-bottom:1px solid var(--line)}
+.iz .underhead h2{font-size:17.5px;font-weight:640;letter-spacing:-.015em}
+.iz .underhead .icon{--sz:16px}
+.iz .underbody{min-height:0;overflow:hidden auto;overscroll-behavior:contain}
+.iz .underband{display:flex;align-items:center;gap:8px;min-height:35px;padding:0 20px;border-block:1px solid var(--line);font-size:13.7px;font-weight:600;letter-spacing:-.005em;color:var(--ahead);background:color-mix(in srgb,var(--raised) 58%,var(--surface))}
+.iz .underband:first-child{border-top:0;margin-top:0}
+.iz .underband .count,.iz .calmed .count{font-size:12px;font-weight:640;color:var(--hi);background:color-mix(in srgb,var(--steel) 18%,var(--surface))}
+.iz .underitem{display:grid;grid-template-columns:27px minmax(0,1fr);gap:0 11px;margin:0 20px;padding:15px 0 16px}
+.iz .underitem+.underitem{border-top:1px solid var(--line)}
+.iz .underitem[data-now]{margin-inline:0;padding-inline:20px;background:color-mix(in srgb,var(--steel) 9%,var(--surface));box-shadow:inset 3px 0 var(--hi)}
+.iz .badge{display:grid;place-items:center;width:27px;height:27px;border-radius:6px;color:light-dark(#8f5a10,#ffcb76);background:light-dark(#fdf0d5,#3a2c14);--sz:16px}
+.iz .badge.fine{color:var(--fine);background:color-mix(in srgb,var(--fine) 14%,var(--surface))}
+.iz .badge.plain{color:var(--hi);background:color-mix(in srgb,var(--steel) 16%,var(--surface))}
+.iz .calm .badge{color:var(--soft);background:var(--raised)}
+.iz .underinfo{display:grid;justify-items:start;gap:4px;min-width:0;line-height:1.4}
+.iz .underof{font-size:13px;color:var(--sub);font-variant-numeric:tabular-nums}
+.iz .underof .issue{display:inline;margin-left:2px;padding:0;min-height:0;font-size:inherit;font-weight:620;color:var(--hi)}
+.iz .undername{padding:0;min-height:0;border-radius:4px;font-size:14.5px;font-weight:620;line-height:1.35;letter-spacing:-.005em;text-align:left;color:var(--ink);overflow-wrap:anywhere}
+.iz button.undername{display:block;white-space:normal}
+.iz button.undername:hover,.iz .addedrow:hover span{color:var(--hi)}
+.iz .sides{display:flex;flex-wrap:wrap;gap:0 11px;font-size:13.2px;color:var(--sub);font-variant-numeric:tabular-nums}
+.iz .sides b{margin-left:2px;font-weight:620;color:var(--ink)}
+.iz .sides span+span{padding-left:11px;box-shadow:inset 1px 0 var(--stroke)}
+.iz .undernote{font-size:13.2px;color:var(--sub);overflow-wrap:anywhere}
+.iz .undernote.sure{color:var(--ink)}
+.iz .underacts{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;margin-top:6px}
+.iz .underacts .link{gap:5px;padding:3px 0;font-size:13.2px;font-weight:590;color:var(--hi);--sz:13px}
+.iz .underacts .link.plain{font-weight:500;color:var(--sub)}
+.iz .underacts .link:hover{color:var(--ink)}
+.iz .soft{gap:8px;min-height:30px;padding:4px 13px;border-radius:7px;font-size:13.4px;font-weight:620;white-space:nowrap;color:var(--hi);background:color-mix(in srgb,var(--steel) 15%,var(--surface));--sz:14px}
+.iz .soft:hover{background:color-mix(in srgb,var(--steel) 26%,var(--surface))}
+.iz .soft:disabled{opacity:.5}
+/* Hangi çalışmanın? Üstte GitLab’daki kayıt, altında günlükteki olası satırlar, süreleri aynı sütunda. */
+.iz .matchbox{width:100%;margin-top:4px;border:1px solid var(--border);border-radius:8px;overflow:hidden;font-size:13.2px;font-variant-numeric:tabular-nums}
+.iz .matchbox :is(p,label){display:grid;grid-template-columns:16px minmax(0,1fr) auto;align-items:center;gap:9px;min-height:31px;padding:3px 11px}
+.iz .matchbox p{grid-template-columns:auto minmax(0,1fr) auto;color:var(--ahead);background:color-mix(in srgb,var(--raised) 58%,var(--surface))}
+.iz .matchbox label{border-top:1px solid var(--line);cursor:pointer}
+.iz .matchbox label:hover{background:var(--hover)}
+.iz .matchbox label:has(:focus-visible){outline:2px solid var(--hi);outline-offset:-2px}
+.iz .matchbox b{font-weight:620;color:var(--ink)}
+.iz .matchbox input{appearance:none;width:15px;height:15px;margin:0;border:1.5px solid var(--tick);border-radius:50%;outline:none;cursor:pointer}
+.iz .matchbox input:checked{border:4.5px solid var(--strong)}
+.iz .addedrow{display:flex;align-items:baseline;justify-content:space-between;gap:14px;width:100%;min-height:26px;padding:0;border-radius:4px;font-size:14px;font-weight:480;line-height:1.35;text-align:left;color:var(--ink);white-space:normal;font-variant-numeric:tabular-nums}
+.iz .addedrow span{min-width:0;overflow-wrap:anywhere}
+.iz .addedrow b{flex:none;font-size:13.2px;font-weight:590}
+.iz .underword{padding:11px 20px;font-size:13.2px;line-height:1.45;color:var(--sub)}
+.iz .underword.warn{color:var(--late);background:color-mix(in srgb,var(--late) 9%,var(--surface))}
+.iz .underword .link{display:inline;padding:0;min-height:0;font-size:inherit;font-weight:620;color:var(--hi)}
+.iz .underempty{display:flex;align-items:center;justify-content:center;gap:9px;min-height:104px;font-size:13.6px;color:var(--sub);--sz:17px}
+.iz .calmed{border-top:1px solid var(--line)}
+.iz .calmed summary{display:flex;align-items:center;gap:8px;min-height:38px;padding:0 20px;font-size:13.2px;font-weight:540;color:var(--sub)}
+.iz .calmed .underitem{border-top:1px solid var(--line)}
+.iz .underfoot{flex:none;min-height:45px;display:grid;align-items:center;padding:5px 20px;border-top:1px solid var(--line)}
+.iz .underfoot>.link{justify-self:end;padding:3px 0;font-size:13px;font-weight:570;color:var(--hi)}
+.iz .bellrow{display:grid;grid-template-columns:27px minmax(0,1fr) auto;align-items:start;gap:11px;width:100%;padding:12px 16px;border-radius:0;font-size:13.4px;text-align:left;white-space:normal;color:var(--ink)}
+.iz .bellrow+.bellrow{border-top:1px solid var(--line)}
+.iz .bellrow:hover{background:var(--hover)}
+.iz .bellrow.fresh{box-shadow:inset 3px 0 var(--hi)}
+.iz .bellrow b{font-weight:600}
+.iz .bellrow .underinfo{gap:1px}
+.iz .bellrow .underinfo span,.iz .bellrow time{font-size:12.7px;font-weight:440;color:var(--sub)}
+
+/* Soran pencere: GitLab’daki süreyi silmeden önce. */
+.iz .asker{width:min(522px,100vw - 28px);max-height:calc(100vh - 28px);margin:auto;padding:0;border:1px solid var(--border);border-radius:14px;color:var(--ink);background:var(--surface);box-shadow:0 26px 70px light-dark(#22335552,#000000c0);overflow:auto;outline:none}
+.iz .asker::backdrop{background:light-dark(#3a4a6666,#05080f99);backdrop-filter:blur(2.5px)}
+.iz .askbody{display:grid;gap:15px;padding:21px 24px 22px;font-size:14.4px;line-height:1.55;color:var(--sub)}
+.iz .askbody h2{font-size:20px;font-weight:650;letter-spacing:-.02em;color:var(--ink)}
+.iz .askbody .pair{margin-right:-7px}
+.iz .askbody>p b{font-weight:640;color:var(--ink)}
+.iz .askof{display:grid;gap:4px;padding:11px 15px 13px;border-radius:9px;background:color-mix(in srgb,var(--raised) 72%,var(--surface))}
+.iz .asktitle{display:flex;align-items:baseline;justify-content:space-between;gap:16px;font-size:15px;font-weight:620;line-height:1.4;color:var(--ink);font-variant-numeric:tabular-nums}
+.iz .asktitle span{min-width:0;overflow-wrap:anywhere}
+.iz .asktitle b{flex:none;font-weight:640}
+.iz .asktitle.also{font-size:14px;font-weight:480;color:var(--sub)}
+.iz .askfoot{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:9px;margin-top:9px}
+.iz .askfoot button{gap:9px;min-height:36px;font-size:13.6px;--sz:15px}
+.iz .askfoot .flat{margin-right:auto;font-weight:500;color:var(--sub)}
+.iz .askfoot .ghost{background:var(--surface)}
+.iz .askfoot .solid.wipe{color:#fff;background:light-dark(#b63a2f,#b8443a)}
+.iz .askfoot .solid.wipe:hover{background:light-dark(#9d2f25,#cb5147)}
+.iz .askfoot .ghost.wipe{color:var(--overdue)}
+
+/* Ayarlar’daki gizlenen çalışmalar */
+.iz .hiddenday h3{padding:6px 0 5px;font-size:13px;font-weight:600;color:var(--ahead)}
+.iz .hiddenrow{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;min-height:44px;border-top:1px solid var(--line);font-size:14px;font-variant-numeric:tabular-nums}
+.iz .hiddenspan{flex:none;width:86px;font-weight:590}
+.iz .hiddenrow .flex{min-width:140px;overflow-wrap:anywhere}
+.iz .hiddenrow .ghost{gap:7px;min-height:30px;padding-block:4px;--sz:14px}
 
 /* Dışa aktarma: solda dönem, sağda aynı metnin önizlemesi. */
 .iz .export{display:grid;grid-template-columns:minmax(250px,31%) minmax(0,1fr);overflow:hidden}
@@ -1179,28 +1305,6 @@ body{overflow:hidden;user-select:none;-webkit-user-select:none}
 .iz .pairlist b{font-weight:560}
 .iz .notelist label{display:grid;grid-template-columns:minmax(0,200px) minmax(0,1fr);align-items:center;gap:14px;padding:5px 2px;font-size:13px;color:var(--ink)}
 .iz .notelist .field{padding-block:6px;font-size:13px}
-/* Geçmiş süreler: kutu, gün, süre, iş ve projesi */
-.iz .timerows{display:grid;gap:18px}
-.iz .timehead{gap:2px 14px;padding-bottom:7px;border-bottom:1px solid var(--line)}
-.iz .timehead h3{display:flex;align-items:center;gap:8px;margin:0;font-size:14px;font-weight:600}
-.iz .timehead .link{color:var(--hi);font-size:12.5px}
-.iz .timehead p{flex-basis:100%;margin:0}
-.iz .timerows ul{margin:0;padding:0;list-style:none}
-.iz .timerow{display:grid;grid-template-columns:17px 74px 76px minmax(0,1fr) minmax(0,150px);align-items:center;gap:3px 12px;min-height:38px;padding:5px 2px;font-size:13px}
-.iz .timerow+.timerow{border-top:1px solid var(--hair)}
-.iz .timerow[data-off]>:not(input){opacity:.6}
-.iz .timerow:hover>:not(input){opacity:1}
-.iz .timeday{color:var(--sub);white-space:nowrap;font-variant-numeric:tabular-nums}
-.iz .timeday i{font-style:normal;color:var(--soft)}
-.iz .timespan{font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
-.iz .timename{display:grid;gap:1px;min-width:0}
-.iz .timename>.row{gap:8px;min-width:0;font-weight:540}
-.iz .timename>.small{color:var(--soft)}
-.iz .timerow .tag{display:flex;align-items:center;justify-self:start;max-width:100%;min-width:0;gap:6px;padding:3px 7px;border-radius:7px;--sz:13px;font-size:11.5px;font-weight:560;color:var(--pc-ink);background:color-mix(in srgb,var(--pc) 13%,var(--surface))}
-@container iz (max-width:710px){
-  .iz .timerow{grid-template-columns:17px auto minmax(0,1fr) auto;padding-block:8px}
-  .iz .timerow .timename{grid-column:2/-1;grid-row:2}
-}
 .iz .past{display:flex;align-items:center;gap:14px;min-height:39px;font-size:13.5px}
 .iz .past+.past{border-top:1px solid var(--hair)}
 .iz .past .mini{opacity:0;flex:none}

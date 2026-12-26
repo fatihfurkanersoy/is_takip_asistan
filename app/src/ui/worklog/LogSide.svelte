@@ -1,14 +1,19 @@
 <script lang="ts">
-  // Günlüğün sağındaki dar özet: GitLab’a girilenler, dönemin net mesaisi ve kaydı net mesaiyi tutmayan günler.
+  // Günlüğün sağındaki dar özet: GitLab’la eşleşenler ve son kontrol, dönemin net mesaisi ve kaydı net mesaiyi tutmayan günler.
   import { dayName, fmtDay, fmtNear, type Day } from '../../core/dates.ts';
-  import { dayStatus, markOf, shortSpan, type DayWork } from '../../core/work.ts';
+  import { dayStatus, shortSpan, sumOf, unknownIn, type DayWork } from '../../core/work.ts';
   import { NEAR } from '../../core/work-period.ts';
   import { workStats } from '../../core/work-stats.ts';
   import { a } from '../lib/app.svelte.ts';
+  import { times } from '../lib/times.svelte.ts';
   import Icon from '../parts/Icon.svelte';
+  import CheckLine from './CheckLine.svelte';
   let { days, current, onpick }: { days: DayWork[]; current: Day | null; onpick: (day: Day) => void } = $props();
   const sum = $derived(workStats(a.state, days)), waiting = $derived(sum.waiting);
-  const marked = $derived(days.reduce((n, d) => n + d.entries.filter((e) => markOf(e) === 'done').length, 0));
+  const entries = $derived(days.flatMap((d) => d.entries)), marked = $derived(entries.filter((e) => times.boxOf(e) === 'done').length);
+  /** Tikle GitLab’a gidecek satırlar. Bağlı projenin işi olmayan satır gönderilmez, “GitLab’a girilecekler” içinde durur. */
+  const due = $derived(times.writes ? entries.filter((e) => times.isDue(e) && times.sends(e.link)) : []), dueUnknown = $derived(unknownIn(due));
+  const toSend = $derived(sumOf(due) ? shortSpan(sumOf(due)) : due.length ? 'Bilinmiyor' : 'Yok');
   const left = $derived(waiting.known ? shortSpan(waiting.known) : waiting.count ? 'Bilinmiyor' : waiting.changed ? 'Düzeltilecek' : 'Yok');
   /** Dönemin adı. “Önceki günleri göster” ile uzayan dönem hafta ya da ay değildir. */
   const title = $derived(a.log.more ? 'Dönem özeti' : a.log.span === 'week' ? 'Hafta özeti' : a.log.span === 'month' ? 'Ay özeti' : `${NEAR} günün özeti`);
@@ -33,13 +38,23 @@
 
 <div class="panel sidecard gitlabcard">
   <div class="sidehead">
-    <h2 title="Kutuları sen işaretlersin. Asistan GitLab’a yazmaz, oradaki süreyi de denetlemez.">GitLab</h2>
-    <span>{sum.works ? `${marked} / ${sum.works} girildi` : 'Kayıt yok'}</span>
+    <h2>GitLab</h2>
+    <span>{sum.works ? `${marked} / ${sum.works} ${times.on ? 'eşleşti' : 'girildi'}` : 'Kayıt yok'}</span>
   </div>
   <span class="meter" aria-hidden="true"><i style:width="{sum.works ? (100 * marked) / sum.works : 0}%"></i></span>
-  <p class="stat"><span>Kalan süre</span><b>{left}</b></p>
-  {#if waiting.unknown}<p class="small late">{waiting.unknown} kayıtta süre yok</p>{/if}
-  {#if waiting.changed}<p class="small late">{waiting.changed} kaydın süresi değişti</p>{/if}
+  {#if times.writes}
+    <p class="stat"><span>Gönderilecek</span><b>{toSend}</b></p>
+    {#if dueUnknown}<p class="small late">{dueUnknown} kayıtta süre yok</p>{/if}
+  {:else}
+    <p class="stat"><span>Kalan süre</span><b>{left}</b></p>
+    {#if waiting.unknown}<p class="small late">{waiting.unknown} kayıtta süre yok</p>{/if}
+    {#if waiting.changed && !times.on}<p class="small late">{waiting.changed} kaydın süresi değişti</p>{/if}
+  {/if}
+  {#if times.on}
+    {#if times.waiting.length}<button type="button" class="waitrow" onclick={() => times.open()}><Icon name="caution" />{times.waiting.length} kayıt kontrol bekliyor<Icon name="right" /></button>{/if}
+    {#if a.times.send === 'scope'}<button type="button" class="waitrow" title="Anahtarın süre yazma izni yok" onclick={() => a.openGitLab('key')}><Icon name="caution" />Anahtarı güncelle<Icon name="right" /></button>{/if}
+    <CheckLine />
+  {/if}
 </div>
 <div class="panel sidecard keptcard">
   <h2>{title}</h2>

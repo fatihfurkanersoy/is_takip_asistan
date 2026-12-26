@@ -51,13 +51,20 @@ function rootOf({ url, project }: Pick<WorkLink, 'url' | 'project'>): string | n
 }
 /** Sunucunun bilinen adresleri. GitLab kendine kullanıcının yazdığından farklı bir ad verebilir, okunan işler o adı taşır. */
 const rootsOf = (server: string, read: Pick<WorkLink, 'url' | 'project'>[]) => [...new Set([siteOf(server), ...read.map(rootOf)])].filter((x) => x !== null);
-/** Bağlı sunucunun adresleri. Öneriler yalnız ondan gelir. */
-const homeRoots = (s: State, server: string) => rootsOf(server, Object.values(s.suggestions).map((x) => (x.source === 'gitlab' ? x.link : null)).filter((l) => l !== null));
+/** Bağlı sunucunun adresleri. Öneriler ve süre kayıtları yalnız ondan gelir. */
+const homeRoots = (s: State, server: string) => rootsOf(server, [
+  ...Object.values(s.suggestions).map((x) => (x.source === 'gitlab' ? x.link : null)).filter((l) => l !== null), ...Object.values(s.timeLogs).map(({ url, scope }) => ({ url, project: scope.split('|')[0]! })),
+]);
 const sitesOf = (roots: string[], project: string) => roots.map((root) => `${root}/${norm(project)}`);
 /** Bağlı projedeki işlerin kimlikleri, `linkKey` biçiminde. Sunucu kendine başka bir ad verdiyse iş iki adla da tanınır. */
 export function keysIn(s: State, server: string, project: string): (iid: number) => string[] {
   const sites = sitesOf(homeRoots(s, server), project);
   return (iid) => sites.map((site) => `${site}#${iid}`);
+}
+/** Bağlantı, bağlı sunucudaki bağlı projenin bir işini mi gösteriyor? Süre yalnız böyle bir işe yazılır. */
+export function isHome(s: State, server: string, project: string): (link: WorkLink | null) => boolean {
+  const sites = new Set(sitesOf(homeRoots(s, server), project));
+  return (link) => !!link && sites.has(siteOf(link.url));
 }
 /** Atanan işten çıkan öneri mi? “Bitti mi?” soruları değildir. */
 const isOffer = (x: Suggestion): x is Suggestion & { link: IssueLink } => x.id.startsWith('gl:is:') && !!x.link;

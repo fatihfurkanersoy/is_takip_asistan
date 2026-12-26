@@ -177,7 +177,7 @@ await dene('yeni iş taslağı: ürün, platform, tür ve şablon; form hazır a
   await dugme(taslak, 'Yine de GitLab’da aç').click();
   await taslak.getByText('Form tarayıcıda açıldı.').waitFor();
   assert.deepEqual(await gidenler(u), { 'issue[title]': 'KTR | Pil ölçer & yedeği #2', issuable_template: 'Yazılım', 'issue[description]': '\n\n/label ~"S2::Doğrulama" ~"S3::Analog"\n' });
-  assert.equal(git.istekler.length, 0, 'açmak GitLab’a istek göndermez');
+  assert.equal(okumalar().length, 0, 'açmak öneri için GitLab’a istek göndermez');
 
   const once = [await defter(p), await sure(p).inputValue(), await ad(p).inputValue(), await etiketler(), await serit(p).textContent(), await p.locator('.toast').count()];
   await cikipDon(u);
@@ -549,7 +549,7 @@ await dene('ortak kayıtlar: inceleme benzeyenleri işaretli getirir, taslak hep
   await cikipDon(u);
   await panel(p).getByText('· Yeni açıldı').waitFor();
   await panel(p).getByRole('heading', { name: TASLAK.baslik }).waitFor();
-  assert.deepEqual([git.istekler.length, (await defter(p))[0]![2]], [1, null], 'bağı kullanıcı kurar');
+  assert.deepEqual([okumalar().length, (await defter(p))[0]![2]], [1, null], 'bağı kullanıcı kurar');
   await cek(p, 'ai-ortak-donus');
   await dugme(panel(p), '2 kaydı bağla').click();
   await panel(p).getByText('Kayıt bağlı').waitFor();

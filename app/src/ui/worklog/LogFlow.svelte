@@ -2,11 +2,12 @@
   // Günlerin akışı. En yeni gün üsttedir, sağdaki özetten istenen güne geçilir.
   import { SvelteSet } from 'svelte/reactivity';
   import { addDays, weekOf, type Day } from '../../core/dates.ts';
-  import { markOf, shortSpan, type DayWork } from '../../core/work.ts';
+  import { shortSpan, type DayWork } from '../../core/work.ts';
   import { periodName } from '../../core/work-period.ts';
   import { aiOn, hasProject } from '../lib/advice.svelte.ts';
   import { widthOf } from '../gitlab/measure.ts';
   import { a } from '../lib/app.svelte.ts';
+  import { times } from '../lib/times.svelte.ts';
   import Icon from '../parts/Icon.svelte';
   import DayCard from './DayCard.svelte';
   import LogSide from './LogSide.svelte';
@@ -15,12 +16,12 @@
   /** Seçili dönemin günleri, en yenisi önce. */
   let { days }: { days: DayWork[] } = $props();
   const log = $derived(a.log);
-  const waits = $derived(days.map((d) => d.entries.filter((e) => markOf(e) !== 'done').length));
+  const waits = $derived(days.map((d) => d.entries.filter((e) => times.isDue(e) || times.work(e.id)).length));
   /** Açık formu olan günler. Son satırı işaretlense de yazılan metin süzgeçle birlikte gitmez. */
   const busy = new SvelteSet<Day>();
   const shown = $derived(log.waiting ? days.filter((d, i) => waits[i] || busy.has(d.day)) : days);
   /** Görünen kayıtlar, ekrandaki sırasıyla. */
-  const listed = $derived(shown.flatMap((d) => (log.waiting ? d.entries.filter((e) => markOf(e) !== 'done') : d.entries)));
+  const listed = $derived(shown.flatMap((d) => (log.waiting ? d.entries.filter(times.isDue) : d.entries)));
 
   /** Süre sütunu en uzun süreye göre bütün günlerde birlikte genişler. Payı hücrenin kenarı ve eşit enli rakamlardır. */
   const wide = $derived(Math.max(...new Set(shown.flatMap((d) => d.entries.map((e) => (e.minutes === null ? 'Süre gir' : shortSpan(e.minutes))))).values().map((text) => widthOf(text, '590 13px') + 10), 0));

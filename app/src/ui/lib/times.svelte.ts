@@ -1,0 +1,147 @@
+// Günlük satırlarının GitLab süreleri: kutunun hâli, bekleyen farklar, gönderme ve silme.
+// Satır, form, sağ tık menüsü, uyarı paneli ve sağdaki kart aynı işlevleri kullanır. Sunucuya giden her şey ana süreçten geçer (time-send.ts).
+import { tick } from 'svelte';
+import type { Command } from '../../core/commands.ts';
+import { clock, dayAt, fmtNear, fmtShort, minutesAt, type Day } from '../../core/dates.ts';
+import { isHome } from '../../core/gitlab.ts';
+import type { Id, WorkEntry, WorkLink } from '../../core/model.ts';
+import { checkedAt } from '../../core/time-cover.ts';
+import { clearPlan, fixPlan, logsOf, planSign, planText } from '../../core/time-plan.ts';
+import { isBacked, linkOf } from '../../core/time-sync.ts';
+import { askedOf, gapOf, isCalm, placeOf, troublesOf, type Gap } from '../../core/time-view.ts';
+import { markOf, shortSpan, type Mark } from '../../core/work.ts';
+import type { Period } from '../../core/work-period.ts';
+import { a, attempt } from './app.svelte.ts';
+import { api } from './bridge.ts';
+
+/** Uyarı panelinin sayfadaki kimliği. */
+export const PANEL = 'gitlab-uyarilari';
+/** GitLab’ı değiştiren düzeltme. `confirm` doluysa bir kayıt silinecektir, metni gösterilip ayrıca onaylatılır. */
+export interface Fix { label: string; confirm: string | null; run: () => Promise<void> }
+
+class Times {
+  /** Panel açılınca öne gelen fark. */
+  at = $state<Id | null>(null);
+  /** Açık pencere: `clear` işareti kaldırır, `drop` satırı siler. */
+  ask = $state.raw<{ kind: 'clear' | 'drop'; id: Id } | null>(null);
+
+  on = $derived(a.settings.gitlab.on && !a.demo);
+  troubles = $derived(this.on ? troublesOf(a.state, a.times.scope) : []);
+  /** Üçgendeki sayı. “Böyle kalsın” denenler içinde değildir. */
+  waiting = $derived(this.troubles.filter((t) => !t.calm));
+  #asked = $derived(askedOf(this.troubles));
+  #home = $derived(isHome(a.state, a.settings.gitlab.url, a.settings.gitlab.project));
+  /** Süre yazılabiliyor. İzin eksikse düğmeler durur, basınca anahtarın yenilenmesi istenir. */
+  writes = $derived(this.on && (a.times.send === 'on' || a.times.send === 'scope'));
+
+  /** Tiki GitLab’a süre yazan satır: bağlı projenin bir işine bağlıdır. */
+  sends = (link: WorkLink | null) => this.writes && !!link && this.#home(link);
+  /** GitLab’daki kaydı şimdiki hesabın ve projenindir, oradan silinebilir. */
+  isMine = (e: WorkEntry) => this.writes && isBacked(e) && (!e.source!.scope || e.source!.scope === a.times.scope);
+  work = (id: Id) => a.times.working[id];
+  gap = (e: WorkEntry) => gapOf(e, a.state.timeLogs);
+  /** Satırın karşılığı belirsiz: panelde seçilmeden gönderilmez. */
+  isAsked = (id: Id) => this.#asked.has(id);
+  /** Kutunun görünen hâli. GitLab’daki süresi tutmayan işaret, yeşil değil kehribardır. */
+  boxOf(e: WorkEntry): Mark {
+    const mark = markOf(e), gap = this.gap(e);
+    return gap && gap !== 'kept' && !isCalm(e, gap) ? 'changed' : mark;
+  }
+  /** “GitLab’a girilecekler” içinde mi? Kontrol bekleyenler üçgendedir, burada ikinci kez sayılmaz. */
+  isDue = (e: WorkEntry) => {
+    const mark = markOf(e);
+    return this.on ? (mark === 'open' && !this.isAsked(e.id)) || (mark === 'changed' && !e.source) : mark === 'open' || mark === 'changed';
+  };
+
+  /** Kutuya basmanın tek yolu. `edit` süresi olmayan satırın formunu açar. */
+  async press(e: WorkEntry, edit: () => void) {
+    const gap = this.gap(e), mark = markOf(e), local = (done: boolean) => a.run({ type: 'work.mark', id: e.id, done });
+    if (this.work(e.id)) return;
+    if (this.troubles.some((t) => t.key === e.id) && gap !== 'kept') return this.open(e.id);
+    if (this.isAsked(e.id)) return this.open(e.id);
+    if (isBacked(e) && mark !== 'kept') return void (this.isMine(e) ? (this.ask = { kind: 'clear', id: e.id }) : await local(false));
+    if (mark === 'done') return void (await local(false));
+    if (!this.sends(e.link) || mark === 'changed') return void (await local(true));
+    if (e.minutes === null) {
+      a.say('Önce süresini yaz, sonra GitLab’a gönder.', { warn: true });
+      return edit();
+    }
+    await this.send(e.id);
+  }
+  async send(id: Id) {
+    if (this.#lacks()) return;
+    await attempt(async () => {
+      const sent = await api.sendTime(id);
+      if (sent === 'there') a.say('Süre GitLab’da zaten vardı, yeniden yazılmadı.');
+      if (sent === 'look') await this.open(id);
+    });
+  }
+  /** Satırı siler. Süresi GitLab’da duruyorsa önce sorar. */
+  async remove(e: WorkEntry): Promise<boolean> {
+    if (!isBacked(e)) return !!(await a.run({ type: 'work.remove', id: e.id }));
+    this.ask = { kind: 'drop', id: e.id };
+    return false;
+  }
+  /** Penceredeki “GitLab’dan da sil”. */
+  async wipe(kind: 'clear' | 'drop', e: WorkEntry) {
+    if (this.#lacks()) return;
+    const sign = planSign(clearPlan(a.state, e));
+    await attempt(() => (kind === 'clear' ? api.clearTime(e.id, sign) : api.dropTime(e.id, sign)));
+  }
+  #lacks() {
+    if (a.times.send !== 'scope') return false;
+    a.say('GitLab anahtarının süre yazma izni yok.', { warn: true, act: { label: 'Anahtarı güncelle', run: () => a.openGitLab('key') } });
+    return true;
+  }
+
+  /** Farkı GitLab’da kapatan düzeltme. */
+  fixOf(e: WorkEntry, gap: Gap): Fix | null {
+    const plan = this.sends(e.link) ? fixPlan(a.state, e) : { remove: [], add: [] }, sign = planSign(plan);
+    if (!plan.add.length && !plan.remove.length) return null;
+    const run = async () => { if (!this.#lacks()) await attempt(() => api.fixTime(e.id, sign)); };
+    if (!plan.remove.length) return { label: `${shortSpan(plan.add.reduce((n, x) => n + x.minutes, 0))} ekle`, confirm: null, run };
+    return { label: gap === 'moved' ? 'GitLab’da taşı' : `GitLab’ı ${shortSpan(e.minutes!)} yap`, confirm: planText(plan), run };
+  }
+  /** Farkı günlükte kapatan düzeltme. GitLab’a dokunmaz. */
+  localOf(e: WorkEntry, gap: Gap): { label: string; command: Command } | null {
+    const at = e.source!.minutes, type = 'work.edit', id = e.id;
+    if (gap === 'moved') {
+      const { day, iid } = placeOf(e, a.state.timeLogs), log = logsOf(a.state, e)[0], other = iid !== null && iid !== e.link?.iid;
+      if (!log) return null;
+      return { label: other ? `Günlükte #${iid} yap` : `Günlüğü ${this.dayName(day)} gününe al`, command: { type, id, day, link: linkOf(log) } };
+    }
+    if (gap === 'kept') return null;
+    if (!at || gap === 'gone' || !isBacked(e)) return { label: 'İşareti kaldır', command: { type: 'work.mark', id, done: false } };
+    return { label: `${gap === 'blank' ? 'Günlüğe' : 'Günlüğü'} ${shortSpan(at)} ${gap === 'blank' ? 'yaz' : 'yap'}`, command: { type, id, minutes: at, marked: true } };
+  }
+  dayName = (day: Day) => fmtNear(day, a.today);
+
+  /** Uyarı panelini açar. Verilen satırın farkı ya da onun için sorulan kayıt öne gelir. */
+  async open(id: Id | null = null) {
+    this.at = id && (this.#asked.get(id) ?? id);
+    await tick();
+    const panel = document.getElementById(PANEL);
+    if (panel && !panel.matches(':popover-open')) panel.showPopover();
+  }
+
+  /** Görünen dönemin bugüne kadarki günleri. */
+  #days = ({ from, to }: Period) => [from, to > a.today ? a.today : to] as const;
+  look(period: Period) {
+    const [from, to] = this.#days(period);
+    if (this.on && from <= to) void api.lookTimes(from, to);
+  }
+  refresh(period: Period) {
+    const [from, to] = this.#days(period);
+    void attempt(() => api.readTimes(from, to));
+  }
+  /** “Son kontrol 13.42”. Görünen dönemin en eski kontrolüdür. */
+  checked(period: Period): string {
+    const { busy, problem, covers } = a.times, [from, to] = this.#days(period), at = checkedAt(covers, from, to);
+    if (busy) return 'Kontrol ediliyor…';
+    if (problem) return 'Kontrol edilemedi';
+    if (at === null) return 'Henüz kontrol edilmedi';
+    const day = dayAt(at);
+    return `Son kontrol ${day === a.today ? '' : `${fmtShort(day)} `}${clock(minutesAt(at)).replace(':', '.')}`;
+  }
+}
+export const times = new Times();

@@ -32,8 +32,10 @@ export const sorular = () => model.istekler.filter((x) => x.yol.endsWith('/chat/
 /** Yeni issue formunun okumaları: şablonlar, sürüm, etiketler ve aynı etiketli eski issue’lar. */
 const FORM = /\/(?:templates\/issues|repository\/tree|version|metadata|labels)\b|[?&]labels=/;
 export const formOkumalari = () => git.istekler.filter((x) => FORM.test(x.yol));
-/** Formun dışındaki GitLab okumaları. */
-export const okumalar = () => git.istekler.filter((x) => !FORM.test(x.yol));
+/** Günlük açılınca eşitlenen süreler ve anahtarın izni. Önerilerle ilgisi yoktur, sure* denemelerinde sayılır. */
+const SURE = /[?&]query=.*timelogs|\/personal_access_tokens\/self$|\/projects\/ekip%2Fisler$/;
+/** Formun ve sürelerin dışındaki GitLab okumaları. */
+export const okumalar = () => git.istekler.filter((x) => !FORM.test(x.yol) && !SURE.test(x.yol));
 
 /** Bağlı, boş bir uygulama açar. Projeler: KTR kullanıcının, Pompa sürücüsü ekibin ürünü. */
 export async function kurulu({ gitlab = true, ai = true, ekipli = true, isler = oneriIsleri(), ...acilis }: Secim = {}): Promise<Uygulama & { ktr: string }> {

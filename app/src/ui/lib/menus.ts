@@ -2,10 +2,12 @@
 import { addDays, weekDays, weekOf, type Day } from '../../core/dates.ts';
 import { byPos, type Id, type Meeting, type Project, type Section, type Step, type StepGroup, type Suggestion, type Task, type Wait, type WorkEntry } from '../../core/model.ts';
 import { canLeave, planned } from '../../core/plan.ts';
+import { isBacked } from '../../core/time-sync.ts';
 import { markOf } from '../../core/work.ts';
 import { a, attempt, hasNote, type MenuItem, type OpenMenu } from './app.svelte.ts';
 import { api } from './bridge.ts';
 import { logMeeting } from './logging.ts';
+import { times } from './times.svelte.ts';
 
 /** Adresi varsayılan tarayıcıda açar. */
 export const openLink = (url: string) => void attempt(() => api.openLink(url));
@@ -84,15 +86,17 @@ export function meetingMenu(m: Pick<Meeting, 'id' | 'repeat' | 'duration'>, day:
 }
 /** Günlük satırı. Görevin kendisine dokunan tek seçenek odaklanmaktır. */
 export function workMenu(e: WorkEntry, edit: () => void): MenuItem[] {
-  const id = e.id, state = markOf(e), task = a.state.tasks[e.taskId ?? ''];
-  const mark = (done: boolean) => () => void a.run({ type: 'work.mark', id, done });
+  const id = e.id, state = markOf(e), task = a.state.tasks[e.taskId ?? ''], press = () => void times.press(e, edit), changed = times.boxOf(e) === 'changed' && times.troubles.some((t) => t.key === id);
   return [
     { icon: 'edit', label: 'Düzenle', run: edit }, ...link(e.link?.url, 'GitLab’da aç'),
     ...(task && !task.doneAt ? [{ icon: 'target', label: 'Göreve odaklan', run: () => void a.open(task.id) } as const] : []),
     null,
-    ...(state === 'done' ? [] : [{ icon: 'check', label: 'GitLab’a girdim', run: mark(true) } as const]),
-    ...(state === 'open' ? [] : [{ icon: 'x', label: 'GitLab işaretini kaldır', run: mark(false) } as const]),
-    null, { icon: 'trash', label: 'Sil', danger: true, run: () => void a.run({ type: 'work.remove', id }) },
+    ...(times.work(id) ? [] : changed || times.isAsked(id) ? [{ icon: 'caution', label: 'GitLab farkına bak', run: () => void times.open(id) } as const]
+      : state === 'done' ? [{ icon: 'x', label: 'GitLab işaretini kaldır', run: press } as const]
+      : [{ icon: state === 'open' && times.sends(e.link) ? 'arrow' : 'check', label: state === 'kept' ? 'İşareti geri koy' : times.sends(e.link) && state === 'open' ? 'GitLab’a gönder' : 'GitLab’a girdim', run: press } as const]),
+    ...(state === 'changed' && !changed ? [{ icon: 'x', label: 'GitLab işaretini kaldır', run: () => void a.run({ type: 'work.mark', id, done: false }) } as const] : []),
+    null, ...(isBacked(e) ? [{ icon: 'eye', label: 'Günlükten gizle', run: () => void a.run({ type: 'work.hide', id }) } as const] : []),
+    { icon: 'trash', label: isBacked(e) ? 'Sil…' : 'Sil', danger: true, run: () => void times.remove(e) },
   ];
 }
 export const projectMenu = (p: Project): MenuItem[] => [

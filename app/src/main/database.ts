@@ -67,6 +67,11 @@ const MIGRATIONS: ((db: DatabaseSync) => void)[] = [
     const places = db.prepare(`SELECT pos ${open} pos, id`).all();
     db.prepare(`SELECT id ${open} coalesce(due, '8 ' || day, '9'), pos, id`).all().forEach((r, i) => move.run(places[i]!.pos!, r.id!));
   },
+  // 1.11.0: GitLab’daki süre kayıtlarının kopyası ve günlükten gizlenen satırlar. İkisi de boş başlar, var olan satırlar ve işaretler değişmez.
+  (db) => {
+    addMissing(db, 'hiddenWorks');
+    addMissing(db, 'timeLogs');
+  },
 ];
 export const SCHEMA_VERSION = MIGRATIONS.length;
 

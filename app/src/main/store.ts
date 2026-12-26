@@ -6,6 +6,7 @@ import { clock, dayAt, fmtDay, isDay, minutesAt } from '../core/dates.ts';
 import { newId } from '../core/ids.ts';
 import { applyChanges, Draft, heal, revert, TABLE_NAMES, undoIn, type Change, type Id, type State } from '../core/model.ts';
 import type { HistoryEntry, RunResult, UndoInfo } from '../core/protocol.ts';
+import { keepBacked } from '../core/time-sync.ts';
 import { APPLICATION_ID, migrate, pragma, readState, SCHEMA_VERSION, transaction, writeChange } from './database.ts';
 
 const FILE = 'asistan.db', BACKUPS = 'yedekler', BEFORE_UPDATE = 'guncelleme-oncesi-';
@@ -17,6 +18,7 @@ const CUTS = 'cuts';
 type Cuts = Record<string, number>;
 /** Aynı nota bu kadar ara vermeden yazılanlar geçmişte tek satırdır. */
 const SITTING = 3_600_000;
+const KEPT = 'Süresi GitLab’da duran satır günlükte kaldı.';
 type Kind = 'do' | 'undo' | 'redo' | 'restore';
 interface Entry { id: number; at: number; kind: Kind; ref: number | null; text: string; about: string; undoable: number; changes: string }
 export interface StoreOptions { now?: () => number; updating?: boolean; log?: (where: string, error: unknown) => void }
@@ -132,13 +134,11 @@ export class Store {
   #step(kind: 'undo' | 'redo', from: number[], to: number[], empty: string): RunResult {
     const target = from.at(-1);
     if (target === undefined) throw new Refusal(empty);
-    const e = this.#entry(target);
-    const { id, changes } = this.#commit(revert(this.state, changesOf(e, this.#cuts)), {
-      kind, ref: target, text: this.#label(e), about: e.about, undoable: true,
-    });
+    const e = this.#entry(target), all = revert(this.state, changesOf(e, this.#cuts)), safe = keepBacked(this.state, all);
+    const { id, changes } = this.#commit(safe, { kind, ref: target, text: this.#label(e), about: e.about, undoable: true });
     from.pop();
     to.push(id);
-    return this.#publish(changes, `${kind === 'undo' ? 'Geri alındı' : 'Yinelendi'}: ${this.#label(e)}`, null);
+    return this.#publish(changes, `${kind === 'undo' ? 'Geri alındı' : 'Yinelendi'}: ${this.#label(e)}${safe.length < all.length ? `. ${KEPT}` : ''}`, null);
   }
   /** Geri alma satırları, ilk işlemin açıklamasını taşır. */
   #label(e: Entry) {
@@ -151,14 +151,14 @@ export class Store {
     // Sondan başa tek tek okunur, uzun geçmişin tamamı belleğe alınmaz.
     const later = this.#db.prepare('SELECT id, changes FROM journal WHERE id > ? ORDER BY id DESC').iterate(entryId) as Iterable<Pick<Entry, 'id' | 'changes'>>;
     for (const e of later) undoIn(past, changesOf(e, cuts));
-    const when = `${fmtDay(dayAt(target.at))} ${clock(minutesAt(target.at))}`, difference = past.changes();
+    const when = `${fmtDay(dayAt(target.at))} ${clock(minutesAt(target.at))}`, all = past.changes(), difference = keepBacked(this.state, all);
     if (!difference.length) return this.#result([], 'Kayıtlar zaten bu hâlde.', null);
     const { id, changes } = this.#commit(difference, {
       kind: 'restore', ref: entryId, text: `${when} anına dönüldü`, about: '', undoable: true,
     });
     this.#undo.push(id);
     this.#redo = [];
-    return this.#publish(changes, `${when} anına dönüldü.`, null);
+    return this.#publish(changes, `${when} anına dönüldü.${difference.length < all.length ? ` ${KEPT}` : ''}`, null);
   }
 
   /** GitLab ve yapay zekâdan gelen bilgi: saklanır, geçmişe yazılmaz. */

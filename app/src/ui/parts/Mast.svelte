@@ -1,6 +1,7 @@
 <script lang="ts">
   import { LOGO } from '../design/cizim.ts';
   import { a, type Nav } from '../lib/app.svelte.ts';
+  import Bell from './Bell.svelte';
   import Icon from './Icon.svelte';
   const MENU = [['today', 'sun', 'Planım'], ['projects', 'layers', 'Projeler'], ['calendar', 'calendar', 'Takvim'], ['worklog', 'book', 'Çalışma Günlüğü'], ['gitlab', 'git', 'GitLab']] as const;
   const current = (id: Nav) => (a.nav === id ? 'page' : undefined);
@@ -14,6 +15,7 @@
     {/each}
   </nav>
   <div class="actions">
+    <Bell />
     <button type="button" class="search gear" aria-label="Ayarlar" title="Ayarlar" aria-current={current('settings')} onclick={() => a.go('settings')}>
       <Icon name="gear" />
     </button>

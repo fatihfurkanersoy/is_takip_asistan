@@ -1,7 +1,7 @@
 // Çalışma Günlüğü’nün görünümü: tek satırlık gün başlıkları, hizalı sütunlar, yedi günün bir bakışta sığması ve GitLab’a girilen satır.
 import assert from 'node:assert/strict';
 import type { Page } from 'playwright-core';
-import { boyut, dugme, kayitlar, otur } from './yardim.ts';
+import { boyut, cagir, dugme, kayitlar, otur } from './yardim.ts';
 import { BUGUN, dene, git, gunluk, model, type UcEkran } from './uc-ekran-yardim.ts';
 
 const ac = async (u: UcEkran) => {
@@ -41,7 +41,7 @@ await dene('yedi gün bir bakışta görünür, başlıklar tek satırdır, sağ
 
   // Özet: girilenler ve kalan süre, dönemin net mesaisi, kaydı eksik ve fazla günler. Üçü de pencerenin içindedir.
   const ozet = async (secici: string) => (await u.p.locator(secici).innerText()).replace(/\s+/g, ' ');
-  assert.equal(await ozet('.gitlabcard'), 'GitLab 8 / 13 girildi Kalan süre 12 sa 15 dk');
+  assert.equal(await ozet('.gitlabcard'), 'GitLab 8 / 13 eşleşti Gönderilecek 12 sa 15 dk Son kontrol 09.32 Yenile');
   assert.equal(await ozet('.keptcard'), '10 günün özeti Net mesai 50 sa Kayıtlı süre 47 sa');
   assert.equal(await ozet('.gapcard'), 'Kayıt farkları Eksik kayıt 24 Ara 3 sa eksik');
   const kartlar = await olc(u.p, '.sidecard', (all) => all.map((x) => { const r = x.getBoundingClientRect(); return [r.top, r.bottom, r.width] as const; }));
@@ -52,7 +52,7 @@ await dene('yedi gün bir bakışta görünür, başlıklar tek satırdır, sağ
 
   // Dönem değişince üçü de onu izler.
   await dugme(u.p, 'Hafta').click();
-  assert.deepEqual([await ozet('.gitlabcard'), await ozet('.keptcard')], ['GitLab 6 / 10 girildi Kalan süre 10 sa 15 dk', 'Hafta özeti Net mesai 36 sa Kayıtlı süre 33 sa']);
+  assert.deepEqual([await ozet('.gitlabcard'), await ozet('.keptcard')], ['GitLab 6 / 10 eşleşti Gönderilecek 10 sa 15 dk Son kontrol 09.32 Yenile', 'Hafta özeti Net mesai 36 sa Kayıtlı süre 33 sa']);
 }, { en: 1270, boy: 720 });
 
 await dene('numara ve proje her kartta aynı sütundadır, uzun ad kırılır, hiçbir kayıt gizlenmez', async (u) => {
@@ -83,6 +83,8 @@ await dene('numara ve proje her kartta aynı sütundadır, uzun ad kırılır, h
 
 await dene('GitLab’a girilen satırın yalnız adı çizilir, kutusu mat yeşildir, süre değişince ikisi de kalkar', async (u) => {
   const { p } = u, AD = 'Akım sensörünün kalibrasyon verilerini iki farklı sıcaklıkta karşılaştırıp sonuçları ekipteki tabloya işleme', once = await kayitlar(p);
+  // Tikle gönderme kapalıyken kutu kullanıcının beyanıdır. Gönderileni sureler.test.ts dener, görünüşü aynıdır.
+  await cagir(p, 'settings', { gitlab: { send: false } });
   const id = await u.run({ type: 'work.add', day: BUGUN, title: AD, minutes: 60, projectId: u.proje['Batarya']!, link: { project: 'ekip/isler', iid: 205, url: `${git.url}/ekip/isler/-/issues/205` }, note: 'Tablo ekipte' });
   await p.keyboard.press('4');
   const satir = satiri(p, AD), kutu = satir.getByRole('checkbox');

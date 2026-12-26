@@ -60,7 +60,7 @@ export function serveApi(records: Records, desktop: Desktop, links: Links) {
       message = null;
       updated = false;
       return {
-        rev: store.rev, state: store.state, undo: store.undoInfo, settings, status: desktop.status, ...desktop.takePlace(win),
+        rev: store.rev, state: store.state, undo: store.undoInfo, settings, status: desktop.status, times: links.timesView, bell: links.bell.view, ...desktop.takePlace(win),
         shift, demo, version: app.getVersion(), folder, setup: records.setup, ...once,
       };
     },
@@ -140,8 +140,16 @@ export function serveApi(records: Records, desktop: Desktop, links: Links) {
     readGitLab: () => links.gitlab.read(),
     projectLabels: () => links.gitlab.labels(),
     nameLabels: (labels) => links.ai.nameLabels(labels),
-    pastTimes: (again) => links.times.read(again),
-    takeTimes: (picks) => links.times.take(picks),
+    enterTimes: () => links.times.enter(),
+    lookTimes: (from, to) => { if (isDay(from) && isDay(to)) links.times.look(from, to); },
+    readTimes: (from, to) => { if (isDay(from) && isDay(to)) links.times.refresh(from, to); },
+    sendTime: (id) => links.send.send(id),
+    fixTime: (id, sign) => links.send.fix(id, sign),
+    clearTime: (id, sign) => links.send.clear(id, sign),
+    dropTime: (id, sign) => links.send.drop(id, sign),
+    seeTimes: () => links.times.see(),
+    seeBell: () => links.bell.see(),
+    clearBell: () => links.bell.clear(),
     wikiPages: (address) => links.gitlab.wiki(address),
     // Örnek veriler gezilirken gerçek ekip gösterilmez.
     openTeam: async (tab) => (records.demo ? { status: noTeam, team: null, faces: {}, choice: START_CHOICE } : links.team.open(tab === true)),

@@ -92,8 +92,25 @@ export interface WorkDay {
 }
 /** Çalışmanın GitLab’daki işi. İşin durumu ve süresi GitLab’ın bilgisidir, burada tutulmaz. */
 export type WorkLink = Pick<IssueLink, 'project' | 'iid' | 'url'>;
-/** GitLab’daki süre kayıtlarından alınan satırın kaynağı: sunucu, kayıtların numaraları, oradaki gün ve dakika. Aynı kayıt ikinci kez alınmaz. */
-export interface WorkSource { site: string; ids: number[]; day: Day; minutes: number }
+/**
+ * Satırın GitLab’daki karşılığı: sunucu, süre kayıtlarının numaraları, oradaki gün ve satırın payına düşen dakika.
+ * Aynı numara iki satırda durursa o kayıt ikisini birlikte karşılar, dakikalar paylarıdır. Numarası olmayan kaynak, karşılığı bulunamamış işarettir.
+ */
+export interface WorkSource {
+  site: string; ids: number[]; day: Day; minutes: number;
+  /** Kayıtların projesi, sahibi ve işi. 1.10.0’a kadar alınanlarda yoktur, ilk okumada dolar. */
+  scope?: string; iid?: number;
+  /** Satır Asistan’da yazıldı, karşılığı sonradan bulundu ya da buradan gönderildi. Boşsa satır GitLab’dan geldi. */
+  own?: true;
+  /** İşaretli satırın karşılığı tam okumada bulunamadı. */
+  gone?: true;
+  /** Karşılığı başka bir günde, ikisinin aynı çalışma olduğunu kullanıcı söyledi. */
+  late?: true;
+  /** Silinip yeniden yazılırken ikinci adım başarısız oldu. */
+  half?: true;
+  /** “Böyle kalsın” denen fark (`signOf`). Süreler değişince yeniden sorulur. */
+  calm?: string;
+}
 /** Çalışma günlüğünün bir satırı: bir günde yapılan iş. Görevi silinse de satır ve süresi durur. */
 export interface WorkEntry {
   id: Id; day: Day;
@@ -111,21 +128,44 @@ export interface WorkEntry {
   link: WorkLink | null; note: string;
   /** “Bu çalışmayı GitLab’a girdim” dendiği an ve o andaki süre. Kullanıcının beyanıdır; GitLab’dan alınan satırda kendiliğinden dolar. */
   markedAt: number | null; markedMinutes: number | null;
-  /** Yalnız geçmiş süreler içeri alınırken dolar. Elle yazılan satırda boştur. */
+  /** GitLab’daki karşılığı bilinmeyen satırda boştur. İşareti kaldırılmış ama GitLab’da kaydı duran satırda doludur. */
   source: WorkSource | null;
   pos: number; createdAt: number; updatedAt: number;
+}
+/** Günlükten gizlenen satır. Günlüğün hiçbir hesabına girmez, GitLab’daki karşılığı yeniden eklenmesin diye durur. Bağları denetlenmez, geri konurken bakılır. */
+export interface HiddenWork extends WorkEntry { hiddenAt: number }
+/** GitLab’daki bir süre kaydımın bu bilgisayardaki kopyası. Eşitleme yazar, sunucuda silinince silinir. */
+export interface TimeLog {
+  /** Sunucu ve kaydın numarası: “git.sirket/512”. */
+  id: Id; site: string; no: number;
+  /** Projesi ve sahibi. Başka hesabın ya da projenin kopyası tutulmaz. */
+  scope: string;
+  day: Day; iid: number; url: string;
+  /** İşin adı ve etiketleri. */
+  title: string; labels: string[];
+  /** Eksi kayıt düzeltmedir. */
+  seconds: number; summary: string;
+  /** Hangi satıra ait olduğu bilinemedi: sorulacak satırlar. */
+  ask: Id[] | null;
+  /** Kullanıcı bu kaydı olduğu gibi bıraktı, artık sayılmaz. */
+  leftAt: number | null;
 }
 export interface AppRow { id: 'app'; focus: Id | null }
 
 export interface Tables {
   projects: Project; sections: Section; tasks: Task; waits: Wait; meetings: Meeting; messages: Message;
-  notes: NotePage; suggestions: Suggestion; activities: Activity; workDays: WorkDay; workEntries: WorkEntry; app: AppRow;
+  notes: NotePage; suggestions: Suggestion; activities: Activity; workDays: WorkDay; workEntries: WorkEntry;
+  hiddenWorks: HiddenWork; timeLogs: TimeLog; app: AppRow;
 }
 export type TableName = keyof Tables;
 export type State = { readonly [K in TableName]: Readonly<Record<Id, Tables[K]>> };
 
 /** Sütun türleri: veritabanı şeması buradan üretilir. Soru işareti boş kalabilir demektir. */
 type ColumnType = 'text' | 'text?' | 'int' | 'int?' | 'real' | 'json' | 'json?';
+const WORK = {
+  id: 'text', day: 'text', title: 'text', minutes: 'int?', projectId: 'text?', projectName: 'text?', taskId: 'text?', meetingId: 'text?', meetingDay: 'text?',
+  link: 'json?', note: 'text', markedAt: 'int?', markedMinutes: 'int?', source: 'json?', pos: 'real', createdAt: 'int', updatedAt: 'int',
+} as const;
 export const TABLES: { readonly [K in TableName]: Readonly<Record<keyof Tables[K], ColumnType>> } = {
   projects: {
     id: 'text', name: 'text', color: 'text', icon: 'text', pos: 'real', note: 'json?', labels: 'json', repos: 'json',
@@ -149,16 +189,18 @@ export const TABLES: { readonly [K in TableName]: Readonly<Record<keyof Tables[K
   },
   activities: { id: 'text', projectId: 'text?', kind: 'text', text: 'text', url: 'text?', at: 'int' },
   workDays: { id: 'text', kind: 'text', start: 'int?', end: 'int?', rest: 'int?', updatedAt: 'int' },
-  workEntries: {
-    id: 'text', day: 'text', title: 'text', minutes: 'int?', projectId: 'text?', projectName: 'text?', taskId: 'text?', meetingId: 'text?', meetingDay: 'text?',
-    link: 'json?', note: 'text', markedAt: 'int?', markedMinutes: 'int?', source: 'json?', pos: 'real', createdAt: 'int', updatedAt: 'int',
+  workEntries: WORK,
+  hiddenWorks: { ...WORK, hiddenAt: 'int' },
+  timeLogs: {
+    id: 'text', site: 'text', no: 'int', scope: 'text', day: 'text', iid: 'int', url: 'text', title: 'text', labels: 'json', seconds: 'int', summary: 'text',
+    ask: 'json?', leftAt: 'int?',
   },
   app: { id: 'text', focus: 'text?' },
 };
 export const TABLE_NAMES = Object.keys(TABLES) as TableName[];
 
 export const emptyState = (): State => ({
-  projects: {}, sections: {}, tasks: {}, waits: {}, meetings: {}, messages: {}, notes: {}, suggestions: {}, activities: {}, workDays: {}, workEntries: {},
+  projects: {}, sections: {}, tasks: {}, waits: {}, meetings: {}, messages: {}, notes: {}, suggestions: {}, activities: {}, workDays: {}, workEntries: {}, hiddenWorks: {}, timeLogs: {},
   app: { app: { id: 'app', focus: null } },
 });
 
