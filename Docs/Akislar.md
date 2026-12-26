@@ -141,16 +141,17 @@ Sağdaki **GitLab** kartında **Son gelenler** durur: gelen, süresi değişen v
 | Kehribar kutu, “GitLab’da 30 dk eksik” | Süreler, günler ya da işler farklı. | Uyarı panelinde o fark açılır. |
 | Boş kutu, “GitLab’da kayıt var” | İşareti kaldırıldı, kaydı GitLab’da duruyor. | Yeniden işaretlenir, süre ikinci kez yazılmaz. |
 | Boş kutu, “Eşleşmeyi seç” | GitLab’daki bir kayıt o gün birden çok satıra uyuyor. | Panelde o kayıt açılır. |
-| Boş kutu, “Aynısı 21 Ara gününde var” | Aynı ad ve süreyle başka bir güne GitLab’dan kayıt geldi. | Panelde sorulur: **Böyle kalsın** ikisini de bırakır (A67). |
+| Boş kutu, “21 Ara gününde de var” | Aynı ad ve süreyle başka bir güne GitLab’dan kayıt geldi. Hata olmayabilir: yanındaki **Sorun yok, kalsın** ikisini de bırakır (A67). | Bağlı satırda önce panelde sorulur, süre gitmez. Bağlı olmayan satır hemen tiklenir. |
 | Kesik çizgili kutu | Satır bir GitLab işine ya da bağlı projeye bağlı değil. | Tiklenir ama yeşile dönmez. Ekranın altında süresinin gönderilmediği yazar (K76, A66). |
 
-**Uyarı üçgeni** günlüğün araçlarının en solundadır, sayısı kontrol bekleyen farklardır. Bekleyen yoksa soluk durur, yeni eklenen varsa nokta görünür.
+**Uyarı üçgeni** günlüğün araçlarının en solundadır, sayısı kontrol bekleyen farklardır. Bekleyen yoksa soluk durur, yeni eklenen varsa nokta görünür. Bekleyen yalnız aynısı başka günde yazan çalışmalarsa turuncuya dönmez.
 
 | Panelde | Sonuç |
 |---|---|
 | **30 dk ekle** ya da **GitLab’ı 1 sa yap** | GitLab’daki süre günlüğe uyar. Bir kayıt silinecekse önce hangisi olduğu yazar ve onay istenir (A63). |
 | **Günlüğü 1 sa yap** | Günlükteki süre GitLab’dakine uyar, sunucuya istek gitmez. |
 | **Eşleştir** ya da **Ayrı çalışma** | Kayıt seçilen satıra bağlanır ya da kendi satırıyla günlüğe eklenir. |
+| **Sorun yok, kalsın** | Aynı ad ve süreyle iki güne yazılmış çalışmaların ikisi de kalır, yeniden sorulmaz. Satırda ve sağ tıkta da vardır. |
 | **25 Ara satırını sil** | Aynısı başka günde de yazılmışsa fazla olan günlükten silinir, GitLab’a dokunulmaz. |
 | **Böyle kalsın** | Fark sayıdan düşer, satırdaki yazı kalır. Altta **Böyle bırakılanlar** içinde durur, süre değişince yeniden sorulur. |
 
@@ -298,7 +299,7 @@ Yalnız sahte GitLab’a bağlı gerçek pencerede denenir: [sureler](../app/tes
 | S88 | 250 süresi olan hesaba bağlan, alınırken satır tikle, sunucuyu durdur, **Yenile** de | Kart 100 / 250 yazar, günlük değişmez, tik bekletilir. Okuma kaldığı sayfadan sürer, hepsi birlikte gelir. Sonraki açılışta yalnız son 14 gün okunur. |
 | S89 | Bağlı olmayan iki satırı ve başka projenin bir satırını tikle, sonra birini #142’ye bağla | Kutular kesik çizgili kalır, her tikte altta tek uyarı çıkar, istek gitmez. Bağlanan satırın tiki kalkar ve “GitLab’a gönder” yazar. |
 | S90 | 25 Aralık’ta bir satır varken aynı işe 21 Aralık için farklı adla süre yaz, eşitle | Süre 21 Aralık’ın altına işaretli gelir. Soru ve uyarı çıkmaz, öbür satıra dokunulmaz. |
-| S91 | Aynısını aynı ad ve süreyle dene, **Böyle kalsın** de, yeniden eşitle | Süre 21 Aralık’a gelir, 25 Aralık’taki satırda “Aynısı 21 Ara gününde var” yazar. Seçimden sonra ikisi de durur, yeniden sorulmaz. |
+| S91 | Aynısını aynı ad ve süreyle dene, satırdaki **Sorun yok, kalsın** düğmesine bas, yeniden eşitle | Süre 21 Aralık’a gelir, 25 Aralık’taki satırda “21 Ara gününde de var” yazar, hiçbir yer turuncuya dönmez. Seçimden sonra ikisi de durur, yeniden sorulmaz. |
 | S92 | GitLab’da bir süreyi değiştir, birini sil, **Yenile** de, ikisini de karttan kaldır | Kartta “5 sa → 4 sa” ve “GitLab’da silindi” yazar. Silinen hemen kalkar, öbüründe önce gizlemek önerilir. GitLab’a istek gitmez. |
 | S93 | Ay görünümünde 12 dakika sonra günlüğe yeniden gir | Son kontrol girişin saatini yazar. İstek sayısı artmaz. |
 | S94 | Zile iki kez bas, bir işi bağlamadan tikle, bildirimleri temizle, **Geçmiş bildirimler**’i aç | Zil kapanır. Uyarı 4–5 saniyede gider. İkisi de geçmişte, bugünün altındadır. |
@@ -332,7 +333,7 @@ Yalnız sahte GitLab’a bağlı gerçek pencerede denenir: [sureler](../app/tes
 | S36 | Süreyi değiştir, metne dön, aynı metni iki pencerede yaz | Yeni istek çıkmaz, iki pencere aynı yanıtı kullanır. |
 | S37 | İki dakika boyunca yaz, sil ve yeniden yaz | Aynı anda tek istek olur. Yavaş sunucuda istekler arasında en az 5 saniye geçer, dakikada en çok 6 istek çıkar. Hızlı sunucuda sınır 30’dur. Son yazılan metin yine sorulur. |
 | S38 | Model yanıt vermeden **Ekle**’ye bas, vazgeç ya da işi elle seç | Kayıt anında yapılır. Geç gelen yanıt hiçbir şeyi değiştirmez, yeni iş önerilmez. |
-| S39 | Modeli beklet, kapat, bozuk yanıt ya da listede olmayan bir numara döndür | En geç 2, incelemede 3 saniyede Asistan’ın kendi bulduğu iş görünür. İstek yinelenmez, yanlış iş bağlanmaz. Sonraki istek 1, 2, sonra 5 dakika bekler. |
+| S39 | Modeli beklet, kapat, bozuk yanıt ya da listede olmayan bir numara döndür | En geç 2, incelemede 3 saniyede Asistan’ın kendi bulduğu iş görünür. İstek yinelenmez, yanlış iş bağlanmaz. Yazarken 10 saniye, 30 saniye, sonra 1 dakika sorulmaz. **AI ile incele** ve **Yeniden dene** beklemeden gider, olmazsa nedeni yazar. |
 | S40 | Başkasının işine tam uyan, sonra yalnız etiketi ortak olan bir çalışma yaz | Yalnız ilki önerilir. İkisi de Planım’a düşmez. |
 | S41 | Taslaktan forma geç ve dön, sonra 10 kez pencere değiştir | Adreste başlık, şablonun adı ve etiket satırı vardır, günlük metni yoktur. İlk dönüşte GitLab’dan tek sayfa okunur, sonrakilerde istek çıkmaz. Bildirim, bağ ve yeni öneri oluşmaz. |
 | S42 | İki güne yazılmış aynı işi incele | Öbür gün işaretli gelir, işareti kaldırılırsa bağlanmaz. Süreler, tarihler ve kutular ayrı kalır. |

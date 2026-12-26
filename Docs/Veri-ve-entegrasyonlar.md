@@ -2,7 +2,7 @@
 
 [Başlangıç](README.md) · [Kararlar](Kararlar.md) · [Teknoloji kaydı](Teknoloji.md)
 
-Bu sayfa 1.12.0 sürümünü anlatır.
+Bu sayfa 1.12.1 sürümünü anlatır.
 
 ## Bilgiler arasındaki ilişkiler
 
@@ -182,7 +182,7 @@ Bir istekte uyan iş, gerekirse yeni işin başlığı ile etiketleri ve yazım 
 
 Ekip okumasında istekler tek tek gider, aralarında gündüz 0,25, gece 5 saniye durulur. Sahte sunucuda 1000 işlik bir projenin on saatlik iş günü, ilk okumadan sonra 50 istek tuttu. Her seferinde baştan okunsaydı 450 olacaktı.
 
-Uyan iş aranırken en geç 2, **AI ile incele**’de 3 saniyede eldeki sonuç gösterilir, yanıt erken gelirse beklenmez. Yazarken sorulanın yanıtı arkada en çok 8 saniye beklenir, metin ve form aynıysa sonradan yerine geçer. Metin, işler, tercihler ve yönergeler aynıysa yanıt 10 dakika boyunca bellekten gelir. Geçici hatadan sonra 1, 2, sonra 5 dakika beklenir, sunucu daha uzununu isterse o geçerlidir. Bu sayılar şirketin gerçek sınırları değil, başlangıç değerleridir. Hepsi [tek dosyadadır](../app/src/core/assist-limits.ts).
+Uyan iş aranırken en geç 2, **AI ile incele**’de 3 saniyede eldeki sonuç gösterilir, yanıt erken gelirse beklenmez. Yazarken sorulanın yanıtı arkada en çok 8 saniye beklenir, metin ve form aynıysa sonradan yerine geçer. Metin, işler, tercihler ve yönergeler aynıysa yanıt 10 dakika boyunca bellekten gelir. Geçici hatadan sonra yazarken 10 saniye, 30 saniye, sonra 1 dakika sorulmaz, sunucu daha uzununu isterse o geçerlidir. Kullanıcının istediği inceleme bu beklemeye takılmaz, hemen gider ve yazarken sorulmuş başka bir istek sürüyorsa onu keser. Bu sayılar şirketin gerçek sınırları değil, başlangıç değerleridir. Hepsi [tek dosyadadır](../app/src/core/assist-limits.ts).
 
 ### Tercihler, bağlam ve işlem geçmişi
 
