@@ -4,7 +4,7 @@ import { demoState } from '../core/demo.ts';
 import { newId } from '../core/ids.ts';
 import { diffStates, type Change } from '../core/model.ts';
 import { SETUP_STEPS, type SetupStep } from '../core/protocol.ts';
-import { patchSettings, readSettings, storedSettings, type Settings, type SettingsPatch } from '../core/settings.ts';
+import { firstSettings, patchSettings, readSettings, storedSettings, type Settings, type SettingsPatch } from '../core/settings.ts';
 import { MEMORY, Store, type StoreOptions } from './store.ts';
 
 /** İlk kurulumda kalınan adım. Yalnız kayıt dosyası ilk kez oluşunca yazılır, bitince silinir. */
@@ -26,7 +26,9 @@ export class Records {
     this.own = Store.open(folder, { now, updating, log });
     this.own.onChange((changes) => this.store === this.own && this.onChange(changes));
     this.settings = readSettings(this.own.getMeta('settings'));
-    if (this.own.fresh) this.keepSetup(SETUP_STEPS[0]);
+    if (!this.own.fresh) return;
+    this.saveSettings(firstSettings);
+    this.keepSetup(SETUP_STEPS[0]);
   }
   get store() {
     return this.#demo ?? this.own;

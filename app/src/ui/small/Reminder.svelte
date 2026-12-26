@@ -5,6 +5,7 @@
   import type { Card, CardAction, CardView } from '../../core/protocol.ts';
   import { LOGO } from '../design/cizim.ts';
   import { api } from '../lib/bridge.ts';
+  import { wear } from '../lib/look.svelte.ts';
   import Icon from '../parts/Icon.svelte';
   import { chime } from './chime.ts';
   import { fit } from './fit.ts';
@@ -17,6 +18,7 @@
     const fresh = next.cards.some((c) => c.kind === 'meeting' && !heard.has(c.key));
     heard = new Set(next.cards.map((c) => c.key));
     view = next;
+    wear(next);
     touch();
     if (fresh && next.sound) chime();
   }

@@ -86,6 +86,8 @@ function ayni(once: Acilis, simdi: Acilis) {
     for (const [ad, deger] of Object.entries(eski)) dursun(deger, (yeni as Record<string, unknown>)[ad], `${yer}.${ad}`);
   };
   dursun(beklenen(once.settings), simdi.settings, 'ayar');
+  // 1.10.0 ile açık tema geldi. Teması olmayan eski kurulumun görünümü güncellemeyle değişmez.
+  if (!('theme' in once.settings)) assert.deepEqual([simdi.settings.theme, simdi.settings.fontId], ['dark', 'current'], 'görünüm');
   for (const [tablo, satirlar] of Object.entries(once.state)) assert.deepEqual(Object.keys(simdi.state[tablo]!).sort(), Object.keys(satirlar).sort(), tablo);
   dursun(once.state, simdi.state, 'kayıt');
 }

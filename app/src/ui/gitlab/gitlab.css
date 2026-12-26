@@ -1,17 +1,19 @@
-/* GitLab sekmesi. Renkler yalnız burada geçerlidir, üst çubuk ve öbür ekranlar kendi renklerinde kalır. */
+/* GitLab sekmesi. Renkler yalnız burada geçerlidir, üst çubuk ve öbür ekranlar kendi renklerinde kalır. Çiftlerin ilki açık temadır. */
 .iz .gl{
   /* Çubuklar: süren, geciken ve bugün. */
-  --gl-ahead-1:#4783e3;--gl-ahead-2:#2c65cc;--gl-late-1:#dc5046;--gl-late-2:#c5362c;--gl-now:#fbbf24;
-  /* Koyu zeminde okunan yazı tonları. */
-  --gl-ahead-ink:#93c5fd;--gl-late-ink:#ff8f86;--gl-ink:#eef4ff;--gl-sub:#c3cfe0;--gl-soft:#94a5bd;
+  --gl-ahead-1:light-dark(#3b6fc4,#4783e3);--gl-ahead-2:light-dark(#2f5fb0,#2c65cc);--gl-late-1:light-dark(#c8453b,#dc5046);--gl-late-2:light-dark(#b3362c,#c5362c);--gl-now:light-dark(#8f5a10,#fbbf24);
+  /* Zeminde okunan yazı tonları. */
+  --gl-ahead-ink:light-dark(#2b5ba8,#93c5fd);--gl-late-ink:light-dark(#b3261e,#ff8f86);--gl-ink:light-dark(#1d2534,#eef4ff);--gl-sub:light-dark(#47576f,#c3cfe0);--gl-soft:light-dark(#53647c,#94a5bd);
   /* Izgara. */
-  --gl-grid:#121c2e;--gl-weekend:#1a2435;--gl-head:#18253a;--gl-head-weekend:#202d41;--gl-head-now:#253956;
-  --gl-day:#182438;--gl-week:#2a3d5a;--gl-line:#263750;--gl-group:#405476;--gl-side-line:#435b7c;
+  --gl-grid:light-dark(#ffffff,#121c2e);--gl-weekend:light-dark(#f3f5f9,#1a2435);--gl-head:light-dark(#f0f3f8,#18253a);--gl-head-weekend:light-dark(#e6ebf3,#202d41);--gl-head-now:light-dark(#dbe7f8,#253956);
+  --gl-day:light-dark(#edf0f5,#182438);--gl-week:light-dark(#d5dce8,#2a3d5a);--gl-line:light-dark(#d9dfea,#263750);--gl-group:light-dark(#c3cddc,#405476);--gl-side-line:light-dark(#c3cddc,#435b7c);
   /* Kişi sütunu ve kendi satırım. */
-  --gl-person-1:#1e2f4a;--gl-person-2:#1b2b44;--gl-me-1:#223d60;--gl-me-2:#1b304e;--gl-me:#82baff;--gl-nobody:#192538;--gl-ring:#7b97b6;
+  --gl-person-1:light-dark(#f8f9fc,#1e2f4a);--gl-person-2:light-dark(#f0f3f8,#1b2b44);--gl-me-1:light-dark(#e9f0fc,#223d60);--gl-me-2:light-dark(#dfe9f9,#1b304e);--gl-me:light-dark(#395e99,#82baff);--gl-nobody:light-dark(#f0f3f8,#192538);--gl-ring:light-dark(#a9b6c9,#7b97b6);
   /* Düğmeler, rozetler, kutular. */
-  --gl-button:#18253a;--gl-button-line:#2b3d57;--gl-button-over:#20304a;--gl-on:#183a66;--gl-on-line:#4f86c9;--gl-mine:#2b61b8;--gl-view:#21456e;--gl-view-line:#39618f;
-  --gl-chip:#314b6e;--gl-late-bg:#501f29;--gl-badge-ahead:#1d4b97;--gl-badge-late:#9e2b27;--gl-rail:#22314a;--gl-thumb:#536f95;--gl-fox:#f0946a;
+  --gl-button:light-dark(#ffffff,#18253a);--gl-button-line:light-dark(#768399,#2b3d57);--gl-button-over:light-dark(#e9eef6,#20304a);--gl-on:light-dark(#dbe7f8,#183a66);--gl-on-line:light-dark(#395e99,#4f86c9);--gl-mine:light-dark(#385d99,#2b61b8);--gl-view:light-dark(#dbe7f8,#21456e);--gl-view-line:light-dark(#7f9cc9,#39618f);
+  --gl-chip:light-dark(#e2e9f4,#314b6e);--gl-late-bg:light-dark(#fde6e3,#501f29);--gl-badge-ahead:light-dark(#234f91,#1d4b97);--gl-badge-late:light-dark(#8e241d,#9e2b27);--gl-rail:light-dark(#dfe5ef,#22314a);--gl-thumb:light-dark(#8494ac,#536f95);--gl-fox:light-dark(#c4551f,#f0946a);
+  /* Açılan kutu, yazı alanı, bugünün sarısının üstündeki yazı ve fare gelince satırın zemini. */
+  --gl-box:light-dark(#ffffff,#14233a);--gl-well:light-dark(#ffffff,#0c1524);--gl-on-now:light-dark(#ffffff,#1c1503);--gl-over:light-dark(#f0f3f8,#17233a);
   --gl-side:204px;
   display:grid;grid-template-columns:minmax(0,1fr);gap:12px;color:var(--gl-ink);letter-spacing:0;font-variant-numeric:tabular-nums
 }
@@ -23,7 +25,7 @@
 
 /* Üst satır: görünüm, proje, okuma bilgisi ve sayılar */
 .iz .gl-top{display:flex;align-items:center;flex-wrap:wrap;gap:8px 14px}
-.iz .gl-views{display:flex;padding:3px;border:1px solid var(--gl-line);border-radius:10px;background:#111c2f}
+.iz .gl-views{display:flex;padding:3px;border:1px solid var(--gl-line);border-radius:10px;background:light-dark(#f0f3f8,#111c2f)}
 .iz .gl-views button{min-height:26px;padding:0 12px;gap:7px;border:1px solid transparent;border-radius:7px;font-size:13px;font-weight:540;color:var(--gl-sub);white-space:nowrap;--sz:15px}
 .iz .gl-views button:hover{color:var(--gl-ink)}
 .iz .gl-views [aria-pressed=true]{color:var(--gl-ink);font-weight:600;background:var(--gl-view);border-color:var(--gl-view-line)}
@@ -38,8 +40,8 @@
 .iz .gl-sums{display:flex;align-items:center;gap:10px;margin-left:auto;font-size:13px;color:var(--gl-sub)}
 .iz .gl-sums .gl-chip{padding:3px 8px;font-size:12.5px}
 .iz .gl-chip{display:inline-flex;align-items:center;gap:5px;padding:1px 7px;border-radius:5px;background:var(--gl-chip);color:var(--gl-ink);font-size:12px;font-weight:540;white-space:nowrap}
-.iz .gl-chip.late{background:var(--gl-late-bg);color:#fecaca}
-.iz .gl-chip.late:before,.iz .gl-rest[class*=" "]:before{content:"";flex:none;width:5px;height:5px;border-radius:50%;background:#f87171}
+.iz .gl-chip.late{background:var(--gl-late-bg);color:light-dark(#9e1f17,#fecaca)}
+.iz .gl-chip.late:before,.iz .gl-rest[class*=" "]:before{content:"";flex:none;width:5px;height:5px;border-radius:50%;background:light-dark(#c8453b,#f87171)}
 
 /* İkinci satır: tarih aralığı ve filtreler */
 .iz .gl-tools,.iz .gl-when,.iz .gl-pickers{display:flex;align-items:center;flex-wrap:wrap;gap:6px}
@@ -54,16 +56,16 @@
 .iz .gl-btn.sq{width:28px;padding:0}
 .iz select.gl-btn{padding-inline:8px 5px;outline-offset:2px}
 .iz .gl select option{background:var(--gl-head)}
-.iz .gl-btn:is(.on,[aria-expanded=true]){background-color:var(--gl-on);border-color:var(--gl-on-line);color:#d6e6ff}
-.iz .gl-btn.mine[aria-pressed=true]{background-color:var(--gl-mine);border-color:#5c96e6;color:#fff}
+.iz .gl-btn:is(.on,[aria-expanded=true]){background-color:var(--gl-on);border-color:var(--gl-on-line);color:light-dark(#274a80,#d6e6ff)}
+.iz .gl-btn.mine[aria-pressed=true]{background-color:var(--gl-mine);border-color:light-dark(#385d99,#5c96e6);color:#fff}
 .iz .gl-pickers{gap:6px 7px}
 .iz .gl .gl-check{display:inline-flex;align-items:center;gap:7px;min-height:28px;margin-inline:7px;color:var(--gl-sub);font-size:12.5px;cursor:pointer}
-.iz .gl input[type=checkbox]{appearance:none;flex:none;display:grid;place-items:center;width:15px;height:15px;margin:0;border:1.5px solid var(--gl-soft);border-radius:4px;background:#0c1524;cursor:pointer}
+.iz .gl input[type=checkbox]{appearance:none;flex:none;display:grid;place-items:center;width:15px;height:15px;margin:0;border:1.5px solid var(--gl-soft);border-radius:4px;background:var(--gl-well);cursor:pointer}
 .iz .gl label:hover input[type=checkbox]{border-color:var(--gl-me)}
 .iz .gl input[type=checkbox]:checked{background:var(--gl-ahead-1);border-color:var(--gl-ahead-1)}
-.iz .gl input[type=checkbox]:checked:after{content:"";width:8px;height:4px;border:solid #0b1220;border-width:0 0 2px 2px;transform:translateY(-1px) rotate(-45deg)}
+.iz .gl input[type=checkbox]:checked:after{content:"";width:8px;height:4px;border:solid light-dark(#fff,#0b1220);border-width:0 0 2px 2px;transform:translateY(-1px) rotate(-45deg)}
 .iz .gl input[type=checkbox]:focus-visible{outline:2px solid var(--gl-me);outline-offset:2px}
-.iz .gl-warnings{display:grid;gap:3px;padding:8px 13px;border:1px solid color-mix(in srgb,var(--gl-now) 34%,var(--gl-grid));border-radius:10px;background:color-mix(in srgb,var(--gl-now) 9%,var(--gl-grid));font-size:12.5px;color:#f7e3b3}
+.iz .gl-warnings{display:grid;gap:3px;padding:8px 13px;border:1px solid color-mix(in srgb,var(--gl-now) 34%,var(--gl-grid));border-radius:10px;background:color-mix(in srgb,var(--gl-now) 9%,var(--gl-grid));font-size:12.5px;color:light-dark(#6d4409,#f7e3b3)}
 
 /* Çizelge. Gün başlığı üstte, kaydırma çubuğu altta sabit kalır; sayfa aradan kayar. */
 .iz .gl-plan,.iz .gl-list{border:1px solid var(--gl-line);border-radius:10px;background:var(--gl-grid)}
@@ -77,20 +79,20 @@
 .iz .gl-cell{position:absolute;top:0;bottom:0;display:flex;flex-direction:column;align-items:center;justify-content:center;border-left:1px solid var(--gl-week);color:var(--gl-soft);font-size:11px;line-height:1.4;white-space:nowrap}
 .iz .gl-cell:first-child{border-left-color:transparent}
 .iz .gl-cell b{font-size:13px;font-weight:610;line-height:1.35;color:var(--gl-ink)}
-.iz .gl-cell.monday{border-left-color:#3b5273}
+.iz .gl-cell.monday{border-left-color:light-dark(#b9c4d5,#3b5273)}
 .iz .gl-cell.weekend{background:var(--gl-head-weekend)}
 .iz .gl-cell.weekend b{color:var(--gl-soft);font-weight:560}
 .iz .gl-cell.now{z-index:1;background:var(--gl-head-now)}
-.iz .gl-cell.now b{color:#fff}
+.iz .gl-cell.now b{color:light-dark(var(--gl-ink),#fff)}
 /* Haftanın ve ayın adı kendi başlangıcında durur, günlerin çizgisi altından geçer. */
 .iz :is(.week,.month) .gl-cell{align-items:flex-start;padding-left:7px}
 .iz :is(.week,.month) .gl-cell b{font-size:12.5px}
-.iz .gl-today{padding:0 5px;border-radius:4px;background:var(--gl-now);color:#1c1503;font-size:10.5px;font-weight:660;line-height:1.45}
+.iz .gl-today{padding:0 5px;border-radius:4px;background:var(--gl-now);color:var(--gl-on-now);font-size:10.5px;font-weight:660;line-height:1.45}
 /* Dar günde yazılar küçülür, bugünün numarası sarı olur, ayın birinde gün adının yerinde ay yazar. */
 .iz .tight .gl-cell{font-size:10.5px}
 .iz .tight .gl-cell b{font-size:12px}
 .iz .tight .gl-cell.opens>span{color:var(--gl-ink);font-weight:620}
-.iz .tight .gl-cell.now b{padding:0 4px;border-radius:4px;background:var(--gl-now);color:#1c1503;font-weight:680}
+.iz .tight .gl-cell.now b{padding:0 4px;border-radius:4px;background:var(--gl-now);color:var(--gl-on-now);font-weight:680}
 .iz .gl-today.low{position:absolute;z-index:2;bottom:-7px;transform:translateX(-50%);font-size:10px;white-space:nowrap}
 .iz .gl-body{position:relative}
 .iz .gl-back{position:absolute;inset:0 0 0 var(--gl-side);overflow:hidden;pointer-events:none}
@@ -113,7 +115,7 @@
 .iz .gl-person .gl-chip{padding:0 6px;border-radius:4px;font-size:10.5px;line-height:15px}
 .iz .nobody .gl-chip:first-child{padding:0;background:none;color:var(--gl-sub);font-weight:450}
 .iz .gl-person .icon{width:22px;height:28px;color:var(--gl-sub);--sz:15px}
-.iz .gl-person .icon:hover{background:#ffffff12;color:var(--gl-ink)}
+.iz .gl-person .icon:hover{background:light-dark(#2332500f,#ffffff12);color:var(--gl-ink)}
 .iz :is(.one,.slim) .gl-about{display:flex;flex-wrap:wrap;align-items:center;gap:1px 7px}
 .iz .one .gl-about b{flex-basis:100%}
 .iz :is(.one,.slim) .gl-chips{margin:0}
@@ -121,10 +123,10 @@
 .iz .slim .gl-face{margin-inline:4px}
 .iz .slim .gl-user{display:none}
 .iz .slim .gl-about b{font-size:12.5px;font-weight:580}
-.iz .gl-face{flex:none;display:grid;place-items:center;width:var(--size);height:var(--size);border-radius:50%;overflow:hidden;--sz:calc(var(--size) * .58);background:oklch(.43 .085 var(--hue));color:oklch(.94 .04 var(--hue));box-shadow:0 0 0 1px var(--gl-ring)}
+.iz .gl-face{flex:none;display:grid;place-items:center;width:var(--size);height:var(--size);border-radius:50%;overflow:hidden;--sz:calc(var(--size) * .58);background:light-dark(oklch(.89 .05 var(--hue)),oklch(.43 .085 var(--hue)));color:light-dark(oklch(.4 .09 var(--hue)),oklch(.94 .04 var(--hue)));box-shadow:0 0 0 1px var(--gl-ring)}
 .iz .gl-face img{display:block;width:100%;height:100%;object-fit:cover}
 .iz .gl-face i{font-style:normal;font-size:calc(var(--size) * .38);font-weight:620;letter-spacing:0}
-.iz .gl-face.nobody{background:#2a3d5b;color:#c4d4ea}
+.iz .gl-face.nobody{background:light-dark(#dfe6f0,#2a3d5b);color:light-dark(#47576f,#c4d4ea)}
 .iz .gl-person .gl-face.nobody{box-shadow:none}
 
 /* İşlerin satırları. Yazı, çubuğun dışına yalnız S3 etiketi ve kalan süre olarak çıkar. */
@@ -155,21 +157,21 @@
 .iz .gl-at{flex:none;width:11px;font-size:12px;font-weight:600}
 .iz .gl-due{flex:none;color:var(--gl-tone);font-size:11.5px;font-weight:600}
 .iz .gl-in .gl-due{margin-left:auto;padding-left:2px;color:#fff}
-.iz .gl-job.today .gl-in .gl-due{color:#ffe08a}
-.iz .gl-out{position:absolute;top:0;height:100%;display:flex;align-items:center;gap:6px}
+.iz .gl-job.today .gl-in .gl-due{color:light-dark(#fff,#ffe08a)}
+.iz .gl-out{position:absolute;top:0;height:100%;display:flex;align-items:center;gap:6px;color:light-dark(var(--gl-ink),#fff)}
 .iz .gl-out.right{left:calc(100% + 7px)}
 .iz .gl-out.left{right:calc(100% + 7px)}
-.iz .gl-kind{flex:none;padding-inline:6px;border:1px solid #47628a;border-radius:4px;background:var(--gl-head);color:var(--gl-ink);font-size:11px;font-weight:550;line-height:14px;overflow:hidden;text-overflow:ellipsis}
+.iz .gl-kind{flex:none;padding-inline:6px;border:1px solid light-dark(#b9c4d5,#47628a);border-radius:4px;background:var(--gl-head);color:var(--gl-ink);font-size:11px;font-weight:550;line-height:14px;overflow:hidden;text-overflow:ellipsis}
 /* Çubuğu bu aralıkta görünmeyen iş kenarda yazar, basınca çizelge ona gider. */
-.iz .gl .gl-job:is(.away,.undated){display:flex;align-items:center;gap:7px;max-width:calc(100% - 12px);padding-inline:4px 8px;--sz:13px}
+.iz .gl .gl-job:is(.away,.undated){display:flex;align-items:center;gap:7px;max-width:calc(100% - 12px);padding-inline:4px 8px;color:light-dark(var(--gl-ink),#fff);--sz:13px}
 .iz .gl-job.away.left{left:3px}
 .iz .gl-job.away.right{right:3px;padding-inline:8px 4px}
 .iz .gl-job.away>.ic{color:var(--gl-tone)}
-.iz .gl .gl-job.undated{left:8px;padding-inline:3px 8px;border:1px dashed #4a6285;--gl-badge:#2c405e;--gl-tone:var(--gl-soft)}
-.iz .gl-job:is(.away,.undated):hover{background:#ffffff0d}
+.iz .gl .gl-job.undated{left:8px;padding-inline:3px 8px;border:1px dashed light-dark(#768399,#4a6285);--gl-badge:light-dark(#5b6c86,#2c405e);--gl-tone:var(--gl-soft)}
+.iz .gl-job:is(.away,.undated):hover{background:light-dark(#2332500d,#ffffff0d)}
 
 /* Üzerine gelince çıkan ayrıntı. Fareyi tutmaz, altındaki işe basılabilir. */
-.iz .gl-tip{position:fixed;inset:auto;margin:0;width:max-content;max-width:min(340px,calc(100vw - 16px));padding:9px 12px 10px;border:1px solid var(--gl-side-line);border-left:3px solid var(--gl-ahead-1);border-radius:8px;background:#14233a;color:var(--gl-ink);font-size:12px;line-height:1.45;box-shadow:0 4px 18px #00000090;pointer-events:none;transition:opacity .12s}
+.iz .gl-tip{position:fixed;inset:auto;margin:0;width:max-content;max-width:min(340px,calc(100vw - 16px));padding:9px 12px 10px;border:1px solid var(--gl-side-line);border-left:3px solid var(--gl-ahead-1);border-radius:8px;background:var(--gl-box);color:var(--gl-ink);font-size:12px;line-height:1.45;box-shadow:0 4px 18px light-dark(#22335533,#00000090);pointer-events:none;transition:opacity .12s}
 .iz .gl-tip.late{border-left-color:var(--gl-late-1)}
 .iz .gl-tip.today{border-left-color:var(--gl-now)}
 @starting-style{.iz .gl-tip:popover-open{opacity:0}}
@@ -190,7 +192,7 @@
 /* İnce çubuk, çevresinden de tutulur. */
 .iz .gl-rail:before{content:"";position:absolute;inset:-9px 0}
 .iz .gl-rail i{--gl-thumb-w:max(40px,var(--share));position:absolute;top:0;bottom:0;width:var(--gl-thumb-w);left:calc((100% - var(--gl-thumb-w)) * var(--part));border-radius:4px;background:var(--gl-thumb)}
-.iz .gl-rail:is(:hover,:active) i{background:#6b89b3}
+.iz .gl-rail:is(:hover,:active) i{background:light-dark(#5f7192,#6b89b3)}
 .iz .gl-legend,.iz .gl-legend ul{display:flex;flex-wrap:wrap;align-items:center;gap:4px 18px}
 .iz .gl-legend{justify-content:space-between;margin-top:-3px;color:var(--gl-sub);font-size:12px}
 .iz .gl-legend li{display:flex;align-items:center;gap:7px}
@@ -205,7 +207,7 @@
 .iz .gl-line{position:relative;display:grid;grid-template-columns:minmax(0,3.2fr) minmax(0,2.4fr) minmax(96px,1fr) minmax(116px,1.155fr);align-items:center;gap:4px 20px;min-height:40px;padding:5px 16px;content-visibility:auto;contain-intrinsic-height:auto 40px}
 .iz .gl-line+.gl-line{border-top:1px solid var(--gl-line)}
 .iz .gl-line.heads{min-height:34px;background:var(--gl-head);color:var(--gl-sub);font-size:12px;font-weight:550}
-.iz .gl-line:not(.heads):hover{background:#17233a}
+.iz .gl-line:not(.heads):hover{background:var(--gl-over)}
 .iz .gl-open{justify-content:flex-start;gap:10px;font-size:13.5px}
 .iz .gl-open:before{content:"";position:absolute;inset:0;border-radius:4px}
 /* Basılınca bir piksel inmez: inerse alanı kendi yazısına küçülür, satırın boş yerine basmak bir şey açmaz. */
@@ -224,7 +226,7 @@
 .iz .gl-rest[class*=" "]:before{width:6px;height:6px;background:currentColor}
 
 /* Düğmenin altında açılan kutular */
-.iz .gl-pop{position:fixed;inset:auto;margin:8px 0;padding:0;overflow:auto;border:1px solid var(--gl-side-line);border-radius:12px;background:#14233a;color:var(--gl-ink);box-shadow:0 18px 50px #000000b0;position-area:bottom span-left;position-try-fallbacks:bottom span-right,top span-left,top span-right,bottom center;position-visibility:anchors-visible;outline:none}
+.iz .gl-pop{position:fixed;inset:auto;margin:8px 0;padding:0;overflow:auto;border:1px solid var(--gl-side-line);border-radius:12px;background:var(--gl-box);color:var(--gl-ink);box-shadow:0 18px 50px light-dark(#2233553d,#000000b0);position-area:bottom span-left;position-try-fallbacks:bottom span-right,top span-left,top span-right,bottom center;position-visibility:anchors-visible;outline:none}
 .iz .gl-pop h3{font-size:13.5px;font-weight:610}
 .iz .gl-pop .link{color:var(--gl-ahead-ink);font-size:12.5px;padding:3px 2px}
 .iz .gl-pop .link:disabled{opacity:.4}
@@ -236,8 +238,8 @@
 .iz .gl-picks p{padding:10px}
 .iz .gl-last{flex:none;margin:5px 5px 6px;padding-top:5px;border-top:1px solid var(--gl-line)}
 .iz .gl .gl-pick{display:flex;align-items:center;gap:9px;min-height:39px;padding:3px 9px;border-radius:7px;color:var(--gl-ink);cursor:pointer}
-.iz .gl-pick:hover{background:#1c2f4c}
-.iz .gl-pick.on{background:#21395c}
+.iz .gl-pick:hover{background:light-dark(#eef2f8,#1c2f4c)}
+.iz .gl-pick.on{background:light-dark(#dfe9f8,#21395c)}
 .iz .gl-pick .gl-about b{font-weight:570}
 .iz .gl-pick .gl-user{font-size:11.5px}
 .iz .gl-me{flex:none;padding:1px 7px;border-radius:5px;background:var(--gl-chip);font-size:11.5px;font-weight:600}
@@ -247,7 +249,7 @@
 .iz .gl .gl-filters .gl-check{margin:0}
 /* Buradan aşağısı süzgeç değil, hatırlanan tercihtir. Temizle bunlara dokunmaz. */
 .iz .gl-filters .gl-kept{padding-top:10px;border-top:1px solid var(--gl-line)}
-.iz .gl .field{background:#0c1524;border-color:var(--gl-side-line)}
+.iz .gl .field{background:var(--gl-well);border-color:light-dark(#768399,#435b7c)}
 
 /* İşin ayrıntısı basılan işin altında, sığmazsa üstünde, ikisine de sığmazsa pencerenin altında açılır. */
 @position-try --gl-low{top:auto;bottom:8px;margin-block:0}

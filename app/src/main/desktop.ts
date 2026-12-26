@@ -9,7 +9,7 @@ import type { Links } from './links.ts';
 import { log } from './log.ts';
 import type { Records } from './records.ts';
 import { ReminderWatch } from './reminder.ts';
-import { createMainWindow, createWindow, fitFrame, place, reveal, textSizeOn } from './windows.ts';
+import { createMainWindow, createWindow, fitFrame, place, reveal, SHADES, textSizeOn } from './windows.ts';
 
 const CARD_WIDTH = 372, QUICK_WIDTH = 760, SAMPLE = 'deneme', EXPLAIN = 'tepsi';
 /** Projesi olmayan toplantının rengi. */
@@ -122,8 +122,16 @@ export class Desktop {
     if (before?.autostart !== autostart && (before || autostart) && app.isPackaged && !quiet && process.platform !== 'linux') {
       app.setLoginItemSettings({ openAtLogin: autostart, args: [HIDDEN] });
     }
+    if (before && before.theme !== this.#settings.theme) this.#paint();
     this.#rescale();
     if (before) this.check();
+  }
+  /** Tema değişince açık pencerelerin sayfa dışında kalan yerleri. Sayfalar kendi renklerini kendileri değiştirir. */
+  #paint() {
+    const { theme } = this.#settings, { page, small } = SHADES[theme];
+    this.#main?.setBackgroundColor(page);
+    for (const win of [this.#quick, this.#cards]) win?.setBackgroundColor(small);
+    if (this.#main) fitFrame(this.#main, this.#scale, theme);
   }
 
   // Yazı boyutu
@@ -136,7 +144,7 @@ export class Desktop {
     if (scale === this.#scale) return;
     this.#scale = scale;
     for (const win of [main, this.#quick, this.#cards]) win?.webContents.setZoomFactor(scale);
-    if (main) fitFrame(main, scale);
+    if (main) fitFrame(main, scale, this.#settings.theme);
     for (const win of [this.#quick, this.#cards]) if (win) this.fit(win, this.#heights.get(win) ?? NaN);
     this.report();
   }
@@ -215,7 +223,7 @@ export class Desktop {
       if (this.#loaded) this.#place = null;
       return reveal(this.#main);
     }
-    const win = (this.#main = this.#keepScale(createMainWindow({ scaleOn: this.#scaleOn, onStep: (step) => this.#stepText(step) })));
+    const win = (this.#main = this.#keepScale(createMainWindow({ theme: this.#settings.theme, scaleOn: this.#scaleOn, onStep: (step) => this.#stepText(step) })));
     this.#rescale();
     // Pencere başka ekrana taşınınca yazı oranın boyutuna geçer.
     let settle: NodeJS.Timeout | undefined;
@@ -274,7 +282,7 @@ export class Desktop {
   #small(page: string, width: number, sound = false) {
     const win = createWindow(page, {
       width: Math.round(width * this.#scale), height: 120, frame: false, resizable: false, maximizable: false, minimizable: false, fullscreenable: false,
-      alwaysOnTop: true, skipTaskbar: true, backgroundColor: '#171c25',
+      alwaysOnTop: true, skipTaskbar: true, backgroundColor: SHADES[this.#settings.theme].small,
     }, { zoomFactor: this.#scale, ...(sound && { autoplayPolicy: 'no-user-gesture-required' }) });
     if (process.platform === 'darwin') win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
     return this.#keepScale(win);
@@ -315,7 +323,8 @@ export class Desktop {
   }
   get cards(): CardView {
     const meetings = this.#watch.open.filter((r) => this.#settings.remind === 'card' || this.#failed.has(r.key)).map((r) => this.#card(r));
-    return { cards: [...this.#extra, ...meetings], shift, accent: this.#settings.accent, sound: this.#settings.sound };
+    const { accent, theme, fontId, sound } = this.#settings;
+    return { cards: [...this.#extra, ...meetings], shift, accent, theme, fontId, sound };
   }
   #showCards() {
     const view = this.cards;

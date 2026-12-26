@@ -362,8 +362,10 @@ await dene('sayfalar klavyeyle gezilir, dar pencerede ve iki temada taşmaz, oku
   for (const sekme of [undefined, 'Promptlar', 'Hafıza ve bağlam', 'İşlem geçmişi'] as const) {
     await boyut(app, 1240, 860);
     await ayar(p, sekme);
-    for (const tema of ['dark', 'light']) {
-      await p.evaluate((t) => { document.documentElement.style.colorScheme = t; }, tema);
+    for (const tema of ['dark', 'light', 'ayar']) {
+      // Sonuncusu gerçek geçiştir: açık tema, yazı tipiyle birlikte ayardan gelir.
+      await p.evaluate((t) => { document.documentElement.style.colorScheme = t; }, tema === 'ayar' ? '' : tema);
+      if (tema === 'ayar') await cagir(p, 'settings', { theme: 'light', fontId: 'dm-sans' });
       for (const en of [1240, 700, 400]) {
         await boyut(app, en, 860);
         await otur(p);

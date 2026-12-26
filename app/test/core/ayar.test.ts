@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ACCENTS, autoTextSize, defaultSettings, nextTextSize, patchSettings, readSettings, storedSettings, TEXT_SIZES } from '../../src/core/settings.ts';
+import { ACCENTS, autoTextSize, defaultSettings, firstSettings, FONTS, nextTextSize, patchSettings, readSettings, storedSettings, TEXT_SIZES, THEMES } from '../../src/core/settings.ts';
 
 test('kayıt yokken tasarımdaki hâl geçerlidir, dış bağlantılar kapalıdır', () => {
   const a = readSettings(undefined);
@@ -71,4 +71,30 @@ test('yazı boyutu listedekilerden biri ya da otomatiktir', () => {
 test('görev listesinin boyu otomatik, sınırsız ya da 3 ile 50 iş arasındadır', () => {
   assert.equal(defaultSettings.rows, 0);
   assert.deepEqual([8, 50, -1, 0, 2, 51, 7.5, '8'].map((rows) => readSettings({ rows }).rows), [8, 50, -1, 0, 0, 0, 0, 0]);
+});
+
+/** Ayarın dosyaya yazılıp yeniden okunmuş hâli. */
+const kaydet = (a: typeof defaultSettings) => readSettings(JSON.parse(JSON.stringify(storedSettings(a))));
+
+test('ilk kurulum açık tema, DM Sans, %110 ve kararlaştırılan çalışma düzeniyle başlar', () => {
+  const a = kaydet(patchSettings(defaultSettings, firstSettings));
+  assert.deepEqual([a.theme, a.fontId, a.textSize, a.norm], ['light', 'dm-sans', 110, { minutes: 525, days: '012345', saturday: 300 }]);
+  assert.deepEqual({ ...a, theme: 'dark', fontId: 'current', textSize: 0, norm: defaultSettings.norm }, defaultSettings, 'başka ayar değişmez');
+});
+
+test('teması olmayan eski kayıt koyu kalır, boyutu ve çalışma düzeni aynen döner', () => {
+  const { theme: _, fontId: __, ...eski } = storedSettings(patchSettings(defaultSettings, { accent: '#b99afe', norm: { minutes: 0, days: '01234' } })) as unknown as Record<string, unknown>;
+  const a = readSettings(eski);
+  assert.deepEqual([a.theme, a.fontId, a.textSize, a.accent, a.norm], ['dark', 'current', 0, '#b99afe', { minutes: 0, days: '01234', saturday: 300 }]);
+  assert.deepEqual([readSettings({}).theme, readSettings({}).fontId], ['dark', 'current'], 'boş kayıt ilk kurulum sayılmaz');
+});
+
+test('her tema ve yazı tipi saklanır, bozuk değer son seçimi değiştirmez', () => {
+  for (const theme of THEMES) for (const fontId of FONTS) {
+    const a = kaydet(patchSettings(defaultSettings, { theme, fontId }));
+    assert.deepEqual([a.theme, a.fontId], [theme, fontId]);
+    const bozuk = patchSettings(a, { theme: 'sepya', fontId: 'comic-sans' } as never);
+    assert.deepEqual([bozuk.theme, bozuk.fontId], [theme, fontId]);
+  }
+  assert.deepEqual([readSettings({ theme: 1, fontId: 'x' }).theme, readSettings({ theme: 1, fontId: 'x' }).fontId], ['dark', 'current']);
 });

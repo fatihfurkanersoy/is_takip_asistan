@@ -1,7 +1,9 @@
 <script lang="ts">
   // Her yerden açılan küçük ekleme penceresi: tepsi menüsü ya da klavye kısayolu.
+  import { untrack } from 'svelte';
   import RecordForm from '../dialogs/RecordForm.svelte';
   import { a, type Dialog } from '../lib/app.svelte.ts';
+  import { wear } from '../lib/look.svelte.ts';
   import Icon from '../parts/Icon.svelte';
   import { fit } from './fit.ts';
 
@@ -9,6 +11,7 @@
   let form = $state<ReturnType<typeof RecordForm>>();
   let saved = $state<string | null>(null);
   const close = () => window.close();
+  $effect(() => { const { settings } = a; if (a.ready) untrack(() => wear(settings)); });
   function added(_: unknown, r: { notice: string | null }) {
     saved = r.notice ?? 'Eklendi';
     setTimeout(close, 1100);

@@ -4,6 +4,8 @@ import type { Norm } from './work-stats.ts';
 
 export interface Settings {
   // Görünüm
+  theme: Theme;
+  fontId: FontId;
   /** Yazı boyutu, yüzde. Sıfır “Otomatik”tir, ekranla birlikte büyür. */
   textSize: number;
   accent: string;
@@ -61,6 +63,12 @@ export interface AiSettings extends SavedPrompts {
 /** İç içe bölümlerde yalnız değişen alan gönderilebilir. */
 export type SettingsPatch = { [K in keyof Settings]?: Settings[K] extends object ? Partial<Settings[K]> : Settings[K] };
 
+export const THEMES = ['light', 'dark'] as const;
+export type Theme = (typeof THEMES)[number];
+/** `current`, 1.9.0’a kadarki zincirdir: bilgisayarda kurulu Inter, yoksa Windows’un yazı tipi. Öbürleri programla gelir. */
+export const FONTS = ['dm-sans', 'inter', 'manrope', 'source-sans-3', 'current'] as const;
+export type FontId = (typeof FONTS)[number];
+
 /** İlki tasarımın çelik mavisi. Diğerleri 1.0.0’da da seçilebiliyordu, seçmiş olanın ayarı bozulmaz. */
 export const ACCENTS = ['#7e9fd0', '#71ebc4', '#84baff', '#b99afe', '#f6c477', '#ed9ac4', '#8fd97f'] as const;
 export const HOTKEYS = ['Control+Alt+H', 'Control+Shift+Space', 'Alt+Shift+A'] as const;
@@ -73,8 +81,9 @@ export const autoTextSize = (width: number, height: number) =>
 export const nextTextSize = (now: number, step: 1 | -1): number =>
   (step > 0 ? TEXT_SIZES.find((x) => x > now) : TEXT_SIZES.findLast((x) => x < now)) ?? TEXT_SIZES.at(step > 0 ? -1 : 0)!;
 
+/** Kayıtta olmayan alanın yerine geçer. Eski kurulumun görünümü ve hesapları güncellemeyle değişmesin diye önceki sürümlerin değerleridir. */
 export const defaultSettings: Settings = {
-  textSize: 0, accent: ACCENTS[0], drawing: true, recent: true, rows: 0,
+  theme: 'dark', fontId: 'current', textSize: 0, accent: ACCENTS[0], drawing: true, recent: true, rows: 0,
   waits: true, chat: true, meetings: true, offers: true, tagged: true, norm: { minutes: 0, days: '012345', saturday: 300 },
   lead: 10, remind: 'card', sound: true, tray: true, autostart: false, hotkey: HOTKEYS[0],
   gitlab: { on: false, url: '', project: '' },
@@ -87,8 +96,13 @@ export const defaultSettings: Settings = {
   mirror: { on: false, folder: '' },
 };
 
+/** Kayıt dosyası ilk kez oluşunca bir kez yazılır. Güncelleme, yarım kalan kurulum ve yedekten dönüş bunları kullanmaz. */
+export const firstSettings: SettingsPatch = { theme: 'light', fontId: 'dm-sans', textSize: 110, norm: { minutes: 525, days: '012345', saturday: 300 } };
+
 const isObject = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null && !Array.isArray(x);
 const RULES: Partial<Record<keyof Settings, (v: never) => boolean>> = {
+  theme: (v: Theme) => THEMES.includes(v),
+  fontId: (v: FontId) => FONTS.includes(v),
   textSize: (v: number) => v === 0 || TEXT_SIZES.some((x) => x === v),
   rows: (v: number) => v === 0 || v === -1 || (Number.isInteger(v) && v >= 3 && v <= 50),
   accent: (v: string) => /^#[0-9a-f]{6}$/i.test(v),

@@ -20,8 +20,11 @@ const ayar = (windows: 'dir' | 'nsis' | 'zip'): Configuration => ({
   copyright: 'Asistan',
   directories: { output: cikti, buildResources: 'assets' },
   files: ['out/**/*', 'assets/tepsi.*', 'package.json'],
-  // Asistan’ın ve arayüze derlenen Svelte’in lisansı. Electron kendininkini zaten getirir.
-  extraFiles: [{ from: '../LICENSE', to: 'LICENSE.txt' }, { from: 'node_modules/svelte/LICENSE.md', to: 'LICENSE.svelte.txt' }],
+  // Asistan’ın, arayüze derlenen Svelte’in ve programla gelen yazı tiplerinin lisansı. Electron kendininkini zaten getirir.
+  extraFiles: [
+    { from: '../LICENSE', to: 'LICENSE.txt' }, { from: 'node_modules/svelte/LICENSE.md', to: 'LICENSE.svelte.txt' },
+    ...['dm-sans', 'inter', 'manrope', 'source-sans-3'].map((ad) => ({ from: `src/ui/fonts/${ad}-OFL.txt`, to: `LICENSE.${ad}.txt` })),
+  ],
   electronDist: 'node_modules/electron/dist',
   electronLanguages: ['tr', 'en-US'],
   npmRebuild: false,

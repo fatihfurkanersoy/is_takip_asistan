@@ -201,6 +201,8 @@ await dene('yarıda kesilen ekip okuması tamammış gibi gösterilmez, önerile
   await p.getByRole('heading', { name: 'İşler okunamadı' }).waitFor();
   assert.deepEqual([await p.locator('.gl-group').count(), await p.locator('.gl-line').count()], [0, 0]);
   assert.deepEqual(await kayitlar(p), once);
+  // Sekme açılınca başlayan okuma da kesilsin: sürerken bağlantı gelirse program kendisi toparlar, düğme kalmaz.
+  await dugme(p, 'Yeniden dene').waitFor();
   git.araya = null;
   await dugme(p, 'Yeniden dene').click();
   await okundu(p);

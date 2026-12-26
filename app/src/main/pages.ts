@@ -2,6 +2,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { protocol, session } from 'electron';
+import type { Settings } from '../core/settings.ts';
 import { devServer } from './env.ts';
 
 const ORIGIN = 'asistan://app/';
@@ -24,14 +25,19 @@ export function registerScheme() {
   protocol.registerSchemesAsPrivileged([{ scheme: 'asistan', privileges: { standard: true, secure: true } }]);
 }
 
-export function servePages() {
+type Look = Pick<Settings, 'theme' | 'fontId'>;
+/** Seçilen tema ve yazı tipi sayfayla birlikte gider. Ayarlar yüklenene kadar öbür temanın renkleri görünüp kaybolmaz. */
+const dress = (html: string, { theme, fontId }: Look) => html.replace('<html', `<html data-theme="${theme}" data-font="${fontId}"`);
+
+export function servePages(look: () => Look) {
   protocol.handle('asistan', async (request) => {
     const file = path.normalize(path.join(ROOT, decodeURIComponent(new URL(request.url).pathname)));
     if (!file.startsWith(ROOT + path.sep)) return new Response(null, { status: 403 });
     try {
-      return new Response(await fs.readFile(file), {
+      const type = path.extname(file);
+      return new Response(type === '.html' ? dress(await fs.readFile(file, 'utf8'), look()) : await fs.readFile(file), {
         headers: {
-          'content-type': TYPES[path.extname(file)] ?? 'application/octet-stream',
+          'content-type': TYPES[type] ?? 'application/octet-stream',
           'content-security-policy': POLICY, 'x-content-type-options': 'nosniff',
         },
       });

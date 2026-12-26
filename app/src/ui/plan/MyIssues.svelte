@@ -7,6 +7,7 @@
   import { isLate, kindOf } from '../../core/team.ts';
   import { team } from '../gitlab/team.svelte.ts';
   import { a, colorOf, nameOf } from '../lib/app.svelte.ts';
+  import { typeface } from '../lib/look.svelte.ts';
   import { openLink } from '../lib/menus.ts';
   import { mine } from '../lib/mine.svelte.ts';
   import Icon from '../parts/Icon.svelte';
@@ -31,7 +32,8 @@
     fits = (ends.at(-1) ?? 0) <= room + (more?.offsetHeight ?? 0) ? rows.length : ends.filter((end) => end <= room).length;
   }
   $effect(() => {
-    void [rows, a.allMine, hidden];
+    // Yazı tipi değişince kartın boyu aynı kalır, adların satır sayısı değişir.
+    void [rows, a.allMine, hidden, typeface.turn];
     measure();
     if (!box) return;
     const watch = new ResizeObserver(measure);

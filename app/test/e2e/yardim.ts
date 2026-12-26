@@ -114,6 +114,21 @@ export async function boyut(app: ElectronApplication, en: number, boy: number) {
     }
   }, [en, boy]);
 }
+/** Yazı büyüklüğü, yüzde. Windows’un kendi ölçeği sayılmaz. */
+const buyukluk = async (u: Uygulama, p: Page) => {
+  const ekran = await u.app.evaluate(({ screen, BrowserWindow }) => screen.getDisplayMatching(BrowserWindow.getAllWindows()[0]!.getBounds()).scaleFactor);
+  return Math.round((await p.evaluate(() => devicePixelRatio)) / ekran * 100);
+};
+/** Seçilen boyut pencereye biraz sonra yansır. */
+export async function buyudu(u: Uygulama, p: Page, beklenen: number) {
+  for (let i = 0; i < 60 && (await buyukluk(u, p)) !== beklenen; i++) await p.waitForTimeout(50);
+  assert.equal(await buyukluk(u, p), beklenen);
+}
+/** Playwright’ın tuşları ana sürece uğramaz, bu yüzden Electron’un kendisiyle basılır. */
+export const ctrl = (u: Uygulama, keyCode: string) => u.app.evaluate(({ BrowserWindow }, tus) => {
+  const win = BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().endsWith('index.html'))!;
+  win.webContents.sendInputEvent({ type: 'keyDown', keyCode: tus, modifiers: ['control'] });
+}, keyCode);
 /** Uzun listenin boyu çizimden bir kare sonra oturur. Pencere ölçüsü o kareden önce değişmiş görünür. */
 export const otur = (p: Page) => p.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(r)))));
 

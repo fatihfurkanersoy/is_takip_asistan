@@ -37,7 +37,7 @@ function start(updating: boolean) {
   if (startWithDemo) records.setDemo(true);
 
   lockNavigation();
-  servePages();
+  servePages(() => records.settings);
   if (process.platform !== 'darwin' && !devServer) Menu.setApplicationMenu(null);
 
   const links = new Links(records), desktop = new Desktop(records, links);

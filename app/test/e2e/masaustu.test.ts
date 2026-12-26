@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import type { Page } from 'playwright-core';
-import { ac, cikti, dugme, kayitlar, kucukPencere, pencere, type Uygulama } from './yardim.ts';
+import { ac, buyudu, cikti, ctrl, dugme, kayitlar, kucukPencere, pencere, type Uygulama } from './yardim.ts';
 
 async function dene(ad: string, secenek: Parameters<typeof ac>[0], is: (u: Uygulama) => Promise<void>) {
   await test(ad, async () => {
@@ -184,21 +184,6 @@ await dene('pencere kapanınca uygulama tepside kalır, bunu bir kez söyler', {
   assert.equal(u.app.windows().length, 1, 'ikinci kez açıklama çıkmaz');
 });
 
-/** Yazı büyüklüğü, yüzde. Windows’un kendi ölçeği sayılmaz. */
-const buyukluk = async (u: Uygulama, p: Page) => {
-  const ekran = await u.app.evaluate(({ screen, BrowserWindow }) => screen.getDisplayMatching(BrowserWindow.getAllWindows()[0]!.getBounds()).scaleFactor);
-  return Math.round((await p.evaluate(() => devicePixelRatio)) / ekran * 100);
-};
-/** Seçilen boyut pencereye biraz sonra yansır. */
-async function buyudu(u: Uygulama, p: Page, beklenen: number) {
-  for (let i = 0; i < 60 && (await buyukluk(u, p)) !== beklenen; i++) await p.waitForTimeout(50);
-  assert.equal(await buyukluk(u, p), beklenen);
-}
-/** Playwright’ın tuşları ana sürece uğramaz, bu yüzden Electron’un kendisiyle basılır. */
-const ctrl = (u: Uygulama, keyCode: string) => u.app.evaluate(({ BrowserWindow }, tus) => {
-  const win = BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().endsWith('index.html'))!;
-  win.webContents.sendInputEvent({ type: 'keyDown', keyCode: tus, modifiers: ['control'] });
-}, keyCode);
 const kasa = fs.mkdtempSync(path.join(os.tmpdir(), 'asistan-yazi-'));
 
 await dene('yazı boyutu ayardan ve klavyeden değişir', { ornek: false, klasor: kasa }, async (u) => {

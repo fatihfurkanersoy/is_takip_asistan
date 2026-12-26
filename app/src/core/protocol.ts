@@ -10,7 +10,7 @@ import type { LabelName, ProjectLabel } from './label-projects.ts';
 import type { Group, Labels, PoolIssue } from './match.ts';
 import type { Change, Id, State } from './model.ts';
 import type { NoteTask } from './notes.ts';
-import type { Settings, SettingsPatch } from './settings.ts';
+import type { FontId, Settings, SettingsPatch, Theme } from './settings.ts';
 import type { Team, TeamChoice } from './team.ts';
 import type { TimePick, TimesReading } from './timelogs.ts';
 import type { WikiPage } from './wiki.ts';
@@ -212,7 +212,7 @@ export type Card =
   | { kind: 'meeting'; key: string; title: string; project: string; color: string; day: Day; start: number; duration: number; place: string | null }
   | { kind: 'tray'; key: string };
 export type CardAction = 'ok' | 'later' | 'open' | 'quit';
-export interface CardView { cards: Card[]; shift: number; accent: string; sound: boolean }
+export interface CardView { cards: Card[]; shift: number; accent: string; theme: Theme; fontId: FontId; sound: boolean }
 
 export interface Boot {
   rev: number; state: State; undo: UndoInfo; settings: Settings; status: Status; place: Place | null;

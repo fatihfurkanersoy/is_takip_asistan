@@ -1,5 +1,5 @@
 /* Ana pencerenin dışındaki iki küçük pencere: hızlı ekleme ve hatırlatma. */
-html{background:#171c25}
+html{background:light-dark(#fff,#171c25)}
 .iz.small-window{--in:18px;box-sizing:border-box;background:var(--surface);overflow:hidden;border:1px solid var(--stroke);height:100%}
 .iz.small-window .formrow label.wider{flex-basis:100%}
 .iz.small-window .wider .field{font-size:16px;padding-block:11px}
@@ -11,11 +11,11 @@ html{background:#171c25}
 
 .iz .ping{position:relative;display:grid;gap:13px;padding:15px 16px 15px 20px}
 .iz .ping+.ping{border-top:1px solid var(--line)}
-.iz .ping:before{content:"";position:absolute;left:0;top:15px;bottom:15px;width:3px;background:var(--pc);border-radius:0 2px 2px 0}
+.iz .ping:before{content:"";position:absolute;left:0;top:15px;bottom:15px;width:3px;background:var(--pc-mark);border-radius:0 2px 2px 0}
 .iz .pinghead{display:grid;justify-content:start;justify-items:start;gap:3px;text-align:left;width:100%}
 .iz .pinghead b{font-size:16px;font-weight:610;letter-spacing:-.02em;line-height:1.35;overflow-wrap:anywhere}
-.iz button.pinghead:hover b{color:var(--pc)}
-.iz .pingtime{color:var(--pc);font-size:13px;font-weight:580;gap:6px;--sz:14px;font-variant-numeric:tabular-nums}
-.iz .pingmark{gap:9px;color:var(--pc)}
+.iz button.pinghead:hover b{color:var(--pc-ink)}
+.iz .pingtime{color:var(--pc-ink);font-size:13px;font-weight:580;gap:6px;--sz:14px;font-variant-numeric:tabular-nums}
+.iz .pingmark{gap:9px;color:var(--pc-ink)}
 .iz .pingmark svg{width:24px;height:20px}
 .iz .pingmark b{color:var(--ink)}

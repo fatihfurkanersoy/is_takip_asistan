@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import type { Command } from '../../src/core/commands.ts';
 import type { Day } from '../../src/core/dates.ts';
 import { emptyState, type State } from '../../src/core/model.ts';
-import { defaultSettings, patchSettings, readSettings, storedSettings } from '../../src/core/settings.ts';
+import { defaultSettings, firstSettings, patchSettings, readSettings, storedSettings } from '../../src/core/settings.ts';
 import { worksBetween } from '../../src/core/work.ts';
 import { axisOf, buckets, levelOf, overtime, workStats, yearGrid } from '../../src/core/work-stats.ts';
 import { yap as uygula } from './yardim.ts';
@@ -78,6 +78,15 @@ test('5 saat çalışılan cumartesi fazla mesai değildir, 6 saatte 1 saat fazl
   assert.equal(overtime(calis(CUMARTESI, 6), defaultSettings.norm), null, 'normal süre yazılmadıysa hesap kapalıdır');
   // Kayıtsız günlerden mesai de fazla mesai de çıkmaz.
   assert.equal(overtime(gunler(emptyState()), duzen), 0);
+});
+
+test('ilk kurulumun düzeninde hafta içi 8 sa 45 dakikadan, cumartesi 5 saatten fazlası fazla mesaidir', () => {
+  const { norm } = patchSettings(defaultSettings, firstSettings);
+  const calis = (day: Day, dk: number) => overtime(gunler(sirala(emptyState(), { type: 'work.day', day, kind: 'work', start: 510, end: 510 + dk, rest: 0 })), norm);
+  assert.deepEqual([525, 540].map((dk) => calis('2026-12-18', dk)), [0, 15]);
+  assert.deepEqual([300, 360].map((dk) => calis('2026-12-19', dk)), [0, 60]);
+  assert.equal(overtime(gunler(emptyState()), norm), 0, 'düzen günlüğe kendiliğinden kayıt düşmez');
+  assert.equal(overtime(gunler(onGun()), patchSettings(patchSettings(defaultSettings, firstSettings), { norm: { minutes: 0 } }).norm), null, 'süre silinince hesap kapanır');
 });
 
 test('günler haftaya ve aya toplanır, sınırlar takvime uyar', () => {

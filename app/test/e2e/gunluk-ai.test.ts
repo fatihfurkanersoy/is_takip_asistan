@@ -690,8 +690,10 @@ await dene('üç saniyede yanıt vermeyen model incelemede beklenmez; geç yanı
 
 await dene('dar pencerede ve açık temada öneri taşmaz, okunur, klavyeyle kapanır', async ({ app, p }) => {
   await ekle(p);
-  for (const tema of ['dark', 'light']) {
-    await p.evaluate((t) => { document.documentElement.style.colorScheme = t; }, tema);
+  for (const tema of ['dark', 'light', 'ayar']) {
+    // Sonuncusu gerçek geçiştir: açık tema, yazı tipiyle birlikte ayardan gelir.
+    await p.evaluate((t) => { document.documentElement.style.colorScheme = t; }, tema === 'ayar' ? '' : tema);
+    if (tema === 'ayar') await cagir(p, 'settings', { theme: 'light', fontId: 'dm-sans' });
     for (const en of [1240, 900, 700, 400]) {
       await boyut(app, en, 860);
       await ad(p).fill('');

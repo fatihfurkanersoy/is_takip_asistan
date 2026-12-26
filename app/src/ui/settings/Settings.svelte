@@ -1,8 +1,9 @@
 <script lang="ts">
   import { tick, untrack } from 'svelte';
-  import { ACCENTS, HOTKEYS, TEXT_SIZES, type Settings } from '../../core/settings.ts';
+  import { ACCENTS, HOTKEYS, TEXT_SIZES, THEMES, type FontId, type Settings } from '../../core/settings.ts';
   import { a } from '../lib/app.svelte.ts';
   import { api } from '../lib/bridge.ts';
+  import Icon from '../parts/Icon.svelte';
   import Switch from '../parts/Switch.svelte';
   import Norm from '../worklog/Norm.svelte';
   import AiPage from './AiPage.svelte';
@@ -14,6 +15,9 @@
   import Row from './Row.svelte';
 
   const s = $derived(a.settings);
+  const THEME_NAMES = { light: 'Açık', dark: 'Koyu' } as const;
+  /** Aileler kendi adıyla yazar. “Mevcut” bilgisayarda kurulu olandır: Inter, yoksa Windows’un yazı tipi. */
+  const FONT_NAMES: [FontId, string][] = [['dm-sans', 'DM Sans'], ['inter', 'Inter'], ['manrope', 'Manrope'], ['source-sans-3', 'Source Sans 3'], ['current', 'Mevcut']];
   const LEADS = [[0, 'Başlarken'], [5, '5 dk önce'], [10, '10 dk önce'], [15, '15 dk önce'], [30, '30 dk önce']] as const;
   const keys = (hotkey: string) => hotkey.replace('Control', 'Ctrl').replace('Space', 'Boşluk').replaceAll('+', ' ');
   const valueOf = (event: Event) => (event.currentTarget as HTMLSelectElement).value;
@@ -37,6 +41,17 @@
     <div class="panel spaced">
       <h2>Görünüm</h2>
       <div>
+        <Row title="Tema">
+          <div class="either" role="radiogroup" aria-label="Tema">
+            {#each THEMES as theme (theme)}<label><input type="radio" name="theme" value={theme} checked={s.theme === theme} onchange={() => a.set({ theme })}><Icon name={theme === 'light' ? 'sun' : 'moon'} />{THEME_NAMES[theme]}</label>{/each}
+          </div>
+        </Row>
+        <Row title="Yazı tipi">
+          <select class="field" aria-label="Yazı tipi" value={s.fontId} onchange={(e) => a.set({ fontId: valueOf(e) as FontId })}>
+            {#each FONT_NAMES as [id, name] (id)}<option value={id}>{name}</option>{/each}
+          </select>
+        </Row>
+        <p class="specimen">Çalışma günlüğü · Işık ölçümü · 09:35 · #142</p>
         <Row title="Yazı boyutu" hint="Ctrl tuşuna basıp fare tekerleğini çevirmek de büyütür">
           <select class="field" aria-label="Yazı boyutu" value={String(s.textSize)} onchange={(e) => a.set({ textSize: Number(valueOf(e)) })}>
             <option value="0">{s.textSize ? 'Otomatik' : `Otomatik, %${a.status.textSize}`}</option>

@@ -1,12 +1,13 @@
 // Elle bakmak için: uygulamayı açar, verilen adımları yapar, ekran görüntüsü alır.
 // Örnek: node test/e2e/bak.ts plan 1024 784 "tık:Projeler"
-// ORNEK=0 boş açar, ILK=1 ilk kurulumla açar, GUNLUK=1 çalışma günlüğünün on günlük örneğini yükler, SAAT açılış anıdır.
+// TEMA=light ve YAZI=dm-sans görünümü seçer. ORNEK=0 boş açar, ILK=1 ilk kurulumla açar, GUNLUK=1 çalışma günlüğünün on günlük örneğini yükler, SAAT açılış anıdır.
 import path from 'node:path';
-import { ac, cikti, gunlukAc } from './yardim.ts';
+import { ac, cagir, cikti, gunlukAc } from './yardim.ts';
 
 const [ad = 'bak', en = '1024', boy = '784', ...adimlar] = process.argv.slice(2);
-const { SAAT, ORNEK, GUNLUK, ILK } = process.env;
+const { SAAT, ORNEK, GUNLUK, ILK, TEMA, YAZI } = process.env;
 const u = await (GUNLUK ? gunlukAc : ac)({ en: Number(en), boy: Number(boy), ...(SAAT && { saat: SAAT }), ornek: !GUNLUK && !ILK && ORNEK !== '0', ilk: !!ILK });
+if (TEMA || YAZI) await cagir(u.p, 'settings', { ...(TEMA && { theme: TEMA }), ...(YAZI && { fontId: YAZI }) });
 for (const adim of adimlar) {
   const [tur, ...r] = adim.split(':'), deger = r.join(':');
   if (tur === 'tık') await u.p.getByRole('button', { name: deger.replace(/^=/, ''), exact: deger[0] === '=' }).first().click();

@@ -8,6 +8,7 @@
   import History from './history/History.svelte';
   import { api } from './lib/bridge.ts';
   import { closeLogging } from './lib/logging.ts';
+  import { wear } from './lib/look.svelte.ts';
   import Mast from './parts/Mast.svelte';
   import Menu from './parts/Menu.svelte';
   import Notice from './parts/Notice.svelte';
@@ -52,6 +53,7 @@
     };
     if (run() !== false) event.preventDefault();
   }
+  $effect(() => { const { settings } = a; if (a.ready) untrack(() => wear(settings)); });
   // GitLab işleri sekmesi açılmadan da bilinir: Planım ve Takvim aynı bilgiyi gösterir.
   $effect(() => { if (a.ready) untrack(() => void team.enter()); });
   $effect(() => {
