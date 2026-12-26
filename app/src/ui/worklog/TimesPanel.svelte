@@ -7,7 +7,7 @@
   import { shortSpan, workProject } from '../../core/work.ts';
   import { a } from '../lib/app.svelte.ts';
   import { api } from '../lib/bridge.ts';
-  import { PANEL, times } from '../lib/times.svelte.ts';
+  import { FIRST, PANEL, times } from '../lib/times.svelte.ts';
   import Icon from '../parts/Icon.svelte';
   import IssueChip from '../parts/IssueChip.svelte';
   import CheckLine from './CheckLine.svelte';
@@ -56,6 +56,7 @@
     <i class="underarrow" aria-hidden="true"></i>
     <div class="underhead"><h2>GitLab uyarıları</h2><button type="button" class="icon" aria-label="Kapat" onclick={close}><Icon name="x" /></button></div>
     <div class="underbody">
+      {#if a.times.first && a.times.busy}<p class="underword" role="status">{FIRST}</p>{/if}
       {#if a.times.problem}<p class="underword warn" role="status">{a.times.problem}</p>{/if}
       {#if a.times.send === 'scope'}
         <p class="underword warn">Anahtarın süre yazma izni yok, tiklediğin süre GitLab’a gitmez. <button type="button" class="link" onclick={() => { close(); a.openGitLab('key'); }}>Anahtarı güncelle</button></p>
@@ -79,7 +80,7 @@
         {/each}
         {#if older}<p class="underword">{fmtShort(addDays(a.today, 1 - NEAR))} öncesine {older} çalışma {groups.length ? 'daha ' : ''}eklendi.</p>{/if}
       {/if}
-      {#if !count && !added.length}<p class="underempty"><Icon name="check" />Kontrol bekleyen kayıt yok.</p>{/if}
+      {#if !count && !added.length && !a.times.first}<p class="underempty"><Icon name="check" />Kontrol bekleyen kayıt yok.</p>{/if}
       {#if calm.length}
         <details class="calmed" open={calm.some((t) => t.key === times.at) || undefined}>
           <summary>Böyle bırakılanlar <span class="count">{calm.length}</span></summary>

@@ -1,8 +1,10 @@
 // GitLab süreleri: eşitleme, tikle gönderme, işareti kaldırma, silme ve gizleme, uyarı paneli, zil ve eksik izin. Hepsi sahte GitLab ile.
+import type { ServerResponse } from 'node:http';
 import assert from 'node:assert/strict';
 import { dene, dugme, git, gunluk, kayit, kutu, madde, okundu, ornekHafta, panel, projeler, satir, sunucuda, sure, uyarilar, yaz, yazilan } from './sure-yardim.ts';
 import { cagir, kayitlar } from './yardim.ts';
 import { olana } from '../bekle.ts';
+import { ahmet } from '../ekip-ornek.ts';
 
 const durum = (p: Parameters<typeof satir>[0], ad: string) => satir(p, ad).locator('.sync').innerText();
 const isaret = (p: Parameters<typeof satir>[0], ad: string) => kutu(p, ad).getAttribute('aria-checked');
@@ -184,6 +186,34 @@ for (const [olay, ad] of [['kopuk', 'sunucuya varmadan kopan'], ['kayip', 'yazı
     assert.deepEqual([yazilan().length, sunucuda()], [1, olay === 'kayip' ? [[138, '2026-12-26', 60, 'Kopan gönderim']] : []]);
   });
 }
+
+await dene('bağlanınca bütün geçmiş bir kez alınır, bitene kadar gönderme bekler', async (p) => {
+  await yaz(p, '2026-12-26', 'Bugünün işi', 60, 138);
+}, async ({ p }) => {
+  // Kurulum bağlanırken alınmıştı. Bağlantı başka hesapla yenilenince onun geçmişi baştan gelir.
+  git.hesaplar['glpat-ahmet'] = ahmet;
+  git.sureler = Array.from({ length: 250 }, (_, i) => sure(142, `${2024 + (i % 3)}-0${1 + (i % 9)}-15`, 30, `Eski çalışma ${i}`, { kim: 'ahmet' }));
+  git.araya = (yol, yanit) => { if (!yol.startsWith('/api/graphql') || !git.istekler.at(-1)!.yol.includes('after%22%3A%22')) return false; tutulan.push(yanit); return true; };
+  const tutulan: ServerResponse[] = [];
+  await cagir(p, 'connectGitLab', `${git.url}/ekip/isler/-/issues`, 'glpat-ahmet');
+  await p.locator('.gitlabcard').getByText('Süreler alınıyor, 100 / 250').waitFor();
+  await kutu(p, 'Bugünün işi').click();
+  await p.getByText('GitLab’daki sürelerin ilk kez alınıyor. Bitince gönderebilirsin.').waitFor();
+  await p.locator('.warner').click();
+  await panel(p).getByText('Bitene kadar eşitleme ve gönderme bekler.').waitFor();
+  assert.deepEqual([Object.keys((await kayitlar(p)).workEntries).length, yazilan()], [1, []]);
+  // Sunucu yanıt veremez: günlük değişmez, Yenile kaldığı sayfadan sürdürür.
+  git.araya = null;
+  tutulan.forEach((x) => x.writeHead(502).end());
+  await p.locator('.gitlabcard').getByText('Süreler alınamadı').waitFor();
+  await kapat(p);
+  git.istekler = [];
+  await dugme(p, 'Yenile').click();
+  await p.locator('.gitlabcard').getByText('Son kontrol 13.42').waitFor();
+  assert.deepEqual([Object.keys((await kayitlar(p)).workEntries).length, git.istekler.filter((x) => x.yol.startsWith('/api/graphql')).length], [251, 2]);
+  await kutu(p, 'Bugünün işi').click();
+  await olana(() => yazilan().length === 1, 'gönderildi');
+});
 
 await dene('izni eksik anahtar uyarır ve yenilenir, kapatılan gönderim kutuyu elle işarete çevirir', async (p) => {
   git.izinler = ['read_api', 'read_user'];

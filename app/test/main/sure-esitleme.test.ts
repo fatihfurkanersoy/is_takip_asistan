@@ -84,7 +84,13 @@ test('okunan süreler işaretli gelir, iki kez eşitlemek hiçbir şeyi yineleme
 
 test('gece bütün geçmiş yavaşça taranır, başka okuma sürerken bekler, sabah 07.30’da durur ve ertesi gece kaldığı yerden sürer', async () => {
   s.sureler = [sure(31, '2026-10-20', 60, 'Eski'), sure(31, '2025-03-05', 45, 'Çok eski'), ...Array.from({ length: 130 }, () => sure(31, '2026-12-05', 1))];
-  const k = await kur({ saat: { simdi: an(BUGUN, '07:28') } }), dakika = async () => { k.times.tick(); await k.bitsin(); k.saat.simdi += DAKIKA; };
+  const k = await kur({ saat: { simdi: an(BUGUN, '07:28') } }), dakika = async () => {
+    k.times.tick();
+    await k.bitsin();
+    // Gece okuması ekranda meşgul görünmez, bittiği isteklerin durulmasından anlaşılır.
+    for (let ayni = 0, son = -1; ayni < 8; ayni = s.istekler.length === son ? ayni + 1 : 0, son = s.istekler.length) await new Promise((r) => setTimeout(r, 1));
+    k.saat.simdi += DAKIKA;
+  };
   await dakika();
   s.istekler.length = 0;
   k.sessiz.evet = false;
@@ -209,4 +215,78 @@ test('hesap değişince, bağlantı kesilince ve yedekten dönünce yoldaki yan�
   await k.bitsin();
   assert.deepEqual([kisa(k).map((x) => x[0]).sort(), k.times.view.scope, k.times.view.covers.length], [['Ahmet’in', 'Deniz’in'], 'ekip/isler|ahmet', 1]);
   assert.deepEqual(Object.values(k.records.own.state.timeLogs).map((t) => t.scope), ['ekip/isler|ahmet']);
+});
+
+const HEPSI = '1999-12-31…2026-12-26', yil = (adet: number) => Array.from({ length: adet }, (_, i) => sure(31, `${2024 + (i % 3)}-0${1 + (i % 9)}-1${i % 10}`, 30, `Çalışma ${i}`));
+
+test('ilk kez: bütün geçmiş tek aralıkta alınır, bitmeden günlük değişmez, başka okuma ve gönderim başlamaz', async () => {
+  s.sureler = yil(250);
+  const k = await kur({ ilk: true }), id = k.yaz('2026-12-24', 'Bugünün işi', 60), gorulen: unknown[] = [];
+  k.durus.araya = () => {
+    gorulen.push([k.times.view.first, k.times.view.busy, kisa(k).length]);
+    k.times.tick();
+    k.times.enter();
+    k.times.look('2026-11-02', '2026-11-08');
+    k.times.refresh('2026-12-21', BUGUN);
+    void assert.rejects(k.send.send(id), /ilk kez alınıyor/);
+  };
+  k.times.tick();
+  await k.bitsin();
+  assert.deepEqual(okunan(), [HEPSI, HEPSI, HEPSI]);
+  assert.deepEqual(gorulen, [[{ read: 100, total: 250 }, true, 1], [{ read: 200, total: 250 }, true, 1]]);
+  assert.deepEqual([kisa(k).length, k.times.view.first, k.bell.view.items.map((x) => x.about), checkedAt(k.times.view.covers, '2000-01-01', BUGUN)], [251, null, ['250/0'], k.saat.simdi]);
+  // Bir daha alınmaz: günlüğe girmek ve programı yeniden açmak yalnız son iki haftayı okur.
+  k.durus.araya = null;
+  s.istekler.length = 0;
+  k.times.enter();
+  await k.bitsin();
+  const yeni = await kur({ klasor: k.klasor, saat: k.saat });
+  yeni.times.tick();
+  await yeni.bitsin();
+  assert.ok(okunan().length && okunan().every((x) => x === SON14));
+});
+
+test('ilk alma yarıda kesilirse günlük değişmez, sonraki deneme kaldığı sayfadan sürer', async () => {
+  s.sureler = yil(450);
+  const k = await kur({ ilk: true });
+  let sayfa = 0;
+  s.araya = (yol, yanit) => yol.startsWith('/api/graphql') && ++sayfa === 4 && !!yanit.writeHead(502, json).end('x');
+  k.times.tick();
+  await k.bitsin();
+  assert.deepEqual([okunan().length, kisa(k), k.times.view.first], [4, [], { read: 300, total: 450 }]);
+  assert.match(k.times.view.problem!, /yanıt vermiyor/);
+  await assert.rejects(k.send.send(k.yaz('2026-12-24', 'İş', 60)), /Önce GitLab’daki sürelerin alınmalı/);
+  k.times.tick();
+  await k.bitsin();
+  assert.equal(okunan().length, 4, 'hemen yeniden denenmez');
+  k.saat.simdi += 5 * DAKIKA;
+  k.times.tick();
+  await k.bitsin();
+  assert.deepEqual([okunan().length, kisa(k).length, k.times.view.problem, k.times.view.first], [6, 451, null, null]);
+});
+
+test('ilk almada görünmeyen kayıt öbürlerini bekletmez: yalnız onun dönemi dışarıda kalır, açılınca nedeni yazar', async () => {
+  s.sureler = [sure(31, '2025-03-05', 45, 'Eski'), sure(31, '2026-12-22', 30, 'Yeni'), sure(31, '2026-05-10', 60, '', { gizli: true })];
+  const k = await kur({ ilk: true });
+  k.times.tick();
+  await k.bitsin();
+  assert.deepEqual([kisa(k).map((x) => x[0]), k.times.view.first, k.times.view.problem, s.enCok], [['Eski', 'Yeni'], null, null, 1]);
+  assert.equal(checkedAt(k.times.view.covers, '2026-05-10', '2026-05-10'), null);
+  assert.ok(okunan().length < 25, `${okunan().length} istek`);
+  k.times.look('2026-05-01', '2026-05-31');
+  await k.bitsin();
+  assert.match(k.times.view.problem!, /göstermedi/);
+});
+
+test('başka hesaba geçince onun geçmişi de bir kez alınır, aynı hesaba yeniden bağlanınca alınmaz', async () => {
+  s.sureler = [sure(31, '2025-03-05', 45, 'Deniz’in'), ...Array.from({ length: 150 }, () => sure(32, '2025-03-05', 1, 'Ahmet’in', { kim: 'ahmet' }))];
+  const k = await kur({ ilk: true }), baglan = async (anahtar: string) => { await k.git.connect(`${s.url}/ekip/isler/-/issues`, anahtar); s.istekler.length = 0; k.times.tick(); await k.bitsin(); return okunan(); };
+  k.times.tick();
+  await k.bitsin();
+  await k.git.leave();
+  assert.deepEqual(await baglan(ANAHTAR), [SON14]);
+  // Yeni hesap ilk okumada anlaşılır. O sırada günlüğe girmek ikinci bir alma başlatmaz.
+  k.durus.araya = () => k.times.enter();
+  assert.deepEqual(await baglan('glpat-ahmet'), [HEPSI, HEPSI]);
+  assert.deepEqual(new Set(kisa(k).map((x) => x[0])), new Set(['Ahmet’in', 'Deniz’in']));
 });

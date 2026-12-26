@@ -41,6 +41,18 @@ export function takeIn(d: Draft, ctx: Context, logs: TimeLog[]): WorkEntry {
   for (const x of logs) d.patch('timeLogs', x.id, { ask: null });
   return e;
 }
+/** GitLab’dan projesiz gelmiş çalışmalar: proje eklenince ya da adı ve etiketi değişince yerini bulur. Kullanıcının düzelttiği satıra dokunulmaz. */
+export function placeWorks(d: Draft) {
+  const projects = d.all('projects'), known = new Map<string, ReturnType<typeof placeIssue>>();
+  for (const e of d.all('workEntries')) {
+    if (e.projectId || e.projectName || !e.source || e.source.own || e.updatedAt !== e.createdAt) continue;
+    const t = d.get('timeLogs', logId(e.source.site, e.source.ids[0] ?? 0));
+    if (!t) continue;
+    const key = [t.title, ...t.labels].join('\n'), place = known.get(key) ?? placeIssue(projects, t.title, t.labels);
+    known.set(key, place);
+    if (place.project) d.patch('workEntries', e.id, { projectId: place.project.id, projectName: place.project.name, title: namesOf(t, place.title).title });
+  }
+}
 /** Kaydın işi. Projenin yolu adresten okunur, sunucu bir alt klasöre kurulmuşsa klasörün adı düşer. */
 export function linkOf({ scope, iid, url }: Pick<TimeLog, 'scope' | 'iid' | 'url'>): WorkLink {
   const path = scope.split('|')[0]!;

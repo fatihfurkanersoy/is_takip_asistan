@@ -46,7 +46,10 @@ const LAST_PAGE = 500;
 /** GitLab yüklenen fotoğrafı 200 KB ile sınırlar. Ekranda en çok 60 piksel görünür, büyük ekranda net kalsın diye 192 istenir. */
 const PICTURE = 200 * 1024, PICTURE_WIDTH = 192;
 /** Bir aralığın süreleri birkaç sayfadır. */
-const TIME_PAGES = 100;
+const TIME_PAGES = 1000;
+/** Bir okumanın elde olan sayfaları. Uzun okuma yarıda kesilirse sonraki deneme `after` sayfasından sürer. */
+export interface TimePages { times: Map<number, RawTime>; seen: Set<string>; unread: number; total: number | null; after: string | null; done: boolean }
+export const noPages = (): TimePages => ({ times: new Map(), seen: new Set(), unread: 0, total: null, after: null, done: false });
 /**
  * Kişinin projeye yazdığı süreler. Yalnız GitLab 15.0’da da bulunan alanlar istenir: sürüm bir alanı tanımıyorsa sorgunun tamamı geri çevrilir.
  * Sunucunun saydığı toplam, onu tanıyan sürümde aynı istekle gelir.
@@ -352,32 +355,33 @@ export class GitLab {
 
   /**
    * Kullanıcının bu projedeki işlere `from` ile `to` arasında yazdığı süreler. Sunucunun sürümü bunu vermiyorsa null.
-   * Bir sayfa eksikse hata verir, yarım liste dönmez. `rest` verilirse sonraki sayfadan önce beklenir.
+   * Bir sayfa eksikse hata verir, yarım liste dönmez. `rest` verilirse sonraki sayfadan önce beklenir. `had`, önceki denemenin sayfalarıdır.
    */
-  async times(project: string, username: string, from: Day, to: Day, rest?: Rest): Promise<TimesAnswer | null> {
-    const place = { user: username, project: `gid://gitlab/Project/${await this.#idOf(project)}`, from, to }, times = new Map<number, RawTime>(), seen = new Set<string>();
-    let unread = 0, total: number | null = null, after: string | null = null;
-    for (let page = 1; ; page++) {
+  async times(project: string, username: string, from: Day, to: Day, rest?: Rest, had = noPages()): Promise<TimesAnswer | null> {
+    const place = { user: username, project: `gid://gitlab/Project/${await this.#idOf(project)}`, from, to };
+    for (let page = 1; !had.done; page++) {
       if (page > 1) await rest?.();
-      let answer: Row | null = await this.#ask(timesAsk(this.#counts), { ...place, after });
+      let answer: Row | null = await this.#ask(timesAsk(this.#counts), { ...place, after: had.after });
       if (!answer && this.#counts && page === 1) {
-        answer = await this.#ask(timesAsk(false), { ...place, after });
+        answer = await this.#ask(timesAsk(false), { ...place, after: had.after });
         if (answer) this.#counts = false;
       }
       if (!answer) return null;
       const { nodes, pageInfo, count } = answer, { hasNextPage, endCursor } = row(pageInfo);
       if (!Array.isArray(nodes) || typeof hasNextPage !== 'boolean') throw new GitLabError(NO_TIMES);
-      if (typeof count === 'number') total = count;
+      if (typeof count === 'number') had.total = count;
       for (const time of nodes.map(toTime)) {
-        if (time) times.set(time.id, time);
-        else unread++;
+        if (time) had.times.set(time.id, time);
+        else had.unread++;
       }
-      if (!hasNextPage) break;
-      after = text(endCursor);
-      if (!after || seen.has(after) || page >= TIME_PAGES) throw new GitLabError(CUT);
-      seen.add(after);
+      had.done = !hasNextPage;
+      if (had.done) break;
+      const after = text(endCursor);
+      if (!after || had.seen.has(after) || page >= TIME_PAGES) throw new GitLabError(CUT);
+      had.seen.add(after);
+      had.after = after;
     }
-    return { times: [...times.values()], unread, total };
+    return { times: [...had.times.values()], unread: had.unread, total: had.total };
   }
   async #idOf(project: string): Promise<number> {
     const known = this.#ids.get(project);

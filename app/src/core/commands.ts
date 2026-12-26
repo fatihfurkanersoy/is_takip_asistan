@@ -9,7 +9,7 @@ import { placeOffers, sameIssue, sameName, splitTitle } from './gitlab.ts';
 import { firstPlace, groupOf, planned } from './plan.ts';
 import { MESSAGE_MAX, messageLink, messageName } from './rocket.ts';
 import { capitalize, clean, cleanLines, fold } from './text.ts';
-import { isBacked, minutesOf, takeIn, tie } from './time-sync.ts';
+import { isBacked, minutesOf, placeWorks, takeIn, tie } from './time-sync.ts';
 import { gapOf, signOf } from './time-view.ts';
 import { wikiAddress } from './wiki.ts';
 import { hoursProblem, joinNotes, markOf, shortSpan, spanProblem, WORK_NOTE_MAX } from './work.ts';
@@ -374,6 +374,7 @@ const handlers: Handlers = {
       wiki: null, archivedAt: null, createdAt: ctx.now,
     });
     placeOffers(d);
+    placeWorks(d);
     return { text: 'Proje eklendi', about: name, created: id };
   },
   'project.edit'(d, c) {
@@ -387,12 +388,14 @@ const handlers: Handlers = {
     if (c.wiki?.trim() && !next.wiki) throw new Refusal('Wiki’nin adresini tarayıcıdan ya da Obsidian’dan kopyala.');
     d.put('projects', next);
     placeOffers(d);
+    placeWorks(d);
     return { text: 'Proje güncellendi', about: next.name };
   },
   'project.label'(d, c) {
     const p = need(d, 'projects', c.id), label = titled(c.label, 60);
     moveLabel(d, p.id, label);
     placeOffers(d);
+    placeWorks(d);
     return { text: `“${label}” bundan sonra ${p.name} projesi sayılacak` };
   },
   'project.import'(d, c, ctx) {
@@ -414,6 +417,7 @@ const handlers: Handlers = {
       if (label) moveLabel(d, id, label);
     }
     placeOffers(d);
+    placeWorks(d);
     const parts = [...(added ? [`${added} proje eklendi`] : []), ...(tied ? [`${tied} etiket var olan projeye bağlandı`] : [])];
     return { text: parts.length ? `${parts.join(', ')}.` : 'Bu projeler zaten vardı, bir şey değişmedi.' };
   },

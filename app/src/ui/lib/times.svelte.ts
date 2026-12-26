@@ -14,6 +14,8 @@ import type { Period } from '../../core/work-period.ts';
 import { a, attempt } from './app.svelte.ts';
 import { api } from './bridge.ts';
 
+/** Bütün geçmiş ilk kez alınırken görünen açıklama. */
+export const FIRST = 'GitLab’a yazdığın bütün süreler bir kez alınıyor. Bitene kadar eşitleme ve gönderme bekler.';
 /** Uyarı panelinin sayfadaki kimliği. */
 export const PANEL = 'gitlab-uyarilari';
 /** GitLab’ı değiştiren düzeltme. `confirm` doluysa bir kayıt silinecektir, metni gösterilip ayrıca onaylatılır. */
@@ -136,7 +138,9 @@ class Times {
   }
   /** “Son kontrol 13.42”. Görünen dönemin en eski kontrolüdür. */
   checked(period: Period): string {
-    const { busy, problem, covers } = a.times, [from, to] = this.#days(period), at = checkedAt(covers, from, to);
+    const { busy, problem, covers, first } = a.times, [from, to] = this.#days(period), at = checkedAt(covers, from, to), count = (n: number) => n.toLocaleString('tr-TR');
+    if (first && busy) return first.total ? `Süreler alınıyor, ${count(Math.min(first.read, first.total))} / ${count(first.total)}` : 'Süreler alınıyor…';
+    if (first && problem) return 'Süreler alınamadı';
     if (busy) return 'Kontrol ediliyor…';
     if (problem) return 'Kontrol edilemedi';
     if (at === null) return 'Henüz kontrol edilmedi';

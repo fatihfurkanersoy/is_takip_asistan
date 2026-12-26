@@ -57,10 +57,13 @@ async function modeleBaglan(p: Page) {
 }
 const sure = (id: number, iid: number, gun: string, dk: number, ek: Partial<SahteSure> = {}): SahteSure => ({ id, iid, at: `${gun}T09:00:00Z`, sn: dk * 60, ...ek });
 const gunluk = async (p: Page) => Object.values((await kayitlar(p)).workEntries).map((e) => [e.day, e.title, e.minutes, e.link?.iid ?? null, e.markedAt !== null, e.source?.ids ?? null]).sort((x, y) => String(x).localeCompare(String(y)));
+const suresi = async (p: Page) => Object.values((await kayitlar(p)).workEntries).map((e) => [e.title, e.projectName]);
 const oneriler = (p: Page) => p.locator('.line.offer').evaluateAll((all) => all.map((x) => [x.querySelector('.namebtn')!.textContent, x.querySelector('.tag')!.textContent]).sort());
 
 await dene('GitLab, lokal AI ve projeler sırayla gelir, etiketler tek düğmeyle projeye döner', async (u) => {
   const { p } = u;
+  // Bağlanınca bütün geçmiş gelir, projeler daha yokken.
+  git.sureler = [sure(1, 31, '2024-03-05', 90, { ozet: 'Isı odası' })];
   assert.deepEqual(await p.locator('.setupnav button').allInnerTexts().then((x) => x.map((y) => y.replace(/^\d+\s*/, ''))), ['GitLab bağlantısı', 'Lokal AI bağlantısı', 'Projeler']);
   assert.equal(await adim(p), 'GitLab bağlantısı');
   await gitlabaBaglan(p);
@@ -68,6 +71,8 @@ await dene('GitLab, lokal AI ve projeler sırayla gelir, etiketler tek düğmeyl
   assert.equal(await p.evaluate(() => document.activeElement?.textContent), 'Lokal AI bağlantısı', 'odak yeni adımın başlığına geçer');
   await modeleBaglan(p);
   await baslik(p, 'Projeler');
+  await olana(async () => (await suresi(p)).length === 1, 'eski süre geldi');
+  assert.deepEqual(await suresi(p), [['Isı odası', null]]);
   await p.locator('.labelrow').first().waitFor();
   assert.deepEqual(await tablo(p), [['S3::Motor_ECU', 'Motor ECU', true], ['S3::Batarya', 'Batarya', true], ['S3::RS-485 köprüsü', 'RS-485 köprüsü', true], ['S3::Test', 'Test', false]]);
   assert.deepEqual(await projeler(p), [], 'onaydan önce proje yok');
@@ -92,6 +97,7 @@ await dene('GitLab, lokal AI ve projeler sırayla gelir, etiketler tek düğmeyl
   await p.locator('.offer', { hasText: 'Hücre ölçümü' }).getByText('Hücre kartı').waitFor();
   assert.deepEqual(await oneriler(p), [['Hücre ölçümü', 'Hücre kartı'], ['Isıl test', 'Motor ECU']]);
   assert.deepEqual(Object.keys((await kayitlar(p)).tasks), []);
+  assert.deepEqual(await suresi(p), [['Isı odası', 'Motor ECU']], 'gelmiş süreler de projesini bulur');
   // Hepsi tek adımda geri alınır. Öneriler kaybolmaz, projesiz bekler.
   await p.keyboard.press('Control+z');
   await p.locator('.offer', { hasText: 'Hücre ölçümü' }).getByText('Proje seç').waitFor();

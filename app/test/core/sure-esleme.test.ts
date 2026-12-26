@@ -231,6 +231,18 @@ test('eski sürümden alınan satırların numaraları korunur, projesi ve sahib
   const baska = reconcile(state, sortTimes({ times: [], unread: 0, total: 0 }, { ...YER, user: 'ece' }), ctx()).changes;
   assert.deepEqual([baska.filter((c) => c.t === 'workEntries'), baska.filter((c) => c.t === 'timeLogs' && !c.a).length], [[], 2]);
 });
+test('projesiz gelen süreler, proje ya da etiketi sonradan eklenince yerini bulur; kullanıcının düzelttiği satıra dokunulmaz', () => {
+  const { state } = kez(emptyState(), [sure(1, 31, G, 30), sure(2, 32, G, 45, 'Rapor'), sure(3, 33, G, 60, 'Destek')]);
+  const nerede = (s: State) => satirlar(s).map((e) => [e.title, e.projectName]);
+  assert.deepEqual(nerede(state), [['Motor ECU — Termokapül okuma', null], ['Rapor', null], ['Destek', null]]);
+  const ekle = (s: State, name: string) => yaz(s, { type: 'project.add', name, color: '#e8705a', icon: 'engine' });
+  let s = ekle(ekle(state, 'Motor ECU'), 'Hücre');
+  assert.deepEqual(nerede(s), [['Termokapül okuma', 'Motor ECU'], ['Rapor', null], ['Destek', null]]);
+  s = yaz(s, { type: 'project.label', id: projeId(s, 'Hücre'), label: 'S3::Batarya' });
+  assert.deepEqual(nerede(s)[1], ['Rapor', 'Hücre']);
+  s = ekle(yaz(s, { type: 'work.edit', id: bul(s, 'Destek').id, title: 'Destek işi' }), 'Toplantı & Destek');
+  assert.deepEqual(nerede(s)[2], ['Destek işi', null]);
+});
 test('aynı iş iki güne bölünmüşse her gün kendi toplamıyla karşılaştırılır, başka projenin aynı numaralı işi karışmaz', () => {
   const s = yaz(gunluk(['2026-12-23', 'Test', 60, 31], [G, 'Test', 90, 31]), { type: 'work.add', day: G, title: 'Yan', minutes: 30, link: bag(31, { project: 'baska/isler', url: adres(31, 'baska/isler') }) });
   const { state } = kez(s, [sure(1, 31, '2026-12-23', 60), sure(2, 31, G, 60)]);

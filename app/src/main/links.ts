@@ -68,7 +68,7 @@ export class Links {
       this.assist.reset();
       this.times.reset();
       this.send.reset();
-    }, onRead: () => { void this.keepFresh(); this.send.tick(); } });
+    }, onRead: () => { void this.keepFresh(); this.send.tick(); this.times.tick(); } });
     this.bell = new Bell(records, now);
     this.times = new Times({
       records, gitlab: this.gitlab, now, pause, log, isQuiet: () => !this.gitlab.status.busy && !this.team.status.reading, onView: () => this.onTimes(),
@@ -99,8 +99,8 @@ export class Links {
   /** Her dakika ve uykudan dönünce. Zamanı gelmeyen iş hiçbir şey yapmaz. */
   tick() {
     void this.gitlab.tick();
-    this.times.tick();
     this.send.tick();
+    this.times.tick();
     void this.rocket.tick();
     void this.ai.tick();
     void this.keepFresh();

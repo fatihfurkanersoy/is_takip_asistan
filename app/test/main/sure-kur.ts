@@ -5,6 +5,7 @@ import path from 'node:path';
 import type { WorkEntry } from '../../src/core/model.ts';
 import { siteOf } from '../../src/core/gitlab.ts';
 import { gapOf } from '../../src/core/time-view.ts';
+import { scopeOf } from '../../src/core/timelogs.ts';
 import { markOf } from '../../src/core/work.ts';
 import { Bell } from '../../src/main/bell.ts';
 import { GitLabLink } from '../../src/main/gitlab-link.ts';
@@ -29,7 +30,8 @@ export async function kapat() {
   await s.kapat();
   temizlik.forEach((is) => is());
 }
-export async function kur({ bagli = true, anahtar = ANAHTAR, klasor = fs.mkdtempSync(path.join(os.tmpdir(), 'asistan-sure-')), saat = { simdi: an(BUGUN, '18:00') } } = {}) {
+/** `ilk` verilmezse bütün geçmiş daha önce bir kez alınmış sayılır, denemeler olağan eşitlemeyle başlar. */
+export async function kur({ bagli = true, ilk = false, anahtar = ANAHTAR, klasor = fs.mkdtempSync(path.join(os.tmpdir(), 'asistan-sure-')), saat = { simdi: an(BUGUN, '18:00') } } = {}) {
   const now = () => saat.simdi, records = new Records(klasor, now), durus = { bekleme: [] as number[], araya: null as null | (() => void) };
   const git: GitLabLink = new GitLabLink({ records, vault: bellek(JSON.stringify({ url: s.url, token: anahtar })), now, onAccount: () => { times.reset(); send.reset(); } });
   const bell = new Bell(records, now), sessiz = { evet: true };
@@ -42,6 +44,8 @@ export async function kur({ bagli = true, anahtar = ANAHTAR, klasor = fs.mkdtemp
   temizlik.unshift(() => records.close());
   temizlik.push(() => fs.rmSync(klasor, { recursive: true, force: true }));
   if (bagli && !records.settings.gitlab.on) await git.connect(`${s.url}/ekip/isler/-/issues`, anahtar);
+  const kisi = s.hesaplar[anahtar]?.username;
+  if (bagli && !ilk && kisi && !records.own.getMeta('times')) records.own.setMeta('times', { site: siteOf(s.url), scope: scopeOf('ekip/isler', kisi), covers: [], night: null, full: true });
   s.istekler.length = 0;
   /** Sıradaki bütün süre işleri biter. */
   const bitsin = async () => { for (let i = 0; i < 400 && (times.view.busy || i < 3); i++) await new Promise((r) => setTimeout(r, 1)); };

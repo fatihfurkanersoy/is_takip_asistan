@@ -242,6 +242,8 @@ export function applyChanges(state: State, changes: readonly Change[]): State {
 export class Draft {
   #base: AnyTables;
   #rows = new Map<string, { t: TableName; id: Id; row: AnyRow | null }>();
+  /** Bir kez dolaşılan tabloların son hâli. Silinen satırın yeri null’dır. */
+  #tables = new Map<TableName, Map<Id, AnyRow | null>>();
   constructor(state: State) {
     this.#base = state as unknown as AnyTables;
   }
@@ -251,19 +253,26 @@ export class Draft {
     return (hit ? (hit.row ?? undefined) : this.#base[t][id]) as Tables[K] | undefined;
   }
   all<K extends TableName>(t: K): Tables[K][] {
-    const ids = new Set(Object.keys(this.#base[t]));
-    for (const r of this.#rows.values()) if (r.t === t) ids.add(r.id);
-    return [...ids].map((id) => this.get(t, id)).filter((r) => r !== undefined);
+    let rows = this.#tables.get(t);
+    if (!rows) {
+      this.#tables.set(t, (rows = new Map(Object.entries(this.#base[t]))));
+      for (const r of this.#rows.values()) if (r.t === t) rows.set(r.id, r.row);
+    }
+    return [...rows.values()].filter((r) => r !== null) as unknown as Tables[K][];
+  }
+  #set(t: TableName, id: Id, row: AnyRow | null) {
+    this.#rows.set(t + '/' + id, { t, id, row });
+    this.#tables.get(t)?.set(id, row);
   }
   put<K extends TableName>(t: K, row: Tables[K]) {
-    this.#rows.set(t + '/' + row.id, { t, id: row.id, row: row as unknown as AnyRow });
+    this.#set(t, row.id, row as unknown as AnyRow);
   }
   patch<K extends TableName>(t: K, id: Id, fields: Partial<Tables[K]>) {
     const row = this.get(t, id);
     if (row) this.put(t, { ...row, ...fields });
   }
   remove(t: TableName, id: Id) {
-    this.#rows.set(t + '/' + id, { t, id, row: null });
+    this.#set(t, id, null);
   }
   changes(): Change[] {
     const out: Change[] = [];

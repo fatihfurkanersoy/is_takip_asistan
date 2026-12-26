@@ -66,6 +66,8 @@ export interface TimesView {
   busy: boolean;
   /** Hangi günler ne zaman kontrol edildi? */
   covers: Cover[];
+  /** Bütün geçmiş daha alınmadı: şimdiye kadar okunan kayıtlar ve sunucunun saydığı. Alındıysa null. Bitene kadar eşitleme ve gönderim beklenir. */
+  first: { read: number; total: number | null } | null;
   /** Son okuma neden tamamlanamadı? */
   problem: string | null;
   /** GitLab’dan eklenenlere en son ne zaman bakıldı? */
@@ -74,7 +76,7 @@ export interface TimesView {
   /** Çalışma satırı → süren gönderimi. */
   working: Record<Id, TimeWork>;
 }
-export const noTimes: TimesView = { scope: null, busy: false, covers: [], problem: null, seen: 0, send: 'off', working: {} };
+export const noTimes: TimesView = { scope: null, busy: false, covers: [], first: null, problem: null, seen: 0, send: 'off', working: {} };
 /** `sent` yazıldı. `there` süre zaten GitLab’daydı, yeniden yazılmadı. `look` karşılığı belirsiz ya da farklı: kullanıcı bakmalı. */
 export type Sent = 'sent' | 'there' | 'look';
 

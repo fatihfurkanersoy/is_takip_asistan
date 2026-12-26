@@ -46,7 +46,7 @@ export async function yaz(p: Page, day: string, title: string, minutes: number |
 }
 /** Süre okuması ve süren gönderim biter. */
 export async function okundu(p: Page) {
-  await olana(async () => { const t = (await cagir<{ times: TimesView }>(p, 'boot')).times; return !t.busy && !Object.values(t.working).some((w) => w !== 'unsure'); }, 'süreler okundu', 8000);
+  await olana(async () => { const t = (await cagir<{ times: TimesView }>(p, 'boot')).times; return !t.busy && !t.first && !Object.values(t.working).some((w) => w !== 'unsure'); }, 'süreler okundu', 8000);
 }
 export const gunluk = async (p: Page) => { await p.keyboard.press('4'); await p.locator('.loghead').waitFor(); await okundu(p); };
 export const satir = (p: Page, ad: string) => p.locator('.workrow', { hasText: ad });
