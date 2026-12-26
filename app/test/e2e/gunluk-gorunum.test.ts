@@ -22,35 +22,37 @@ await dene('yedi gün bir bakışta görünür, başlıklar tek satırdır, sağ
   await ac(u);
   const gunler = await olc(u.p, '.workday', (all) => all.slice(0, 7).map((x) => ({
     // Çalışılmayan pazarın düğmeleri güne gelince görünür.
-    yazan: [...x.querySelectorAll<HTMLElement>('.dayhead :is(h2, span, b)')].filter((y) => !y.children.length && !y.closest('.quietly')).map((y) => y.innerText.trim()).join(' '),
+    yazan: [...x.querySelectorAll<HTMLElement>('.dayname, .hoursline, .pause>span, .dayend>:is(b, span)')].map((y) => y.innerText.trim()).join(' '),
     boy: (x.querySelector('.dayhead') as HTMLElement).offsetHeight, alt: x.getBoundingClientRect().bottom,
   })));
   assert.deepEqual(gunler.map((x) => x.yazan), [
-    'Perşembe · 24.12.2026 (08:30–18:30) Net 9 sa Mola 1 sa 3 sa eksik', 'Çarşamba · 23.12.2026 (08:30–18:30) Net 9 sa Mola 1 sa Tamam', 'Salı · 22.12.2026 (08:30–18:30) Net 9 sa Mola 1 sa Tamam',
-    'Pazartesi · 21.12.2026 (08:30–18:30) Net 9 sa Mola 1 sa Tamam', 'Pazar · 20.12.2026 Tatil', 'Cumartesi · 19.12.2026 (08:30–13:30) Net 5 sa Mola yok Tamam', 'Cuma · 18.12.2026 (08:30–18:30) Net 9 sa Mola 1 sa Tamam',
+    '24 Ara · Perşembe 08:30 – 18:30 Mola 1 sa Net 9 sa Kayıt 6 sa 3 sa eksik', '23 Ara · Çarşamba 08:30 – 18:30 Mola 1 sa Net 9 sa Kayıt 9 sa Tamam', '22 Ara · Salı 08:30 – 18:30 Mola 1 sa Net 9 sa Kayıt 9 sa Tamam',
+    '21 Ara · Pazartesi 08:30 – 18:30 Mola 1 sa Net 9 sa Kayıt 9 sa Tamam', '20 Ara · Pazar Tatil', '19 Ara · Cumartesi 08:30 – 13:30 Mola 0 dk Net 5 sa Kayıt 5 sa Tamam', '18 Ara · Cuma 08:30 – 18:30 Mola 1 sa Net 9 sa Kayıt 9 sa Tamam',
   ]);
   assert.ok(gunler.every((x) => x.boy < 30), `başlıklar ${gunler.map((x) => x.boy)}`);
   assert.ok(gunler[6]!.alt <= 720, `yedinci gün ${gunler[6]!.alt} pikselde bitiyor`);
-  // Gün adı ve tarih işin adından büyük ve koyudur, haftaları renkli bir çizgi ayırır.
+  // Gün adı işin adından koyudur, saatler normal kalınlıktadır, en belirgin süre nettir. Haftaları ince bir çizgi ayırır.
   const yazi = (secici: string) => u.p.locator(secici).first().evaluate((x) => { const s = getComputedStyle(x); return [parseFloat(s.fontSize), Number(s.fontWeight)] as const; });
-  const [gun, is] = [await yazi('.dayhead h2'), await yazi('.workrow.open .namebtn')];
-  assert.ok(gun[0] > is[0] && gun[1] >= 700 && is[0] >= 14, `gün ${gun}, iş ${is}`);
-  assert.deepEqual(await olc(u.p, '.weekmark', (all) => all.map((x) => [x.textContent, getComputedStyle(x, '::after').height])), [['21 – 27 Aralık 2026', '2px'], ['14 – 20 Aralık 2026', '2px']]);
+  const [gun, is, saat, net, kayit, mola] = await Promise.all(['.dayname', '.workrow.open .namebtn', '.hoursline', '.net', '.net+span', '.pause'].map(yazi)) as [readonly [number, number], ...(readonly [number, number])[]];
+  assert.ok(gun[0] >= is![0] && gun[1] >= 660 && gun[1] > is![1] && is![0] >= 14, `gün ${gun}, iş ${is}`);
+  assert.ok(saat![1] === 400 && net![0] > saat![0] && net![1] >= 700, `saat ${saat}, net ${net}`);
+  assert.ok([kayit!, mola!].every(([boy, kalin]) => boy < saat![0] && boy >= 12.5 && kalin === 400), `kayıt ${kayit}, mola ${mola}`);
+  assert.deepEqual(await olc(u.p, '.weekmark', (all) => all.map((x) => [x.textContent, getComputedStyle(x, '::after').height])), [['21 – 27 Aralık 2026', '1px'], ['14 – 20 Aralık 2026', '1px']]);
 
-  // Özet: girilenler ve kalan süre, günlerin toplamları, kayıtlı süre. Üçü de pencerenin içindedir.
+  // Özet: girilenler ve kalan süre, dönemin net mesaisi, kaydı eksik ve fazla günler. Üçü de pencerenin içindedir.
   const ozet = async (secici: string) => (await u.p.locator(secici).innerText()).replace(/\s+/g, ' ');
-  assert.equal(await ozet('.gitlabcard'), 'GitLab Girilen çalışmalar 8 / 13 Kalan süre 12 sa 15 dk');
-  assert.equal(await ozet('.keptcard'), 'Kayıtlı süre 47 / 50 sa 3 sa eksik');
-  assert.deepEqual((await u.p.locator('.dayrow b').allTextContents()).slice(0, 7), ['6 / 9 sa', '9 / 9 sa', '9 / 9 sa', '9 / 9 sa', 'Tatil', '5 / 5 sa', '9 / 9 sa']);
+  assert.equal(await ozet('.gitlabcard'), 'GitLab 8 / 13 girildi Kalan süre 12 sa 15 dk');
+  assert.equal(await ozet('.keptcard'), '10 günün özeti Net mesai 50 sa Kayıtlı süre 47 sa');
+  assert.equal(await ozet('.gapcard'), 'Kayıt farkları Eksik kayıt 24 Ara 3 sa eksik');
   const kartlar = await olc(u.p, '.sidecard', (all) => all.map((x) => { const r = x.getBoundingClientRect(); return [r.top, r.bottom, r.width] as const; }));
-  assert.ok(kartlar[2]![1] <= 720, `kayıtlı süre ${kartlar[2]![1]} pikselde bitiyor`);
+  assert.ok(kartlar[2]![1] <= 720, `farklar ${kartlar[2]![1]} pikselde bitiyor`);
   assert.equal(kartlar[0]![0], await u.p.locator('.workday').first().evaluate((x) => x.getBoundingClientRect().top), 'özet ilk günle aynı hizada başlar');
   const sol = await u.p.locator('.logflow').evaluate((x) => x.getBoundingClientRect().width), pay = sol / (sol + kartlar[0]![2]);
   assert.ok(pay > 0.73 && pay < 0.78, `sol sütun %${Math.round(pay * 100)}`);
 
   // Dönem değişince üçü de onu izler.
   await dugme(u.p, 'Hafta').click();
-  assert.deepEqual([await ozet('.gitlabcard'), await ozet('.keptcard')], ['GitLab Girilen çalışmalar 6 / 10 Kalan süre 10 sa 15 dk', 'Kayıtlı süre 33 / 36 sa 3 sa eksik']);
+  assert.deepEqual([await ozet('.gitlabcard'), await ozet('.keptcard')], ['GitLab 6 / 10 girildi Kalan süre 10 sa 15 dk', 'Hafta özeti Net mesai 36 sa Kayıtlı süre 33 sa']);
 }, { en: 1270, boy: 720 });
 
 await dene('numara ve proje her kartta aynı sütundadır, uzun ad kırılır, hiçbir kayıt gizlenmez', async (u) => {

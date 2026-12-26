@@ -165,7 +165,7 @@ body{overflow:hidden;user-select:none;-webkit-user-select:none}
 .iz .meter i{background:var(--strong);transition:width .2s}
 .iz .meter .coming{background:color-mix(in srgb,var(--strong) 52%,var(--surface))}
 
-/* Çalışma Günlüğü: solda gün kartları, sağda üç özet. Kutu, süre, ad, iş numarası ve proje her kartta aynı sütundadır. */
+/* Çalışma Günlüğü: solda gün kartları, sağda dar özet. Kutu, süre, ad, iş numarası ve proje her kartta aynı sütundadır, süre sütunu en uzun süreye göre hepsinde birlikte genişler (--wide). */
 .iz .page:has(>.worklog){padding-top:calc(var(--pad) - 3px);gap:5px}
 .iz .loghead{display:flex;flex-wrap:wrap;align-items:center;gap:4px clamp(10px,1.5cqw,24px);min-height:31px}
 .iz .loghead h1{font-size:21px;line-height:1.3}
@@ -182,53 +182,74 @@ body{overflow:hidden;user-select:none;-webkit-user-select:none}
 .iz .logtools{gap:2px 3px;margin-left:auto}
 .iz .sieve{gap:8px;min-height:31px;margin-left:6px;padding:4px 7px 4px 11px;border-radius:8px;font-size:13px;font-weight:580;color:var(--ahead);background:none;--sz:15px}
 .iz .sieve[aria-pressed=true]{color:var(--hi);border-color:var(--hi);background:var(--tint)}
-.iz .worklog{--wmark:22px;--wspan:72px;--wissue:62px;--wproject:132px;--wgap:10px;--wstate:132px;display:grid;grid-template-columns:minmax(0,76fr) minmax(262px,24fr);gap:var(--gap) clamp(11px,1.3cqw,20px);align-items:start}
+.iz .worklog{--wmark:22px;--wspan:max(60px,var(--wide,0px));--wissue:58px;--wproject:132px;--wgap:5px;--wstate:108px;--whead:25px;--wrow:24px;--wedge:11px;display:grid;grid-template-columns:minmax(0,1fr) minmax(250px,25%);gap:var(--gap) 12px;align-items:start}
+/* Yüksek pencerede satırlar biraz açılır. Yedi gün iki ölçüde de ekrana sığar. */
+@media (min-height:860px){.iz .worklog{--whead:33px;--wrow:27px}}
 .iz .logflow{display:grid;grid-template-columns:minmax(0,1fr);gap:5px}
 .iz .weekmark{display:flex;align-items:center;gap:10px;height:18px;padding:0 1px;font-size:12.5px;font-weight:660;line-height:1.3;color:var(--ahead);font-variant-numeric:tabular-nums}
 .iz .workday+.weekmark{margin-top:5px}
-.iz .weekmark:after{content:"";flex:1;height:2px;border-radius:1px;background:linear-gradient(90deg,color-mix(in srgb,var(--steel) 62%,var(--ground)),color-mix(in srgb,var(--steel) 30%,var(--ground)))}
-.iz .workday{display:grid;grid-template-columns:minmax(0,1fr);gap:0;padding:2px 13px;border-radius:9px;scroll-margin-top:var(--gap);transition:border-color .3s}
+.iz .weekmark:after{content:"";flex:1;height:1px;background:color-mix(in srgb,var(--steel) 46%,var(--ground))}
+.iz .workday{display:grid;grid-template-columns:minmax(0,1fr);gap:0;border-radius:9px;scroll-margin-top:var(--gap);transition:border-color .3s}
 .iz .workday[data-flash]{animation:none;border-color:var(--hi)}
-.iz .dayhead{display:flex;flex-wrap:wrap;align-items:center;gap:0 14px;min-height:25px;font-variant-numeric:tabular-nums}
-.iz .dayhead h2{font-size:15px;font-weight:700;line-height:1.35;letter-spacing:-.01em;color:var(--ink)}
-.iz .dayhead>.state{font-size:14.5px;font-weight:500;color:var(--ahead)}
-.iz .dayacts{display:flex;flex-wrap:wrap;align-items:center;gap:0 12px}
-.iz .dayacts .link{padding:3px 2px;font-size:13px;font-weight:540;color:var(--hi)}
+.iz .workday.slim{background:color-mix(in srgb,var(--surface) 50%,var(--ground));box-shadow:none}
+/* Başlıktaki bütün yazılar tek çizgiye oturur. Simgeler yazının yanına asılıdır, çizgiyi değiştirmez. */
+.iz .dayhead{display:flex;flex-wrap:wrap;align-items:baseline;align-content:center;gap:1px 14px;min-height:var(--whead);padding:1px var(--wedge);border-radius:8px;background:color-mix(in srgb,var(--raised) 58%,var(--surface));font-size:14px;line-height:1.4;font-variant-numeric:tabular-nums}
+.iz .workday.slim .dayhead{background:none}
+.iz .workday:has(>.daybody:not([hidden])) .dayhead{border-radius:8px 8px 0 0}
+.iz .daybody{padding-bottom:1px}
+.iz .daybody>.inlay,.iz .daybody>.workadd{margin-inline:var(--wedge)}
+.iz .dayhead h2{min-width:11.6em;font-size:14px;font-weight:670;line-height:1.4;letter-spacing:-.01em;color:var(--ink)}
+.iz .slim .dayhead h2{font-weight:500;color:var(--sub)}
+.iz .dayname{position:relative;display:block;padding-left:19px;font-weight:inherit;line-height:inherit;letter-spacing:inherit;white-space:nowrap;border-radius:5px;--sz:13px}
+.iz .dayname .ic,.iz .pause .ic{position:absolute;top:50%;translate:0 -50%;color:var(--soft);pointer-events:none}
+.iz .dayname .ic{left:0;transition:rotate .14s}
+.iz .dayname[aria-expanded=false] .ic{rotate:-90deg}
+.iz button.dayname:hover{color:var(--hi)}
+.iz .dayacts{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 12px}
+.iz .dayacts .link{padding:0 2px;align-items:baseline;font-size:13px;font-weight:540;color:var(--hi)}
 .iz .dayacts .link:hover{color:var(--ink)}
-.iz .dayacts .icon{width:26px;height:24px;--sz:14px}
+.iz .dayacts .icon{width:26px;height:22px;margin-block:-3px;--sz:14px}
+.iz .dayacts:has(>.icon),.iz .dayend:has(>.addwork:only-child){align-self:center}
 /* Çalışılmayan günde düğmeler, güne gelince görünür. */
 .iz .dayacts.quietly{opacity:0;transition:opacity .15s}
 .iz .workday:is(:hover,:focus-within) .quietly{opacity:1}
-.iz .hoursline{display:flex;flex-wrap:wrap;justify-content:flex-start;gap:0 14px;margin-inline:-7px;padding:2px 7px;border-radius:6px;font-size:14.5px;font-weight:500;line-height:1.4;color:var(--ahead)}
-.iz .hoursline:hover{color:var(--ink);background:var(--hover)}
+.iz .dayclock{display:flex;align-items:baseline;gap:0 7px;white-space:nowrap}
+.iz .hoursline{align-items:baseline;gap:9px;margin-inline:-5px;padding:0 5px;border-radius:5px;font-size:14px;font-weight:400;line-height:1.4;letter-spacing:0;color:var(--ink)}
+.iz .hoursline:hover{background:var(--hover);color:var(--hi)}
 .iz .hoursline .call{color:var(--hi);font-weight:560;font-size:13px}
 .iz .dayhead .hint{font-weight:400;color:var(--soft)}
 .iz .setday .hint{margin-right:9px}
-.iz .dayend{display:flex;align-items:center;justify-content:flex-end;gap:10px;margin-left:auto;font-size:12.5px;font-weight:530;color:var(--sub)}
-.iz .dayend .muted{color:var(--soft)}
-/* “Çalışma ekle” her kartta aynı sütundadır, günün durumu yazmasa da. */
-.iz .dayend .state{min-width:var(--wstate);text-align:right}
-.iz .dayend .addwork:last-child{margin-right:calc(var(--wstate) + 10px)}
-.iz .dayend .state[data-state=full]{color:var(--ahead)}
-.iz .addwork{flex:none;width:26px;height:24px;color:var(--soft);--sz:15px}
+/* Mola düz yazıdır. Yerel seçici üstünde görünmeden durur, odağı çevresinde görünür. */
+.iz .pause{position:relative;padding-inline:5px 18px;border-radius:5px;font-size:12.9px;font-weight:400;color:var(--sub);--sz:12px}
+.iz .pause .ic{right:4px}
+.iz .pause:hover{background:var(--hover);color:var(--ink)}
+.iz .pause:focus-within{outline:2px solid var(--hi);outline-offset:-1px}
+.iz .pause select{position:absolute;inset:0;width:100%;height:100%;padding:0;border:0;opacity:0;font-size:13px;color:var(--ink);background:var(--surface)}
+.iz .dayend{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:flex-end;gap:0 12px;margin-left:auto;font-size:12.9px;font-weight:400;color:var(--sub);white-space:nowrap}
+.iz .dayend .net{font-size:15px;font-weight:700;line-height:1.3;letter-spacing:-.01em;color:var(--ink)}
+.iz .dayend .halfway{color:var(--late)}
+.iz .dayend .state{min-width:var(--wstate);font-weight:650;text-align:right}
+.iz .dayend .state:is([data-state=leave],[data-state=holiday]){font-weight:500;color:var(--sub)}
+.iz .addwork{align-self:center;flex:none;width:24px;height:22px;margin:-3px -6px -3px -7px;color:var(--soft);--sz:15px}
 .iz .addwork:hover,.iz .workday:is(:hover,:focus-within) .addwork{color:var(--hi)}
-.iz .workrow{display:grid;grid-template-columns:var(--wmark) var(--wspan) minmax(0,1fr) var(--wissue) var(--wproject);align-items:center;column-gap:var(--wgap);min-height:24px;padding-block:1px;border-top:1px solid var(--line);transition:background-color .3s,box-shadow .3s}
+.iz .workrow{display:grid;grid-template-columns:var(--wmark) var(--wspan) minmax(0,1fr) var(--wissue) var(--wproject);align-items:center;column-gap:var(--wgap);min-height:var(--wrow);padding:1px var(--wedge);border-top:1px solid var(--line);transition:background-color .3s,box-shadow .3s}
+.iz .workrow:hover{background:color-mix(in srgb,var(--raised) 42%,var(--surface))}
 .iz .workrow[data-flash]{animation:none;background:color-mix(in srgb,var(--steel) 24%,var(--surface));box-shadow:inset 3px 0 var(--hi)}
 .iz .workcopy{grid-column:3;display:flex;align-items:center;justify-content:space-between;gap:12px;min-width:0}
-.iz .workrow .namebtn{min-height:0;padding-block:1px;font-size:14px;font-weight:540;line-height:1.35;flex-wrap:nowrap}
+.iz .workrow .namebtn{min-height:0;padding-block:1px;font-size:14px;font-weight:500;line-height:1.35;flex-wrap:nowrap}
 /* GitLab’a girilen işin yalnız adı çizilir, iki satıra yayılsa da. Süresi değişince kutuyla birlikte çizgi de kalkar. */
-.iz .workrow.done .namebtn{color:var(--sub);font-weight:470}
+.iz .workrow.done .namebtn{color:var(--sub);font-weight:450}
 .iz .workrow.done .namebtn:hover{color:var(--hi)}
 .iz .workrow.done .namebtn>span:first-child{text-decoration:line-through 1.6px color-mix(in srgb,currentColor 82%,transparent)}
-.iz .workrow .issue{grid-column:4;justify-self:start;font-size:12.5px;font-weight:480;color:var(--sub);font-variant-numeric:tabular-nums}
+.iz .workrow .issue.plain{grid-column:4;justify-self:start;font-size:13px;font-weight:480;color:var(--sub);font-variant-numeric:tabular-nums}
 .iz .workrow .issue:hover{color:var(--hi)}
 .iz .workrow .tag{grid-column:5;justify-self:start;max-width:100%;min-width:0;gap:6px;padding:1px 7px;border-radius:5px;--sz:13px;font-size:12px;font-weight:560;line-height:1.45;color:var(--pc-ink);background:color-mix(in srgb,var(--pc) 13%,var(--surface))}
 .iz .workrow .tag:not(:disabled):hover{background:color-mix(in srgb,var(--pc) 22%,var(--surface))}
-.iz .spancell{grid-column:2;width:100%;min-height:20px;padding:0 3px;justify-content:center;text-align:center;border:1px solid var(--stroke);border-radius:6px;background:color-mix(in srgb,var(--ground) 72%,var(--surface));color:var(--ink);font-size:12.5px;font-weight:540;line-height:1.4;white-space:nowrap;font-variant-numeric:tabular-nums}
-.iz button.spancell:hover{border-color:var(--hi)}
+.iz .spancell{grid-column:2;width:100%;min-height:20px;padding:0 3px;justify-content:center;text-align:center;border:1px solid transparent;border-radius:5px;color:var(--ink);font-size:13px;font-weight:590;line-height:1.4;letter-spacing:-.01em;white-space:nowrap;font-variant-numeric:tabular-nums}
+.iz button.spancell:hover{border-color:var(--rim)}
 .iz .spancell.unset{color:var(--soft);font-weight:480}
 .iz .spanedit{position:relative;grid-column:2}
-.iz input.spancell{display:block;border-color:var(--hi);outline:1px solid var(--hi)}
+.iz input.spancell{display:block;border-color:var(--hi);outline:1px solid var(--hi);background:var(--ground)}
 .iz .spanhint{position:absolute;top:calc(100% + 5px);left:0;z-index:3;width:max-content;max-width:290px;padding:5px 9px;border-radius:7px;font-size:12px;line-height:1.35;color:var(--sub);background:var(--raised);border:1px solid var(--stroke);box-shadow:0 5px 16px light-dark(#22335526,#0007)}
 .iz .spanhint:empty{display:none}
 .iz .spanhint.warn{color:var(--warn)}
@@ -246,7 +267,7 @@ body{overflow:hidden;user-select:none;-webkit-user-select:none}
 .iz .late{color:var(--late)}
 .iz .older{justify-self:center;padding:7px 14px;color:var(--hi);font-size:13.5px;font-weight:560}
 .iz .inlay{display:grid;gap:13px;margin-block:3px;padding:15px 16px;border-radius:11px;background:color-mix(in srgb,var(--steel) 13%,var(--surface));box-shadow:0 0 0 1px color-mix(in srgb,var(--steel) 46%,var(--surface))}
-.iz .workrows .inlay{margin-block:8px}
+.iz .workrows .inlay{margin:8px var(--wedge)}
 .iz .inlay h3{font-size:15px;font-weight:600;letter-spacing:-.02em}
 .iz .inlay .pair>.icon{margin:-5px -6px -5px 0;--sz:16px}
 .iz .hoursrow{display:flex;flex-wrap:wrap;align-items:flex-end;gap:10px 12px}
@@ -278,12 +299,12 @@ body{overflow:hidden;user-select:none;-webkit-user-select:none}
 .iz .addrow{display:grid;grid-template-columns:var(--wspan) minmax(0,1fr) 218px;align-items:center;gap:8px var(--wgap)}
 .iz .addrow .field{min-height:39px}
 .iz .addrow .solid{min-height:38px}
-.iz .addspan{text-align:center;font-weight:560;font-variant-numeric:tabular-nums}
+.iz .addspan{padding-inline:4px;text-align:center;font-weight:560;font-variant-numeric:tabular-nums}
 .iz .addspan::placeholder{font-weight:400}
 .iz .addrow button{flex:none}
 /* Alt satır: solda okunan süre, ortada en çok bir öneri, sağda alanlar. Önerinin yeri hep ayrılıdır, gelince hiçbir şey kaymaz. */
 .iz .addband{display:flex;flex-wrap:wrap;align-items:center;gap:0 var(--wgap)}
-.iz .spanread{flex:0 0 var(--wspan);text-align:center;font-size:12.5px;color:var(--sub);font-variant-numeric:tabular-nums;white-space:nowrap}
+.iz .spanread{flex:0 0 max(var(--wspan),78px);text-align:center;font-size:12.5px;color:var(--sub);font-variant-numeric:tabular-nums;white-space:nowrap}
 .iz .spanread.warn{color:var(--warn)}
 .iz .advice{container:oneri / inline-size;flex:1 1 130px;display:flex;align-items:center;gap:6px;height:27px;font-size:13.5px;white-space:nowrap;--sz:15px}
 .iz .live .advice{flex-basis:236px}
@@ -361,7 +382,7 @@ body{overflow:hidden;user-select:none;-webkit-user-select:none}
 /* Boyu, sayfa en üstteyken de pencereye sığar. */
 .iz .logside{position:sticky;top:var(--gap);margin-top:23px;display:flex;flex-direction:column;gap:10px;max-height:calc(var(--view) - 2 * var(--pad) - 57px)}
 /* Kayıtlı işi inceleme: özetin yerinde, aynı genişlikte. */
-.iz .workrow.selected{margin-inline:-9px;padding-inline:9px;border-radius:5px;background:color-mix(in srgb,var(--steel) 24%,var(--surface));box-shadow:inset 3px 0 var(--hi)}
+.iz .workrow.selected{background:color-mix(in srgb,var(--steel) 24%,var(--surface));box-shadow:inset 3px 0 var(--hi)}
 .iz .review{display:flex;flex-direction:column;min-height:0;overflow:hidden;scroll-margin-top:var(--gap)}
 .iz .reviewhead{flex:none;display:flex;justify-content:space-between;min-height:56px;padding:0 12px 0 var(--in);border-bottom:1px solid var(--line)}
 .iz .reviewhead [role=tablist]{display:flex;gap:22px;outline:none}
@@ -403,37 +424,35 @@ body{overflow:hidden;user-select:none;-webkit-user-select:none}
 .iz .reviewfoot .small{display:block;color:var(--soft)}
 .iz .reviewfoot .mini{min-height:31px;padding-inline:9px;--sz:14px}
 .iz .reviewfoot .mini:disabled{opacity:.4;background:none}
-.iz .sidecard{flex:none;display:grid;gap:0;padding:12px 15px 11px;font-size:13.5px;font-variant-numeric:tabular-nums}
+.iz .sidecard{flex:none;display:grid;gap:0;padding:12px 14px 11px;border-radius:9px;font-size:13.5px;font-variant-numeric:tabular-nums}
 .iz .sidecard h2{font-size:15px;line-height:1.4;margin-bottom:4px}
-.iz .sidecard dl{display:grid;margin:0}
-.iz .sidecard dl div{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:31px;color:var(--ink)}
-.iz .sidecard dl div+div{border-top:1px solid var(--line)}
-.iz .sidecard dd{margin:0;font-weight:620;color:var(--ahead)}
-.iz .sidecard dd.late{color:var(--late)}
-.iz .sidecard .small{margin-top:5px;font-size:12.5px;line-height:1.35}
-/* Uzun ayda günler kendi içinde kayar, süre özeti hep altında görünür. */
-.iz .dayscard{flex:0 1 auto;display:flex;flex-direction:column;min-height:150px;padding-bottom:7px}
-.iz .dayrows{position:relative;display:flex;flex-direction:column;min-height:0;overflow:hidden auto;margin-inline:-8px}
-.iz .dayrow{flex:0 0 auto;width:100%;min-height:29px;justify-content:flex-start;gap:10px;padding:3px 8px;border-radius:0;font-size:13.5px;font-weight:480}
-.iz .dayrow+.dayrow{border-top:1px solid var(--hair)}
-.iz .dayrow:hover{background:var(--hover)}
-.iz .dayrow[aria-current]{border-radius:6px;background:var(--raised)}
-.iz .dayrow b{margin-left:auto;font-size:13px;font-weight:600;text-align:right;color:var(--ahead)}
-.iz .dayrow .state[data-state=full]{color:var(--ahead)}
-.iz .dayrow b:is([data-state=short],[data-state=unknown]){color:var(--late)}
-.iz .dayrow b:is([data-state=hours],[data-state=open]){color:var(--warn)}
-.iz .dayrow b[data-state=none]{color:var(--soft)}
-.iz .dayrow .small{margin:0 0 0 auto;font-size:12px}
-.iz .dayrow .small+b{margin-left:0}
-.iz .keptcard .meter{height:5px;margin:5px 0 8px}
-.iz .keptcard .pair{gap:4px 12px;flex-wrap:wrap}
-.iz .keptcard .pair b{font-weight:640}
-.iz .keptcard .pair span{font-weight:560}
-.iz .keptcard .fine{color:var(--ahead)}
+.iz .sidehead{display:flex;align-items:baseline;justify-content:space-between;gap:10px;font-size:12.9px;color:var(--sub)}
+.iz .sidehead h2{margin:0;color:var(--ink)}
+.iz .sidecard .meter{height:5px;margin:7px 0 8px}
+.iz .gitlabcard .meter i{background:light-dark(var(--fine),color-mix(in srgb,var(--fine) 66%,var(--surface)))}
+.iz .stat{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:0 12px;min-height:23px;color:var(--sub)}
+.iz .stat b{font-weight:650;color:var(--ink)}
+.iz .stat.main{font-size:14.5px;font-weight:600;color:var(--ink)}
+.iz .stat.main b{font-weight:700}
+.iz .sidecard .small{margin-top:4px;font-size:12.5px;line-height:1.35}
+/* Uzun ayda farklar kendi içinde kayar, üstlerindeki iki özet yerinde kalır. */
+.iz .gapcard{flex:0 1 auto;display:flex;flex-direction:column;padding-bottom:8px}
+.iz .gapcard:has(.gaprow:nth-of-type(2)){min-height:132px}
+.iz .gaplist{position:relative;display:flex;flex-direction:column;min-height:0;overflow:hidden auto;margin-inline:-8px}
+.iz .gaplist h3{padding:3px 8px 4px;font-size:12.5px;font-weight:550;letter-spacing:0;color:var(--sub)}
+.iz .gaprow+h3{padding-top:9px}
+.iz .gaprow{flex:none;width:100%;min-height:29px;justify-content:flex-start;gap:8px;padding:3px 6px 3px 8px;border-top:1px solid var(--line);border-radius:0;font-size:13.5px;font-weight:450;--sz:13px}
+.iz .gaprow:hover{background:var(--hover)}
+.iz .gaprow[aria-current]>span:first-child{font-weight:640}
+.iz .gaprow .muted{margin-left:auto;font-size:12px}
+.iz .gaprow b{margin-left:auto;font-size:13px;font-weight:640;text-align:right}
+.iz .gaprow .muted+b{margin-left:0}
+.iz .gaprow .ic{color:var(--soft)}
 .iz .state[data-state=none]{font-weight:470}
 @container iz (max-width:860px){
   .iz .worklog{grid-template-columns:minmax(0,1fr)}
-  .iz .logside{position:static;max-height:none;margin-top:0}
+  .iz .logside{position:static;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr));max-height:none;margin-top:0}
+  .iz .logside .gapcard{grid-column:1/-1;min-height:0}
   .iz .reviewof{display:block}
 }
 .iz .loghead .link{gap:7px;padding:6px 9px;font-size:13px;font-weight:570;color:var(--hi);--sz:15px}
@@ -580,14 +599,19 @@ body{overflow:hidden;user-select:none;-webkit-user-select:none}
 }
 /* Araçların adı dar pencerede üzerine gelince yazar. */
 @container iz (max-width:1130px){
-  .iz .worklog{--wstate:82px}
+  .iz .worklog{--wstate:88px}
+  .iz .dayhead{column-gap:12px}
+  .iz .dayhead h2{min-width:10.5em}
+  .iz .dayend{column-gap:10px}
   .iz .logtools>.link:not(:only-child) span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
   .iz .logtools>.link{padding-inline:7px;--sz:16px}
 }
 /* Dar pencerede projenin yalnız simgesi kalır. */
 @container iz (max-width:640px){
-  .iz .worklog{--wmark:20px;--wspan:72px;--wissue:44px;--wproject:20px;--wgap:8px;--wstate:76px}
-  .iz .dayhead{gap:0 10px}
+  .iz .worklog{--wmark:20px;--wissue:44px;--wproject:20px;--wstate:0px;--wedge:9px}
+  .iz .dayhead{gap:1px 10px;padding-block:3px}
+  .iz .dayhead h2{min-width:0}
+  .iz .dayend{flex:1 1 auto}
   .iz .workcopy{flex-wrap:wrap;gap:0 12px}
   .iz .workrow .tag{padding:2px;background:none;--sz:15px}
   .iz .workrow .tag span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}

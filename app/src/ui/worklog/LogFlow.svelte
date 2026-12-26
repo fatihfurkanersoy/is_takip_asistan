@@ -2,9 +2,10 @@
   // Günlerin akışı. En yeni gün üsttedir, sağdaki özetten istenen güne geçilir.
   import { SvelteSet } from 'svelte/reactivity';
   import { addDays, weekOf, type Day } from '../../core/dates.ts';
-  import { markOf, type DayWork } from '../../core/work.ts';
+  import { markOf, shortSpan, type DayWork } from '../../core/work.ts';
   import { periodName } from '../../core/work-period.ts';
   import { aiOn, hasProject } from '../lib/advice.svelte.ts';
+  import { widthOf } from '../gitlab/measure.ts';
   import { a } from '../lib/app.svelte.ts';
   import Icon from '../parts/Icon.svelte';
   import DayCard from './DayCard.svelte';
@@ -20,6 +21,9 @@
   const shown = $derived(log.waiting ? days.filter((d, i) => waits[i] || busy.has(d.day)) : days);
   /** Görünen kayıtlar, ekrandaki sırasıyla. */
   const listed = $derived(shown.flatMap((d) => (log.waiting ? d.entries.filter((e) => markOf(e) !== 'done') : d.entries)));
+
+  /** Süre sütunu en uzun süreye göre bütün günlerde birlikte genişler. Payı hücrenin kenarı ve eşit enli rakamlardır. */
+  const wide = $derived(Math.max(...new Set(shown.flatMap((d) => d.entries.map((e) => (e.minutes === null ? 'Süre gir' : shortSpan(e.minutes))))).values().map((text) => widthOf(text, '590 13px') + 10), 0));
 
   let view = $state<HTMLElement>();
   /** Sayfanın görünen boyu: sağdaki özet kendi içinde kayar, hep erişilebilir kalır. */
@@ -48,23 +52,25 @@
     return () => { watch.disconnect(); scroller.removeEventListener('scroll', look); scroller.removeEventListener('scrollend', land); };
   });
 
-  /** Ekrandaki güne kayar. Süzgeçte görünmeyen gün için süzgeç kalkar. */
+  /** Ekrandaki güne kayar, kapatılmışsa açar. Süzgeçte görünmeyen gün için süzgeç kalkar. */
   export function go(day: Day) {
     [chosen, arrived, current] = [day, false, day];
-    if (shown.some((d) => d.day === day)) a.light(day);
-    else a.openLog(day);
+    if (!shown.some((d) => d.day === day)) return a.openLog(day);
+    a.foldDay(day, false);
+    a.light(day);
   }
   /** “AI ile incele” bakılan günün ilk kaydıyla açılır. O gün boşsa ondan önceki ilk kayda geçer. */
   export function review() {
     if (log.review) return a.setLog({ review: null });
     const from = current ?? a.today, first = listed.find((e) => e.day <= from) ?? listed[0];
     a.setLog({ review: { id: first?.id ?? null, tab: hasProject() || !a.settings.ai.wording ? 'issue' : 'text' } });
+    if (first) a.foldDay(first.day, false);
   }
   /** Haftanın günlerinin üstünde tarih aralığı durur. */
   const weekName = (day: Day) => periodName({ from: weekOf(day), to: addDays(weekOf(day), 6) });
 </script>
 
-<div class="worklog" bind:this={view} style:--view="{height}px">
+<div class="worklog" bind:this={view} style:--view="{height}px" style:--wide="{wide}px">
   <div class="logflow">
     {#each shown as work, i (work.day)}
       {#if !i || weekOf(work.day) !== weekOf(shown[i - 1]!.day)}<div class="weekmark"><span>{weekName(work.day)}</span></div>{/if}

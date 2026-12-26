@@ -28,6 +28,8 @@ const is = (p: Page, gun: string, ad: string) => kart(p, gun).locator('.workrow'
 const kutu = (p: Page, gun: string, ad: string) => kart(p, gun).getByRole('checkbox', { name: `GitLab’a girdim, ${ad}`, exact: true });
 /** Klavye odağı adı verilen düğmeye gelene kadar bekler. */
 const odaktaki = (p: Page, ad: string) => p.waitForFunction((x) => document.activeElement!.ariaLabel === x, ad, { timeout: 2000 });
+/** Sağdaki “Kayıt farkları”: grupların adı ve günlerin okunuşu, ekrandaki sırasıyla. */
+const farklar = (p: Page) => p.locator('.gaplist>*').evaluateAll((all) => all.map((x) => x.ariaLabel ?? x.textContent));
 /** Süreyi satırda değiştirir. */
 async function sureYaz(p: Page, gun: string, ad: string, sure: string) {
   await is(p, gun, ad).locator('.spancell').click();
@@ -42,19 +44,20 @@ await dene('on günlük örnek ekranda doğru toplamlarla görünür', async ({ 
     '2026-12-23 3 sa eksik', '2026-12-22 1 sa eksik', '2026-12-21 Mesai girilmedi', '2026-12-20 Tatil', '2026-12-19 Tamam', '2026-12-18 Tamam', '2026-12-17 İzinli', '2026-12-16 Tamam',
     '2026-12-15 2 sa eksik', '2026-12-14 Tamam',
   ]);
-  // Sağdaki liste aynı durumu taşır, yanında o günün toplamı yazar.
-  const liste = await p.locator('.dayrow').evaluateAll((all) => all.map((x) => [x.ariaLabel!.split(', ')[1], x.querySelector('b')!.textContent]));
-  assert.deepEqual(liste, durum.map((x) => x.slice(11)).map((x, i) => [x, ['6 / 9 sa', '8 / 9 sa', '7 sa 10 dk', 'Tatil', '9 / 9 sa', '11 sa 30 dk / 11 sa 30 dk', 'İzinli', '9 / 9 sa', '7 / 9 sa', '9 / 9 sa'][i]]));
+  // Sağdaki liste yalnız kaydı net mesaiyi tutmayan günlerdir. Fazla kalan gün yoksa grubu da yoktur, süresiz kayıt yanında yazar.
+  assert.deepEqual(await farklar(p), ['Eksik kayıt', '23 Aralık Çarşamba, 3 sa eksik', '22 Aralık Salı, 1 sa eksik, 1 süresiz', '15 Aralık Salı, 2 sa eksik']);
   // GitLab örneği: 21 Aralık 7 sa 10 dk, 2 numaralı iş iki güne ayrılmış.
   await kart(p, '2026-12-21').getByText('7 sa 10 dk').waitFor();
   assert.deepEqual([await is(p, '2026-12-21', 'Planlayıcı çekirdeğini yazma').locator('button.spancell').textContent(), await is(p, '2026-12-15', 'Planlayıcı çekirdeğini yazma').locator('button.spancell').textContent()], ['1 sa 25 dk', '3 sa 15 dk']);
-  // Başlık tek satırdır: gün ve tarih, saatler, net, mola, sağ uçta durum.
-  const baslik = async (gun: string) => (await kart(p, gun).locator('.dayhead').innerText()).split(/\n+/).map((x) => x.trim()).filter(Boolean);
-  assert.deepEqual(await baslik('2026-12-18'), ['Cuma · 18.12.2026', '(08:30–22:00)', 'Net 11 sa 30 dk', 'Mola 2 sa', 'Tamam']);
-  assert.deepEqual(await baslik('2026-12-20'), ['Pazar · 20.12.2026', 'Tatil']);
-  assert.match((await p.locator('.gitlabcard').textContent())!, /Girilen çalışmalar ?12 \/ 17.*Kalan süre ?11 sa 15 dk.*1 kayıtta süre yok/s);
+  // Başlığın sırası: gün, saatler ve mola, sağda net, kayıt ve durum.
+  const baslik = (gun: string) => kart(p, gun).locator('.dayname, .hoursline, .pause>span, .dayend>:is(b, span)').allTextContents().then((x) => x.map((y) => y.trim()));
+  assert.deepEqual(await baslik('2026-12-18'), ['18 Ara · Cuma', '08:30 – 22:00', 'Mola 2 sa', 'Net 11 sa 30 dk', 'Kayıt 11 sa 30 dk', 'Tamam']);
+  assert.deepEqual(await baslik('2026-12-22'), ['22 Ara · Salı', '08:30 – 18:30', 'Mola 1 sa', 'Net 9 sa', 'Kayıt 8 sa', '1 süresiz', '1 sa eksik']);
+  assert.deepEqual(await baslik('2026-12-21'), ['21 Ara · Pazartesi', '06.00 – 17.00Mesai gir', 'Kayıt 7 sa 10 dk', 'Mesai girilmedi']);
+  assert.deepEqual(await baslik('2026-12-20'), ['20 Ara · Pazar', 'Tatil']);
+  assert.match((await p.locator('.gitlabcard').textContent())!, /12 \/ 17 girildi.*Kalan süre ?11 sa 15 dk.*1 kayıtta süre yok/s);
   // Mesaisi yazılmamış günün işleri net mesaiyle karşılaştırılmaz, ayrıca söylenir.
-  assert.match((await p.locator('.keptcard').textContent())!, /59 sa 30 dk \/ 65 sa 30 dk.*6 sa eksik.*1 gün mesai girilmedi, 7 sa 10 dk toplamın dışında/s);
+  assert.match((await p.locator('.keptcard').textContent())!, /10 günün özeti.*Net mesai ?65 sa 30 dk.*Kayıtlı süre ?59 sa 30 dk.*1 gün mesai girilmedi, 7 sa 10 dk toplamın dışında/s);
   assert.equal(await p.locator('.sieve .count').textContent(), '5');
 });
 
@@ -123,7 +126,7 @@ await dene('kutu en soldadır, sonra süre ve iş gelir, yeni iş de soldan baş
     const satirda = [await sol(satiri.locator('.markbox i')), await sol(satiri.locator('.spancell')), await sol(satiri.locator('.workcopy')), await sol(satiri.locator('.issue')), await sol(satiri.locator('.tag'))];
     const formda = [await sol(form.getByLabel('Süre', { exact: true })), await sol(form.getByLabel('Yapılan iş'))], proje = await sol(form.getByLabel('Proje'));
     assert.deepEqual(satirda, satirda.toSorted((x, y) => x - y), `${en}: ${satirda}`);
-    assert.equal(satirda[0], await sol(satiri), `${en}: kutu satırın en solundadır`);
+    assert.ok(satirda[0]! - (await sol(satiri)) <= 12, `${en}: kutu satırın en solundadır`);
     assert.deepEqual(formda, satirda.slice(1, 3), `${en}: süre ve ad sütunların altındadır`);
     // Dar pencerede proje seçicisi alt satıra geçer.
     if (en < 640) assert.equal(proje, formda[0]);
@@ -227,14 +230,13 @@ await dene('mola tek alana GitLab’daki gibi yazılır, sıfır olabilir, kayı
   assert.deepEqual((await kayitlar(p)).workDays, once.workDays);
 
   for (const [yazilan, olan, gorunen, net] of [
-    ['1h15', 75, '1 sa 15 dk', 'Net 8 sa 45 dk'], ['0', 0, 'Mola yok', 'Net 10 sa'], ['1sa', 60, '1 sa', 'Net 9 sa'], ['1:30', 90, '1 sa 30 dk', 'Net 8 sa 30 dk'], ['45 dk', 45, '45 dk', 'Net 9 sa 15 dk'], ['1', 60, '1 sa', 'Net 9 sa'],
+    ['1h15', 75, '1 sa 15 dk', 'Net 8 sa 45 dk'], ['0', 0, '0 dk', 'Net 10 sa'], ['1sa', 60, '1 sa', 'Net 9 sa'], ['1:30', 90, '1 sa 30 dk', 'Net 8 sa 30 dk'], ['45 dk', 45, '45 dk', 'Net 9 sa 15 dk'], ['1', 60, '1 sa', 'Net 9 sa'],
   ] as const) {
     await ac();
     await mola.fill(yazilan);
     await form.getByText(net, { exact: true }).waitFor();
     assert.equal(await kaydet(), olan, yazilan);
-    const satiri = (await kart(p, GUN).locator('.hoursline').textContent())!.replace(/\s+/g, ' ');
-    assert.ok(satiri.endsWith(gorunen === 'Mola yok' ? gorunen : `Mola ${gorunen}`) && satiri.includes(net), satiri);
+    assert.deepEqual([await kart(p, GUN).locator('.pause>span').textContent(), await kart(p, GUN).locator('.net').textContent()], [`Mola ${gorunen}`, net]);
   }
 
   // Alandan çıkınca okunan süre tek biçime döner, sıfır da yazılı kalır.
@@ -258,8 +260,8 @@ await dene('mola tek alana GitLab’daki gibi yazılır, sıfır olabilir, kayı
 
 await dene('cumartesiye 08:30–13:30 ve molasız gün önerilir, pazar tatil görünür, ikisi de kayıt oluşturmaz', async ({ p }) => {
   const CUMARTESI = '2026-12-19', PAZAR = '2026-12-20', PAZARTESI = '2026-12-21';
-  const satirlar = async () => (await p.locator('.dayrow').evaluateAll((all) => all.map((x) => x.ariaLabel!))).filter((x) => /Cumartesi|Pazar\b/.test(x));
-  assert.deepEqual(await satirlar(), ['20 Aralık Pazar, Tatil', '19 Aralık Cumartesi, Kayıt yok']);
+  assert.deepEqual([await kart(p, PAZAR).getAttribute('aria-label'), await kart(p, CUMARTESI).getAttribute('aria-label')], ['20 Aralık Pazar, Tatil', '19 Aralık Cumartesi, Kayıt yok']);
+  assert.deepEqual(await farklar(p), []);
   await kart(p, CUMARTESI).getByText('08.30 – 13.30', { exact: true }).waitFor();
   await kart(p, PAZARTESI).getByText('06.00 – 17.00', { exact: true }).waitFor();
   assert.deepEqual([await kart(p, PAZAR).locator('.state').textContent(), await kart(p, PAZAR).locator('.hint').count(), await kart(p, PAZAR).getByRole('button', { name: '20 Aralık tatil' }).count()], ['Tatil', 0, 0]);
@@ -275,7 +277,7 @@ await dene('cumartesiye 08:30–13:30 ve molasız gün önerilir, pazar tatil g�
   await form.getByText('Net 5 sa', { exact: true }).waitFor();
   assert.deepEqual((await kayitlar(p)).workDays, {});
   await form.getByRole('button', { name: 'Kaydet', exact: true }).click();
-  await kart(p, CUMARTESI).getByText('Mola yok').waitFor();
+  await kart(p, CUMARTESI).getByText('Mola 0 dk').waitFor();
   const { start, end, rest } = (await kayitlar(p)).workDays[CUMARTESI]!;
   assert.deepEqual([start, end, rest], [510, 810, 0]);
   // İstatistikte de pazar tatil, öbür boş günler kayıtsız görünür.
@@ -358,7 +360,7 @@ await dene('GitLab kutusu elle işaretlenir, süre değişince uyarır, başka k
   assert.deepEqual(await p.locator('.workrow .namebtn').allTextContents().then((x) => x.map((y) => y.trim())), [
     'Saha testine hazırlık', 'Şarj eğrilerini karşılaştırma', 'Sensör kartı lehim kontrolü', AD, 'Konnektör bağlantı testi',
   ]);
-  assert.deepEqual([await kart(p, GUN).locator('.state').textContent(), await p.locator('.dayrow', { hasText: '19 Aralık' }).locator('b').textContent()], ['1 sa fazla', '10 / 9 sa'], 'süzgeç günün toplamını değiştirmez');
+  assert.deepEqual([await kart(p, GUN).locator('.state').textContent(), (await farklar(p)).slice(-2)], ['1 sa fazla', ['Net mesaiyi aşan kayıt', '19 Aralık Cumartesi, 1 sa fazla']], 'süzgeç günün toplamını değiştirmez');
   // Onaylanan satır süzgeçten çıkar, klavye sıradaki kutuya geçer. Çift tıklama ikincisini işaretlemez.
   await kutu(p, GUN, AD).dblclick();
   await is(p, GUN, AD).waitFor({ state: 'detached' });

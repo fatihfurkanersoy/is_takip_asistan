@@ -29,7 +29,8 @@
       if (ctrl && !event.altKey) {
         if (k === 'k') return a.show({ type: 'search' });
         if (k === 'n') return a.add();
-        if (typing) return false;
+        // Tek başına duran seçicide geri alınacak yazı yoktur: günlükte molayı seçince de Ctrl Z çalışır.
+        if (typing && !(event.target as HTMLElement).matches('select:not(form *)')) return false;
         if (k === 'y' || (k === 'z' && shiftKey)) return void a.redo();
         return k === 'z' ? void a.undo() : false;
       }

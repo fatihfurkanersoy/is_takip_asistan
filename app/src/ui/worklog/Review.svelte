@@ -41,6 +41,7 @@
     const to = list[at < 0 ? 0 : at + n];
     if (!to) return;
     a.setLog({ review: { ...review, id: to.id } });
+    a.foldDay(to.day, false);
     await tick();
     if (beside()) document.querySelector(`[data-work="${to.id}"]`)?.scrollIntoView({ block: 'nearest' });
     // Listenin ucuna gelince basılan düğme kapanır, odak öbürüne geçer.

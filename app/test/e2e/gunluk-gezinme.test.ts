@@ -55,7 +55,7 @@ await dene('günler yeniden eskiye sıralanır, dönem değişir, geçmişe eri�
   await tarihSec(p, '2026-01-02');
   assert.equal(await donem(p), '24 Aralık 2025 – 2 Ocak 2026');
   assert.deepEqual([await kart(p, '2025-12-31').locator('.workrow').count(), await kart(p, '2026-01-01').locator('.workrow').count()], [1, 1]);
-  assert.match((await kart(p, '2025-12-31').locator('h2').textContent())!, /31\.12\.2025/);
+  assert.match((await kart(p, '2025-12-31').locator('h2').textContent())!, /^\s*31 Ara 2025 · Çarşamba/);
   // Yıllar öncesine de yazılır. Gelecek gün seçilemez.
   await tarihSec(p, '2019-03-04');
   await kart(p, '2019-03-04').locator('.addwork').click();
@@ -68,16 +68,16 @@ await dene('günler yeniden eskiye sıralanır, dönem değişir, geçmişe eri�
   assert.equal((await gunler(p))[0], CARSAMBA);
 });
 
-await dene('sağdaki günler listesi seçilen güne götürür, bakılan günü gösterir', async ({ app, p }) => {
+await dene('sağdaki kayıt farkları seçilen güne götürür, bakılan günü gösterir', async ({ app, p }) => {
   await boyut(app, 1240, 620);
-  const secili = () => p.locator('.dayrow[aria-current]').getAttribute('aria-label');
+  const secili = () => p.locator('.gaprow[aria-current]').getAttribute('aria-label');
   assert.match((await secili())!, /^23 Aralık Çarşamba, 3 sa eksik/);
-  await p.locator('.dayrow', { hasText: '15 Ara' }).click();
+  await p.locator('.gaprow', { hasText: '15 Ara' }).click();
   await p.waitForFunction(() => { const r = document.querySelector('.workday[data-day="2026-12-15"]')!.getBoundingClientRect(); return r.top >= 0 && r.top < innerHeight - 100; });
   await otur(p);
   assert.match((await secili())!, /^15 Aralık Salı, 2 sa eksik/);
   await p.evaluate(() => document.querySelector('.scroll')!.scrollTo(0, 0));
-  await p.waitForFunction(() => document.querySelector('.dayrow[aria-current]')!.ariaLabel!.startsWith('23 Aralık'));
+  await p.waitForFunction(() => document.querySelector('.gaprow[aria-current]')!.ariaLabel!.startsWith('23 Aralık'));
   // Özet, uzun ayda da pencerede kalır.
   await dugme(p, 'Ay').click();
   await p.evaluate(() => document.querySelector('.scroll')!.scrollTo(0, 2500));
@@ -228,7 +228,7 @@ await dene('günlükteki satırdan görevine geçilir, geri alınan süre günü
   const gorev = await komut(p, { type: 'task.add', title: 'Kart ölçümü', projectId: null, day: CARSAMBA });
   await komut(p, { type: 'work.log', id: gorev, day: CARSAMBA, minutes: 60 });
   await kart(p, CARSAMBA).getByText('2 sa eksik').waitFor();
-  await p.locator('.dayrow[aria-current]').getByText('7 / 9 sa').waitFor();
+  await p.locator('.gaprow[aria-current]').getByText('2 sa eksik').waitFor();
   await kart(p, CARSAMBA).locator('.workrow', { hasText: 'Kart ölçümü' }).click({ button: 'right' });
   await p.getByRole('menuitem', { name: 'Göreve odaklan' }).click();
   await p.locator('.closer').getByText('Kart ölçümü').first().waitFor();

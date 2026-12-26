@@ -460,11 +460,11 @@ await dene('inceleme özetin yerinde açılır; aynı çalışmanın öbür gün
   await yaz(p, BUGUN, YENI, null);
   await gunluk(p);
   const yan = p.locator('.logside'), liste = p.locator('.logflow'), once = [await yan.boundingBox(), await liste.boundingBox()].map((k) => [k!.x, k!.y, k!.width]);
-  await p.locator('.dayscard').waitFor();
+  await p.locator('.gapcard').waitFor();
   await dugme(p, 'AI ile incele').click();
   await panel(p).getByRole('heading', { name: 'KTR | Akım ölçüm devresi doğrulaması' }).waitFor();
   assert.deepEqual([await yan.boundingBox(), await liste.boundingBox()].map((k) => [k!.x, k!.y, k!.width]), once, 'panel özetin yerinde ve genişliğindedir');
-  assert.equal(await p.locator('.dayscard, .gitlabcard').count(), 0);
+  assert.equal(await p.locator('.gapcard, .gitlabcard').count(), 0);
   assert.match((await panel(p).locator('.reviewfoot p').textContent())!, /^23 Aralık · 2 sa 30 dk\s*1 \/ 3 kayıt$/);
   assert.equal(await satir(p, KENDI).getAttribute('aria-current'), 'true');
   await cek(p, 'ai-incele');
@@ -511,12 +511,12 @@ await dene('inceleme özetin yerinde açılır; aynı çalışmanın öbür gün
   await panel(p).getByText(/^22 Aralık · 2 sa/).waitFor();
   assert.equal(await p.locator('.workform').count(), 0);
   await dugme(panel(p), 'İncelemeyi kapat').click();
-  await p.locator('.dayscard').waitFor();
+  await p.locator('.gapcard').waitFor();
   assert.ok(await odakta(dugme(p, 'AI ile incele')));
   await p.keyboard.press('Enter');
   await panel(p).waitFor();
   await p.keyboard.press('Escape');
-  await p.locator('.dayscard').waitFor();
+  await p.locator('.gapcard').waitFor();
   assert.deepEqual([sorular().length, okumalar().length], [2, 0]);
 });
 

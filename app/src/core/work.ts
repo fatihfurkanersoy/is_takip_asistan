@@ -19,6 +19,10 @@ export function shortSpan(minutes: number): string {
 }
 /** “6 / 9 sa”. Dakikası olan süre kendi birimleriyle yazar: “6 sa 30 dk / 9 sa”. */
 export const spanRatio = (part: number, whole: number) => (part % 60 || whole % 60 ? `${shortSpan(part)} / ${shortSpan(whole)}` : `${part / 60} / ${whole / 60} sa`);
+/** Gün başlığındaki hazır mola süreleri. Başka süre mesai formunda yazılır. */
+export const RESTS: readonly number[] = [0, 30, 60, 90, 120];
+/** Sıfır mola “0 dk” diye yazar: mola verilmedi demektir. */
+export const restSpan = (minutes: number) => (minutes ? shortSpan(minutes) : '0 dk');
 export const signedSpan = (minutes: number) => (minutes > 0 ? '+' : '') + shortSpan(minutes);
 
 /** Yazılan sürenin okunuşu. Boş bırakılan süre geçerlidir, bilinmiyor demektir. */

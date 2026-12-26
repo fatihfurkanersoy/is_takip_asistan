@@ -1,22 +1,30 @@
 <script lang="ts">
-  // Günlüğün sağındaki dar özet: GitLab’a girilenler, günlerin toplamları ve dönemin kayıtlı süresi.
-  import { dayName, fmtDay, type Day } from '../../core/dates.ts';
-  import { dayStatus, markOf, shortSpan, spanRatio, sumOf, type DayWork } from '../../core/work.ts';
+  // Günlüğün sağındaki dar özet: GitLab’a girilenler, dönemin net mesaisi ve kaydı net mesaiyi tutmayan günler.
+  import { dayName, fmtDay, fmtNear, type Day } from '../../core/dates.ts';
+  import { dayStatus, markOf, shortSpan, type DayWork } from '../../core/work.ts';
+  import { NEAR } from '../../core/work-period.ts';
   import { workStats } from '../../core/work-stats.ts';
   import { a } from '../lib/app.svelte.ts';
+  import Icon from '../parts/Icon.svelte';
   let { days, current, onpick }: { days: DayWork[]; current: Day | null; onpick: (day: Day) => void } = $props();
   const sum = $derived(workStats(a.state, days)), waiting = $derived(sum.waiting);
   const marked = $derived(days.reduce((n, d) => n + d.entries.filter((e) => markOf(e) === 'done').length, 0));
-  /** Mesaisi bilinmeyen günün işleri net mesaiyle karşılaştırılmaz. */
-  const compared = $derived(days.filter((d) => d.net !== null));
-  const kept = $derived(compared.reduce((n, d) => n + sumOf(d.entries), 0));
-  const filled = $derived(sum.net ? (100 * (sum.net - sum.missing)) / sum.net : 0);
   const left = $derived(waiting.known ? shortSpan(waiting.known) : waiting.count ? 'Bilinmiyor' : waiting.changed ? 'Düzeltilecek' : 'Yok');
-  let list: HTMLElement;
+  /** Dönemin adı. “Önceki günleri göster” ile uzayan dönem hafta ya da ay değildir. */
+  const title = $derived(a.log.more ? 'Dönem özeti' : a.log.span === 'week' ? 'Hafta özeti' : a.log.span === 'month' ? 'Ay özeti' : `${NEAR} günün özeti`);
+  /** Mesaisi bilinmeyen günün işleri net mesaiyle karşılaştırılmaz. Hiçbir günün mesaisi yoksa bütün kayıtların toplamı yazar. */
+  const compared = $derived(days.filter((d) => d.net !== null));
+  const kept = $derived(compared.length ? compared.reduce((n, d) => n + d.known, 0) : sum.known), outside = $derived(sum.known - kept);
+  /** Kaydı net mesaiden eksik ve fazla kalan günler. Birinin fazlası öbürünün eksiğini kapatmaz. */
+  const gaps = $derived([
+    { name: 'Eksik kayıt', list: compared.filter((d) => d.left! > 0) },
+    { name: 'Net mesaiyi aşan kayıt', list: compared.filter((d) => d.left! < 0) },
+  ].filter((g) => g.list.length));
+  let list = $state<HTMLElement>();
   // Uzun ayda liste kendi içinde kayar, bakılan gün listede de görünür kalır. Sayfanın kendisi oynamaz.
   $effect(() => {
-    const row = current && list.querySelector<HTMLElement>('[aria-current]');
-    if (!row) return;
+    const row = current && list?.querySelector<HTMLElement>('[aria-current]');
+    if (!row || !list) return;
     const end = row.offsetTop + row.offsetHeight;
     if (row.offsetTop < list.scrollTop) list.scrollTop = row.offsetTop;
     else if (end > list.scrollTop + list.clientHeight) list.scrollTop = end - list.clientHeight;
@@ -24,36 +32,39 @@
 </script>
 
 <div class="panel sidecard gitlabcard">
-  <h2 title="Kutuları sen işaretlersin. Asistan GitLab’a yazmaz, oradaki süreyi de denetlemez.">GitLab</h2>
-  <dl>
-    <div><dt>Girilen çalışmalar</dt><dd>{marked} / {sum.works}</dd></div>
-    <div><dt>Kalan süre</dt><dd class={{ late: waiting.count || waiting.changed }}>{left}</dd></div>
-  </dl>
+  <div class="sidehead">
+    <h2 title="Kutuları sen işaretlersin. Asistan GitLab’a yazmaz, oradaki süreyi de denetlemez.">GitLab</h2>
+    <span>{sum.works ? `${marked} / ${sum.works} girildi` : 'Kayıt yok'}</span>
+  </div>
+  <span class="meter" aria-hidden="true"><i style:width="{sum.works ? (100 * marked) / sum.works : 0}%"></i></span>
+  <p class="stat"><span>Kalan süre</span><b>{left}</b></p>
   {#if waiting.unknown}<p class="small late">{waiting.unknown} kayıtta süre yok</p>{/if}
   {#if waiting.changed}<p class="small late">{waiting.changed} kaydın süresi değişti</p>{/if}
 </div>
-<div class="panel sidecard dayscard">
-  <h2>Günler</h2>
-  <div class="dayrows" bind:this={list}>
-    {#each days as d (d.day)}
-      {const status = $derived(dayStatus(d))}
-      <button
-        type="button" class="dayrow" aria-current={d.day === current ? 'date' : undefined} aria-label="{fmtDay(d.day)} {dayName(d.day)}, {status.text}{d.unknown && status.state !== 'unknown' ? `, ${d.unknown} süresiz` : ''}"
-        title="{dayName(d.day)}, {status.text}" onclick={() => onpick(d.day)}>
-        <span>{fmtDay(d.day)}</span>
-        {#if d.unknown}<span class="small muted">{d.unknown} süresiz</span>{/if}
-        <b class="state" data-state={status.state}>{d.net !== null ? spanRatio(d.known, d.net) : d.known ? shortSpan(d.known) : status.text}</b>
-      </button>
-    {/each}
-  </div>
-</div>
 <div class="panel sidecard keptcard">
-  <h2>Kayıtlı süre</h2>
-  {#if sum.net}
-    <span class="meter" aria-hidden="true"><i style:width="{filled}%"></i></span>
-    <div class="pair"><b>{spanRatio(kept, sum.net)}</b><span class={sum.missing ? 'late' : 'fine'}>{[sum.missing && `${shortSpan(sum.missing)} eksik`, sum.over && `${shortSpan(sum.over)} fazla`].filter(Boolean).join(' · ') || 'Tamam'}</span></div>
-  {:else}
-    <div class="pair"><b>{sum.known ? shortSpan(sum.known) : 'Kayıt yok'}</b></div>
-  {/if}
-  {#if sum.noHours}<p class="small late">{sum.noHours} gün mesai girilmedi{#if sum.net && sum.known > kept}, {shortSpan(sum.known - kept)} toplamın dışında{/if}</p>{/if}
+  <h2>{title}</h2>
+  <p class="stat main"><span>Net mesai</span><b>{compared.length ? shortSpan(sum.net) : 'Girilmedi'}</b></p>
+  <p class="stat"><span>Kayıtlı süre</span><span>{sum.known ? shortSpan(kept) : 'Kayıt yok'}</span></p>
+  {#if sum.noHours}<p class="small late">{sum.noHours} gün mesai girilmedi{#if outside}, {shortSpan(outside)} toplamın dışında{/if}</p>
+  {:else if outside}<p class="small muted">Çalışılmayan günlerdeki {shortSpan(outside)} toplamın dışında</p>{/if}
+</div>
+<div class="panel sidecard gapcard">
+  <h2>Kayıt farkları</h2>
+  {#if gaps.length}
+    <div class="gaplist" bind:this={list}>
+      {#each gaps as { name, list } (name)}
+        <h3>{name}</h3>
+        {#each list as d (d.day)}
+          {const status = $derived(dayStatus(d))}
+          <button
+            type="button" class="gaprow" aria-current={d.day === current ? 'date' : undefined} title="Güne git" onclick={() => onpick(d.day)}
+            aria-label="{fmtDay(d.day)} {dayName(d.day)}, {status.text}{d.unknown ? `, ${d.unknown} süresiz` : ''}">
+            <span>{fmtNear(d.day, a.today)}</span>
+            {#if d.unknown}<span class="muted">{d.unknown} süresiz</span>{/if}
+            <b class="state" data-state={status.state}>{status.text}</b><Icon name="right" />
+          </button>
+        {/each}
+      {/each}
+    </div>
+  {:else}<p class="small muted">{compared.length ? 'Kayıtlar net mesaiyle aynı' : 'Mesai girilen günlerin farkı burada yazar'}</p>{/if}
 </div>

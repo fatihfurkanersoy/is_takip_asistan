@@ -53,6 +53,8 @@ export interface LogView {
   more: number;
   /** Yalnız GitLab’a girilecek satırlar görünür. */
   waiting: boolean;
+  /** Satırları kapatılmış günler. Toplamları değişmez, gün aranınca kendiliğinden açılır. */
+  folded: readonly Day[];
   /** Günlüğün yerinde dışa aktarma açık. */
   exporting: boolean;
   /** Günlüğün yerinde istatistikler açık. Dönemi ayrıdır, kayıtlara dönünce günlükte kalınan yer değişmez. */
@@ -68,7 +70,7 @@ export interface LogReview { id: Id | null; tab: 'issue' | 'text' }
 export type AiPage = 'home' | 'prompts' | 'memory' | 'log';
 export type GitLabPage = 'projects' | 'times' | 'labels';
 export type StatsView = { span: Span; at: Day | null } | ({ span: 'range' } & Period);
-export const LOG_START: LogView = { span: 'days', at: null, more: 0, waiting: false, exporting: false, stats: null, review: null, top: 0 };
+export const LOG_START: LogView = { span: 'days', at: null, more: 0, waiting: false, folded: [], exporting: false, stats: null, review: null, top: 0 };
 /** GitLab sekmesinde kalınan yer. Uygulama kapanınca unutulur; görünüm, kişiler, ölçek ve tarihsizler ekip için ayrıca saklanır. */
 export interface TeamPlace {
   /** Hangi ekip için. Başka hesaba ya da projeye geçilince baştan başlar. */
@@ -390,6 +392,10 @@ class Asistan {
   setLog(change: Partial<LogView>) {
     this.log = { ...this.log, ...change };
   }
+  /** Günlükte bir günün satırlarını kapatır ya da açar. */
+  foldDay(day: Day, closed: boolean) {
+    if (this.log.folded.includes(day) !== closed) this.setLog({ folded: closed ? [...this.log.folded, day] : this.log.folded.filter((d) => d !== day) });
+  }
   /** Dışa aktarma, istatistikler ya da inceleme açıksa günlüğe döner. */
   leaveLog() {
     this.setLog({ exporting: false, stats: null, review: null });
@@ -405,7 +411,8 @@ class Asistan {
   /** Günlüğü verilen günde açar ve `at` satırını vurgular. Gün zaten görünüyorsa dönem değişmez, son on gündeyse bilinen görünüm gelir. */
   openLog(day: Day, at: Id = day) {
     const { from, to } = this.period, here = this.nav === 'worklog' && day >= from && day <= to;
-    this.log = here ? { ...this.log, waiting: false, exporting: false, stats: null } : day > addDays(this.today, -NEAR) ? LOG_START : { ...LOG_START, at: day };
+    const folded = this.log.folded.filter((d) => d !== day);
+    this.log = { ...(here ? { ...this.log, waiting: false, exporting: false, stats: null } : day > addDays(this.today, -NEAR) ? LOG_START : { ...LOG_START, at: day }), folded };
     if (this.nav !== 'worklog') this.go('worklog');
     this.light(at);
   }

@@ -22,7 +22,7 @@
   let row: HTMLElement;
   async function toggle() {
     // Süzgeç açıkken işaretlenen satır kalkar, klavye odağı sıradaki kutuya geçer.
-    const boxes = [...document.querySelectorAll<HTMLElement>('.worklog .markbox')], next = boxes[boxes.indexOf(row.querySelector('.markbox')!) + 1];
+    const boxes = [...document.querySelectorAll<HTMLElement>('.daybody:not([hidden]) .markbox')], next = boxes[boxes.indexOf(row.querySelector('.markbox')!) + 1];
     await a.run({ type: 'work.mark', id: entry.id, done: mark !== 'done' });
     if (!row?.isConnected) next?.focus({ preventScroll: true });
   }
