@@ -5,7 +5,7 @@
   import { addDays, dayName, fmtFar, isDay, SUNDAY, weekday, type Day } from '../../core/dates.ts';
   import { isAskable, type PoolIssue } from '../../core/match.ts';
   import type { Id, WorkLink } from '../../core/model.ts';
-  import { readFields, shortSpan } from '../../core/work.ts';
+  import { fieldSpan, readSpan, shortSpan } from '../../core/work.ts';
   import { Adviser, aiOn, hasProject, hush, isHushed, settle } from '../lib/advice.svelte.ts';
   import { a } from '../lib/app.svelte.ts';
   import { changeDay, closeLogging, recordOf } from '../lib/logging.ts';
@@ -22,12 +22,11 @@
   // Form her açılışta yeniden kurulur. Kapanırken de kendi kaydını okur.
   const log = untrack(() => a.logging!);
   const OTHER = 'başka', LISTED = 10;
-  const id = $props.id();
-  let form: HTMLFormElement, hours: HTMLInputElement;
+  let form: HTMLFormElement, input: HTMLInputElement;
   let dateInput = $state<HTMLInputElement>();
   /** “Başka tarih…” seçilince tarih alanında yazan. */
   let typed = $state<string | null>(null);
-  let draft = untrack(() => (recordOf(log) ? { hours: '', minutes: '' } : { hours: log.hours, minutes: log.minutes }));
+  let draft = untrack(() => (recordOf(log) ? '' : log.span));
   /** Sorun yazarken değil, alandan çıkınca ya da kaydetmeye çalışınca söylenir. */
   let warned = $state(false);
   let busy = false;
@@ -43,7 +42,7 @@
     return near && sunday(day) ? `${near}, ${dayName(day)}` : near || dayName(day);
   };
   const there = $derived(recordOf(log));
-  const reading = $derived(readFields(log.hours, log.minutes));
+  const reading = $derived(readSpan(log.span));
   const dayProblem = $derived(
     (typed ?? log.day) > a.today ? 'Gelecek bir güne çalışma yazılamaz.' : typed !== null && (!isDay(typed) || typed < FIRST_DAY) ? 'Geçerli bir tarih seç.' : null);
   const problem = $derived(dayProblem ?? reading.problem);
@@ -69,7 +68,7 @@
   function pick(issue: PoolIssue) {
     picked = { id: advice!.id, link: issue.link };
     listing = false;
-    hours.focus({ preventScroll: true });
+    input.focus({ preventScroll: true });
   }
   function quiet() {
     if (picked) picked = null;
@@ -79,7 +78,7 @@
       adviser.drop(true);
     }
     listing = false;
-    hours.focus({ preventScroll: true });
+    input.focus({ preventScroll: true });
   }
 
   function choose(value: string) {
@@ -121,7 +120,7 @@
     event.preventDefault();
     if (problem) {
       warned = true;
-      return (dayProblem && dateInput ? dateInput : hours).focus();
+      return (dayProblem && dateInput ? dateInput : input).focus();
     }
     const { minutes } = reading, { id, from, day, finish } = log;
     void send(() => a.run(from ? { type: 'work.meet', id, from, day, minutes } : { type: finish ? 'work.finish' : 'work.log', id, day, minutes, link }), finish);
@@ -138,8 +137,15 @@
     // Alt ve ok, listede satırı taşır. Burada tarih listesini açar.
     if (event.altKey) event.stopPropagation();
   }
+  /** Alandan çıkınca okunan süre GitLab’daki gibi yazılır: “2” ve “2sa” “2h”, “2h15” “2h 15m” olur. Okunamayan olduğu gibi durur. */
+  function tidy() {
+    // Form kapanırken de çağrılır. Kapanan formun yazısı değişmez, türetilmiş değerler de yazı değişmeden okunur.
+    if (a.logging !== log) return;
+    warned = !!problem;
+    if (reading.minutes !== null) log.span = fieldSpan(reading.minutes);
+  }
   onMount(() => {
-    hours.focus({ preventScroll: true });
+    input.focus({ preventScroll: true });
     // Uzun liste formun boyuna göre bir iki kare sonra kısalır, form ondan sonra görünür alana gelir.
     let left = 4, frame = requestAnimationFrame(function wait() {
       if (--left) frame = requestAnimationFrame(wait);
@@ -174,16 +180,11 @@
         onblur={() => (warned = !!problem)}>
     {/if}
   </div>
-  <div class="logspan" role="group" aria-labelledby={id}>
-    <span {id}>{there ? 'Günlük toplam süre' : 'Harcanan süre'}</span>
-    <span class="field spanfield">
-      <input
-        bind:this={hours} bind:value={log.hours} aria-label="Saat" inputmode="decimal" autocomplete="off" maxlength="6" onfocus={(e) => e.currentTarget.select()}
-        onblur={() => (warned = !!problem)}>sa
-      <input
-        bind:value={log.minutes} aria-label="Dakika" inputmode="numeric" autocomplete="off" maxlength="3" onfocus={(e) => e.currentTarget.select()} onblur={() => (warned = !!problem)}>dk
-    </span>
-  </div>
+  <label class="logspan">
+    {there ? 'Günlük toplam süre' : 'Harcanan süre'}
+    <input
+      bind:this={input} bind:value={log.span} class="field spanfield" autocomplete="off" maxlength="24" placeholder="2h 15m" title="2, 2h 15m, 2sa15dk ya da 45m" onfocus={(e) => e.currentTarget.select()} onblur={tidy}>
+  </label>
   <button type="submit" class="solid"><Icon name="check" />{log.finish ? 'Bitir ve kaydet' : 'Süreyi kaydet'}</button>
   <DayLog {log} />
   <div class="logfoot">

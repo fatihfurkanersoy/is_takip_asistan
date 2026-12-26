@@ -1,7 +1,7 @@
 <script lang="ts">
   // Süre formundaki tek satırlık gün özeti: o güne yazılmış süre ve bu süre kaydedilirse ne olacağı.
   import { fmtDay } from '../../core/dates.ts';
-  import { dayStatus, dayWork, readFields, shortSpan, withWork, type DayWork } from '../../core/work.ts';
+  import { dayStatus, dayWork, readSpan, shortSpan, withWork, type DayWork } from '../../core/work.ts';
   import { a, type Logging } from '../lib/app.svelte.ts';
   import { recordOf } from '../lib/logging.ts';
   let { log }: { log: Logging } = $props();
@@ -10,7 +10,7 @@
   const now = $derived(dayWork(a.state, day));
   /** Yazılan süre kaydedilseydi günün hâli. */
   const after = $derived.by(() => {
-    const { minutes, problem } = readFields(log.hours, log.minutes), there = recordOf(log);
+    const { minutes, problem } = readSpan(log.span), there = recordOf(log);
     if (problem || (there ? there.day === day && there.minutes === minutes : minutes === null)) return null;
     return withWork(now, there, minutes);
   });

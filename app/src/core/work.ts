@@ -40,18 +40,18 @@ const checked = (minutes: number, zero: boolean) => {
   return problem ? wrong(problem) : read(minutes);
 };
 
-const HOURS = '(?:saat|sa|h)', MINUTES = '(?:dakika|dk|m)';
+const HOURS = '(?:saat|sa|h)', MINUTES = '(?:dakika|dk|min|m)';
 const NAMED = new RegExp(`^(?:(\\d+) ?${HOURS})? ?(?:(\\d+) ?${MINUTES})?$`), HALF_NAMED = new RegExp(`^(\\d+) ?${HOURS} ?(\\d+)$`);
 const DECIMAL = new RegExp(`^(\\d+)([.,])(\\d+)(?: ?${HOURS})?$`);
 
-/** “2”, “2,5”, “1:25”, “45 dk” ve “3 sa 15 dk” okunur. Virgül ondalık saattir, iki nokta saat ile dakikayı ayırır. */
+/** “2”, “2h 15m”, “2h15”, “2sa15dk”, “45m”, “2,5” ve “1:25” okunur. Yalnız sayı saattir. Virgül ondalık saattir, iki nokta saat ile dakikayı ayırır. */
 export function readSpan(typed: string, zero = false): SpanReading {
   const text = typed.trim().toLocaleLowerCase('tr-TR').replace(/\s+/g, ' ');
   if (!text) return read(null);
   if (/^[-−–]/.test(text)) return wrong('Süre eksi olamaz.');
   const clocked = (h: number, m: number) => (m > 59 ? wrong('Dakika 0 ile 59 arasında olmalı.') : checked(h * 60 + m, zero));
 
-  if (/^\d+$/.test(text)) return Number(text) > 24 ? wrong(`“${text}” saat sayılır. Dakikaysa “${text} dk” yaz.`) : checked(Number(text) * 60, zero);
+  if (/^\d+$/.test(text)) return Number(text) > 24 ? wrong(`“${text}” saat sayılır. Dakikaysa “${text}m” yaz.`) : checked(Number(text) * 60, zero);
   const colon = /^(\d+):(\d+)$/.exec(text);
   if (colon) return colon[2]!.length === 2 ? clocked(Number(colon[1]), Number(colon[2])) : wrong(`Dakikayı iki haneyle yaz, örneğin ${colon[1]}:05.`);
   const decimal = DECIMAL.exec(text);
@@ -63,24 +63,12 @@ export function readSpan(typed: string, zero = false): SpanReading {
   }
   const [, h, m] = HALF_NAMED.exec(text) ?? NAMED.exec(text) ?? [];
   if (h !== undefined) return clocked(Number(h), Number(m ?? 0));
-  return m !== undefined ? checked(Number(m), zero) : wrong('Süreyi 2, 2,5, 1:25, 45 dk ya da 3 sa 15 dk gibi yaz.');
+  return m !== undefined ? checked(Number(m), zero) : wrong('Süreyi 2, 2h 15m, 2sa15dk ya da 45m gibi yaz.');
 }
 
-/** Saat ve dakika ayrı yazılır. Saat alanına “2,5” ya da “1:25” yazan da anlaşılır. */
-export function readFields(hours: string, minutes: string, zero = false): SpanReading {
-  const h = hours.trim(), m = minutes.trim();
-  if (!m && !/^\d*$/.test(h)) return readSpan(h, zero);
-  if (/^[-−–]/.test(h) || /^[-−–]/.test(m)) return wrong('Süre eksi olamaz.');
-  if (!h && !m) return read(null);
-  if (!/^\d*$/.test(h)) return wrong('Saat alanına yalnız saati yaz.');
-  if (!/^\d*$/.test(m) || Number(m) > 59) return wrong('Dakika 0 ile 59 arasında olmalı.');
-  return checked(Number(h) * 60 + Number(m), zero);
-}
-/** Sürenin saat ve dakika alanlarındaki yazılışı. */
-export const spanFields = (minutes: number | null) =>
-  (minutes === null ? { hours: '', minutes: '' } : { hours: String(Math.floor(minutes / 60)), minutes: String(minutes % 60).padStart(2, '0') });
-/** Mola da böyle yazılır, sıfır mola verilmedi demektir. Yalnız saat alanı doluysa “1 sa”, “1:30” ve “45 dk” da okunur. */
-export const readRest = (hours: string, minutes: string): SpanReading => (minutes.trim() ? readFields(hours, minutes, true) : readSpan(hours, true));
+/** Süre alanında duran yazı, GitLab’daki gibi: “2h”, “2h 15m”, “45m”. Sıfır mola “0h”dir. */
+export const fieldSpan = (minutes: number | null) =>
+  (minutes === null ? '' : [(minutes >= 60 || !minutes) && `${Math.floor(minutes / 60)}h`, minutes % 60 && `${minutes % 60}m`].filter(Boolean).join(' '));
 
 // Mesai
 
@@ -98,7 +86,7 @@ export const netOf = (h: Pick<WorkDay, 'start' | 'end' | 'rest'>) =>
 export function hoursProblem({ start, end, rest }: Pick<WorkDay, 'start' | 'end' | 'rest'>): string | null {
   const minute = (n: number | null) => n === null || (Number.isInteger(n) && n >= 0 && n < DAY_MINUTES);
   if (!minute(start) || !minute(end)) return 'Saati 08:30 gibi yaz.';
-  if (!minute(rest)) return 'Molayı 1 sa ya da 1 sa 15 dk gibi yaz.';
+  if (!minute(rest)) return 'Molayı 1h ya da 1h 15m gibi yaz.';
   if (start === null || end === null) return null;
   if (end === start) return 'Giriş ile çıkış aynı saat olamaz.';
   if (end < start) return 'Çıkış girişten önce görünüyor. Mesai gece yarısını geçtiyse kalanını ertesi güne yaz.';

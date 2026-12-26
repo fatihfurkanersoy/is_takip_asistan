@@ -41,7 +41,8 @@ export interface Logging {
   finish: boolean;
   /** Çalışılan gün. Görevin planlandığı günle ilgisi yoktur. */
   day: Day;
-  hours: string; minutes: string;
+  /** Süre alanında yazan: “2h 15m”. */
+  span: string;
 }
 /** Günlük ekranında görünen dönem ve süzgeç. */
 export interface LogView {

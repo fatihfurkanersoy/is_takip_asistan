@@ -311,7 +311,7 @@
   {:else}
     <div class="addrow">
       <input
-        bind:this={spanInput} class="field addspan" autocomplete="off" maxlength="24" aria-label="Süre" placeholder="Süre" title="2, 2,5, 1:25, 45 dk ya da 3 sa 15 dk"
+        bind:this={spanInput} class="field addspan" autocomplete="off" maxlength="24" aria-label="Süre" placeholder="Süre" title="2, 2h 15m, 2sa15dk, 1:25 ya da 45m"
         aria-invalid={askew} value={f.span} oninput={(e) => { left = false; set({ span: valueOf(e) }); }} onblur={() => (left = true)} onbeforeinput={skip}>
       <input
         bind:this={titleInput} class="field" maxlength="200" autocomplete="off" aria-label="Yapılan iş" placeholder="Ne yaptın?" value={f.title}

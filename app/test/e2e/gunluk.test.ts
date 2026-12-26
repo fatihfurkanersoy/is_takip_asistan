@@ -21,7 +21,7 @@ const dene = (ad: string, govde: (u: Uygulama & { id: string; motor: string }) =
     }
   });
 const form = (p: Page, ad = IS) => p.getByRole('form', { name: new RegExp(`, ${ad}$`) });
-const alan = (p: Page, ad: 'Saat' | 'Dakika') => form(p).getByLabel(ad, { exact: true });
+const sure = (p: Page) => form(p).getByLabel(/(Harcanan|Günlük toplam) süre/);
 const tarih = (p: Page) => form(p).getByLabel('Çalışma tarihi');
 const ozet = (p: Page, gun = '23 Aralık') => p.getByRole('group', { name: `${gun} günlüğü` });
 const odaktaki = (p: Page) => p.evaluate(() => (document.activeElement as HTMLElement | null)?.ariaLabel ?? document.activeElement?.tagName);
@@ -32,10 +32,10 @@ await dene('halka yalnız formu açar, vazgeçince hiçbir kayıt değişmez, ad
     await dugme(p, `Tamamla, ${IS}`).click();
     await form(p).waitFor();
     // Süre baştan yazılmış gelmez, tarih bugündür.
-    assert.deepEqual([await alan(p, 'Saat').inputValue(), await alan(p, 'Dakika').inputValue(), await tarih(p).inputValue()], ['', '', CARSAMBA]);
+    assert.deepEqual([await sure(p).inputValue(), await tarih(p).inputValue()], ['', CARSAMBA]);
     assert.equal(await p.locator('.logform').count(), 1);
     await p.keyboard.type('2');
-    assert.equal(await alan(p, 'Saat').inputValue(), '2', 'imleç süre alanındadır, rakam ekran değiştirmez');
+    assert.equal(await sure(p).inputValue(), '2', 'imleç süre alanındadır, rakam ekran değiştirmez');
     await kapat();
     await form(p).waitFor({ state: 'detached' });
     await otur(p);
@@ -52,7 +52,7 @@ await dene('bitir ve kaydet görevi ve süresini tek adımda yazar, geri al ikis
   await dugme(p, `Tamamla, ${IS}`).click();
   await ozet(p).getByText('4 sa / 9 sa').waitFor();
   await ozet(p).getByText('5 sa eksik').waitFor();
-  await alan(p, 'Saat').fill('2');
+  await sure(p).fill('2');
   await form(p).getByText('Çalışma günlüğüne eklenecek').waitFor();
   await ozet(p).getByText('Şu an 4 sa · Kaydedince 6 sa').waitFor();
   await ozet(p).getByText('3 sa eksik').waitFor();
@@ -77,7 +77,7 @@ await dene('bitir ve kaydet görevi ve süresini tek adımda yazar, geri al ikis
 await dene('bildirimdeki düğme kaydı günlükteki yerinde gösterir', async ({ p, id }) => {
   await dugme(p, `Tamamla, ${IS}`).click();
   await tarih(p).selectOption('2026-12-15');
-  await alan(p, 'Saat').fill('1:25');
+  await sure(p).fill('1:25');
   await p.keyboard.press('Enter');
   await dugme(p, 'Günlükte gör').click();
   await p.getByRole('heading', { name: 'Çalışma Günlüğü' }).waitFor();
@@ -110,8 +110,7 @@ await dene('saat simgesi görevi bitirmeden yazar: aynı gün tek satır, ertesi
   const kaydet = async (gun: string, saat: string, bildirim: string) => {
     await dugme(p, `Süre yaz, ${IS}`).click();
     await tarih(p).selectOption(gun);
-    await alan(p, 'Saat').fill(saat);
-    await alan(p, 'Dakika').fill('');
+    await sure(p).fill(saat);
     await dugme(p, 'Süreyi kaydet').click();
     await p.locator('.toast').getByText(bildirim).waitFor();
   };
@@ -120,23 +119,24 @@ await dene('saat simgesi görevi bitirmeden yazar: aynı gün tek satır, ertesi
 
   // Aynı güne dönünce kayıtlı toplam gelir, kaydedince ne olacağı yazar.
   await dugme(p, `Süre yaz, ${IS}`).click();
-  assert.equal(await alan(p, 'Saat').inputValue(), '', 'bugün için kayıt yok');
+  assert.equal(await sure(p).inputValue(), '', 'bugün için kayıt yok');
   await tarih(p).selectOption(SALI);
   await form(p).getByText('Günlük toplam süre').waitFor();
-  assert.deepEqual([await alan(p, 'Saat').inputValue(), await alan(p, 'Dakika').inputValue()], ['3', '00']);
-  await alan(p, 'Saat').fill('4');
+  assert.equal(await sure(p).inputValue(), '3h');
+  await sure(p).fill('4');
   await form(p).getByText('Mevcut kayıt güncellenecek · 3 sa → 4 sa').waitFor();
   await ozet(p, '22 Aralık').getByText('Şu an 11 sa · Kaydedince 12 sa').waitFor();
   // Salının süresi pazartesiye taşınmaz, salıya dönünce kayıtlı süre gelir.
   await tarih(p).selectOption(PAZARTESI);
-  assert.deepEqual([await alan(p, 'Saat').inputValue(), await alan(p, 'Dakika').inputValue()], ['', '']);
+  assert.equal(await sure(p).inputValue(), '');
   await tarih(p).selectOption(SALI);
-  assert.deepEqual([await alan(p, 'Saat').inputValue(), await alan(p, 'Dakika').inputValue()], ['3', '00']);
+  assert.equal(await sure(p).inputValue(), '3h');
   // Kaydı olmayan günlerde yazılan süre taşınır. Süresi bilinen iş yoksa toplam sıfır diye gösterilmez.
   await tarih(p).selectOption(PAZARTESI);
-  await alan(p, 'Saat').fill('2');
+  await sure(p).fill('2');
+  await sure(p).press('Tab');
   await tarih(p).selectOption('2026-12-17');
-  assert.equal(await alan(p, 'Saat').inputValue(), '2');
+  assert.equal(await sure(p).inputValue(), '2h');
   await ozet(p, '17 Aralık').getByText('Şu an kayıt yok · Kaydedince 2 sa').waitFor();
   // Form açıkken satır sürüklenmez.
   assert.equal(await satir(p, IS).getAttribute('draggable'), 'false');
@@ -164,15 +164,19 @@ await dene('eski ve yanlış tarihler, okunamayan süre', async ({ p, id }) => {
     await form(p).getByText(sorun).waitFor();
   }
   await elle.fill('2025-12-31');
-  for (const [saat, dakika, sorun] of [['-1', '', 'Süre eksi olamaz.'], ['2.30', '', 'iki türlü okunuyor'], ['1', '75', 'Dakika 0 ile 59 arasında olmalı.'], ['25', '', '24 saatten uzun'], ['0', '0', 'Sıfır yazılmaz.']] as const) {
-    await alan(p, 'Saat').fill(saat);
-    await alan(p, 'Dakika').fill(dakika);
+  for (const [yazilan, sorun] of [['-1', 'Süre eksi olamaz.'], ['2.30', 'iki türlü okunuyor'], ['1h75m', 'Dakika 0 ile 59 arasında olmalı.'], ['25h', '24 saatten uzun'], ['0', 'Sıfır yazılmaz.']] as const) {
+    await sure(p).fill(yazilan);
     await dugme(p, 'Bitir ve kaydet').click();
     await form(p).getByText(sorun).waitFor();
+    assert.equal(await sure(p).inputValue(), yazilan, 'okunamayan süre silinmez');
   }
   assert.deepEqual(await kayitlar(p), once, 'geçersiz süreyle görev de bitmez');
-  await alan(p, 'Saat').fill('2,5');
-  await alan(p, 'Dakika').fill('');
+  // Alandan çıkınca okunan süre GitLab’daki gibi yazılır.
+  for (const [yazilan, olan] of [['2sa15dk', '2h 15m'], ['2h15m', '2h 15m'], ['2h15', '2h 15m'], ['2', '2h'], ['45 dk', '45m'], ['2,5', '2h 30m']] as const) {
+    await sure(p).fill(yazilan);
+    await sure(p).press('Tab');
+    assert.equal(await sure(p).inputValue(), olan, yazilan);
+  }
   await dugme(p, 'Bitir ve kaydet').click();
   await p.locator('.toast').getByText('31 Aralık 2025 günlüğüne 2 sa 30 dk eklendi.').waitFor();
   const s = await kayitlar(p);
@@ -199,7 +203,7 @@ test('pazar, tarih listesinde soluk ama okunur durur, bugün ya da dünse adı d
       // Seçilebilir, listede gelecek bir gün yoktur.
       assert.ok(liste.every((x) => !x.kapali && (x.gun <= bugun || x.ad === 'Başka tarih…')));
       await tarih(p).selectOption(PAZAR);
-      await alan(p, 'Saat').fill('2');
+      await sure(p).fill('2');
       await dugme(p, 'Bitir ve kaydet').click();
       await p.locator('.toast').getByText('20 Aralık günlüğüne 2 sa eklendi.').waitFor();
       assert.deepEqual(gunun(await kayitlar(p), PAZAR).map((e) => [e.title, e.minutes]), [[IS, 120]]);
@@ -213,13 +217,14 @@ test('pazar, tarih listesinde soluk ama okunur durur, bugün ya da dünse adı d
 await dene('odaktan ve proje sayfasından da aynı formla yazılır', async ({ p, id, motor }) => {
   await dugme(p, `Odaklan, ${IS}`).first().click();
   await dugme(p, 'Süre yaz').click();
-  await alan(p, 'Dakika').fill('45');
+  await sure(p).fill('45m');
   await dugme(p, 'Süreyi kaydet').click();
   await p.locator('.toast').getByText('23 Aralık günlüğüne 45 dk eklendi.').waitFor();
   assert.equal(await p.locator('.closer').count(), 1, 'süre yazmak odağı bırakmaz');
   await dugme(p, 'İşi bitir').click();
   await form(p).getByText('Mevcut kayıt güncellenecek · 45 dk').waitFor();
-  await alan(p, 'Saat').fill('1');
+  assert.equal(await sure(p).inputValue(), '45m');
+  await sure(p).fill('1h45');
   await dugme(p, 'Bitir ve kaydet').click();
   await p.getByRole('heading', { name: 'Bu hafta' }).waitFor();
   assert.deepEqual(gunun(await kayitlar(p), CARSAMBA).filter((e) => e.taskId === id).map((e) => e.minutes), [105]);
@@ -228,7 +233,7 @@ await dene('odaktan ve proje sayfasından da aynı formla yazılır', async ({ p
   await dugme(p, 'Projeler').click();
   await p.locator('.tile', { hasText: 'Motor ECU' }).getByRole('button').first().click();
   await dugme(p, 'Tamamla, Proje sayfasındaki iş').click();
-  await form(p, 'Proje sayfasındaki iş').getByLabel('Saat', { exact: true }).fill('3');
+  await form(p, 'Proje sayfasındaki iş').getByLabel('Harcanan süre').fill('3');
   await p.keyboard.press('Enter');
   await p.locator('.toast').getByText('23 Aralık günlüğüne 3 sa eklendi.').waitFor();
   const s = await kayitlar(p);
@@ -238,7 +243,7 @@ await dene('odaktan ve proje sayfasından da aynı formla yazılır', async ({ p
 
 await dene('görev yeniden açılınca, silinince ve başka projeye geçince günlükteki süre durur', async ({ p, id }) => {
   await dugme(p, `Tamamla, ${IS}`).click();
-  await alan(p, 'Saat').fill('2');
+  await sure(p).fill('2');
   await p.keyboard.press('Enter');
   await p.locator('.toast').getByText('eklendi').waitFor();
   const satirim = async () => gunun(await kayitlar(p), CARSAMBA).filter((e) => e.title === IS).map((e) => [e.minutes, e.projectName, e.taskId]);
@@ -261,20 +266,19 @@ await dene('toplantıya katılmak tek başına çalışma sayılmaz, süresi ist
   // Takvimden, dünkü tekrar: planlanan süre hazır gelir, düzeltilebilir.
   await p.keyboard.press('3');
   await dugme(p, 'Hafta').click();
-  const yaz = async (gun: number, saat: string, dakika: string) => {
+  const yaz = async (gun: number, sure: string) => {
     await p.locator('.calendar .event', { hasText: 'Ekip toplantısı' }).nth(gun).click({ button: 'right' });
     await p.getByRole('menuitem', { name: 'Günlüğe yaz' }).click();
     const f = p.getByRole('form', { name: 'Süre yaz, Ekip toplantısı' });
-    const gelen = [await f.getByLabel('Saat', { exact: true }).inputValue(), await f.getByLabel('Dakika', { exact: true }).inputValue()];
-    await f.getByLabel('Saat', { exact: true }).fill(saat);
-    await f.getByLabel('Dakika', { exact: true }).fill(dakika);
+    const alan = f.getByLabel(/(Harcanan|Günlük toplam) süre/), gelen = await alan.inputValue();
+    await alan.fill(sure);
     await f.getByRole('button', { name: 'Süreyi kaydet' }).click();
     await f.waitFor({ state: 'detached' });
     return gelen;
   };
-  assert.deepEqual(await yaz(1, '1', '0'), ['0', '45']);
-  assert.deepEqual(await yaz(1, '1', '10'), ['1', '00'], 'aynı günün kaydı açılır, ikincisi yazılmaz');
-  assert.deepEqual(await yaz(0, '0', '45'), ['0', '45'], 'öbür günün tekrarı ayrıdır');
+  assert.deepEqual(await yaz(1, '1'), '45m');
+  assert.deepEqual(await yaz(1, '1h10m'), '1h', 'aynı günün kaydı açılır, ikincisi yazılmaz');
+  assert.deepEqual(await yaz(0, '45m'), '45m', 'öbür günün tekrarı ayrıdır');
   assert.deepEqual(await satirlari(), [[PAZARTESI, PAZARTESI, 45, 'Motor ECU'], [SALI, SALI, 70, 'Motor ECU']]);
   await p.getByText('Günlükte, 45 dk').waitFor();
   // Gelecek toplantının süresi yazılamaz.

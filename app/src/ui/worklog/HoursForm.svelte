@@ -3,25 +3,23 @@
   import { onMount, untrack } from 'svelte';
   import { clock, fmtDay, type Day } from '../../core/dates.ts';
   import type { DayKind, WorkDay } from '../../core/model.ts';
-  import { hoursProblem, netOf, readClock, readRest, shortSpan, spanFields, usualOf } from '../../core/work.ts';
+  import { fieldSpan, hoursProblem, netOf, readClock, readSpan, shortSpan, usualOf } from '../../core/work.ts';
   import { a } from '../lib/app.svelte.ts';
   let { day, hours, onclose }: { day: Day; hours: WorkDay | null; onclose: () => void } = $props();
 
   const KINDS: [DayKind, string][] = [['work', 'Çalışma günü'], ['leave', 'İzinli'], ['holiday', 'Tatil']];
-  const id = $props.id();
   const first = untrack(() => hours), { hint, quick, rest } = untrack(() => usualOf(day));
   const time = (n: number | null | undefined) => (n == null ? '' : clock(n));
   let kind = $state<DayKind>(first?.kind ?? 'work');
   let start = $state(time(first?.start)), end = $state(time(first?.end));
-  /** Molanın saat ve dakika alanı. Dakika isteğe bağlıdır, tam saatte boş durur. */
-  const split = (n: number) => { const f = spanFields(n); return { ...f, minutes: n % 60 ? f.minutes : '' }; };
-  let pause = $state(split(first?.rest ?? rest));
+  /** Mola yeni mesaide “1h” yazılı gelir, cumartesi molasızdır. Süre gibi yazılır, sıfır mola verilmedi demektir. */
+  let pause = $state(fieldSpan(first?.rest ?? rest));
   let warned = $state(false);
   let input = $state<HTMLInputElement>(), pauseInput = $state<HTMLInputElement>(), select: HTMLSelectElement;
   let busy = false;
 
   function look() {
-    const from = readClock(start), to = readClock(end), paused = readRest(pause.hours, pause.minutes);
+    const from = readClock(start), to = readClock(end), paused = readSpan(pause, true);
     const fields = { start: from.minutes, end: to.minutes, rest: from.minutes === null && to.minutes === null ? null : paused.minutes };
     return { from, to, paused, fields, problem: from.problem ?? to.problem ?? (paused.problem && `Mola: ${paused.problem}`) ?? hoursProblem(fields) };
   }
@@ -49,13 +47,8 @@
     const { from, to, paused, problem } = look();
     if (!from.problem) start = time(from.minutes);
     if (!to.problem) end = time(to.minutes);
-    if (paused.minutes !== null) Object.assign(pause, split(paused.minutes));
+    if (paused.minutes !== null) pause = fieldSpan(paused.minutes);
     if (start && end) warned = !!problem;
-  }
-  /** Saat alanına “45 dk” gibi sürenin tamamını yazınca önceki dakika kalkar. */
-  function typeHours(hours: string) {
-    pause.hours = hours;
-    if (/\D/.test(hours.trim())) pause.minutes = '';
   }
   onMount(() => {
     (input ?? select).focus({ preventScroll: true });
@@ -78,16 +71,8 @@
     {#if kind === 'work'}
       <label>Giriş<input bind:this={input} bind:value={start} class="field" placeholder={clock(hint[0])} inputmode="numeric" autocomplete="off" maxlength="5" onblur={tidy}></label>
       <label>Çıkış<input bind:value={end} class="field" placeholder={clock(hint[1])} inputmode="numeric" autocomplete="off" maxlength="5" onblur={tidy}></label>
-      <div class="logspan" role="group" aria-labelledby={id}>
-        <span {id}>Mola</span>
-        <span class="field spanfield">
-          <input
-            bind:this={pauseInput} value={pause.hours} aria-label="Mola, saat" inputmode="decimal" autocomplete="off" maxlength="12" onfocus={(e) => e.currentTarget.select()}
-            oninput={(e) => typeHours(e.currentTarget.value)} onblur={tidy}>sa
-          <input
-            bind:value={pause.minutes} aria-label="Mola, dakika" inputmode="numeric" autocomplete="off" maxlength="3" onfocus={(e) => e.currentTarget.select()} onblur={tidy}>dk
-        </span>
-      </div>
+      <label>Mola<input
+        bind:this={pauseInput} bind:value={pause} class="field" placeholder="1h" title="1, 1h 15m, 1sa15dk ya da 45m. Mola yoksa 0" autocomplete="off" maxlength="24" onfocus={(e) => e.currentTarget.select()} onblur={tidy}></label>
     {/if}
     <button type="submit" class="solid">Kaydet</button>
     <button type="button" class="flat" onclick={onclose}>Vazgeç</button>

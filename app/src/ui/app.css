@@ -131,10 +131,8 @@ body{overflow:hidden;user-select:none;-webkit-user-select:none}
 .iz .iconfield option{background:var(--surface)}
 /* Pazar soluktur ama seçilir. Soluk yazı tonu her iki temada okunur kalır. */
 .iz .iconfield option.sunday{color:var(--soft)}
-.iz .spanfield{display:flex;align-items:center;gap:3px;width:auto;padding:0 11px 0 6px;color:var(--sub)}
-.iz .spanfield input{width:40px;height:37px;padding:0 3px;border:0;background:none;color:var(--ink);text-align:right;font-variant-numeric:tabular-nums;outline:none}
-.iz .spanfield input+input{margin-left:4px}
-.iz :is(.iconfield,.spanfield):focus-within{outline:2px solid var(--hi);outline-offset:-1px}
+.iz .spanfield{width:112px;font-variant-numeric:tabular-nums}
+.iz .iconfield:focus-within{outline:2px solid var(--hi);outline-offset:-1px}
 .iz .logfoot{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 12px;flex:1 0 100%;color:var(--sub);--sz:15px}
 .iz .logform .seekbox{flex:1 0 100%}
 .iz .logfoot p{display:flex;align-items:center;gap:8px;line-height:1.35}
@@ -246,9 +244,8 @@ body{overflow:hidden;user-select:none;-webkit-user-select:none}
 .iz .hoursrow{display:flex;flex-wrap:wrap;align-items:flex-end;gap:10px 12px}
 .iz .hoursrow label{flex:0 1 112px}
 .iz .hoursrow .field{font-variant-numeric:tabular-nums}
-.iz .hoursrow .spanfield input{height:35px}
 .iz .hoursform .pair .field{width:auto;padding-block:7px}
-.iz :is(.inlay,.workadd) ::placeholder{color:var(--soft);opacity:.62}
+.iz :is(.inlay,.workadd,.logform) ::placeholder{color:var(--soft);opacity:.62}
 .iz .hoursform .warn{color:var(--warn)}
 .iz .hoursform .netnow{color:var(--ink);font-weight:560}
 .iz .inlay .mini{border-color:transparent;background:color-mix(in srgb,var(--steel) 24%,var(--surface));color:var(--strong);font-weight:560;padding:6px 9px}
@@ -1059,7 +1056,7 @@ body{overflow:hidden;user-select:none;-webkit-user-select:none}
 .iz .historygrid>.panel:only-child{grid-column:1/-1}
 .iz .logfilters{gap:8px}
 .iz .logfilters .field{width:auto;min-width:0;flex:0 1 auto;font-size:13px}
-.iz .logday{margin-bottom:5px;font-size:14px;font-weight:600}
+.iz h3.logday{margin-bottom:5px;font-size:14px;font-weight:600}
 .iz .airow{width:100%;display:grid;grid-template-columns:54px minmax(0,1fr) 62px minmax(92px,auto);align-items:center;gap:10px;min-height:52px;padding:7px 10px;border-radius:0;border-top:1px solid var(--hair);text-align:left;font-size:13px;font-weight:400;color:var(--sub);font-variant-numeric:tabular-nums}
 .iz .airow>:last-child{text-align:right}
 .iz .airowhead{min-height:30px;border-top:0;font-size:12px;color:var(--soft)}

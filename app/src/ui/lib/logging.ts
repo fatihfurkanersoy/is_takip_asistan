@@ -2,7 +2,7 @@
 import type { Occurrence } from '../../core/calendar.ts';
 import type { Day } from '../../core/dates.ts';
 import type { Id, WorkEntry } from '../../core/model.ts';
-import { spanFields as fields, workOf } from '../../core/work.ts';
+import { fieldSpan, workOf } from '../../core/work.ts';
 import { a, type Logging } from './app.svelte.ts';
 
 /** Kaydın üzerine yazılacak satır: görevin o günkü, toplantının o tekrardaki kaydı. */
@@ -27,22 +27,22 @@ export function logTask(id: Id, finish: boolean) {
     return;
   }
   opener = document.activeElement as HTMLElement | null;
-  a.logging = { id, from: null, finish, day: a.today, ...fields(workOf(a.state, id, a.today)?.minutes ?? null) };
+  a.logging = { id, from: null, finish, day: a.today, span: fieldSpan(workOf(a.state, id, a.today)?.minutes ?? null) };
 }
 /** Toplantının planlanan süresi hazır gelir ve düzeltilebilir. Daha önce yazıldıysa o kayıt açılır. */
 export function logMeeting(m: Pick<Occurrence, 'id' | 'day' | 'duration'>) {
   if (a.logging?.id === m.id && a.logging.from === m.day) return closeLogging();
   const there = recordOf({ id: m.id, from: m.day, day: m.day });
   opener = document.activeElement as HTMLElement | null;
-  a.logging = { id: m.id, from: m.day, finish: false, day: there?.day ?? m.day, ...fields(there ? there.minutes : m.duration) };
+  a.logging = { id: m.id, from: m.day, finish: false, day: there?.day ?? m.day, span: fieldSpan(there ? there.minutes : m.duration) };
 }
 /** Kaydı olan güne geçince onun süresi gelir. Yeni yazılan süre yalnız kaydı olmayan günler arasında taşınır. */
-export function changeDay(log: Logging, day: Day, typed: Pick<Logging, 'hours' | 'minutes'>): Pick<Logging, 'hours' | 'minutes'> {
+export function changeDay(log: Logging, day: Day, typed: string): string {
   if (log.from) {
     log.day = day;
     return typed;
   }
-  const kept = recordOf(log) ? typed : { hours: log.hours, minutes: log.minutes }, there = recordOf({ ...log, day });
-  Object.assign(log, { day }, there ? fields(there.minutes) : kept);
+  const kept = recordOf(log) ? typed : log.span, there = recordOf({ ...log, day });
+  Object.assign(log, { day, span: there ? fieldSpan(there.minutes) : kept });
   return kept;
 }

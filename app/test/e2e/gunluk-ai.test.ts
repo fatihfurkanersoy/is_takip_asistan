@@ -388,7 +388,7 @@ await dene('hata “uyan iş yok” sayılmaz ve yinelenmez; model ya da GitLab 
   await komut(p, { type: 'task.add', title: 'Kutuyu hazırla', projectId: null, day: BUGUN });
   await dugme(p, 'Planım').click();
   await dugme(p, 'Tamamla, Kutuyu hazırla').click();
-  await p.locator('.logform').getByLabel('Saat').fill('1,5');
+  await p.locator('.logform').getByLabel('Harcanan süre').fill('1,5');
   await p.keyboard.press('Enter');
   await p.locator('.logform').waitFor({ state: 'detached' });
   await gunluk(p);

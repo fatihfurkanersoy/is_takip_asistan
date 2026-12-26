@@ -5,7 +5,7 @@ import { addDays, type Day } from '../../src/core/dates.ts';
 import { applyChanges, emptyState, heal, revert, type State, type WorkEntry } from '../../src/core/model.ts';
 import { byPos } from '../../src/core/model.ts';
 import {
-  dayStatus, dayWork, entriesByDay, hoursProblem, markNote, markOf, readClock, readFields, readRest, readSpan, recordedDays, sameWorks, shortSpan, signedSpan, spanFields, spanRatio, usualOf, waitingOf, withWork,
+  dayStatus, dayWork, entriesByDay, fieldSpan, hoursProblem, markNote, markOf, readClock, readSpan, recordedDays, sameWorks, shortSpan, signedSpan, spanRatio, usualOf, waitingOf, withWork,
   worksBetween,
 } from '../../src/core/work.ts';
 import { bul, ornek, projeId, PZT, sirala as pztSirala, yap as pztYap } from './yardim.ts';
@@ -32,14 +32,14 @@ test('süre yazıldığı gibi okunur: virgül ile iki nokta karışmaz', () => 
   const oku = (metin: string) => readSpan(metin).minutes;
   for (const [metin, dakika] of [
     ['2', 120], ['24', 1440], ['2,5', 150], ['2.5', 150], ['1,25', 75], ['0,5', 30], ['1:25', 85], ['0:45', 45], ['45 dk', 45], ['45dk', 45], ['90 dakika', 90], ['3 sa', 180],
-    ['3 sa 15 dk', 195], ['3sa15dk', 195], ['3 saat 15 dakika', 195], ['3 sa 15', 195], ['3h 15m', 195], ['2,5 sa', 150], ['  2 SA  30 DK ', 150], ['2,33', 140],
+    ['3 sa 15 dk', 195], ['3sa15dk', 195], ['3 saat 15 dakika', 195], ['3 sa 15', 195], ['3h 15m', 195], ['2h', 120], ['2sa', 120], ['2h15m', 135], ['2h15', 135], ['2sa15dk', 135], ['2sa15', 135], ['2H 15M', 135], ['2h15min', 135], ['45m', 45], ['90m', 90], ['2,5 sa', 150], ['  2 SA  30 DK ', 150], ['2,33', 140],
   ] as const) assert.equal(oku(metin), dakika, metin);
   assert.deepEqual(readSpan('  '), { minutes: null, problem: null }, 'boş süre bilinmiyor demektir');
 });
 
 test('yanlış yazılan süre nedeniyle reddedilir, sessizce düzeltilmez', () => {
   for (const [metin, neden] of [
-    ['-2', /eksi/], ['−1:30', /eksi/], ['1:75', /0 ile 59/], ['3 sa 75 dk', /0 ile 59/], ['1:5', /iki haneyle/], ['2.30', /iki türlü/], ['45', /“45 dk”/], ['0', /Sıfır/], ['0:00', /Sıfır/],
+    ['-2', /eksi/], ['−1:30', /eksi/], ['1:75', /0 ile 59/], ['3 sa 75 dk', /0 ile 59/], ['1:5', /iki haneyle/], ['2.30', /iki türlü/], ['45', /“45m”/], ['2h75m', /0 ile 59/], ['15m2h', /gibi yaz/], ['0', /Sıfır/], ['0:00', /Sıfır/],
     ['25 sa', /24 saatten/], ['1500 dk', /24 saatten/], ['iki saat', /gibi yaz/], ['2,5 sa 10 dk', /gibi yaz/], ['1e2', /gibi yaz/],
   ] as const) {
     const { minutes, problem } = readSpan(metin);
@@ -48,43 +48,20 @@ test('yanlış yazılan süre nedeniyle reddedilir, sessizce düzeltilmez', () =
   }
 });
 
-test('saat ve dakika alanları birlikte okunur', () => {
-  const oku = (h: string, m: string) => readFields(h, m);
-  assert.equal(oku('2', '').minutes, 120);
-  assert.equal(oku('2', '00').minutes, 120);
-  assert.equal(oku('', '45').minutes, 45);
-  assert.equal(oku('1', '25').minutes, 85);
-  assert.equal(oku('2,5', '').minutes, 150, 'saat alanına ondalık yazılabilir');
-  assert.equal(oku('1:25', '').minutes, 85);
-  assert.deepEqual(oku('', ''), { minutes: null, problem: null });
-  assert.match(oku('1', '75').problem!, /0 ile 59/);
-  assert.match(oku('2,5', '10').problem!, /yalnız saati/);
-  assert.match(oku('0', '0').problem!, /Sıfır/);
-  assert.match(oku('-1', '').problem!, /eksi/);
-  assert.match(oku('1', '-5').problem!, /eksi/);
-});
-
-test('mola saat ve isteğe bağlı dakikayla okunur, sıfır mola verilmedi demektir', () => {
-  for (const [h, m, dakika] of [
-    ['1', '', 60], ['1', '15', 75], ['1', '00', 60], ['', '45', 45], ['0', '45', 45], ['0', '', 0], ['0', '0', 0], ['', '0', 0], ['2', '', 120], ['', '', null],
-    ['1 sa', '', 60], ['1:30', '', 90], ['45 dk', '', 45], ['60 dk', '', 60], ['1 sa 15 dk', '', 75], ['1,5', '', 90], ['0 dk', '', 0], ['0:00', '', 0],
-  ] as const) assert.deepEqual(readRest(h, m), { minutes: dakika, problem: null }, `${h} | ${m}`);
+test('mola da süre gibi okunur, yalnız sıfır da geçerlidir: mola verilmedi demektir', () => {
+  for (const [metin, dakika] of [
+    ['1', 60], ['1h', 60], ['1h15', 75], ['1h 15m', 75], ['1sa15dk', 75], ['45m', 45], ['45 dk', 45], ['60 dk', 60], ['1:30', 90], ['1,5', 90], ['0', 0], ['0h', 0], ['0 dk', 0], ['0:00', 0], ['', null],
+  ] as const) assert.deepEqual(readSpan(metin, true), { minutes: dakika, problem: null }, metin);
   // Alan eskiden dakikaydı: “60” yazana ne yazacağı söylenir, 60 saat sayılmaz.
-  assert.equal(readRest('60', '').problem, '“60” saat sayılır. Dakikaysa “60 dk” yaz.');
-  for (const [h, m, neden] of [['1', '75', /0 ile 59/], ['-1', '', /eksi/], ['1:30', '15', /yalnız saati/], ['1.30', '', /iki türlü/], ['bir', '', /gibi yaz/]] as const) assert.match(readRest(h, m).problem!, neden, `${h} | ${m}`);
+  assert.equal(readSpan('60', true).problem, '“60” saat sayılır. Dakikaysa “60m” yaz.');
+  for (const [metin, neden] of [['1h75m', /0 ile 59/], ['-1', /eksi/], ['1.30', /iki türlü/], ['bir', /gibi yaz/]] as const) assert.match(readSpan(metin, true).problem!, neden, metin);
   // Görevin süresinde sıfır yine yazılmaz.
   assert.match(readSpan('0').problem!, /Sıfır/);
-  assert.match(readFields('0', '').problem!, /Sıfır/);
 });
 
-test('kayıtlı dakika alanlara ayrılıp geri okununca değişmez', () => {
-  for (let dakika = 0; dakika < 1440; dakika++) {
-    const { hours, minutes } = spanFields(dakika);
-    assert.equal(readRest(hours, minutes).minutes, dakika);
-    // Tam saatte dakika alanı boş durur.
-    if (dakika % 60 === 0) assert.equal(readRest(hours, '').minutes, dakika);
-  }
-  assert.deepEqual([spanFields(60), spanFields(75), spanFields(5), spanFields(null)], [{ hours: '1', minutes: '00' }, { hours: '1', minutes: '15' }, { hours: '0', minutes: '05' }, { hours: '', minutes: '' }]);
+test('süre alana GitLab’daki gibi yazılır, geri okununca değişmez', () => {
+  assert.deepEqual([null, 0, 5, 45, 60, 75, 120, 135, 1440].map(fieldSpan), ['', '0h', '5m', '45m', '1h', '1h 15m', '2h', '2h 15m', '24h']);
+  for (let dakika = 0; dakika <= 1440; dakika++) assert.equal(readSpan(fieldSpan(dakika), true).minutes, dakika);
 });
 
 test('giriş ve çıkış saati birkaç türlü yazılabilir, yanlış saat düzeltilmez', () => {

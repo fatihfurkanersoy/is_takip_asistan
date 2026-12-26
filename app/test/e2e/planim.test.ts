@@ -165,7 +165,7 @@ await dene('süre formunda günün toplamı ve kaydedince ne olacağı yazar, Pl
   await dugme(p, 'Süre yaz, 40 A sınırını doğrula').click();
   const ozet = p.locator('.logform .daylog');
   assert.match((await ozet.innerText()).replace(/\s+/g, ' '), /^24 Aralık 4 sa \/ 9 sa 5 sa eksik$/);
-  await p.locator('.logform').getByLabel('Saat', { exact: true }).fill('2');
+  await p.locator('.logform').getByLabel('Harcanan süre').fill('2');
   await ozet.getByText('Şu an 4 sa · Kaydedince 6 sa').waitFor();
   assert.ok(await icinde(p.locator('.logform'), '.fitlist'), 'form kartın içindedir');
 });

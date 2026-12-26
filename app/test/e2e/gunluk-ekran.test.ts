@@ -188,7 +188,7 @@ await dene('soluk saatler kayıt değildir, mesai tahmin edilmez', async ({ p })
   for (const day of ['2026-12-18', '2026-12-17']) await komut(p, { type: 'work.day', day, kind: null });
   await kart(p, GUN).getByRole('button', { name: 'Mesai gir', exact: true }).click();
   assert.deepEqual([await alan('Giriş').inputValue(), await alan('Giriş').getAttribute('placeholder'), await alan('Çıkış').inputValue(), await alan('Çıkış').getAttribute('placeholder')], ['', '06:00', '', '17:00']);
-  assert.deepEqual([await alan('Mola, saat').inputValue(), await alan('Mola, dakika').inputValue()], ['1', '']);
+  assert.equal(await alan('Mola').inputValue(), '1h', 'yeni mesaide mola 1 saat yazılı gelir');
   await form.getByRole('button', { name: 'Giriş 08:30' }).click();
   await form.getByRole('button', { name: 'Çıkış 18:30' }).click();
   await form.getByText('Net 9 sa').waitFor();
@@ -197,24 +197,24 @@ await dene('soluk saatler kayıt değildir, mesai tahmin edilmez', async ({ p })
   // Tutarsız saatler nedeniyle birlikte söylenir ve kaydedilmez.
   for (const [cikis, mola, sorun] of [['06:00', '1', 'Çıkış girişten önce görünüyor'], ['08:30', '1', 'Giriş ile çıkış aynı saat olamaz.'], ['10:00', '2', 'Mola, giriş ile çıkış arasındaki süreden uzun.'], ['25:00', '1', 'Saati 08:30 gibi yaz.']] as const) {
     await alan('Çıkış').fill(cikis);
-    await alan('Mola, saat').fill(mola);
+    await alan('Mola').fill(mola);
     await form.getByRole('button', { name: 'Kaydet', exact: true }).click();
     await form.getByText(sorun).waitFor();
   }
   assert.deepEqual((await kayitlar(p)).workDays, {});
   await alan('Çıkış').fill('2200');
-  await alan('Mola, saat').fill('2');
+  await alan('Mola').fill('2');
   await p.keyboard.press('Enter');
   await kart(p, GUN).getByText('Net 11 sa 30 dk').waitFor();
   assert.match((await kart(p, GUN).locator('.dayhead').textContent())!, /11 sa 30 dk eksik/);
 }, { bos: true });
 
-await dene('mola saat ve isteğe bağlı dakikayla girilir, sıfır olabilir, kayıtlı dakika yeniden kaydedilince değişmez', async ({ p }) => {
+await dene('mola tek alana GitLab’daki gibi yazılır, sıfır olabilir, kayıtlı dakika yeniden kaydedilince değişmez', async ({ p }) => {
   const GUN = '2026-12-22', form = p.getByRole('form', { name: 'Mesai, 22 Aralık' }), once = await kayitlar(p);
-  const saat = form.getByLabel('Mola, saat', { exact: true }), dakika = form.getByLabel('Mola, dakika', { exact: true });
+  const mola = form.getByLabel('Mola', { exact: true });
   const ac = async () => {
     await kart(p, GUN).getByRole('button', { name: /^Mesaiyi değiştir/ }).click();
-    return [await saat.inputValue(), await dakika.inputValue()];
+    return mola.inputValue();
   };
   const kaydet = async () => {
     await form.getByRole('button', { name: 'Kaydet', exact: true }).click();
@@ -222,37 +222,34 @@ await dene('mola saat ve isteğe bağlı dakikayla girilir, sıfır olabilir, ka
     return (await kayitlar(p)).workDays[GUN]!.rest;
   };
   // Eski kayıttaki 60 dakika 1 saat olarak açılır, dokunmadan kaydedince hiçbir şey değişmez.
-  assert.deepEqual(await ac(), ['1', '']);
+  assert.equal(await ac(), '1h');
   assert.equal(await kaydet(), 60);
   assert.deepEqual((await kayitlar(p)).workDays, once.workDays);
 
-  for (const [h, m, olan, gorunen, net] of [
-    ['1', '15', 75, '1 sa 15 dk', 'Net 8 sa 45 dk'], ['0', '', 0, 'Mola yok', 'Net 10 sa'], ['1 sa', '', 60, '1 sa', 'Net 9 sa'], ['1:30', '', 90, '1 sa 30 dk', 'Net 8 sa 30 dk'], ['45 dk', '', 45, '45 dk', 'Net 9 sa 15 dk'], ['1', '', 60, '1 sa', 'Net 9 sa'],
+  for (const [yazilan, olan, gorunen, net] of [
+    ['1h15', 75, '1 sa 15 dk', 'Net 8 sa 45 dk'], ['0', 0, 'Mola yok', 'Net 10 sa'], ['1sa', 60, '1 sa', 'Net 9 sa'], ['1:30', 90, '1 sa 30 dk', 'Net 8 sa 30 dk'], ['45 dk', 45, '45 dk', 'Net 9 sa 15 dk'], ['1', 60, '1 sa', 'Net 9 sa'],
   ] as const) {
     await ac();
-    await dakika.fill(m);
-    await saat.fill(h);
+    await mola.fill(yazilan);
     await form.getByText(net, { exact: true }).waitFor();
-    assert.equal(await kaydet(), olan, `${h} ${m}`);
+    assert.equal(await kaydet(), olan, yazilan);
     const satiri = (await kart(p, GUN).locator('.hoursline').textContent())!.replace(/\s+/g, ' ');
     assert.ok(satiri.endsWith(gorunen === 'Mola yok' ? gorunen : `Mola ${gorunen}`) && satiri.includes(net), satiri);
   }
 
-  // Okunan süre alanlara ayrılır. Dakikası dolu kayda “45 dk” yazınca eski dakika kalmaz.
+  // Alandan çıkınca okunan süre tek biçime döner, sıfır da yazılı kalır.
   await ac();
-  await dakika.fill('20');
-  await saat.click();
-  await p.keyboard.type('45 dk');
-  assert.equal(await dakika.inputValue(), '');
-  await p.keyboard.press('Tab');
-  assert.deepEqual([await saat.inputValue(), await dakika.inputValue()], ['0', '45']);
+  for (const [yazilan, olan] of [['2', '2h'], ['1sa15dk', '1h 15m'], ['45 dk', '45m'], ['0', '0h']] as const) {
+    await mola.fill(yazilan);
+    await mola.press('Tab');
+    assert.equal(await mola.inputValue(), olan, yazilan);
+  }
   // Alan eskiden dakikaydı: 60 yazınca 60 saat kaydedilmez, ne yazılacağı söylenir ve imleç moladadır.
-  for (const [h, m, sorun] of [['60', '', 'Mola: “60” saat sayılır. Dakikaysa “60 dk” yaz.'], ['1', '75', 'Mola: Dakika 0 ile 59 arasında olmalı.'], ['', '', 'Molayı da yaz. Mola vermediysen 0 yaz.']] as const) {
-    await saat.fill(h);
-    await dakika.fill(m);
+  for (const [yazilan, sorun] of [['60', 'Mola: “60” saat sayılır. Dakikaysa “60m” yaz.'], ['1h75m', 'Mola: Dakika 0 ile 59 arasında olmalı.'], ['', 'Molayı da yaz. Mola vermediysen 0 yaz.']] as const) {
+    await mola.fill(yazilan);
     await form.getByRole('button', { name: 'Kaydet', exact: true }).click();
     await form.getByText(sorun).waitFor();
-    if (h) assert.equal(await saat.evaluate((x) => x === document.activeElement), true);
+    if (yazilan) assert.deepEqual([await mola.evaluate((x) => x === document.activeElement), await mola.inputValue()], [true, yazilan]);
   }
   await p.keyboard.press('Escape');
   await form.waitFor({ state: 'detached' });
@@ -272,7 +269,7 @@ await dene('cumartesiye 08:30–13:30 ve molasız gün önerilir, pazar tatil g�
   await kart(p, CUMARTESI).getByRole('button', { name: 'Mesai gir', exact: true }).click();
   const form = p.getByRole('form', { name: 'Mesai, 19 Aralık' }), alan = (ad: string) => form.getByLabel(ad, { exact: true });
   assert.deepEqual(await Promise.all(['Giriş', 'Çıkış'].map((x) => alan(x).getAttribute('placeholder'))), ['08:30', '13:30']);
-  assert.deepEqual([await alan('Mola, saat').inputValue(), await alan('Mola, dakika').inputValue()], ['0', '']);
+  assert.equal(await alan('Mola').inputValue(), '0h', 'cumartesi molasızdır');
   await form.getByRole('button', { name: 'Giriş 08:30' }).click();
   await form.getByRole('button', { name: 'Çıkış 13:30' }).click();
   await form.getByText('Net 5 sa', { exact: true }).waitFor();
@@ -300,7 +297,7 @@ await dene('cumartesiye 08:30–13:30 ve molasız gün önerilir, pazar tatil g�
   const pazar = p.getByRole('form', { name: 'Mesai, 20 Aralık' });
   await pazar.getByLabel('Giriş', { exact: true }).fill('9');
   await pazar.getByLabel('Çıkış', { exact: true }).fill('12');
-  await pazar.getByLabel('Mola, saat', { exact: true }).fill('0');
+  await pazar.getByLabel('Mola', { exact: true }).fill('0');
   await p.keyboard.press('Enter');
   await kart(p, PAZAR).locator('.state').getByText('Tamam').waitFor();
   assert.deepEqual(Object.keys((await kayitlar(p)).workDays).sort(), [CUMARTESI, PAZAR]);

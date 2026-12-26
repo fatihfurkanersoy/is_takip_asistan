@@ -320,7 +320,7 @@ await dene('görevi bitirirken bağsız göreve iş önerilir: kabul edilen gün
   await dugme(p, 'Planım').click();
   await bitirAc(u, GOREV);
   await dugme(bitirme(p), 'Bağla, #12 KTR | Akım ölçüm devresi doğrulaması').waitFor();
-  assert.ok(await bitirme(p).getByLabel('Saat').evaluate((e) => e === document.activeElement), 'imleç sürededir');
+  assert.ok(await bitirme(p).getByLabel('Harcanan süre').evaluate((e) => e === document.activeElement), 'imleç sürededir');
   await cek(p, 'bitirirken-oneri');
   await dugme(bitirme(p), /^Bağla, #12 /).click();
   await bitirme(p).getByText('bağlandı').first().waitFor();
