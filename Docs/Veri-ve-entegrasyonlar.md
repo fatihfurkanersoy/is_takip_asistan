@@ -93,6 +93,7 @@ Kullanıcının ekip yapısında iş planlama ve geliştirme farklı depolarda y
 | Kimin süreleri? | Yalnız anahtarın sahibinin, yalnız bağlı projenin işlerine yazdıkları. İkisi de gelen cevapta bir kez daha denetlenir. |
 | Hangi güne düşer? | Süre yazılırken gün verildiyse o güne, verilmediyse bu bilgisayarın saatine göre yazıldığı güne |
 | Eksi düzeltme varsa? | Birbirini götürenler alınmaz, tek kaydı düzelten ondan düşer. Belirsizse üçgende sorulur. |
+| İlk seferde? | Bütün geçmiş okunur, sonra hepsi birden karşılaştırılır ([K75, A65](Kararlar.md)). |
 | Eksik kayıt varsa? | O dönem karşılaştırılmaz, günlük değişmez, nedeni yazar. |
 | Yeniden okununca? | GitLab’daki kayıt numarası satırda durur, aynı kayıt ikinci kez eklenmez. |
 | Hesap ya da proje değişirse? | Yoldaki yanıt atılır. Eski satırlar durur, farkları gösterilmez. |
@@ -172,6 +173,7 @@ Bir istekte uyan iş, gerekirse yeni işin başlığı ile etiketleri ve yazım 
 | GitLab | **GitLab’da aç** denip 10 dakika içinde dönülünce | Yazarken açıldıysa bir kez, sessizce. İnceleme panelinden açıldıysa her dönüşte son açılan 20 iş, bulunana kadar, araları 5 saniyeden 1 dakikaya uzayarak. |
 | GitLab | **GitLab’da ara** ya da **Eski işlerde de ara** denince | En çok iki istek, 20’şer iş |
 | GitLab | Etiketlerden proje eklenirken | Sayfa açılınca |
+| GitLab, süreler | Bir hesap ve proje için bir kez: bağlanınca ya da 1.11.0’a güncelleyince | Bütün geçmiş, 100 kayıtta bir istek. Bitene kadar aşağıdaki okumalar başlamaz. Kesilirse 5 dakika sonra kaldığı sayfadan sürer. |
 | GitLab, süreler | Program açılınca, 30 dakikada bir (tepside de), Çalışma Günlüğü’ne her girişte ve **Yenile** denince | Son 14 gün. Okunamazsa 5 dakika sonra yeniden denenir. |
 | GitLab, süreler | Günlüğe girince ve eski bir dönem seçilince | Son iki ay 14’er, seçilen dönem 31’er günlük parçalarla. 30 dakika içinde okunan parça yeniden istenmez. |
 | GitLab, süreler | 02.00–07.30 arasında, tepside beklerken de | Bütün geçmiş geriye doğru, dakikada en çok bir parça. Boş çıkan dönemde parça 372 güne kadar uzar. Yarım kalan tur ertesi gece sürer. |

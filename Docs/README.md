@@ -79,7 +79,7 @@ Klavyede `5` ile açılır. Bütün eylemler [akışlarda](Akislar.md#gitlab-sek
 
 **Yayımlanmayı bekleyen.** 1.11.0’ın kodu hazır:
 
-- GitLab’a yazılmış süreler Çalışma Günlüğü’ne kendiliğinden gelir, günlükteki tik süreyi GitLab’a yazar. Tikle gönderme Ayarlar’dan kapatılır ([K67, K68](Kararlar.md)). Anahtarın `api` izni gerekir ([K74](Kararlar.md)).
+- GitLab’a yazılmış süreler Çalışma Günlüğü’ne kendiliğinden gelir, ilk seferde bütün geçmiş bir kez alınır. Günlükteki tik süreyi GitLab’a yazar, Ayarlar’dan kapatılır ([K67, K68, K75](Kararlar.md)). Anahtarın `api` izni gerekir ([K74](Kararlar.md)).
 - Farklar günlükteki uyarı üçgeninde durur ve iki yönde kapatılır, silmek yerine gizlemek önerilir. Üst çubuğa bildirimler için zil geldi ([K69–K73, A61–A64](Kararlar.md)).
 - Güncelleyende yazı tipi bir kez DM Sans olur ([K71](Kararlar.md)).
 

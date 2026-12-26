@@ -82,6 +82,7 @@
 | K72 | GitLab’da kaydı olan satır silinirken önce **Gizle** önerilir, **GitLab’dan da sil** yanındadır. Gizlenenler yalnız **Ayarlar → GitLab → Gizlenen çalışmalar**’da görünür. | Yanlışlıkla silinen GitLab kaydı geri gelmez. Gizlenen satır günlükte, istatistiklerde ve dışa aktarmada yoktur, eşitlemede yeniden eklenmez, istenince geri konur. |
 | K73 | Fark iki yönde kapatılır: **30 dk ekle** GitLab’ı, **Günlüğü 1 sa yap** günlüğü düzeltir. **Böyle kalsın** farkı üçgendeki sayıdan düşürür. | Hangi tarafın doğru olduğunu kullanıcı bilir. Satırdaki yazı durur, süre yeniden değişirse yeniden sorulur. |
 | K74 | Süre yazmak için anahtarın `api` izni gerekir. İzin yetmiyorsa Asistan söyler ve **Anahtarı güncelle** ile yenisini ister. | GitLab’da yalnız süreye yeten bir izin yoktur. `read_api` anahtarıyla okuma ve eşitleme sürer. |
+| K75 | GitLab’a yazılmış **bütün süreler bir kez, baştan** alınır: ilk kurulumda bağlanınca, güncelleyende ilk açılışta. Bu bitmeden eşitleme, eşleştirme ve gönderme başlamaz. | Eski sürelerin gecelere yayılıp parça parça gelmesi istenmedi. Bütün kayıtlar bilinince eşleşme de bir kerede doğru yapılır (A65). |
 
 ## Taslağın gösterdiği ayrıntılar
 
@@ -162,6 +163,7 @@
 | A62 | Aynı süre nasıl iki kez yazılmaz? | Yazmadan hemen önce o gün yeniden okunur, süre oradaysa yalnız işaretlenir. Bir satırda aynı anda tek işlem olur. Yanıt gelmezse istek tekrarlanmaz, sonucu sonraki okuma gösterir. O okumaya kadar satır yeniden gönderilmez, program kapanıp açılsa da. Çevrimdışıyken tiklenen satır bekler, sonradan kendiliğinden gitmez. | GitLab aynı isteği iki kez alırsa iki kayıt açar. |
 | A63 | GitLab’daki süreyi düzeltmek | Artışta yalnız fark eklenir. Azalışta, gün ya da iş değişince eski kayıt silinip yenisi yazılır, silinecek kayıt önce gösterilip onaylatılır. Silinip yazılamayan “Düzeltme yarım kaldı” diye durur ve yeniden denenir. Onaydan sonra süreler değiştiyse işlem yapılmaz. | GitLab süre kaydını değiştirmeye izin vermiyor, yalnız ekleme ve silme var. İkisi de işin geçmişinde görünür. |
 | A64 | GitLab’da silinen kayıt | Günlükteki satır silinmez, “GitLab’da bulunamadı” yazar. Yeniden yazılabilir ya da işareti kaldırılır. | Dışarıdaki bir silme, kullanıcının günlüğünü değiştirmemeli. |
+| A65 | Sürelerin ilk alınışı | Kartta “Süreler alınıyor, 300 / 1.240” yazar. Günlük ancak hepsi okununca değişir, zile tek bildirim düşer. Yarıda kesilirse 5 dakika sonra kaldığı sayfadan, program kapanırsa sonraki açılışta baştan sürer. GitLab’ın göstermediği bir kayıt varsa yalnız onun dönemi dışarıda kalır, o dönem açılınca nedeni yazar. Başka hesaba ya da projeye geçince onun geçmişi de bir kez alınır, aynı hesaba yeniden bağlanınca alınmaz. Projeler sonradan eklenirse projesiz gelmiş satırlar yerini bulur, elle düzeltilene dokunulmaz. | Yarım bilgiyle eşleşen süre yanlış satıra bağlanabilirdi. Kurulumda GitLab, projelerden önce bağlanıyor. |
 
 ## Açık konular
 

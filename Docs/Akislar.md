@@ -22,7 +22,7 @@
 | **Lokal AI bağlantısı** | Model sunucusunun adresi, varsa anahtarı yazılır. | Uyan iş yine okunmuş işlerden bulunur. |
 | **Projeler** | S3 etiketleri “etiket → proje adı” diye listelenir. Ad düzeltilir, satır çıkarılır ya da var olan projeye bağlanır, seçilenler tek düğmeyle eklenir. **AI ile doldur** adları toparlar, **Satır ekle** elle yazdırır. | Projeler sonra Ayarlar’dan ya da tek tek eklenir. |
 
-**Bu adımı atla** yalnız o adımı, **Kurulumu geç** hepsini bırakır. **Örnek verilerle gez** buradan da açılır. Ayarlar → GitLab’daki **Etiketlerden proje ekle** aynı listeyi açar. GitLab’a yazılmış süreler ayrıca sorulmaz, kendiliğinden [günlüğe gelir](#gitlab-süreleri).
+**Bu adımı atla** yalnız o adımı, **Kurulumu geç** hepsini bırakır. **Örnek verilerle gez** buradan da açılır. Ayarlar → GitLab’daki **Etiketlerden proje ekle** aynı listeyi açar. GitLab’a yazılmış sürelerin tamamı ayrıca sorulmadan, bağlanınca [günlüğe gelir](#gitlab-süreleri).
 
 ### Planım
 
@@ -129,6 +129,8 @@ Boş bir zaman hücresinden, aydaki günün artısından veya **Toplantı ekle**
 ![Uyarı üçgeninin altında açılan panelde GitLab’da eksik kalan bir süre, işareti kaldırılmış bir kayıt ve GitLab’dan eklenen iki çalışma](Uygulama/gunluk-sureler.png)
 
 GitLab bağlıysa kullanıcının orada yazdığı süreler günlükle kendiliğinden karşılaştırılır (K67, A61). Günlükte olmayan, işaretli ve “GitLab’dan” yazılı bir satır olarak gelir. Eşitleme bir şeyi değiştirdiyse zile tek bildirim düşer. Sağdaki **GitLab** kartında son kontrolün saati ve **Yenile** durur.
+
+**İlk seferde** bütün geçmiş bir kez alınır, kartta kaçının okunduğu yazar. Bitene kadar günlük değişmez, eşitleme ve gönderme bekler (K75, A65).
 
 | Satırda | Anlamı | Kutuya basınca |
 |---|---|---|
@@ -286,7 +288,8 @@ Yalnız sahte GitLab’a bağlı gerçek pencerede denenir: [sureler](../app/tes
 | S84 | İşareti yalnız günlükte kaldır, eşitle, yeniden tikle | Kayıt GitLab’da durur, tik geri konmaz, süre ikilenmez. |
 | S85 | Satırı gizle, eşitle, geri koy; başka satırı GitLab’dan da sil | Gizlenen yeniden eklenmez ve toplamlara girmez. Silinen iki tarafta da yoktur. |
 | S86 | `read_api` anahtarıyla bağlan, tikle, anahtarı yenile | İstek gitmez, nedeni ve **Anahtarı güncelle** görünür. Yeni anahtarla gönderilir. |
-| S87 | Programı gece tepside bırak, o sırada günlükten eski bir ay seç | Bütün geçmiş 02.00–07.30 arasında yavaşça okunur, seçilen ay öne geçer. |
+| S87 | Programı gece tepside bırak, o sırada günlükten eski bir ay seç | Bütün geçmiş 02.00–07.30 arasında yavaşça yeniden okunur, seçilen ay öne geçer. |
+| S88 | 250 süresi olan hesaba bağlan, alınırken satır tikle, sunucuyu durdur, **Yenile** de | Kart 100 / 250 yazar, günlük değişmez, tik bekletilir. Okuma kaldığı sayfadan sürer, hepsi birlikte gelir. Sonraki açılışta yalnız son 14 gün okunur. |
 
 ## GitLab sekmesinin kabul kontrolü
 
@@ -347,7 +350,7 @@ Sahte modele ve sahte GitLab’a bağlı gerçek pencerede denenir: [hizli-ekle]
 | S57 | Bağlantıyı düşür, yeniden dene, bir adımı atla, programı kapatıp aç, sonra bitir | Hatanın nedeni yazar, kurulum kaldığı adımdan sürer. Atlanan adım kayıt oluşturmaz ve sunucuya gitmez, Ayarlar’dan tamamlanır. Biten kurulum bir daha açılmaz. |
 | S58 | Boş bir eski hesabı güncelle, bütün projeleri sil, tepsiden dön | Kurulum açılmaz. |
 | S59 | S3 etiketlerini ekle, aynı adla ve etiketle yeniden ekle, geri al | Proje bir kez açılır, etiketi durur, işler yerini bulur. Hepsi tek adımda geri alınır. |
-| S60 | GitLab’a bağlanıp kurulumu bitir, günlüğü aç | Eski süreler sorulmadan kendi günlerinde ve işaretli durur. Kurulumda süre adımı yoktur. |
+| S60 | GitLab’a bağlanıp kurulumu bitir, günlüğü aç | Eski sürelerin hepsi sorulmadan kendi günlerinde, işaretli ve etiketinden bulunan projesinde durur. Kurulumda süre adımı yoktur. |
 | S61 | Süreleri vermeyen sürüme, izni eksik anahtara ve başka hesaba bağlan | Nedeni yazar, günlük değişmez. Önceki hesabın farkları görünmez. |
 
 ## Planım, Çalışma Günlüğü ve Takvim’in kabul kontrolü
