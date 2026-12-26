@@ -127,7 +127,7 @@ Boş bir zaman hücresinden, aydaki günün artısından veya **Toplantı ekle**
 
 ![Çalışma ekle satırının altında okunan süre, yanında uyan GitLab işi ve Bağla düğmesi](Uygulama/gunluk-oneri.png)
 
-Uyan GitLab işi, GitLab bağlıysa yapay zekâ olmadan da önerilir (K48). Yapay zekâ bağlıysa model yakın işleri anlamına göre değerlendirir; yeni iş taslağı, yazım düzeltmesi ve inceleme de gelir ([K40–K45](Kararlar.md)). İkisi de bağlı değilse önerinin yeri görünmez, günlüğün geri kalanı çalışır.
+Uyan GitLab işi, GitLab bağlıysa yapay zekâ olmadan da önerilir (K48). Yapay zekâ bağlıysa model yakın işleri anlamına göre değerlendirir; yeni iş taslağı, yazım düzeltmesi ve inceleme de gelir ([K40–K45, K63–K66](Kararlar.md)). İkisi de bağlı değilse önerinin yeri görünmez, günlüğün geri kalanı çalışır.
 
 **Yazarken.** **Çalışma ekle**’de yazmaya kısa bir ara verince satırın altında en çok bir öneri çıkar (A42). Yanıt beklenirken hiçbir şey görünmez. Satır kaymaz, imleç yerinde kalır, `Enter` öneriyi kabul etmeden kaydeder.
 
@@ -135,7 +135,7 @@ Uyan GitLab işi, GitLab bağlıysa yapay zekâ olmadan da önerilir (K48). Yapa
 |---|---|---|
 | İşin numarası, adı ve kimin olduğu, **Bağla** | Yazılana açıkça tek bir iş uyuyor. Açık değilse durumu yazar. | İş satıra seçilir, **Ekle** ile kaydedilir. |
 | “2 yakın iş”, **İncele** | Birden çok iş yakın. | En çok üç iş listelenir, hangisi olduğunu kullanıcı seçer. |
-| “Yeni issue önerisi”, **İncele** | Değerlendirme bitti, güçlü bir iş çıkmadı. | Başlığı ve üç etiketi olan [taslak](Uygulama/gunluk-taslak.png) açılır. |
+| “Yeni issue önerisi”, **İncele** | Değerlendirme bitti, güçlü bir iş çıkmadı. | Başlığı, etiketleri ve şablonu olan [taslak](Uygulama/gunluk-taslak.png) açılır. |
 | Düzeltilmiş metin, **Uygula** | Daha öncelikli bir öneri yok. | Yazılan metin düzelir. |
 
 | Eylem | Sonuç |
@@ -144,18 +144,22 @@ Uyan GitLab işi, GitLab bağlıysa yapay zekâ olmadan da önerilir (K48). Yapa
 | **GitLab işi** | İş; numarası, adresi ya da adından bir parçayla elle bulunur. Yapay zekâ kapalıyken de çalışır. **GitLab’da ara** bilinen işlerin dışındaki eski ve kapalı işlere de bakar. Elle seçilen işi öneri değiştirmez. |
 | Taslakta başlığı düzelt | Başlığın tamamı görünür, uzunsa alt satıra geçer. Panelde “Başlık önerilemedi” yazıyorsa alanda en çok ürünün adı durur, yapılan işi kullanıcı yazar. |
 | Taslakta **Yeniden öner** | Başka bir başlık gelir. Başlık elle yazıldıysa yerinde kalır, yeni öneri altında **Bunu kullan** ile bekler. |
-| Taslakta **GitLab’da aç** | Projenin yeni iş formu tarayıcıda, yalnız başlığı yazılı olarak açılır. **Etiketleri kopyala** S1, S2 ve S3’ü panoya alır. Formu kullanıcı gönderir. Dönünce hiçbir kayıt değişmez, yeni iş aramadan seçilir. |
-| **Yeni issue aç** | Aynı formu boş açar. Yapay zekâ kapalıyken de çalışır. |
-| **AI ile incele** | [İnceleme paneli](Uygulama/gunluk-inceleme.png) özetin yerinde açılır ve seçili kayda bakar. **Sonraki** öbür kayda geçer. Listede bir satıra basınca o kayıt seçilir, seçili satıra basınca düzenleme açılır. |
-| Panelde **Bağla** | Kayıt işe bağlanır. Aynı işin başka günleri de listelenir, yalnız işaretlenenler bağlanır. Süreler, tarihler ve GitLab kutuları değişmez. |
+| Taslakta **S3 Ürün**, **S2 Platform**, **S1 İşin türü** | Üçü ve takım etiketi değiştirilebilir. Platform kesin değilse “Hangisi?” diye en çok üç seçenek çıkar, **Diğer** hepsini listeler. |
+| Taslakta **Şablon** | Etiketlere göre seçili gelir, değiştirilebilir. İçi doldurulmaz. Altında, açıklamanın sonuna eklenecek etiketler yazar. |
+| Taslakta **GitLab’da aç** | Projenin yeni iş formu tarayıcıda; başlığı, şablonu ve etiket satırıyla açılır. Formu kullanıcı gönderir, hiçbir kayıt kendiliğinden değişmez. |
+| Panelden açılan formu gönderip dön | Açılan issue “Yeni açıldı” diye gelir, **2 kaydı bağla** gibi bir düğme seçili kayıtların hepsini bağlar. Tek seferde geri alınır. |
+| **Yeni issue aç** | Yazılan iş için taslak hazırlar, uyan iş bulunsa da istenebilir. Yapay zekâ kapalıyken projenin boş formunu açar. |
+| **AI ile incele** | [İnceleme paneli](Uygulama/gunluk-inceleme.png) özetin yerinde açılır ve seçili kayda bakar. Aynı işe benzeyen, GitLab’a girilmemiş öbür kayıtları da işaretli listeler. **Sonraki** öbür kayda geçer. Listede bir satıra basınca o kayıt seçilir, seçili satıra basınca düzenleme açılır. |
+| Panelde **Bağla** | Kayıt işe bağlanır. **Aynı işe benzeyenler**’den yalnız işaretli olanlar da bağlanır. Süreler, tarihler ve GitLab kutuları değişmez. |
 | Panelde **Eski işlerde de ara** | Kaydın adı GitLab’da bir kez aranır, kapalı işler durumlarıyla gelir. |
 | Panelde **Değiştir** ve **Bağı kaldır** | Kayıtlı bağ yalnız böyle değişir. |
 | **Metin** sekmesinde **Uygula** | Önceki ve önerilen metin alt alta görünür. Yalnız günlükteki metin düzelir, görevin adı kalır. |
 | **Ayarlar → Yapay zekâ → Ayarları aç** | **Yazarken öner**, **Hızlı eklerken otomatik doldur**, **Yeni issue önerisi** ve **Yazım düzeltmesi** ayrı ayrı kapatılır. Yapay zekâ bağlı değilken ilk ikisi Ayarlar → GitLab’dadır. **Gelişmiş ayarlar**’da promptlar, hatırlanan tercihler, bağlam ve işlem geçmişi durur. |
+| **Ayarlar → GitLab → Etiket düzeni** | Takım etiketi, her ürünün platformları, iş türlerinin açıklamaları, ürün ve platformların öbür adları, hatırlanan şablonlar (K64, A55, A56). Hemen kaydolur, GitLab’da bir şey değişmez. **Sıfırla** eski issue’lardan çıkana döner. |
 
 ### Promptlar
 
-Modele verilen dokuz yönerge **Gelişmiş ayarlar → Promptlar**’dadır (K49, A49). Bağlantı denemesi dışında her birinin üç bölümü vardır: **Başlangıç**, **Benim talimatlarım**, **Yanıt biçimi ve bitiş**.
+Modele verilen on yönerge **Gelişmiş ayarlar → Promptlar**’dadır (K49, A49). Bağlantı denemesi dışında her birinin üç bölümü vardır: **Başlangıç**, **Benim talimatlarım**, **Yanıt biçimi ve bitiş**.
 
 | Eylem | Sonuç |
 |---|---|
@@ -196,7 +200,7 @@ Bağlı projenin açık ve tamamlanmamış işlerini gösterir, yalnız okur. Kl
 
 - **Hatırlatma.** Toplantıya 10 dakika kala ekranın sağ altında bir kart çıkar. **Tamam** kapatır, **5 dk sonra** erteler, başlığa tıklamak takvimi açar. Pencere kapalıyken uygulama saatin yanında bekler ve hatırlatmayı sürdürür. Süre, ses ve Windows bildirimi seçeneği Ayarlar’dadır. Windows bildirimi gösteremezse yine bu kart çıkar.
 - **Geçmiş.** Her işlem saatiyle listelenir. **Buraya dön** kayıtları o ana götürür, **Bir hafta önceye dön** aynı işi tek adımda yapar. İkisi de geri alınabilir.
-- **Ayarlar.** Yazı boyutu ve görev listesinin boyu seçilir. Bekleyenler, görev listesindeki toplantılar, öneriler, Rocket.Chat, işlemci çizimi ve Kaldığın yer kartları kapatılabilir. Yedek, örnek veriler, GitLab, Rocket.Chat ve yapay zekâ bağlantıları da buradadır. GitLab ve Rocket.Chat’in nasıl bağlanacağı orada adım adım yazar. Etiketlerden proje ekleme ve geçmiş süreleri alma da GitLab’ın altındadır.
+- **Ayarlar.** Yazı boyutu ve görev listesinin boyu seçilir. Bekleyenler, görev listesindeki toplantılar, öneriler, Rocket.Chat, işlemci çizimi ve Kaldığın yer kartları kapatılabilir. Yedek, örnek veriler, GitLab, Rocket.Chat ve yapay zekâ bağlantıları da buradadır. GitLab ve Rocket.Chat’in nasıl bağlanacağı orada adım adım yazar. Etiket düzeni, etiketlerden proje ekleme ve geçmiş süreleri alma da GitLab’ın altındadır.
 
 ## Örnek verilerle kabul kontrolü
 
@@ -256,7 +260,7 @@ Uygulamada **Örnek verilerle gez** dört projeli bir haftayı bugünün tarihiy
 
 ## Günlükte yapay zekânın kabul kontrolü
 
-[Örnek işlerle](../app/test/oneri-ornek.ts), sahte modele ve sahte GitLab’a bağlı gerçek pencerede denenir: [gunluk-ai](../app/test/e2e/gunluk-ai.test.ts) ve [ai-ayar](../app/test/e2e/ai-ayar.test.ts). İstekler ve beklemeler, denemenin ilerlettiği bir saatle sayılır: [oneri](../app/test/main/oneri.test.ts) ve [is-havuzu](../app/test/main/is-havuzu.test.ts). Kurallar: [eslestirme](../app/test/core/eslestirme.test.ts), [oneri](../app/test/core/oneri.test.ts), [havuz](../app/test/core/havuz.test.ts), [ai-hafiza](../app/test/core/ai-hafiza.test.ts) ve [ai-gecmis](../app/test/core/ai-gecmis.test.ts).
+[Örnek işlerle](../app/test/oneri-ornek.ts), sahte modele ve sahte GitLab’a bağlı gerçek pencerede denenir: [gunluk-ai](../app/test/e2e/gunluk-ai.test.ts) ve [ai-ayar](../app/test/e2e/ai-ayar.test.ts). İstekler ve beklemeler, denemenin ilerlettiği bir saatle sayılır: [oneri](../app/test/main/oneri.test.ts), [is-havuzu](../app/test/main/is-havuzu.test.ts) ve [ekip](../app/test/main/ekip.test.ts). Kurallar: [eslestirme](../app/test/core/eslestirme.test.ts), [oneri](../app/test/core/oneri.test.ts), [havuz](../app/test/core/havuz.test.ts), [issue-duzeni](../app/test/core/issue-duzeni.test.ts), [ortak-kayit](../app/test/core/ortak-kayit.test.ts), [ai-hafiza](../app/test/core/ai-hafiza.test.ts) ve [ai-gecmis](../app/test/core/ai-gecmis.test.ts).
 
 | No | Deneme | Beklenen sonuç |
 |---|---|---|
@@ -264,10 +268,10 @@ Uygulamada **Örnek verilerle gez** dört projeli bir haftayı bugünün tarihiy
 | S36 | Süreyi değiştir, metne dön, aynı metni iki pencerede yaz | Yeni istek çıkmaz, iki pencere aynı yanıtı kullanır. |
 | S37 | İki dakika boyunca yaz, sil ve yeniden yaz | Aynı anda tek istek olur. Yavaş sunucuda istekler arasında en az 5 saniye geçer, dakikada en çok 6 istek çıkar. Hızlı sunucuda sınır 30’dur. Son yazılan metin yine sorulur. |
 | S38 | Model yanıt vermeden **Ekle**’ye bas, vazgeç ya da işi elle seç | Kayıt anında yapılır. Geç gelen yanıt hiçbir şeyi değiştirmez, yeni iş önerilmez. |
-| S39 | Modeli beklet, kapat, bozuk yanıt ya da listede olmayan bir numara döndür | En geç 2 saniyede Asistan’ın kendi bulduğu iş görünür. İstek yinelenmez, yanlış iş bağlanmaz. Sonraki istek 1, 2, sonra 5 dakika bekler. |
+| S39 | Modeli beklet, kapat, bozuk yanıt ya da listede olmayan bir numara döndür | En geç 2, incelemede 3 saniyede Asistan’ın kendi bulduğu iş görünür. İstek yinelenmez, yanlış iş bağlanmaz. Sonraki istek 1, 2, sonra 5 dakika bekler. |
 | S40 | Başkasının işine tam uyan, sonra yalnız etiketi ortak olan bir çalışma yaz | Yalnız ilki önerilir. İkisi de Planım’a düşmez. |
-| S41 | Taslaktan forma geç ve dön, sonra 10 kez pencere değiştir | Adreste yalnız başlık vardır. İlk dönüşte GitLab’dan tek sayfa okunur, sonrakilerde istek çıkmaz. Bildirim, bağ ve yeni öneri oluşmaz. |
-| S42 | İki güne yazılmış aynı işi incele | Öbür gün seçilmedikçe bağlanmaz. Süreler, tarihler ve kutular ayrı kalır. |
+| S41 | Taslaktan forma geç ve dön, sonra 10 kez pencere değiştir | Adreste başlık, şablonun adı ve etiket satırı vardır, günlük metni yoktur. İlk dönüşte GitLab’dan tek sayfa okunur, sonrakilerde istek çıkmaz. Bildirim, bağ ve yeni öneri oluşmaz. |
+| S42 | İki güne yazılmış aynı işi incele | Öbür gün işaretli gelir, işareti kaldırılırsa bağlanmaz. Süreler, tarihler ve kutular ayrı kalır. |
 | S43 | Süresiyle bitirilen görevin metnini günlükte düzelt | Günlükteki metin değişir, görevin adı durur. |
 | S44 | Yapay zekâyı kapat, GitLab’ı erişilemez yap | Yapay zekâ düğmeleri kalkar, uyan iş okunmuş işlerden yine önerilir. Kayıt, görev bitirme, dışa aktarma, elle bağlama ve form çalışır. |
 | S45 | Yönergeyi değiştir, 100 tercihi sabitle, hesabı değiştir, geçici bağlamı temizle | Eski yanıt kullanılmaz, tercihler başka hesaba geçmez. Sabitlenenler, görevler ve günlük durur. |
@@ -276,6 +280,10 @@ Uygulamada **Örnek verilerle gez** dört projeli bir haftayı bugünün tarihiy
 | S49 | “XYZ proje toplantısı” yaz, sonra yalnız “toplantı”, yalnız “XYZ” | İlki modelle de modelsiz de atanmamış “XYZ \| Toplantı&Destek” işini bulur. Öbürlerinde iş seçilmez. “XYK \| Toplantı&Destek” hiç bağlanmaz. |
 | S50 | Kapanmış bir işe uyan çalışma yaz, **Eski işlerde de ara** de | İş durumuyla görünür, denk açık iş varsa o önce gelir. **Bağla** denmeden bağlanmaz. |
 | S51 | Yönergenin üç bölümünü değiştir, **Modele gidecek metin**’i aç, **Dene**, bir bölümü geri döndür | Gösterilen metin gönderilenle aynıdır. Deneme kayıt oluşturmaz, öbür bölümler yerinde kalır. 1.6.2’de yazılmış özel metin durur. |
+| S72 | Aynı işin üç kaydını, bir toplantıyı ve GitLab’a girilmiş bir kaydı yazıp **AI ile incele** de, formu aç, gönder, dön | Yalnız benzeyen girilmemiş kayıtlar listelenir. Form açmak bağlamaz. Dönünce yeni issue tek düğmeyle işaretlilerin hepsine bağlanır, hepsi birlikte geri alınır. |
+| S73 | Taslakta işin türünü ve platformu değiştir, **GitLab’da aç** de | Şablon türe göre değişir, öbür etiketler yerinde kalır. Şablonda bulunan etiket yeniden eklenmez, eksikler en alta yazılır. |
+| S74 | **Etiket düzeni**’nde bir ürüne platform ekle, birini çıkar, türe açıklama yaz | Taslak yeni düzene göre seçer, tek kalan platform sorulmaz. Elle seçilen şablon hatırlanır ve unutulabilir. |
+| S75 | Projeyi bağla, on saat açık bırak, kapatıp aç, gece tepside bırak | İlk okumadan sonra yalnız değişen işler istenir, yorumlar baştan okunmaz. Tam okuma 04.00–06.00 arasında bir kez yapılır. |
 
 ## Hızlı ekle’nin ve kurulumun kabul kontrolü
 

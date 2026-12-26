@@ -76,6 +76,12 @@ Klavyede `5` ile açılır. Bütün eylemler [akışlarda](Akislar.md#gitlab-sek
 - Takvim’in altında geciken ve o gün biten görevler günün altında, bu ayın ve gelecek ayın listelerinde yalnız GitLab işleri var ([K59, A52](Kararlar.md)).
 - Süre ve mola GitLab’daki gibi tek kutuya yazılıyor. Yeni mesaide mola 1 saat yazılı geliyor ([A17, A19](Kararlar.md)).
 
+**Henüz yayımlanmadı.** Kodda hazır, 1.8.1’den sonraki sürümle gelecek:
+
+- **AI ile incele** aynı işe benzeyen, GitLab’a girilmemiş kayıtları birlikte getirir. Yeni issue başlığı, dört etiketi ve şablonuyla açılır, dönünce tek tuşla hepsine bağlanır ([K64–K66](Kararlar.md)).
+- Etiketlerin ve şablonun nasıl seçileceği [Etiket düzeni](Akislar.md#günlükte-yapay-zekâ)’nden değişir ([A55, A56](Kararlar.md)).
+- GitLab’dan yalnız değişenler okunur, tam okuma günde birdir ([K63](Kararlar.md)).
+
 **Önceki sürümler.** 1.8.0’da Planım, Takvim ve Çalışma Günlüğü yeni düzenine geçti, işler son gününe göre sıralandı, Diğer işler geldi, Asistan’ın koyduğu tarih gecikme saydırmaz oldu ([K54–K59, A54, K43](Kararlar.md)). 1.7.0’da uyan iş yapay zekâ kapalıyken de bulunur oldu, Hızlı ekle kendisi dolmaya başladı, kurulum adımları geldi, yönergelerin tamamı açıldı, ekipte kişi sırası seçilir oldu ([K47–K53](Kararlar.md)). 1.6.2’de takvim ayla açılır oldu, günlükte kutu başa geçti, mola saatle yazıldı, cumartesinin normali 5 saat oldu, ekipte yalnız açık işi olanlar kaldı ([A04, A19, A21, A27, A34, K29](Kararlar.md)). 1.6.1 not kaybı, yanlış güne bağlanan toplantı kaydı ve karışan GitLab önerileri gibi hataları giderdi ([A18, A22, A24, A26](Kararlar.md)). Çalışma Günlüğü’ne yapay zekâ desteği 1.6.0’da geldi ([K40–K45](Kararlar.md)). Ekip planı 1.5.1’de sıklaştı ve fareyle yakınlaşır oldu ([A28, A30, A31](Kararlar.md)). GitLab sekmesi 1.5.0’da geldi ([K30–K34](Kararlar.md)), günü geçen işler 1.4.1’de Gecikenler’e ayrıldı ([K28](Kararlar.md)), Çalışma Günlüğü 1.4.0’da geldi ([K24–K27](Kararlar.md)).
 
 **Şirkette denenmeyi bekleyen.** Kullanıcı 1.1.0’ı şirketin GitLab’ına bağladı. Ondan sonra gelen GitLab özellikleri, yapay zekâ ve Rocket.Chat yalnız sahte sunucularla denendi ([B01, B02, B04, B07–B11](Kararlar.md)).
