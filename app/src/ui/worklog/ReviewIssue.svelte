@@ -11,6 +11,7 @@
   import { a } from '../lib/app.svelte.ts';
   import { api } from '../lib/bridge.ts';
   import { openLink } from '../lib/menus.ts';
+  import { times } from '../lib/times.svelte.ts';
   import Icon from '../parts/Icon.svelte';
   import IssueSearch from '../parts/IssueSearch.svelte';
   import Draft from './Draft.svelte';
@@ -34,9 +35,11 @@
   const mine = $derived(!!opened.issue && opened.ids.includes(entry.id));
   /** Birlikte bağlanabilecek öbür kayıtlar: GitLab’a girilmemiş, aynı işe benzeyenler ve aynı çalışmanın başka günleri. Süreleri ayrı kalır. */
   const others = $derived([...new Set([...adviser.mates, ...(mine ? opened.ids : []), ...sameWorks(a.state, entry).map((e) => e.id)])].flatMap((id) => { const e = a.state.workEntries[id]; return e && !e.link && e.id !== entry.id ? [e] : []; }));
+  /** Süresi GitLab’a girilmemiş kayıt. Bağlanmadan tiklenen de girilmemiştir. */
+  const isOut = (e: WorkEntry) => markOf(e) === 'open' || times.isLoose(e);
   /** Kullanıcının değiştirdiği işaretler. Dokunulmayan kayıt, GitLab’a girilmediyse işaretlidir. */
   let marks = $state<Record<Id, boolean>>({});
-  const also = $derived(others.filter((e) => marks[e.id] ?? (mine ? opened.ids.includes(e.id) : markOf(e) === 'open')).map((e) => e.id));
+  const also = $derived(others.filter((e) => marks[e.id] ?? (mine ? opened.ids.includes(e.id) : isOut(e))).map((e) => e.id));
 
   const advice = $derived(adviser.advice), waiting = $derived(pausing || adviser.busy);
   const issue = $derived(picked ?? (linked ? null : (advice?.issue ?? null)));
@@ -114,7 +117,8 @@
   async function link(to: PoolIssue) {
     // Bağlanınca ekrandaki öneri düşer, kimliği önceden alınır.
     const days = [...also], { id } = entry, from = advice && [...(advice.issue ? [advice.issue] : []), ...near].includes(to) ? advice.id : null;
-    if (!(await a.run({ type: 'work.link', ids: [id, ...days], link: to.link }))) return;
+    const all = [entry, ...others.filter((e) => days.includes(e.id))];
+    if (!(await a.run({ type: 'work.link', ids: [id, ...days], link: to.link, unmark: times.unsent(all, to.link) }))) return;
     settle(from, 'linked', id);
     if (mine) opened.wait([]);
     picked = null;
@@ -149,7 +153,7 @@
       {#each others as o (o.id)}
         <label class="pickrow">
           <input type="checkbox" checked={also.includes(o.id)} onchange={(e) => (marks[o.id] = e.currentTarget.checked)}>
-          <span class="pickname">{o.title}<span class="small muted">{[fmtDay(o.day), o.minutes === null ? 'Süresiz' : shortSpan(o.minutes), a.project(o.projectId)?.name, markOf(o) === 'open' ? '' : 'GitLab’a girilmiş'].filter(Boolean).join(' · ')}</span></span>
+          <span class="pickname">{o.title}<span class="small muted">{[fmtDay(o.day), o.minutes === null ? 'Süresiz' : shortSpan(o.minutes), a.project(o.projectId)?.name, isOut(o) ? '' : 'GitLab’a girilmiş'].filter(Boolean).join(' · ')}</span></span>
         </label>
       {/each}
     </div>

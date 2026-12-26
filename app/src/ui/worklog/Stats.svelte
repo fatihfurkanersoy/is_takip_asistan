@@ -6,6 +6,7 @@
   import { buckets, overtime, workStats, type Bucket, type Unit } from '../../core/work-stats.ts';
   import { periodName, type Span } from '../../core/work-period.ts';
   import { a, colorOf, iconOf, PLAIN } from '../lib/app.svelte.ts';
+  import { times } from '../lib/times.svelte.ts';
   import Icon from '../parts/Icon.svelte';
   import Columns, { type Column } from './Columns.svelte';
   import Norm from './Norm.svelte';
@@ -18,7 +19,7 @@
   const period = $derived(a.statsPeriod);
   const length = $derived(diffDays(period.from, period.to) + 1);
   const days = $derived(worksBetween(a.state, period.from, period.to));
-  const sum = $derived(workStats(a.state, days));
+  const sum = $derived(workStats(a.state, days, times.isLoose));
   const over = $derived(overtime(days, a.settings.norm));
   const range = $derived(stats.span === 'year' ? String(yearOf(period.to)) : periodName(period));
 

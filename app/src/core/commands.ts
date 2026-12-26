@@ -123,7 +123,8 @@ export type Command =
       marked?: boolean; merge?: Merge; mergedNote?: string;
     }
   /** Seçilen kayıtların GitLab işi. Birkaç günün kaydı tek işlemde bağlanır; tarihleri, süreleri ve kutuları değişmez. */
-  | { type: 'work.link'; ids: Id[]; link: WorkLink | null }
+  /** `unmark`: bağlanmadan tiklenmiş kayıtlar. Süreleri GitLab’a hiç gitmediği için tikleri bağlanınca kalkar. */
+  | { type: 'work.link'; ids: Id[]; link: WorkLink | null; unmark?: Id[] }
   /** “Bu çalışmayı GitLab’a girdim” kutusu. O andaki süre de saklanır. GitLab’a bir şey göndermez, gönderen time-send.ts’tir. */
   | { type: 'work.mark'; id: Id; done: boolean }
   | { type: 'work.remove'; id: Id }
@@ -852,7 +853,7 @@ const handlers: Handlers = {
   'work.link'(d, c, ctx) {
     const all = [...new Set(c.ids)].map((id) => need(d, 'workEntries', id)), link = bare(c.link);
     if (!all.length) throw new Refusal('Önce bir kayıt seç.');
-    for (const e of all) if (!same(e.link, link)) d.patch('workEntries', e.id, { link, updatedAt: ctx.now, ...sourced(e, { day: e.day, link }) });
+    for (const e of all) if (!same(e.link, link)) d.patch('workEntries', e.id, { link, updatedAt: ctx.now, ...sourced(e, { day: e.day, link }), ...(c.unmark?.includes(e.id) && boxed(e, false, ctx)) });
     return { text: link ? `#${link.iid} ${all.length > 1 ? `${all.length} kayda ` : ''}bağlandı` : 'GitLab bağlantısı kaldırıldı', about: all[0]!.title, quiet: true, created: all[0]!.id };
   },
   'work.mark'(d, c, ctx) {

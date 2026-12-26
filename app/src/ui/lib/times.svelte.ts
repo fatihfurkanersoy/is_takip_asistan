@@ -40,36 +40,49 @@ class Times {
   sends = (link: WorkLink | null) => this.writes && !!link && this.#home(link);
   /** GitLab’daki kaydı şimdiki hesabın ve projenindir, oradan silinebilir. */
   isMine = (e: WorkEntry) => this.writes && isBacked(e) && (!e.source!.scope || e.source!.scope === a.times.scope);
+  /** Süresinin gideceği bir GitLab işi olmayan satır: iş seçilmemiş ya da bağlı projenin değil. Tiki yeşile dönmez, kutusu kesik çizgilidir (K76). */
+  isLoose = (e: WorkEntry) => this.writes && !isBacked(e) && !this.#home(e.link);
+  /** Kutunun hâli. Bağlı olmayan satırın süresi GitLab’a yazılmadığı için sonradan değişmesi tiki bozmaz. */
+  markOf = (e: WorkEntry): Mark => {
+    const mark = markOf(e);
+    return mark === 'changed' && this.isLoose(e) ? 'done' : mark;
+  };
   work = (id: Id) => a.times.working[id];
   gap = (e: WorkEntry) => gapOf(e, a.state.timeLogs);
   /** Satırın karşılığı belirsiz: panelde seçilmeden gönderilmez. */
   isAsked = (id: Id) => this.#asked.has(id);
   /** Kutunun görünen hâli. GitLab’daki süresi tutmayan işaret, yeşil değil kehribardır. */
   boxOf(e: WorkEntry): Mark {
-    const mark = markOf(e), gap = this.gap(e);
+    const mark = this.markOf(e), gap = this.gap(e);
     return gap && gap !== 'kept' && !isCalm(e, gap) ? 'changed' : mark;
   }
   /** “GitLab’a girilecekler” içinde mi? Kontrol bekleyenler üçgendedir, burada ikinci kez sayılmaz. */
   isDue = (e: WorkEntry) => {
-    const mark = markOf(e);
+    const mark = this.markOf(e);
     return this.on ? (mark === 'open' && !this.isAsked(e.id)) || (mark === 'changed' && !e.source) : mark === 'open' || mark === 'changed';
   };
 
   /** Kutuya basmanın tek yolu. `edit` süresi olmayan satırın formunu açar. */
   async press(e: WorkEntry, edit: () => void) {
-    const gap = this.gap(e), mark = markOf(e), local = (done: boolean) => a.run({ type: 'work.mark', id: e.id, done });
+    const gap = this.gap(e), mark = this.markOf(e), local = (done: boolean) => a.run({ type: 'work.mark', id: e.id, done });
     if (this.work(e.id)) return;
     if (this.troubles.some((t) => t.key === e.id) && gap !== 'kept') return this.open(e.id);
     if (this.isAsked(e.id)) return this.open(e.id);
     if (isBacked(e) && mark !== 'kept') return void (this.isMine(e) ? (this.ask = { kind: 'clear', id: e.id }) : await local(false));
     if (mark === 'done') return void (await local(false));
-    if (!this.sends(e.link) || mark === 'changed') return void (await local(true));
+    if (!this.sends(e.link) || mark === 'changed') return void ((await local(true)) && this.isLoose(e) && this.warnLoose(e.link));
     if (e.minutes === null) {
       a.say('Önce süresini yaz, sonra GitLab’a gönder.', { warn: true });
       return edit();
     }
     await this.send(e.id);
   }
+  /** Bağlı olmayan iş her tiklendiğinde, ekranın altında. */
+  warnLoose(link: WorkLink | null) {
+    a.say(link ? 'Bu iş bağlı projede değil, süresi GitLab’a gönderilmedi.' : 'Bu iş GitLab’a bağlanmadan tiklendi, süresi gönderilmedi.', { warn: true });
+  }
+  /** Bağlanmadan tiklenmiş satırlar. Süresi gönderilebilecek bir işe bağlanınca tikleri kalkar, yoksa gönderilmiş görünürlerdi. */
+  unsent = (all: WorkEntry[], link: WorkLink | null): Id[] => (this.sends(link) ? all.filter((e) => e.markedAt !== null && this.isLoose(e)).map((e) => e.id) : []);
   async send(id: Id) {
     if (this.#lacks()) return;
     await attempt(async () => {

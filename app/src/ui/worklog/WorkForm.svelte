@@ -6,7 +6,7 @@
   import { isAskable, isMeaningful, normalText, type PoolIssue } from '../../core/match.ts';
   import { activeProjects, byPos, type Id, type Task, type WorkEntry, type WorkLink } from '../../core/model.ts';
   import { clean } from '../../core/text.ts';
-  import { joinNotes, markNote, markOf, readSpan, shortSpan, WORK_NOTE_MAX } from '../../core/work.ts';
+  import { joinNotes, markNote, readSpan, shortSpan, WORK_NOTE_MAX } from '../../core/work.ts';
   import { Adviser, aiOn, drafts, hasProject, hush, isHushed, openBlankForm, settle } from '../lib/advice.svelte.ts';
   import { a, nameOf } from '../lib/app.svelte.ts';
   import { ISSUE_HELP, issueName, issueOptions, readIssue } from '../lib/options.ts';
@@ -41,7 +41,8 @@
   /** Alana dokunulmadıysa satırın kendi işi durur. */
   const link = $derived(f.issue === null ? f.link : f.issue.trim() ? readIssue(f.issue) : null);
   /** Kutunun kaydederken yapacağı iş: bağlı projenin işinde süre kaydedince gönderilir. Süresi GitLab’da duran satırın kutusu yalnız satırdadır. */
-  const sends = $derived(!!first && markOf(first) === 'open' && times.sends(link)), boxed = $derived(!first?.source?.ids.length);
+  const own = $derived(!first || times.unsent([first], link).length ? 'open' : times.markOf(first));
+  const sends = $derived(!!first && own === 'open' && times.sends(link)), loose = $derived(!!first && times.isLoose({ ...first, link })), boxed = $derived(!first?.source?.ids.length);
   const dayProblem = $derived(!isDay(f.day) || f.day < FIRST_DAY ? 'Geçerli bir tarih seç.' : f.day > a.today ? 'Gelecek bir güne çalışma yazılamaz.' : null);
   const problem = $derived(!f.title.trim() ? 'Yapılan işi yaz.' : (span.problem ?? dayProblem ?? (f.issue?.trim() && !link ? (first ? ISSUE_HELP : 'Listeden bir iş seç ya da numarasını yaz, örneğin #31.') : null)));
   /** Bir görevin bir günde tek satırı olur. Varsa ne yapılacağını kullanıcı seçer. */
@@ -187,20 +188,22 @@
     }
     if (twin && !merge) return;
     busy = true;
+    const ticked = !box ? null : sends ? 'send' : loose ? 'loose' : null, to = link;
     const { title, projectId, taskId, note } = f, { minutes } = span, mergedNote = joined ?? undefined;
     // Düzenlerken yalnız değişen alanlar gider: silinen projenin adı gibi eski bilgiler durur.
     const r = await a.run(first
       ? {
           type: 'work.edit', id: first.id, merge, mergedNote, ...(title.trim() !== first.title && { title }), ...(minutes !== first.minutes && { minutes }), ...(f.day !== first.day && { day: f.day }),
           ...(projectId !== ownProject && { projectId }), ...(taskId !== first.taskId && { taskId }), ...(note.trim() !== first.note && { note }),
-          ...(link?.url !== first.link?.url && { link }), ...(box !== null && !sends && { marked: box }),
+          ...(link?.url !== first.link?.url && { link }), ...(!sends ? box !== null && { marked: box } : first.markedAt !== null && { marked: false }),
         }
       : { type: 'work.add', day: f.day, title, minutes, projectId, taskId, link, note, merge, mergedNote });
     busy = false;
     if (!r) return;
     if (first) {
       onclose();
-      if (box && sends) await times.send(r.created ?? first.id);
+      if (ticked === 'send') await times.send(r.created ?? first.id);
+      if (ticked === 'loose') times.warnLoose(to);
       return;
     }
     const by = f.issue ? { id: null } : origin;
@@ -306,7 +309,7 @@
       {#if boxed}
         <div class="markcell">
           <span aria-hidden="true">{sends ? 'Gönder' : 'GitLab'}</span>
-          <MarkBox mark={box === null ? markOf(first) : box ? 'done' : 'open'} {sends} label="{sends ? 'Kaydedince GitLab’a gönder' : 'GitLab’a girdim'}, {first.title}" onclick={() => (box = !(box ?? markOf(first) === 'done'))} />
+          <MarkBox mark={box === null ? own : box ? 'done' : 'open'} {sends} {loose} label="{sends ? 'Kaydedince GitLab’a gönder' : loose ? 'GitLab’a bağlı değil' : 'GitLab’a girdim'}, {first.title}" onclick={() => (box = !(box ?? own === 'done'))} />
         </div>
       {/if}
       <label class="short">Süre<input bind:this={spanInput} class="field" autocomplete="off" maxlength="24" placeholder="Süre gir" value={f.span} oninput={(e) => set({ span: valueOf(e) })}></label>
@@ -317,7 +320,7 @@
     <div class="formrow">{@render note()}</div>
     {#if twin}{@render conflict(twin)}{/if}
     <div class="pair wrap workfoot">
-      {#if box === null && markNote(first)}<p class="marknote"><Icon name="repeat" /><span>{markNote(first)}</span></p>{/if}
+      {#if box === null && !loose && !sends && markNote(first)}<p class="marknote"><Icon name="repeat" /><span>{markNote(first)}</span></p>{/if}
       <span class={['small reading', { warn: warned && problem }]} role="status">{reading}</span>
       <div class="row">
         <button type="button" class="icon" aria-label="Kaydı sil, {first.title}" title="Kaydı sil, görev ve GitLab işi durur" onclick={remove}><Icon name="trash" /></button>

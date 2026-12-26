@@ -262,6 +262,9 @@ body{overflow:hidden;user-select:none;-webkit-user-select:none}
 .iz .markbox.changed i{background:var(--late);border-color:var(--late)}
 .iz .markbox.changed i:after{content:"";width:8px;height:2px;border-radius:1px;background:var(--ground)}
 .iz .markbox.sends i{border-color:var(--hi)}
+.iz .markbox.loose i{border-style:dashed;border-color:var(--tick);background:none}
+.iz .markbox.loose:hover i{border-color:var(--hi)}
+.iz .markbox.loose.done i:after{border-color:var(--sub)}
 .iz .markbox.busy{cursor:progress;opacity:.55}
 /* Satırın GitLab durumu, numaranın solunda tek sözle: gönderilecek, farklı, oradan geldi. */
 .iz .sync{flex:none;display:inline-flex;align-items:center;gap:6px;min-height:20px;margin:0 13px 0 auto;padding:0;border-radius:5px;font-size:12.6px;font-weight:480;line-height:1.35;color:var(--sub);white-space:nowrap;font-variant-numeric:tabular-nums;--sz:13px}

@@ -327,6 +327,10 @@ test('birkaç kayıt aynı işe tek adımda bağlanır: tarih, süre ve GitLab k
   assert.deepEqual(applyChanges(islem.state, revert(islem.state, islem.changes)), s0, 'tek geri alma ikisini de çözer');
   assert.deepEqual(yap(islem.state, { type: 'work.link', ids, link: bag(18) }).changes, [], 'zaten bağlı satır geçmişe yazılmaz');
   assert.equal(yap(islem.state, { type: 'work.link', ids: [ids[0]!], link: null }).state.workEntries[ids[0]!]!.link, null);
+  // Bağlanmadan tiklenmiş satırın süresi GitLab’a gitmemişti: bağlanınca yalnız onun tiki kalkar.
+  const tikli = sirala(s0, ...ids.map((id): Command => ({ type: 'work.mark', id, done: true }))), bagli = yap(tikli, { type: 'work.link', ids, link: bag(18), unmark: [ids[0]!] });
+  assert.deepEqual(ids.map((id) => markOf(bagli.state.workEntries[id]!)), ['open', 'done']);
+  assert.deepEqual(applyChanges(bagli.state, revert(bagli.state, bagli.changes)), tikli);
   assert.throws(() => yap(s0, { type: 'work.link', ids: [], link: bag(18) }), Refusal);
   assert.throws(() => yap(s0, { type: 'work.link', ids: ['yok'], link: bag(18) }), Refusal);
 });

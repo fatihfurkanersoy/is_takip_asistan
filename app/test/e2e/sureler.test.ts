@@ -2,7 +2,7 @@
 import type { ServerResponse } from 'node:http';
 import assert from 'node:assert/strict';
 import { dene, dugme, git, gunluk, kayit, kutu, madde, okundu, ornekHafta, panel, projeler, satir, sunucuda, sure, uyarilar, yaz, yazilan } from './sure-yardim.ts';
-import { cagir, kayitlar } from './yardim.ts';
+import { cagir, kayitlar, komut } from './yardim.ts';
 import { olana } from '../bekle.ts';
 import { ahmet } from '../ekip-ornek.ts';
 
@@ -58,7 +58,7 @@ await dene('boş kutu süreyi bir kez gönderir, işareti kaldırınca GitLab’
   git.gecikme = 0;
   assert.deepEqual([yazilan(), sunucuda(), await isaret(p, 'Ölçüm raporu')], [['ekle'], [[138, '2026-12-26', 45, 'Ölçüm raporu']], 'true']);
 
-  // İşi olmayan satırın kutusu eskisi gibi yalnız işarettir. Süresi olmayan satır formunu açar.
+  // İşi olmayan satır tiklenir, istek gitmez. Süresi olmayan satır formunu açar.
   await kutu(p, 'Bağsız iş').click();
   assert.equal(await isaret(p, 'Bağsız iş'), 'true');
   await kutu(p, 'Süresiz iş').click();
@@ -91,6 +91,65 @@ await dene('boş kutu süreyi bir kez gönderir, işareti kaldırınca GitLab’
   await olana(async () => (await isaret(p, 'Ölçüm raporu')) === 'false' && !sunucuda().length, 'kayıt silindi');
   await okundu(p);
   assert.deepEqual([await durum(p, 'Ölçüm raporu'), (await kayit(p, 'Ölçüm raporu'))?.minutes, yazilan()], ['GitLab’a gönder', 45, ['ekle', 'sil']]);
+});
+
+await dene('GitLab işine bağlı olmayan iş: kutusu kesik çizgilidir, tikleyince yeşile dönmez ve altta tek uyarı çıkar', async (p) => {
+  await yaz(p, '2026-12-26', 'Bağlı iş', 60, 138);
+  await yaz(p, '2026-12-26', 'Depo sayımı', 25);
+  await yaz(p, '2026-12-26', 'Bilgisayar kurulumu', 40);
+  await komut(p, { type: 'work.add', day: '2026-12-26', title: 'Yan proje', minutes: 30, link: { project: 'baska/isler', iid: 7, url: `${git.url}/baska/isler/-/issues/7` } });
+}, async ({ p }) => {
+  const cizim = (ad: string) => kutu(p, ad).locator('i').evaluate((x) => { const s = getComputedStyle(x); return [s.borderTopStyle, s.backgroundColor === 'rgba(0, 0, 0, 0)' ? 'boş' : 'dolu']; });
+  const bildirim = p.locator('.notice'), BAGSIZ = 'Bu iş GitLab’a bağlanmadan tiklendi, süresi gönderilmedi.';
+  const kapatildi = async () => { await bildirim.getByRole('button', { name: 'Bildirimi kapat' }).click(); await bildirim.waitFor({ state: 'detached' }); };
+  if (await bildirim.count()) await kapatildi();
+  assert.deepEqual([await cizim('Bağlı iş'), await cizim('Depo sayımı'), await cizim('Yan proje')], [['solid', 'boş'], ['dashed', 'boş'], ['dashed', 'boş']], 'tiklemeden de belli olur');
+
+  // Her tikte bir kez, sayfanın altında ve tek bildirim olarak çıkar. Satırlara yazı eklenmez.
+  for (const ad of ['Depo sayımı', 'Bilgisayar kurulumu']) {
+    await kutu(p, ad).click();
+    await bildirim.getByText(BAGSIZ).waitFor();
+    assert.deepEqual([await bildirim.count(), await isaret(p, ad), await cizim(ad), await satir(p, ad).locator('.sync, .marknote').count()], [1, 'true', ['dashed', 'boş'], 0]);
+    await p.waitForTimeout(250);
+    const { top, bottom } = await bildirim.evaluate((x) => x.getBoundingClientRect());
+    assert.ok(top > 780 && bottom <= 900, `bildirim ${top}–${bottom}`);
+    await kapatildi();
+  }
+  await kutu(p, 'Yan proje').click();
+  await bildirim.getByText('Bu iş bağlı projede değil, süresi GitLab’a gönderilmedi.').waitFor();
+  await kapatildi();
+  // Tiki kaldırmak uyarmaz. Bağlı olmayan satır eşleşenlere sayılmaz, süresi değişince tiki bozulmaz.
+  await kutu(p, 'Yan proje').click();
+  await olana(async () => (await isaret(p, 'Yan proje')) === 'false', 'tik kalktı');
+  await komut(p, { type: 'work.edit', id: (await kayit(p, 'Bilgisayar kurulumu'))!.id, minutes: 55 });
+  assert.deepEqual([await bildirim.count(), await p.locator('.gitlabcard > :first-child span').innerText(), await isaret(p, 'Bilgisayar kurulumu'), yazilan()], [0, '0 / 4 eşleşti', 'true', []]);
+
+  // Tikli satır sonradan işe bağlanınca gönderilmiş görünmez, gönderilmeyi bekler.
+  const form = p.locator('.workform');
+  await satir(p, 'Depo sayımı').locator('.namebtn').click();
+  assert.equal(await form.getByRole('checkbox', { name: 'GitLab’a bağlı değil, Depo sayımı' }).getAttribute('aria-checked'), 'true');
+  await form.getByLabel('GitLab işi').fill('#142');
+  await olana(async () => (await form.getByRole('checkbox', { name: 'Kaydedince GitLab’a gönder, Depo sayımı' }).getAttribute('aria-checked')) === 'false', 'kutu gönderilecek oldu');
+  await dugme(form, 'Kaydet').click();
+  await form.waitFor({ state: 'detached' });
+  assert.deepEqual([await durum(p, 'Depo sayımı'), await isaret(p, 'Depo sayımı'), await cizim('Depo sayımı'), yazilan()], ['GitLab’a gönder', 'false', ['solid', 'boş'], []]);
+  await kutu(p, 'Depo sayımı').click();
+  await olana(() => sunucuda().length === 1, 'gönderildi');
+  await okundu(p);
+  assert.deepEqual([await cizim('Depo sayımı'), await bildirim.count()], [['solid', 'dolu'], 0], 'giden süre yeşildir');
+
+  // Formdan tiklemek de aynı uyarıyı verir. Tikle gönderme kapalıyken kutular elle işarettir, uyarı çıkmaz.
+  await satir(p, 'Yan proje').locator('.namebtn').click();
+  await form.getByRole('checkbox').click();
+  await dugme(form, 'Kaydet').click();
+  await bildirim.getByText('Bu iş bağlı projede değil').waitFor();
+  await kapatildi();
+  await cagir(p, 'settings', { gitlab: { send: false } });
+  await olana(async () => (await cizim('Yan proje')).join() === 'solid,dolu', 'elle işaret yeşildir');
+  await kutu(p, 'Yan proje').click();
+  await kutu(p, 'Yan proje').click();
+  await olana(async () => (await isaret(p, 'Yan proje')) === 'true', 'yeniden işaretlendi');
+  assert.equal(await bildirim.count(), 0);
 });
 
 await dene('silmek yerine gizleme önerilir, gizlenen Ayarlar’dan geri konur, silinen GitLab’dan da gider', async (p) => {

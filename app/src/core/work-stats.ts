@@ -52,8 +52,9 @@ function jobsOf(s: State, entries: readonly WorkEntry[]): Job[] {
   }).filter((j) => j.minutes).sort((a, b) => byMinutes(a, b) || a.title.localeCompare(b.title, 'tr'));
 }
 
-export function workStats(s: State, days: readonly DayWork[]): WorkStats {
-  const entries = days.flatMap((w) => w.entries), compared = days.filter((w) => w.left !== null);
+/** `isLoose`: tiki GitLab’a girildi demek olmayan, işe bağlanmamış satır. Tiklendiyse girilenlere de bekleyenlere de sayılmaz. */
+export function workStats(s: State, days: readonly DayWork[], isLoose: (e: WorkEntry) => boolean = () => false): WorkStats {
+  const entries = days.flatMap((w) => w.entries), compared = days.filter((w) => w.left !== null), counted = entries.filter((e) => e.markedAt === null || !isLoose(e));
   const kinds = (kind: string) => days.filter((w) => w.hours?.kind === kind).length;
   const projects = [...Map.groupBy(entries, projectKey).values()].map((all): ProjectShare => {
     const { projectId: id } = all[0]!;
@@ -67,7 +68,7 @@ export function workStats(s: State, days: readonly DayWork[]): WorkStats {
     leave: kinds('leave'), holiday: kinds('holiday'),
     // Projesiz işler hep listededir, en sonda durur.
     projects: projects.sort((a, b) => Number(!a.name) - Number(!b.name) || byMinutes(a, b)),
-    jobs: jobsOf(s, entries), waiting: waitingOf(entries), marked: sumOf(entries.filter((e) => e.markedAt !== null && e.markedMinutes === e.minutes)),
+    jobs: jobsOf(s, entries), waiting: waitingOf(counted), marked: sumOf(counted.filter((e) => e.markedAt !== null && e.markedMinutes === e.minutes)),
   };
 }
 

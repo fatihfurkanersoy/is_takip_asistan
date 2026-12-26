@@ -19,7 +19,9 @@
   /** Boş kutusu GitLab’a süre yazan, gönderilmeyi bekleyen satır. */
   const due = $derived(mark === 'open' && !work && times.sends(entry.link) && !times.isAsked(id));
   const WORKS = { sending: 'Gönderiliyor…', removing: 'Siliniyor…', unsure: 'Sonuç belirsiz' };
-  const note = $derived(markNote(entry));
+  /** Bir GitLab işine bağlı olmayan satır: kutusu kesik çizgilidir. */
+  const loose = $derived(times.isLoose(entry));
+  const note = $derived(loose ? null : markNote(entry));
   const project = $derived(workProject(a.state, entry));
   /** İnceleme açıkken ada basmak kaydı seçer, seçilisine basmak düzenler. */
   const review = $derived(aiOn() ? a.log.review : null), selected = $derived(review?.id === id);
@@ -37,7 +39,7 @@
 <div
   bind:this={row} class={['workrow', mark, { selected, tosend: due }]} aria-current={selected || undefined} data-work={id} data-flash={a.flash === id || undefined} {@attach flash(id)}
   oncontextmenu={(e) => openMenu(e, entry.title, workMenu(entry, onedit))}>
-  <MarkBox {mark} taken={!!entry.source} sends={due} busy={!!work} label="{due ? 'GitLab’a gönder' : 'GitLab’a girdim'}, {entry.title}" onclick={toggle} />
+  <MarkBox {mark} taken={!!entry.source} sends={due} {loose} busy={!!work} label="{due ? 'GitLab’a gönder' : loose ? 'GitLab’a bağlı değil' : 'GitLab’a girdim'}, {entry.title}" onclick={toggle} />
   <SpanCell {entry} />
   <div class="workcopy">
     <button type="button" class="namebtn" title={review && !selected ? 'Bu kaydı incele' : entry.note ? `Not: ${entry.note}` : 'Ayrıntısını düzenle'} onclick={press}>
