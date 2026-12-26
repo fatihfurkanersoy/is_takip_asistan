@@ -20,6 +20,7 @@
     "test:kurulum": "node test/kurulum.ts",
     "tasarim": "node scripts/tasarim.ts",
     "simge": "node scripts/simge.ts",
+    "tara": "node scripts/tara.ts",
     "paket": "node scripts/paketle.ts"
   },
   "devDependencies": {

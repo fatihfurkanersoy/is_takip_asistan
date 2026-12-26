@@ -17,6 +17,7 @@ Node.js 24 ya da yenisi gerekir, 26.15 ile denendi. Komutlar bu klasörde çalı
 | `npm run test:kurulum -- <önceki kurulum dosyası>` | Yeni kurulumu önceki sürüm açıkken üstüne kurar, kayıtların durduğuna bakar, sonra kaldırır. Asistan’ın kurulu olduğu bilgisayarda çalışmaz. |
 | `npm run tasarim` | Stili ve bağımsız taslağı [onaylanan kaynaktan](../Docs/Tasarim/Kaynak/asistan.html) yeniden üretir |
 | `npm run simge` | Program ve tepsi simgelerini, tasarım klasöründeki çizimleri yeniden üretir |
+| `npm run tara` | Gönderilmemiş değişikliklerde e-posta, erişim anahtarı, yerel klasör ve özel sözcük arar. `.git/hooks/pre-push` içine `exec node app/scripts/tara.ts --push "$1"` yazılınca her `git push`’tan önce kendiliğinden çalışır. |
 
 `npm run paket` “Can’t open output file” diye durursa virüs tarayıcı yeni yazılan dosyayı o an tutuyordur. Komutu yeniden çalıştır.
 
