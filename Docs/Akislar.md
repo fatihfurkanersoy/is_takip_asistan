@@ -98,7 +98,7 @@ Rocket.Chat mesajının bağlantısı proje sayfasında `Ctrl V` ile yapıştır
 
 ![Aralık ayının hücrelerinde toplantılar ve teslimler, altında seçili gün, bu ayın ve gelecek ayın teslimleri](Uygulama/takvim.png)
 
-Takvim **Ay** görünümünde açılır. Hücrelerde toplantılar ve teslimler durur: görevlerin son günleri ile kullanıcıya atanan ya da onu etiketleyen GitLab işlerinin son tarihleri. Güne basınca ay yerinde kalır, gün altta açılır. Yanında **Bu ayın teslimleri** ve **Gelecek ayın teslimleri** listelenir (K59, A52, A53).
+Takvim **Ay** görünümünde açılır. Hücrelerde toplantılar ve teslimler durur: görevlerin son günleri ile kullanıcıya atanan ya da onu etiketleyen GitLab işlerinin son tarihleri. Güne basınca ay yerinde kalır, gün altta açılır. Bugünün altında son günü geçmiş görevler de günleriyle durur. Yanındaki **Bu ayın teslimleri** ve **Gelecek ayın teslimleri** yalnız GitLab işlerini, son günlerine göre gösterir (K59, A52, A53).
 
 **Hafta** 08:00–21:00 arasını iki saatlik çizgilerle, gerçek saat ölçeğinde gösterir, teslimler saatlerin üstünde durur. Kısa toplantı boş yere doğru büyür, gerçek süresi solundaki çizgidedir. Toplantı sürüklenince günü ve saati, alt kenarından çekilince süresi değişir.
 
@@ -307,7 +307,7 @@ Sahte modele ve sahte GitLab’a bağlı gerçek pencerede denenir: [hizli-ekle]
 | S66 | Bağlantı yokken, hiç iş yokken ve sunucuya ulaşılamazken Planım’a bak. Kesintide Takvim’i de aç, sonra bağlantıyı kes | Her birinin nedeni ayrı yazar. Kesintide son bilgi saatiyle durur, bağlantı kesilince yalnız kendi görevleri kalır. |
 | S67 | Bir günde 0, 2, 3, 4 ve 10 toplantı dene | **Toplantı ekle** üçüncü toplantıda kalkar, kalabalık gün kendi içinde kayar, kalan yer GitLab işlerinindir. |
 | S68 | Günlükte yedi güne bak, bir satırı işaretle, sonra süresini değiştir | Yedi gün kaydırmadan görünür. Yalnız işin adı çizilir ve kutu yeşildir, süre değişince ikisi de kalkar. |
-| S69 | Aynı gün üç toplantı, bir GitLab teslimi ve ona bağlı görev koy, güne bas | Hücrede toplantı da teslim de görünür, gerisi gerçek sayısıyla yazar. Ortak teslim bir kez sayılır, ay yerinde kalır. |
+| S69 | Aynı gün üç toplantı, bir GitLab teslimi ve ona bağlı görev koy, güne bas | Hücrede toplantı da teslim de görünür, gerisi gerçek sayısıyla yazar. Ortak teslim bir kez sayılır, ay yerinde kalır. Son günü geçen görev bugünün altındadır, ayın listesine yalnız GitLab işi girer. |
 | S70 | Aralıktan ocağa ve altı satırlı bir aya geç, haftada bir güne 16 teslim koy | Üç panel birlikte değişir. Haftanın teslimleri kısalır ve açılır, saatlerin ölçeği değişmez. |
 | S71 | Üç ekranı 1920 × 1080’de, dar pencerede ve büyütülmüş yazıyla aç | Sütunlar daralınca alt alta gelir. Hiçbir düğme taşmaz ve üst üste binmez. |
 

@@ -14,12 +14,14 @@
   /** Dar pencerede haftanın ilk görünen teslimleri, yaklaşık dört saatlik yer. */
   const FIRST = 6;
   const week = $derived(weekOf(a.day)), title = $derived(a.month ? `${monthName(a.day)} ${yearOf(a.day)}` : fmtRange(a.day));
-  /** Seçili ayın ve sonrakinin teslimleri. Ay boş olsa da sonrakine buradan ulaşılır. */
+  /** Seçili ayın ve sonrakinin GitLab işleri, son günlerine göre. Ay boş olsa da sonrakine buradan ulaşılır. Görevler günün altındadır. */
   const months = $derived([0, 1].map((ahead) => {
     const [first, last] = monthDays(a.day, ahead), near = monthOf(a.day) === monthOf(a.today) && yearOf(a.day) === yearOf(a.today);
-    return { of: near ? ['Bu ayın', 'Gelecek ayın'][ahead]! : `${monthName(first)} ayının`, none: near ? ['Bu ay', 'Gelecek ay'][ahead]! : `${monthName(first)} ayında`, dues: a.month ? mine.between(first, last) : [] };
+    return { of: near ? ['Bu ayın', 'Gelecek ayın'][ahead]! : `${monthName(first)} ayının`, none: near ? ['Bu ay', 'Gelecek ay'][ahead]! : `${monthName(first)} ayında`, dues: a.month ? mine.issuesBetween(first, last) : [] };
   }));
-  const own = $derived(a.month ? mine.between(a.day, a.day) : []), dues = $derived(a.month ? [] : mine.between(week, addDays(week, 6)));
+  const own = $derived(a.month ? mine.on(a.day) : []), dues = $derived(a.month ? [] : mine.between(week, addDays(week, 6)));
+  /** Ayın listesi neden boş? Okunamadıysa ya da okunuyorsa nedeni ilk listenin üstünde yazar. */
+  const empty = (none: string) => (mine.state === 'ok' ? `${none} teslimi olan issue yok.` : mine.state === 'off' ? 'GitLab bağlanınca issue’ların son günlerine göre burada durur.' : mine.state === 'demo' ? 'Örnek verilerde GitLab bağlı değildir.' : '');
   /** Teslimlerinin tamamı açılan hafta. Başka haftaya geçince kısa hâli gelir. */
   let whole = $state<Day | null>(null);
   const all = $derived(whole === week), toggle = () => (whole = all ? null : week);
@@ -46,9 +48,9 @@
     </section>
     {#each months as { of, none, dues }, i (i)}
       <section class="panel duepanel" aria-label="{of} teslimleri">
-        <h2>{of} teslimleri <span class="count">{dues.length}</span></h2>
+        <h2>{of} teslimleri{#if mine.state === 'ok'} <span class="count">{dues.length}</span>{/if}</h2>
         {#if !i}<MineNote text={mine.note} />{/if}
-        {#if dues.length}<DueList {dues} />{:else}<p class="none">{none} teslim yok.{mine.state === 'off' && !i ? ' GitLab bağlanınca sana atanan işlerin son günleri de burada görünür.' : ''}</p>{/if}
+        {#if dues.length}<DueList {dues} />{:else if empty(none)}<p class="none">{empty(none)}</p>{/if}
       </section>
     {/each}
   </div>

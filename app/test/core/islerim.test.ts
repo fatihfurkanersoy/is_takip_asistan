@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import type { Command } from '../../src/core/commands.ts';
 import type { Day } from '../../src/core/dates.ts';
 import { applyChanges, emptyState, type IssueLink, type State } from '../../src/core/model.ts';
-import { deliveries, myIssues } from '../../src/core/my-issues.ts';
+import { dayDeliveries, deliveries, myIssues } from '../../src/core/my-issues.ts';
 import { isActive, mentionsIn, namesOf, roster, toTeamIssue, withSaid, type RawPerson, type Team } from '../../src/core/team.ts';
 import { ahmet, BUGUN, deniz, eda, ornekIs, ornekIsler, ornekYorumlar, osman, uyeler, type OrnekIs, type OrnekKisi } from '../ekip-ornek.ts';
 import { an, bul, yap } from './yardim.ts';
@@ -23,7 +23,8 @@ const kur = (...komutlar: Command[]) => komutlar.reduce((s, k) => yap(s, k, { to
 const bag = (iid: number, ek: Partial<IssueLink> = {}): IssueLink => ({ project: 'ekip/isler', iid, url: `${SUNUCU}/ekip/isler/-/issues/${iid}`, state: 'opened', due: null, spent: 0, estimate: 0, ...ek });
 const gorev = (title: string, due: Day | null, link: IssueLink | null = null, ek: object = {}): Command => ({ type: 'task.add', title, projectId: null, due, link, ...ek }) as Command;
 const liste = (s: State, t = ekip()) => myIssues(s, t, SUNUCU).map((m) => (m.mention ? `@${m.issue.iid}` : `${m.issue.iid}`)).join(' ');
-const takvim = (s: State, from: Day, to: Day, t = ekip()) => deliveries(s, myIssues(s, t, SUNUCU), from, to).map((d) => `${d.day.slice(5)} ${d.mine ? `#${d.mine.issue.iid}` : d.tasks[0]!.title}${d.mine && d.tasks.length ? ` (${d.tasks.map((x) => x.title).join(', ')})` : ''}`);
+const yaz = (teslimler: ReturnType<typeof deliveries>) => teslimler.map((d) => `${d.day.slice(5)} ${d.mine ? `#${d.mine.issue.iid}` : d.tasks[0]!.title}${d.mine && d.tasks.length ? ` (${d.tasks.map((x) => x.title).join(', ')})` : ''}`);
+const takvim = (s: State, from: Day, to: Day, t = ekip()) => yaz(deliveries(s, myIssues(s, t, SUNUCU), from, to));
 
 test('Issues: atananlar önce, anıldıklarım arkada; ikisinde de geciken, bugün, ileri ve tarihsiz sırası', () => {
   // 56 yalnız yorumda, 38 ile 2 yalnız açıklamada anılıyor. 47 hem atanmış hem anılmış, bir kez görünür.
@@ -101,6 +102,14 @@ test('sunucu kendine başka bir ad verdiyse de iş tanınır', () => {
   } }]);
   const s = yap(s0, gorev('Kartı doğrula', '2026-12-25', bag(52, { url: 'https://gitlab.sirket.test/ekip/isler/-/issues/52' }))).state;
   assert.deepEqual(takvim(s, '2026-12-25', '2026-12-25'), ['12-25 #52 (Kartı doğrula)']);
+});
+
+test('günün altı: bugünde geciken görevler kendi adıyla başta gelir, başka günde yalnız o gün bitenler vardır', () => {
+  const gun = (s: State, day: Day, today: Day) => yaz(dayDeliveries(s, myIssues(s, ekip(), SUNUCU), day, today));
+  let s = kur(gorev('Dünkü', '2026-12-24'), gorev('Eski, işe bağlı', '2026-12-20', bag(52)), gorev('Bugünkü', '2026-12-25'), gorev('Yarınki', '2026-12-26'), gorev('Tarihsiz', null), gorev('Biten', '2026-12-23'));
+  s = yap(s, { type: 'task.done', id: Object.values(s.tasks).find((t) => t.title === 'Biten')!.id, done: true } as Command).state;
+  assert.deepEqual(gun(s, '2026-12-25', '2026-12-25'), ['12-20 Eski, işe bağlı', '12-24 Dünkü', '12-25 #52', '12-25 Bugünkü']);
+  assert.deepEqual([gun(s, '2026-12-24', '2026-12-25'), gun(s, '2026-12-26', '2026-12-25')], [['12-24 Dünkü'], ['12-26 Yarınki']]);
 });
 
 test('raftaki projenin görevi teslimlerde görünmez, GitLab işi görünür', () => {

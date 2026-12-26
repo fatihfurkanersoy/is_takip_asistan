@@ -83,20 +83,26 @@ dene('takvim aylık açılır, aydan güne ve haftaya geçilir, seçilen görün
   assert.equal(await basili(), 'Ay');
 });
 
-dene('ay görünümünde sonraki ayın teslimleri de listelenir, seçili ay boş olsa da görünür', async ({ p }) => {
+dene('ay görünümünde görev kendi gününde durur, ayın listelerine girmez; GitLab yokken nedeni yazar', async ({ p }) => {
   for (const [title, due] of [['Kalibrasyon raporu', '2027-01-05'], ['Ay sonu dökümü', '2027-01-31'], ['Şubat işi', '2027-02-01'], ['Biten iş', '2027-01-10']] as const) {
     const id = await komut(p, { type: 'task.add', title, projectId: null, week: null, due });
     if (title === 'Biten iş') await komut(p, { type: 'task.done', id, done: true });
   }
-  /** Ayın altındaki teslim listeleri: başlıkları, sayıları ve satırları. */
-  const listeler = () => p.locator('.duepanel').evaluateAll((all) => all.map((x) => [x.querySelector('h2')!.textContent, ...[...x.querySelectorAll('.duerow')].map((y) => `${y.querySelector('.dueopen')!.textContent!.trim()} ${y.querySelector('.time')!.textContent}`)]));
-  const aralik = ['40 A koruma testini yap 24 Ara', 'CAN hattını yükte test et 25 Ara'], ocak = ['Kalibrasyon raporu 5 Oca', 'Ay sonu dökümü 31 Oca'];
+  /** Ayın altındaki iki liste ile seçili günün teslimleri, ardından ayın hücrelerindeki teslimler. */
+  const listeler = () => p.locator('.duepanel').evaluateAll((all) => all.map((x) => [x.querySelector('h2')!.textContent!.trim(), x.querySelector('.none')!.textContent, x.querySelectorAll('.duerow').length]));
+  const gunun = () => p.locator('.daypanel .dueopen').allInnerTexts(), hucreler = () => p.locator('.month .calbar[data-tone] .chip').allInnerTexts();
+  const NEDEN = 'Örnek verilerde GitLab bağlı değildir.';
   await dugme(p, 'Takvim').first().click();
-  assert.deepEqual(await listeler(), [['Bu ayın teslimleri 2', ...aralik], ['Gelecek ayın teslimleri 2', ...ocak]]);
-  await dugme(p, 'Önceki ay').click();
-  assert.deepEqual(await listeler(), [['Kasım ayının teslimleri 0'], ['Aralık ayının teslimleri 2', ...aralik]], 'kasım boş, aralık dolu');
-  for (let i = 0; i < 2; i++) await dugme(p, 'Sonraki ay').click();
-  assert.deepEqual(await listeler(), [['Ocak ayının teslimleri 2', ...ocak], ['Şubat ayının teslimleri 1', 'Şubat işi 1 Şub']]);
+  assert.deepEqual(await listeler(), [['Bu ayın teslimleri', NEDEN, 0], ['Gelecek ayın teslimleri', NEDEN, 0]]);
+  await dugme(p, '24 Aralık Perşembe').click();
+  assert.deepEqual(await gunun(), ['40 A koruma testini yap']);
+  await dugme(p, '25 Aralık Cuma').click();
+  assert.deepEqual(await gunun(), ['CAN hattını yükte test et']);
+  await dugme(p, 'Sonraki ay').click();
+  assert.deepEqual(await listeler(), [['Ocak ayının teslimleri', NEDEN, 0], ['Şubat ayının teslimleri', NEDEN, 0]]);
+  assert.deepEqual((await hucreler()).filter((x) => x === 'Biten iş' || x === 'Kalibrasyon raporu' || x === 'Ay sonu dökümü'), ['Kalibrasyon raporu', 'Ay sonu dökümü']);
+  await dugme(p, '5 Ocak Salı').click();
+  assert.deepEqual(await gunun(), ['Kalibrasyon raporu']);
   await dugme(p, 'Bugün').click();
   await dugme(p, 'Hafta').click();
   assert.deepEqual(await p.locator('.weekdues .chip').allTextContents(), ['40 A koruma testini yap', 'CAN hattını yükte test et'], 'haftanın teslimleri saatlerin üstündedir');

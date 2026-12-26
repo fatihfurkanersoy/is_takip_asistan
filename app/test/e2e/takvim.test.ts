@@ -23,31 +23,33 @@ const tasma = (p: Page) => p.evaluate(() => {
 });
 
 const UZUN = '#142 · GENEL | CAN ve LIN Kayıtlarının Tek Dosyada Toplanması ve Eksik Kalan Mesajların Belirlenmesi · Motor ECU · 22 Ara';
+/** Aylara yalnız GitLab işleri dağılır, görevler günlerinin altındadır. */
 const ARALIK = [
   '#301 · Şarj kontrol yazılımının gözden geçirilmesi · Batarya · 21 Ara', UZUN,
-  '#205 · BTR | Koruma Kartının Akım Sınırlarının Belirlenmesi ve Yük Altında Uzun Süre Doğrulanması · Batarya · 24 Ara', 'Eda ile şemayı incele · Batarya · 24 Ara',
-  '#212 · Kalibrasyon · Sensör Kartı · 25 Ara', 'Test raporunu tamamla · Test Standı · 25 Ara', 'Kablo listesini paylaş · Test Standı · 26 Ara',
+  '#205 · BTR | Koruma Kartının Akım Sınırlarının Belirlenmesi ve Yük Altında Uzun Süre Doğrulanması · Batarya · 24 Ara',
+  '#212 · Kalibrasyon · Sensör Kartı · 25 Ara',
   '#233 · GENEL | Ölçüm Kartının Sıcaklık Testlerinin Tamamlanması ve Sonuçların Raporlanması · Test Standı · 28 Ara', '#241 · TLM | Anten Bağlantılarının Saha Koşullarında Denenmesi ve Kayıtların İncelenmesi · Telemetri · 30 Ara',
-  'Ölçüm kartının dizilimini bitir · Sensör Kartı · 31 Ara',
 ];
-const OCAK = ['#305 · Bağlantı şemasının güncellenmesi · Sensör Kartı · 6 Oca', 'Yük testinin raporunu yaz · Şarj Ünitesi · 8 Oca', '#318 · Ara sürüm hazırlığı · Motor ECU · 15 Oca'];
+const OCAK = ['#305 · Bağlantı şemasının güncellenmesi · Sensör Kartı · 6 Oca', '#318 · Ara sürüm hazırlığı · Motor ECU · 15 Oca'];
+/** Bugünün altı: geciken görev kendi adıyla ve günüyle, sonra bugün bitenler. */
+const BUGUNKU = ['CAN hata kaydını incele · 22 Ara', '#205 · BTR | Koruma Kartının Akım Sınırlarının Belirlenmesi ve Yük Altında Uzun Süre Doğrulanması', 'Eda ile şemayı incele'];
 
-await dene('ay: iki ayın teslimleri kaynağı, projesi ve tarihiyle listelenir; tarihsiz ve bitmiş iş yoktur, bakmak kayıt yazmaz', async (u) => {
+await dene('ay: GitLab işleri son gününe göre iki aya dağılır, geciken ve bugün biten görevler bugünün altındadır; tarihsiz ve bitmiş iş yoktur, bakmak kayıt yazmaz', async (u) => {
   const { p } = u, rev = async () => (await cagir<{ rev: number }>(p, 'boot')).rev, once = await kayitlar(p), ilk = await rev();
   await takvim(p);
   assert.equal(await baslik(p), 'Aralık 2026');
   // #142 ve #205 hem atanmış hem anılmıştır, #301 açıklamada, #305 yalnız bir yorumda anıyor. Aynı gün biten bağlı görevler ayrıca sayılmaz.
-  assert.deepEqual([await teslimler(panel(p, 'Bu ayın teslimleri')), await teslimler(panel(p, 'Gelecek ayın teslimleri'))], [ARALIK, OCAK]);
+  assert.deepEqual([await teslimler(panel(p, 'Bu ayın teslimleri')), await teslimler(panel(p, 'Gelecek ayın teslimleri')), await teslimler(p.locator('.daypanel'))], [ARALIK, OCAK, BUGUNKU]);
   assert.deepEqual(await p.locator('.duepanel h2').allInnerTexts().then((x) => x.map(temizle)), [`Bu ayın teslimleri ${ARALIK.length}`, `Gelecek ayın teslimleri ${OCAK.length}`]);
   assert.doesNotMatch(await p.locator('main').innerText(), /#271|#288|#320/, 'tarihsiz ve tamamlanmış iş takvimde değildir');
 
   // GitLab işi ile yerel görev simgesinden ayrılır. Geciken, bugün biten ve ilerideki iş ayrı renktedir.
-  const satirlari = await panel(p, 'Bu ayın teslimleri').locator('.duerow').evaluateAll((l) => l.map((x) => ({
+  const satirlari = await p.locator('.monthfoot .duerow').evaluateAll((l) => l.map((x) => ({
     gitlab: x.querySelector('.dueopen')!.textContent!.trim().startsWith('#'), simge: x.querySelector('svg')!.innerHTML, ton: x.getAttribute('data-tone')!, renk: getComputedStyle(x.querySelector('.dueopen span')!).color,
   })));
   const simgeler = [true, false].map((g) => new Set(satirlari.filter((x) => x.gitlab === g).map((x) => x.simge)));
   assert.deepEqual([simgeler.map((x) => x.size), new Set([...simgeler[0]!, ...simgeler[1]!]).size], [[1, 1], 2]);
-  assert.deepEqual(satirlari.map((x) => x.ton), ['late', 'late', 'today', 'today', ...Array(6).fill('later')]);
+  assert.deepEqual(satirlari.map((x) => x.ton), ['late', 'today', 'today', 'late', 'late', 'today', ...Array(5).fill('later')]);
   assert.equal(new Set(satirlari.map((x) => x.ton + x.renk)).size, 3, 'her tonun tek rengi vardır');
   assert.equal(new Set(satirlari.map((x) => x.renk)).size, 3);
   assert.equal(await panel(p, 'Bu ayın teslimleri').locator('.dueopen').nth(1).getAttribute('aria-label'), `${UZUN.replace(' · ', ' ').replace(' · 22 Ara', '')} · son günü 22 Aralık, 2 gün gecikti · görevin: CAN hata kaydını incele`);
@@ -79,7 +81,7 @@ await dene('ay hücresi: toplantı ile teslime birlikte yer kalır, sığmayanla
 
   // Açılışta bugün seçilidir. Güne ya da “+N”e basınca yalnız panel değişir.
   const secili = async () => [await baslik(p), await p.locator('.monthday.on .daynum').innerText(), await p.locator('.daypanel h2').innerText(), await p.locator('.daypanel .event').count(), await p.locator('.daypanel .duerow').count()];
-  assert.deepEqual(await secili(), ['Aralık 2026', '24', '24 Aralık Perşembe', 2, 2]);
+  assert.deepEqual(await secili(), ['Aralık 2026', '24', '24 Aralık Perşembe', 2, 3]);
   await dugme(hucre(p, '22 Aralık Salı'), '2 toplantı daha').click();
   assert.deepEqual(await secili(), ['Aralık 2026', '22', '22 Aralık Salı', 3, 1]);
   assert.deepEqual((await p.locator('.daypanel .slot').allInnerTexts()).map(temizle), ['09:00 Güç modülü', '11:00 Kablo demeti', '13:00 Montaj'], 'toplantılar saatleriyle');
@@ -114,8 +116,8 @@ await dene('aynı işin aynı günkü teslimi bir kez sayılır, bağlı görevl
 
   for (const [title, due] of [['Sıcaklık sensörünü bağla', '2026-12-28'], ['Sıcaklık raporunu yaz', null], ['Fırını ayır', '2026-12-15']] as const) await u.run({ type: 'task.add', title, projectId: u.proje['Test Standı']!, due, link: is233 });
   await takvim(p);
-  assert.equal((await teslimler(ay)).length, ARALIK.length + 1, 'yalnız başka gün biten görev eklendi');
-  assert.equal((await teslimler(ay))[0], 'Fırını ayır · Test Standı · 15 Ara');
+  assert.deepEqual(await teslimler(ay), ARALIK, 'görev ayın listesine girmez');
+  assert.deepEqual(await teslimler(p.locator('.daypanel')), ['Fırını ayır · 15 Ara', ...BUGUNKU], 'geciken görev bugünün altındadır');
   assert.deepEqual([await seritler(hucre(p, '15 Aralık Salı'), true), toplam(await seritler(hucre(p, '28 Aralık Pazartesi'), true))], [['Fırını ayır'], 1]);
   // İşin iki görevi var: hangisi olduğu sorulur.
   await ay.locator('.duerow', { hasText: '#233' }).locator('.duetask').click();
@@ -128,12 +130,12 @@ await dene('ay geçişi: aralıktan ocağa, boş aya ve altı satırlı aya; ü�
   const basliklar = async () => [await baslik(p), await p.locator('.daypanel h2').innerText(), ...(await p.locator('.duepanel h2').allInnerTexts()).map(temizle)];
   const olc = () => p.locator('.month').evaluate((x) => { const g = [...x.querySelectorAll('.monthday')].map((y) => y.getBoundingClientRect()); return [g.length, new Set(g.map((y) => Math.round(y.height))).size, g[0]!.height >= 60, Math.max(...g.map((y) => y.bottom)) <= x.getBoundingClientRect().bottom + 1]; });
   await dugme(p, 'Sonraki ay').click();
-  assert.deepEqual(await basliklar(), ['Ocak 2027', '24 Ocak Pazar', 'Ocak ayının teslimleri 3', 'Şubat ayının teslimleri 0']);
-  assert.deepEqual([await teslimler(panel(p, 'Ocak ayının teslimleri')), await panel(p, 'Şubat ayının teslimleri').locator('.none').innerText()], [OCAK, 'Şubat ayında teslim yok.']);
+  assert.deepEqual(await basliklar(), ['Ocak 2027', '24 Ocak Pazar', 'Ocak ayının teslimleri 2', 'Şubat ayının teslimleri 0']);
+  assert.deepEqual([await teslimler(panel(p, 'Ocak ayının teslimleri')), await panel(p, 'Şubat ayının teslimleri').locator('.none').innerText()], [OCAK, 'Şubat ayında teslimi olan issue yok.']);
   assert.deepEqual(await olc(), [35, 1, true, true]);
   for (let i = 0; i < 2; i++) await dugme(p, 'Önceki ay').click();
   assert.deepEqual(await basliklar(), ['Kasım 2026', '24 Kasım Salı', 'Kasım ayının teslimleri 0', `Aralık ayının teslimleri ${ARALIK.length}`]);
-  assert.deepEqual([await panel(p, 'Kasım ayının teslimleri').locator('.none').innerText(), (await teslimler(panel(p, 'Aralık ayının teslimleri'))).length], ['Kasım ayında teslim yok.', ARALIK.length], 'boş ayda sonraki ayın teslimleri erişilebilir');
+  assert.deepEqual([await panel(p, 'Kasım ayının teslimleri').locator('.none').innerText(), (await teslimler(panel(p, 'Aralık ayının teslimleri'))).length], ['Kasım ayında teslimi olan issue yok.', ARALIK.length], 'boş ayda sonraki ayın teslimleri erişilebilir');
   for (let i = 0; i < 3; i++) await dugme(p, 'Önceki ay').click();
   // Ağustos 2026 cumartesi başlar, 31 gündür.
   assert.equal(await baslik(p), 'Ağustos 2026');
@@ -220,16 +222,13 @@ await dene('sunucuya ulaşılamazken son bilgi saatiyle durur, bağlantı kesili
   git.araya = null;
 
   await cagir(u.p, 'leaveGitLab');
-  const KENDI = ['CAN hata kaydını incele · Motor ECU · 22 Ara', '40 A sınırını doğrula · Batarya · 24 Ara', 'Eda ile şemayı incele · Batarya · 24 Ara', 'Test raporunu tamamla · Test Standı · 25 Ara', 'Kablo listesini paylaş · Test Standı · 26 Ara', 'Ölçüm kartının dizilimini bitir · Sensör Kartı · 31 Ara'];
-  await olana(async () => (await teslimler(panel(u.p, 'Bu ayın teslimleri'))).length === KENDI.length, 'GitLab işleri kalktı');
-  assert.deepEqual((await teslimler(panel(u.p, 'Bu ayın teslimleri'))).sort(), [...KENDI].sort());
+  await panel(u.p, 'Bu ayın teslimleri').getByText('GitLab bağlanınca issue’ların son günlerine göre burada durur.').waitFor();
+  assert.deepEqual([await teslimler(panel(u.p, 'Bu ayın teslimleri')), (await teslimler(u.p.locator('.daypanel'))).sort()], [[], ['40 A sınırını doğrula', 'CAN hata kaydını incele · 22 Ara', 'Eda ile şemayı incele']]);
+  assert.deepEqual(await u.p.locator('.month .calbar[data-tone] .chip').allTextContents().then((x) => x.filter((y) => y.includes('#'))), [], 'hücrelerde de yalnız görevler kalır');
   assert.equal(await u.p.locator('.mynote').count(), 0);
-  await dugme(u.p, 'Sonraki ay').click();
-  await dugme(u.p, 'Sonraki ay').click();
-  assert.equal(await panel(u.p, 'Şubat ayının teslimleri').locator('.none').innerText(), 'Şubat ayında teslim yok. GitLab bağlanınca sana atanan işlerin son günleri de burada görünür.');
   await baglan(u.p);
   await takvim(u.p);
-  await dugme(u.p, 'Bugün').click();
+  await olana(async () => (await teslimler(panel(u.p, 'Bu ayın teslimleri'))).length > 0, 'işler okundu');
   assert.deepEqual(await teslimler(panel(u.p, 'Bu ayın teslimleri')), ARALIK, 'yeniden bağlanınca döner');
 });
 

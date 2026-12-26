@@ -179,7 +179,7 @@ await test('K56 tarih verilmeden eklenen iş yeni haftaya sakin geçer, aynı g�
   const takvimde = async (p: Page) => {
     await dugme(p, 'Takvim').first().click();
     await p.locator('.month').waitFor();
-    const adi = await p.locator('.duepanel').first().locator('.dueopen').allInnerTexts();
+    const adi = await p.locator('.month .calbar[data-tone] .chip').allInnerTexts();
     await dugme(p, 'Planım').first().click();
     return adi.map((x) => x.trim());
   };

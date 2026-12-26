@@ -5,7 +5,7 @@
   import { a, colorOf, iconOf } from '../lib/app.svelte.ts';
   import Icon from '../parts/Icon.svelte';
   import { menuDue, openDue, openTasks, projectIdOf, projectName, spokenDue, titleOf, toneOf } from './due.ts';
-  /** `brief` seçili günün listesidir: gün zaten başlıktadır, proje de hücrenin renginden bellidir. */
+  /** `brief` seçili günün listesidir: gün zaten başlıktadır, yalnız geciken görevde yazar. */
   let { dues, brief = false }: { dues: readonly Delivery[]; brief?: boolean } = $props();
 </script>
 
@@ -20,7 +20,7 @@
         <button type="button" class="tag" style:--pc={colorOf(projectId)} onclick={() => a.go('projects', projectId)}><Icon name={iconOf(projectId)} /><span>{project}</span></button>
       {:else if !brief && project}<span class="duekind">{project}</span>{/if}
       {#if tasks}<button type="button" class="icon duetask" title="Görevin: {tasks}" aria-label="Görevini göster, {tasks}" onclick={(e) => openTasks(e, d)}><Icon name="flag" /></button>{/if}
-      {#if !brief}<span class="time">{fmtNear(d.day, a.today)}</span>{/if}
+      {#if !brief || d.day !== a.day}<span class="time">{fmtNear(d.day, a.today)}</span>{/if}
     </li>
   {/each}
 </ul>

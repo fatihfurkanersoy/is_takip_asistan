@@ -1,7 +1,7 @@
 // Kullanıcının kendi GitLab işleri. Planım’daki “Issues” ile Takvim’deki teslimler aynı listeden gelir.
 // Yalnız gösterir: görev, öneri ya da süre üretmez. GitLab sekmesinin kişi ve etiket seçimlerine de bakmaz.
 import { keysIn, linkKey, projectOfIssue, splitTitle } from './gitlab.ts';
-import type { Day } from './dates.ts';
+import { addDays, type Day } from './dates.ts';
 import { byPos, type Id, type State, type Task } from './model.ts';
 import { dueBetween, shelved } from './plan.ts';
 import { byDue, type Team, type TeamIssue } from './team.ts';
@@ -65,6 +65,13 @@ export function deliveries(s: State, mine: readonly MyIssue[], from: Day, to: Da
     for (const t of tasks) shared.add(t.id);
     out.push({ id: `gl:${m.issue.iid}`, day, mine: m, tasks });
   }
-  for (const t of local) if (!shared.has(t.id)) out.push({ id: t.id, day: t.due!, mine: null, tasks: [t] });
+  for (const t of local) if (!shared.has(t.id)) out.push(alone(t));
   return out.sort((a, b) => a.day.localeCompare(b.day));
 }
+const alone = (t: Task): Delivery => ({ id: t.id, day: t.due!, mine: null, tasks: [t] });
+/**
+ * Seçili günün altında duranlar: o gün bitenler, bugünde ayrıca son günü geçmiş görevler, en eskisi başta.
+ * Geciken görev, işi kendi ayının listesinde dursa da burada kendi adıyla görünür.
+ */
+export const dayDeliveries = (s: State, mine: readonly MyIssue[], day: Day, today: Day): Delivery[] =>
+  [...(day === today ? dueBetween(s, '', addDays(today, -1)).map(alone) : []), ...deliveries(s, mine, day, day)];
