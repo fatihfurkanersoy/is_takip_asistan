@@ -8,6 +8,8 @@ import { linkState, topicKey, type ChatItem } from '../../src/core/chat/view.ts'
 import type { Command } from '../../src/core/commands.ts';
 import { BASKA, BASKA_JETON, JETON, KULLANICI, sahteMesaj, sahteRocket } from '../sahte-rocket.ts';
 import { belge } from '../core/chat/ornek.ts';
+import { accountOf, archiveFile, archiveKey, ChatArchive } from '../../src/main/chat-archive.ts';
+import { BASLANGIC, SA, yaz } from './sohbet.ts';
 import { masa, ornekYukle } from './sohbet-masa.ts';
 
 const r = await sahteRocket(), acik = new Set<Awaited<ReturnType<typeof masa>>>();
@@ -267,6 +269,31 @@ test('arşivin anahtarı kaybolunca sessizce yenisi açılmaz, kullanıcı ister
   await y.chat.start(true);
   await y.gecsin(3 * 60_000);
   assert.equal((await y.chat.box()).posts, 55);
+});
+test('okuma kuralları değişen sürüme geçince özetteki konular bir kez yeniden okunur, kullanıcının seçimi durur', async () => {
+  r.odalar = { kanal: { tur: 'c', ad: 'motor-test' } };
+  yaz(r, 'kanal', 'a', '@deneme kart 14 için ölçüm tablosunu bugün çıkarır mısın?', BASLANGIC - SA, { mentions: [{ _id: KULLANICI, username: 'deneme' }] });
+  const m = await kur();
+  await m.basla({ ai: false });
+  const dogru = await bul(m, 'a');
+  m.chat.choose('kanal', 'a', { state: 'followed' });
+  await m.kapat();
+  acik.delete(m);
+  // Önceki sürümün bıraktığı arşiv: aynı mesaj eski kuralla yanlış okunmuş.
+  const eskit = async (kural: unknown) => {
+    const arsiv = ChatArchive.open(archiveFile(m.klasor, accountOf(r.url, KULLANICI)), await archiveKey(m.kasa, false)), konu = arsiv.topic('kanal', 'a')!;
+    arsiv.saveTopics([{ topic: { ...konu, actions: konu.actions.map((x) => ({ ...x, title: 'Eski kuralın yazdığı' })) }, live: true }]);
+    if (kural !== undefined) arsiv.setMeta('rules', kural);
+    arsiv.close();
+  };
+  const ac = async () => { const y = await kur({ klasor: m.klasor, rcKasa: m.rcKasa, kasa: m.kasa }); await y.gecsin(60_000); await y.durul(); return y; };
+  await eskit(null);
+  const y = await ac(), i = await bul(y, 'a');
+  assert.deepEqual([i.title, i.kind, i.followed], [dogru.title, 'task', true]);
+  await y.kapat();
+  acik.delete(y);
+  await eskit(undefined);
+  assert.equal((await bul(await ac(), 'a')).title, 'Eski kuralın yazdığı', 'aynı sürümde her açılışta yeniden okunmaz');
 });
 test('temizlenen dönem gider, bölünen konuşma kalan mesajlarıyla sürer, onaylanan kayıt durur', async () => {
   const m = await kur();

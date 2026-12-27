@@ -33,7 +33,9 @@ export interface ReadContext {
   subject?: (text: string) => string | null;
 }
 export const versionOf = (posts: readonly Post[]) => hash(posts.map((p) => `${p.id}:${p.edited}`).join('|'));
-const question = (t: string) => t.includes('?') || new RegExp(`m[iu](?:s[iu]n(?:[iu]z)?|y[iu][mz])?${E}`, 'u').test(t);
+/** Soru eki ayrı yazılır: “uygun mu”. Bitişik yazılan “olurmu” da sorudur; “ölçümü”, “sistemi” ve “alarmı” değildir. */
+const QUESTION = new RegExp(`(?:${W}|olur|var|yok|degil|uygun|musait|yor|[ae]c[ae]k|[ae]l[iu]m)m[iu]${E}|m[iu](?:s[iu]n(?:[iu]z)?|y[iu][mz])${E}`, 'u');
+const question = (t: string) => t.includes('?') || QUESTION.test(t);
 
 /** “v3.8 işi” gibi sürümle başlayan ad büyük harfe çevrilmez. */
 export const upper = (text: string) => (/^\p{L}\d/u.test(text) ? text : capitalize(text));

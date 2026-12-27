@@ -201,6 +201,43 @@ test('erişimi kapanan odanın içeriği gizlenir, üyelik bittiyse silinir, öb
   assert.deepEqual(await x.metinler(), ['duran']);
 });
 
+test('çıkarıldığım gruba geri alınınca eski mesajları da baştan gelir', async () => {
+  r.odalar = { kanal: { tur: 'c', ad: 'açık' }, grup: { tur: 'p', ad: 'grup' } };
+  yaz(r, 'kanal', 'a', 'duran', BASLANGIC - GUN);
+  yaz(r, 'grup', 'b', 'grupta eski', BASLANGIC - 5 * GUN);
+  const x = await kur(), aranan = { room: 'grup', words: 'balata', from: 0, to: BASLANGIC }, grup = () => x.arsiv.rooms.get('grup')!.sync;
+  await x.gecsin(3 * DK);
+  x.arsiv.save({ room: 'grup', words: aranan, asked: true });
+  x.arsiv.save({ room: 'kanal', words: { ...aranan, room: 'kanal' }, asked: true });
+  Object.assign(r.odalar.grup!, { uye: false, erisim: false, guncel: x.saat.simdi });
+  await x.gecsin(25 * SA);
+  assert.deepEqual([grup().state, await x.metinler()], ['left', ['duran']]);
+  // İçerik silindi: o odada daha önce aranmış sözcük de yeniden aranabilmeli.
+  assert.deepEqual([x.arsiv.askedWords(aranan), x.arsiv.askedWords({ ...aranan, room: 'kanal' })], [false, true]);
+  Object.assign(r.odalar.grup!, { uye: true, erisim: true, guncel: x.saat.simdi });
+  yaz(r, 'grup', 'c', 'grupta yeni', x.saat.simdi);
+  await x.gecsin(25 * SA);
+  assert.deepEqual([grup().state, grup().scan, grup().done !== null], ['ok', null, true]);
+  assert.deepEqual(await x.metinler(), ['grupta yeni', 'duran', 'grupta eski']);
+  assert.deepEqual(x.arsiv.missing('grup', BASLANGIC - 14 * GUN, x.saat.simdi - 2 * SA), [], 'arada boşluk kalmaz');
+});
+test('herkese açık kanaldan çıkıp dönünce duran mesajlar yeniden indirilmez', async () => {
+  r.odalar = { kanal: { tur: 'c', ad: 'açık' }, kal: { tur: 'c', ad: 'kaldığım' } };
+  yaz(r, 'kanal', 'a', 'duran', BASLANGIC - 5 * GUN);
+  yaz(r, 'kal', 'b', 'öbürü', BASLANGIC - 5 * GUN);
+  const x = await kur();
+  await x.gecsin(3 * DK);
+  Object.assign(r.odalar.kanal!, { uye: false, guncel: x.saat.simdi });
+  await x.gecsin(25 * SA);
+  assert.equal(x.arsiv.rooms.get('kanal')!.sync.state, 'left');
+  const onceki = uc('channels.history');
+  Object.assign(r.odalar.kanal!, { uye: true, guncel: x.saat.simdi });
+  yaz(r, 'kanal', 'c', 'yokken yazılan', x.saat.simdi - SA);
+  await x.gecsin(25 * SA);
+  assert.deepEqual([x.arsiv.rooms.get('kanal')!.sync.state, uc('channels.history') - onceki], ['ok', 0]);
+  assert.deepEqual(await x.metinler(), ['yokken yazılan', 'öbürü', 'duran']);
+});
+
 test('reddedilen anahtar eşitlemeyi durdurur, başka hesabın yanıtı kullanılmaz', async () => {
   r.odalar = { kanal: { tur: 'c', ad: 'motor-test' } };
   const x = await kur();
@@ -242,6 +279,20 @@ test('temizlenen dönem yeniden başlayınca ve sonraki turda geri gelmez', asyn
   await x.gecsin(3 * DK);
   assert.deepEqual(await x.metinler(), ['özelde yeni', 'kanalda eski']);
   assert.equal(x.arsiv.missing('ozel', donem.from, donem.to).length, 1, 'temizlenen dönem okunmuş sayılmaz');
+});
+test('temizlenen dönem gruptan çıkıp dönünce de geri gelmez, okunmuş sayılmaz ve istenince yine taranabilir', async () => {
+  r.odalar = { kanal: { tur: 'c', ad: 'açık' }, grup: { tur: 'p', ad: 'grup' } };
+  yaz(r, 'grup', 'a', 'temizlenecek', BASLANGIC - 5 * GUN);
+  yaz(r, 'grup', 'b', 'duracak', BASLANGIC - GUN);
+  const x = await kur(), donem = { from: BASLANGIC - 6 * GUN, to: BASLANGIC - 4 * GUN };
+  await x.gecsin(3 * DK);
+  x.arsiv.clear({ ...donem, dm: false });
+  Object.assign(r.odalar.grup!, { uye: false, erisim: false, guncel: x.saat.simdi });
+  await x.gecsin(25 * SA);
+  Object.assign(r.odalar.grup!, { uye: true, erisim: true, guncel: x.saat.simdi });
+  await x.gecsin(25 * SA);
+  assert.deepEqual(await x.metinler(), ['duracak']);
+  assert.deepEqual(x.arsiv.missing('grup', BASLANGIC - 14 * GUN, BASLANGIC), [{ room: 'grup', ...donem }]);
 });
 
 test('ilk günün mesajı 365 gün sonra durur, yeni yorum eski ana mesajına bağlanır', async () => {

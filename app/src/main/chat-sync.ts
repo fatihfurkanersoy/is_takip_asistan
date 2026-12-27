@@ -202,7 +202,9 @@ export class ChatSync {
     const { archive } = this.#o, known = archive.rooms.get(room.id), top = this.#o.client.serverNow(this.#start.url);
     if (!known) return archive.saveRoom(room, newSync(this.#start.floor, archive.rooms.size && this.#course.rooms ? top : this.#start.at, moved, signal));
     const people = room.people.length ? room.people : known.room.people, back = known.sync.state !== 'ok';
-    const sync: RoomSync = { ...known.sync, signal, ...(back && { state: 'ok', problem: null, dirty: true, ...(known.sync.done === null && !known.sync.scan && { scan: newSync(this.#start.floor, top, 0, false).scan }) }) };
+    // Çıkınca içeriği silinmiş oda dönünce yeni oda gibi baştan okunur, yoksa eski mesajları hiç gelmezdi.
+    const sync: RoomSync = back && !archive.spans(room.id).length ? newSync(this.#start.floor, top, known.sync.moved, signal)
+      : { ...known.sync, signal, ...(back && { state: 'ok', problem: null, dirty: true, ...(known.sync.done === null && !known.sync.scan && { scan: newSync(this.#start.floor, top, 0, false).scan }) }) };
     archive.saveRoom({ ...room, people }, sync);
     if (back) this.#o.onRoom(room.id);
   }

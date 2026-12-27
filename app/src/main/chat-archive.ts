@@ -75,6 +75,8 @@ export interface RoomRow { room: Room; sync: RoomSync }
 export interface Start { at: number; floor: number; url: string; user: string; name: string; username: string }
 export interface Cleared { from: number; to: number; dm: boolean }
 export interface Span { room: string; from: number; to: number }
+/** Aralığın, temizlenen dönemin dışında kalan parçaları. */
+const outside = (s: Span, c: { from: number; to: number }): Span[] => [{ ...s, to: Math.min(s.to, c.from) }, { ...s, from: Math.max(s.from, c.to) }].filter((x) => x.from < x.to);
 /** Tamamlanmış sözcük araması. Bütün odayı değil yalnız o sorguyu kapsar. */
 export interface AskedWords { room: string; words: string; from: number; to: number }
 export interface TopicRow extends Topic {
@@ -305,7 +307,8 @@ export class ChatArchive {
         out.gone.push({ id, topic: known.topic as string });
       }
       if (sync) this.saveSync(room, sync);
-      if (span) this.#addSpan(span);
+      // Temizlenen dönemin mesajı alınmadı, o bölüm okunmuş sayılmaz.
+      if (span) for (const s of dropped.reduce((parts, c) => parts.flatMap((p) => outside(p, c)), [span])) this.#addSpan(s);
       if (words) {
         const id = this.#cipher.tag(JSON.stringify([words.room, words.words, words.from, words.to]));
         this.#prep('INSERT OR REPLACE INTO words VALUES (?, ?)').run(id, this.#cipher.seal(words, `words/${id}`));
@@ -469,7 +472,7 @@ export class ChatArchive {
         this.#prep('DELETE FROM posts WHERE room = ? AND at >= ? AND at <= ?').run(room, range.from, range.to);
         const cut = this.spans(room);
         this.#prep('DELETE FROM spans WHERE room = ?').run(room);
-        for (const s of cut) for (const [from, to] of [[s.from, Math.min(s.to, range.from)], [Math.max(s.from, range.to), s.to]] as const) if (from < to) this.#prep('INSERT OR IGNORE INTO spans VALUES (?, ?, ?)').run(room, from, to);
+        for (const { from, to } of cut.flatMap((s) => outside(s, range))) this.#prep('INSERT OR IGNORE INTO spans VALUES (?, ?, ?)').run(room, from, to);
       }
       this.#db.exec('DELETE FROM words');
       this.setMeta('cleared', [...this.cleared, range]);
@@ -481,6 +484,8 @@ export class ChatArchive {
   purge(room: string) {
     this.#within(() => {
       for (const table of ['posts', 'topics', 'spans', 'gone']) this.#prep(`DELETE FROM ${table} WHERE room = ?`).run(room);
+      // Aranmış sözcüğün odası şifreli kısımdadır. Silinmezse, odaya dönünce aynı sözcük bir daha aranmazdı.
+      for (const r of this.#all('SELECT id, data FROM words')) if (this.#open<AskedWords>(r.data, `words/${r.id}`).room === room) this.#prep('DELETE FROM words WHERE id = ?').run(r.id as string);
     });
     this.forget();
   }

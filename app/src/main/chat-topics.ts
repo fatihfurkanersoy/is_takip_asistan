@@ -11,6 +11,8 @@ import type { ChatArchive, TopicRow } from './chat-archive.ts';
 
 /** Yeni mesajın bağlanabileceği eski konuşmalar en çok bu kadar geridedir. */
 const NEAR = 3 * 86_400_000;
+/** Okuma kuralları değişince artırılır: güncelleyende özetteki konular bir kez yeni kurallarla okunur. */
+export const RULES = 2;
 
 export interface TopicsOptions {
   archive: ChatArchive; now: () => number; me: string;
@@ -82,7 +84,7 @@ export class ChatTopics {
     this.#o.archive.saveTopics(old.map((topic) => ({ topic, live: false })));
     if (old.length) this.#o.onChange([]);
   }
-  /** Projeler ya da etiketleri değişti: metinde adı geçen proje yeniden aranır. */
+  /** Projeler, etiketleri ya da okuma kuralları değişti: özetteki konular arşivdeki metinden yeniden okunur. */
   reread() {
     this.#refresh([...this.#o.archive.live.values()].map(({ room, id }) => ({ room, id })));
   }

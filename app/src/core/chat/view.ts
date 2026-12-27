@@ -28,6 +28,8 @@ const TWO_DAYS = 2;
 /** Gelişmelerin göründüğü ilk gün: önceki bakış günü, en az dünden beri. İlk okumanın sınırından önceye gitmez. */
 export const newsFrom = (today: Day, before: Day | null, floor: Day): Day => { const y = addDays(today, 1 - TWO_DAYS), from = before && before < y ? before : y; return from < floor ? floor : from; };
 const over = (w: When, now: number) => (w.start === null ? w.day < dayAt(now) : instant(w.day, w.end ?? w.start + 30) <= now);
+/** Takip edilen konunun biten toplantısı satırında durur, öne çıkmaz ve haftanın tarihlerine girmez. */
+const isOver = (i: Pick<Action, 'kind' | 'when'>, now: number) => i.kind === 'meeting' && !!i.when && over(i.when, now);
 
 /** Konu özette durur mu? Açık iş yaşı yüzünden kapanmaz. Biten toplantı ve eski gelişme aramada kalır. */
 export function isLive(t: Pick<Topic, 'actions' | 'last'>, now: number, from: Day): boolean {
@@ -112,7 +114,7 @@ export function rankOf(i: ChatItem, { now, prefs, state }: Pick<LayoutContext, '
   const today = dayAt(now), link = linkState(state, i).state, days = i.when ? diffDays(today, i.when.day) : Infinity;
   if (link === 'changed' || link === 'off') return prefs.changes ? 0 : 8;
   if (link === 'kept' || i.quiet || i.state === 'done') return Infinity;
-  if (i.kind === 'meeting') return !prefs.offers ? Infinity : days === 0 ? 1 : days === 1 ? 4 : days <= 7 ? 6 : Infinity;
+  if (i.kind === 'meeting') return !prefs.offers || isOver(i, now) ? Infinity : days <= 0 ? 1 : days === 1 ? 4 : days <= 7 ? 6 : Infinity;
   if (i.kind === 'note') return i.state === 'unsure' && i.mine && days >= 0 && days <= 7 ? 8 : Infinity;
   if (days <= 0) return 2;
   if (i.waits && diffDays(dayAt(i.at), today) >= prefs.waitDays) return 3;
@@ -137,7 +139,7 @@ export function arrange(items: readonly ChatItem[], x: LayoutContext): Layout {
   // Sıra eşitse doğrudan etiketlenen, sonra önce beklemeye başlayan ve tarihi yakın olan.
   const urgent = [...all].sort((a, b) => rank.get(a)! - rank.get(b)! || Number(b.loved) - Number(a.loved) || time(a) - time(b) || a.at - b.at);
   const front = urgent.filter((i) => rank.get(i)! < Infinity), cards = front.filter((i) => rank.get(i)! <= 7).slice(0, x.prefs.cards);
-  const today = dayAt(x.now), end = addDays(weekOf(today), 6), dates = all.filter((i) => i.when && i.column === 'dates' && i.state !== 'done' && i.when.day >= today).sort((a, b) => time(a) - time(b) || a.at - b.at);
+  const today = dayAt(x.now), end = addDays(weekOf(today), 6), dates = all.filter((i) => i.when && i.column === 'dates' && i.state !== 'done' && i.when.day >= today && !isOver(i, x.now)).sort((a, b) => time(a) - time(b) || a.at - b.at);
   // Çizgi önce benim teslimlerimi gösterir, her günden bir tane. Yer kalırsa öbür tarihler.
   const near = dates.filter((i) => i.when!.day <= (diffDays(today, end) < 2 ? addDays(end, 7) : end)), own = near.filter((i) => i.kind === 'task'), one = own.filter((i, k) => own.findIndex((y) => y.when!.day === i.when!.day) === k);
   const stops = x.prefs.week ? [...new Set([...one, ...own, ...near.filter((i) => i.state !== 'unsure' && !cards.includes(i))])].slice(0, 3).sort((a, b) => time(a) - time(b)) : [];

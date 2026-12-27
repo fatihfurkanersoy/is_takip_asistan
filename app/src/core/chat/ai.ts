@@ -16,12 +16,13 @@ export interface AskedTopic {
   heads: readonly string[];
 }
 export interface ChatQuestion { system: string; user: string; schema: object }
-/** Bir soruya giren mesajların en uzun toplamı. */
-const PART = 7000, ME = 'BEN', EVERYONE = 'herkes';
+/** Bir soruya giren mesajların en uzun toplamı ve tek mesajdan giden en uzun bölüm. */
+const PART = 7000, LONG = 1500, ME = 'BEN', EVERYONE = 'herkes';
 
 /** Uzun konuşmada ana mesaj, kuralların dayandığı mesajlar ve en yeniler gider. Sıra bozulmaz. */
 export function partOf(posts: readonly Post[], rule: Reading, most = PART): Post[] {
-  const size = (p: Post) => p.text.length + p.files.reduce((n, f) => n + f.name.length, 0) + 60;
+  // Uzun mesajın yalnız başı gider, yer de o kadar sayılır. Yoksa yapıştırılmış uzun bir metin bütün yanıtları dışarıda bırakırdı.
+  const size = (p: Post) => Math.min(p.text.length, LONG) + p.files.reduce((n, f) => n + f.name.length, 0) + 60;
   if (posts.reduce((n, p) => n + size(p), 0) <= most) return [...posts];
   const first = new Set([posts[0]!.id, ...rule.actions.flatMap((a) => a.sources)]), keep = new Set<string>();
   let left = most;
@@ -36,7 +37,7 @@ export function partOf(posts: readonly Post[], rule: Reading, most = PART): Post
 }
 const who = (id: string, x: AskedTopic) => (id === x.me ? ME : id === 'all' || id === 'here' ? EVERYONE : x.names(id));
 const rows = (posts: readonly Post[], x: AskedTopic) => posts.map((p, i) => ({
-  no: i + 1, kim: who(p.from, x), gun: `${dayAt(p.at)} ${dayName(dayAt(p.at))}`, saat: clock(minutesAt(p.at)), metin: p.locked ? '(şifreli)' : clean(p.text, 1500),
+  no: i + 1, kim: who(p.from, x), gun: `${dayAt(p.at)} ${dayName(dayAt(p.at))}`, saat: clock(minutesAt(p.at)), metin: p.locked ? '(şifreli)' : clean(p.text, LONG),
   ...(p.mentions.length && { kime: p.mentions.map((m) => who(m, x)) }), ...(p.files.length && { dosya: p.files.map((f) => f.name) }),
 }));
 const about = (x: AskedTopic) => ({ simdi: `${dayAt(x.now)} ${dayName(dayAt(x.now))} ${clock(minutesAt(x.now))}`, yer: x.kind === 'dm' ? 'özel konuşma' : `#${x.place}`, ...(x.purpose && { amac: x.purpose }) });

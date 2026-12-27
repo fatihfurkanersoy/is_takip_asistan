@@ -21,8 +21,22 @@ test('dönem sözleri geçmişe bakar', () => {
   assert.deepEqual(donem('5-8 Ekim arası')?.slice(0, 2), ['2026-10-05', '2026-10-08']);
   assert.deepEqual(donem('cuma günü yazdığı')?.slice(0, 2), ['2027-01-01', '2027-01-01']);
   assert.deepEqual(donem('son 2 hafta')?.slice(0, 2), ['2026-12-22', '2027-01-05']);
+  assert.deepEqual(donem('son 2 aydaki')?.slice(0, 2), ['2026-11-05', '2027-01-05']);
+  assert.equal(donem('son bir ayar dosyası'), null);
   assert.equal(donem('v3.8 paketi'), null);
   assert.equal(donem('T-38 fren raporu'), null);
+});
+test('noktalı sayı ancak tarih gibi yazıldıysa gündür; sürüm ve ölçü sözcük olarak aranır, geçmişi taratmaz', () => {
+  const oku = (x: string) => { const { query: q, past } = sor(x); return [q.text, q.since, q.until, past]; };
+  assert.deepEqual(oku('3.8 sürümünün test raporunu bul'), ['3.8 test', null, null, false]);
+  assert.deepEqual(oku('Ece’nin gönderdiği 2.4 raporunu bul'), ['2.4', null, null, false]);
+  assert.deepEqual(oku('1.12.1 sürümünün raporunu bul'), ['1.12.1', null, null, false]);
+  assert.deepEqual(oku('10.12 sürümünün raporunu bul'), ['10.12', null, null, false]);
+  assert.deepEqual(oku('12.10 volt raporunu bul'), ['12.10 volt', null, null, false]);
+  assert.deepEqual(oku('2.4 sürümü için eski mesajları tara'), ['2.4', null, null, true], 'geçmişe açıkça istendiği için bakılır');
+  for (const x of ['3.8.2026 raporunu bul', '3.8’de gelen raporu bul', '3.8 tarihli raporu bul', '03.08 raporunu bul', '3/8 raporunu bul']) assert.deepEqual(oku(x), ['', '2026-08-03', '2026-08-03', true], x);
+  assert.deepEqual(oku('2.4 sürümünün 3.8’deki raporunu bul'), ['2.4', '2026-08-03', '2026-08-03', true], 'ikisi de geçiyorsa yalnız tarih olan koşul olur');
+  assert.equal(periodIn('31.02 raporu', BUGUN), null, 'olmayan gün');
 });
 test('belgedeki sorular görünür koşullara çevrilir', () => {
   const a = sor('Bugün Ece’nin gönderdiği son filo raporu hangisiydi?');
@@ -32,13 +46,33 @@ test('belgedeki sorular görünür koşullara çevrilir', () => {
   const c = sor('Mert ile konuştuğumuz .blf kaydı');
   assert.deepEqual([c.query.with, c.query.from, c.query.file, c.query.text], [[kimlik('Mert')], [], 'blf', '']);
   assert.deepEqual(sor('benim gönderdiğim dosyalar').query.from, ['U01']);
-  assert.equal(sor('beni etiketleyen Mert’in mesajları').query.quick, 'me');
+  assert.deepEqual(['beni etiketleyen Mert’in mesajları', 'bana yazdığı mesaj', 'bana yazılım güncellemesini bul'].map((x) => sor(x).query.quick), ['me', 'me', null]);
   assert.equal(sor('"CAN kaydını ekledim" nerede?').query.text, '"CAN kaydını ekledim"');
+});
+test('kısa sözler atılır, aynı harflerle başlayan sözcük aranır', () => {
+  // “o” ile “ölçüm”, “ve” ile “veri”, “geri” ile “gerilim”, “bak” ile “bakım” karışmaz.
+  const teknik = 'ölçüm veri değer devre deney yazılım sürücü süre enkoder sunum yakıt mikro nem iletim onay osiloskop örnek oran dalga dayanım debi sensör buton birim varyant kimlik kaçak gerilim bakım bakır vardiya gösterge olay oturum okuma sonuç sorun bulgu bulut güncelleme tekrarlanabilirlik yapılandırma eklenti ayar günlük tarama arayüz konum odak GitLab thermal';
+  for (const x of teknik.split(' ')) {
+    const metin = `${x} raporunu bul`, a = sor(metin);
+    assert.equal(a.query.text, x);
+    assert.equal(mergeAsk(a, { from: null, with: null, room: null, words: [x], file: null }, metin, dunya).query.text, x, `model “${x}” deyince`);
+  }
+  const kalan = (x: string) => sor(x).query.text;
+  assert.equal(kalan('Geçen hafta Ece’nin gönderdiği son ölçüm raporu'), 'ölçüm');
+  assert.equal(kalan('Ece’nin bana attığı ölçüm dosyası nerede?'), 'ölçüm');
+  assert.equal(kalan('Mert’in yüklediği veri setini bulabilir misin?'), 'veri setini');
+  assert.equal(kalan('Ece tarafından gönderilen sunumu arıyorum'), 'sunumu');
+  assert.equal(kalan('gerilim ölçümünün ekran görüntüsünü bana gösterir misin'), 'gerilim ölçümünün');
+  assert.equal(kalan('motor kontrol yazılımı ile ilgili konuştuklarımız'), 'motor kontrol yazılımı');
+  for (const x of ['Ece’nin dediği neydi?', 'o dosya nerede', 'bana en yenisini getir', 'Ece’nin yazdıkları', 'bunun en son hali hangisi', 'Mert’in ilettiği ekran görüntüsü']) assert.equal(kalan(x), '', x);
 });
 test('geçmişe gitme izni yalnız kullanıcının açık sözünden çıkar', () => {
   const izin = (x: string) => sor(x).past;
   for (const x of ['Eski mesajları da tara', 'Üç ay önce Ece’nin paylaştığı T-38 fren raporunu bul', 'geçmişte ara: T-38', 'Rocket.Chat’te eski yazışmalara bak', 'Sunucudaki son hâlini tekrar kontrol et']) assert.equal(izin(x), true, x);
   for (const x of ['T-38 fren raporunun en güncel hali', 'Ece’nin raporu', 'eski kopya', 'araç testleri', 'Üç ay önce T-38 fren raporu', 'en son sürüm hangisi']) assert.equal(izin(x), false, x);
+  // “Bak” ile “bakım”, “bul” ile “bulgu”, “ara” ile “aralık”, “göster” ile “gösterge”, “sor” ile “sorun” karışmaz.
+  for (const x of ['Eski motorun bakım raporu', 'önceki bulgu raporu', 'geçmiş aralık ölçümleri', 'geçen hafta gösterge raporu', 'geçen ay Ece tarafından gönderilen tarama raporu', 'yeniden sorun çıkaran sensör', 'tekrar bakım isteyen pompa']) assert.equal(izin(x), false, x);
+  for (const x of ['eski mesajlara bakar mısın', 'daha eski mesajlara bakmam lazım', 'eski mesajlarda arama yap', 'eski yazışmaları indirir misin', 'geçen ayki raporu bulmak istiyorum', 'geçen ay gönderdiği raporu gösterir misin', 'yeniden sorar mısın']) assert.equal(izin(x), true, x);
 });
 test('devam sorusu öncekinin kişisini, sözcüklerini ve dosyasını korur', () => {
   const ilk = sor('Ece’nin araç testlerinde paylaştığı T-38 fren raporunun en güncel hali hangisi?'), sonra = sor('Eski mesajları da tara', ilk);
@@ -46,7 +80,8 @@ test('devam sorusu öncekinin kişisini, sözcüklerini ve dosyasını korur', (
   assert.deepEqual(pastRange(sonra.query, BUGUN, 6).since, '2026-07-05');
   const hafta = sor('geçen hafta', ilk);
   assert.deepEqual([hafta.query.since, hafta.query.until, hafta.query.text, hafta.past, hafta.period], ['2026-12-28', '2027-01-03', 'T-38 fren', false, 'geçen hafta']);
-  assert.equal(sor('Sunucudaki son hâlini tekrar kontrol et', ilk).again, true);
+  const son = sor('Sunucudaki son hâlini tekrar kontrol et', ilk);
+  assert.deepEqual([son.again, son.query], [true, ilk.query]);
   assert.deepEqual(sor('Mert’in .blf kaydı', ilk).query.text, '', 'yeni soru öncekini taşımaz');
 });
 test('aynı adlı iki kişi varsa ikisi de sunulur, tam ad tek kişidir', () => {

@@ -89,6 +89,18 @@ test('günü geçen ve önceki günlerden açık kalan işler kartların altınd
   assert.deepEqual(adlar(diz([is(1, 1), is(2, 4)], { ...prefs, waitDays: 3 }).late), []);
   assert.deepEqual(adlar(diz([is(1, 1), is(2, 4), is(3, 5)], { ...prefs, waitDays: 3 }).late), ['Y2']);
 });
+test('takip edilen konunun toplantısı bitince üst karttan ve haftanın tarihlerinden iner, konu yerinde durur', () => {
+  const k = konu(konular().find((x) => x.id === 'M13')!), prefs = noPrefs(), d = defter();
+  const gor = (saat: string, gun = 0) => {
+    const day = addDays(BUGUN, gun), now = Date.parse(`${day}T${saat}:00`), items = itemsOf({ ...k, choice: { state: 'followed' } }, { now, from: addDays(day, -1), prefs, account: 'h', head: (t) => d.place(t).head, project: () => null, loved: () => false, photo: () => false });
+    const { cards, late, waiting, stops, dates, rows } = arrange(items, { now, quick: null, heads: d.list, prefs, state: emptyState() });
+    return { kart: cards.length, liste: late.length + waiting.length, hafta: stops.length + dates.length, satir: rows.flatMap((r) => r.dates).length };
+  };
+  // Toplantı bugün 15.30–16.00.
+  for (const saat of ['09:00', '15:45']) assert.deepEqual(gor(saat), { kart: 1, liste: 0, hafta: 1, satir: 1 }, saat);
+  assert.deepEqual(gor('16:05'), { kart: 0, liste: 0, hafta: 0, satir: 1 });
+  assert.deepEqual(gor('09:00', 3), { kart: 0, liste: 0, hafta: 0, satir: 1 });
+});
 test('hızlı seçim özeti daraltır', () => {
   assert.equal(duzen(noPrefs(), 'all').topics, 6);
   assert.equal(duzen(noPrefs(), 'dm').topics, 5);

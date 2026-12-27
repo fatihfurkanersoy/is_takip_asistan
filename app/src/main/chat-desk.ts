@@ -29,7 +29,7 @@ import { accountOf, archiveFile, archiveKey, ChatArchive, LOST_KEY, newSync, typ
 import { ChatBrain } from './chat-brain.ts';
 import { ChatSearch, PastSearch } from './chat-search.ts';
 import { ChatSync, type Seen } from './chat-sync.ts';
-import { ChatTopics } from './chat-topics.ts';
+import { ChatTopics, RULES } from './chat-topics.ts';
 import type { Clock } from './clock.ts';
 import type { Vault } from './outside.ts';
 import type { Records } from './records.ts';
@@ -206,6 +206,11 @@ export class ChatDesk {
       onPosts: (room, changed, gone) => s.topics.onPosts(room, changed, gone), onRoom: (room) => { s.topics.onRoom(room); this.#bump(); },
       onView: () => { this.#tell(s); this.#bump(false); }, onRefused: this.#o.refuse, enter: this.#o.enter,
     });
+    // Eski sürümün yanlış okuduğu konu, yazışma ilerleyene kadar öyle kalırdı. Sunucuya ve modele istek gitmez.
+    if (archive.meta('rules') !== RULES) {
+      s.topics.reread();
+      archive.setMeta('rules', RULES);
+    }
     return s;
   }
   /** Eşitlemesi olmayan parçalar: örnek veride de aynıdır. */
