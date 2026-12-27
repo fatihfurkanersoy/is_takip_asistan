@@ -1,7 +1,7 @@
 // Chat ekranının durumu. Özet ana süreçten gelir, burada yalnız dizilir. Mesaj metni ancak açılan konuşmada ve arama sonuçlarında bu pencereye gelir.
 import { tick } from 'svelte';
 import { rangeText, type Asked } from '../../core/chat/ask.ts';
-import type { ChatBox, ChatFound, ChatHit, ChatNews } from '../../core/chat/box.ts';
+import { RESTS, type ChatBox, type ChatFound, type ChatHit, type ChatNews } from '../../core/chat/box.ts';
 import { DEMO_OPEN } from '../../core/chat/demo.ts';
 import { headBook, OTHER, type HeadBook } from '../../core/chat/heads.ts';
 import { roomLabel } from '../../core/chat/message.ts';
@@ -38,6 +38,8 @@ class ChatScreen {
 
   rev = $derived(this.news?.rev ?? 0);
   sync = $derived(this.news?.sync ?? this.box?.sync ?? null);
+  /** Rocket.Chat’e şimdi sorulamıyor: nedeni ve yeniden bakılacak saat. Dakika yukarı yuvarlanır, yazan saat gelince bekleme gerçekten bitmiştir. */
+  rest = $derived.by(() => { const r = this.sync?.rest; return r && r.until > a.now ? { why: r.why, text: RESTS[r.why], at: clockOf(r.until + 59_999) } : null; });
   mind = $derived(this.news?.mind ?? this.box?.mind ?? null);
   past = $derived(this.news?.past ?? null);
   prefs = $derived(this.box?.prefs ?? null);
@@ -114,9 +116,9 @@ class ChatScreen {
     this.#busy = false;
   }
   refresh = () => attempt(async () => {
-    const held = await api.readChat(), rest = this.sync?.rest;
+    const held = await api.readChat(), { rest } = this;
     if (held === 'recent') a.say('Az önce bakıldı, yeni mesaj yok.');
-    else if (held === 'rest') a.say(rest ? `Rocket.Chat bekletiyor. ${clockOf(rest)} sonrasında kendiliğinden bakılacak.` : 'Rocket.Chat bekletiyor. Süre dolunca kendiliğinden bakılacak.');
+    else if (held === 'rest') a.say(rest ? `${rest.text}. ${rest.at} olunca ${this.prefs?.pace === 'paused' ? 'yeniden dene' : 'kendiliğinden yeniden bakılacak'}.` : 'Rocket.Chat şu an yeni istek almıyor. Birazdan yeniden dene.');
   });
 
   // Yer
@@ -267,7 +269,7 @@ class ChatScreen {
   async put(i: Pick<ChatItem, 'room' | 'topic'>, state: 'skipped' | 'solved' | 'kept') {
     this.taking = null;
     await this.choose(i.room, i.topic, { state });
-    a.say(state === 'skipped' ? 'Geçildi, aramada duruyor.' : state === 'solved' ? 'Çözüldü, özetten çekildi.' : 'Kaynak olarak saklandı. Filtreler’deki “Sakladıklarım”da duruyor.', { about: '', act: { label: 'Geri al', run: () => void this.choose(i.room, i.topic, { drop: ['state', 'at', 'sign'] }) } });
+    a.say(state === 'skipped' ? 'Geçildi, aramada duruyor.' : state === 'solved' ? 'Çözüldü, özetten çekildi.' : 'İş açılmadan saklandı. Filtreler’deki “Yalnız sakladıklarım” ile bulursun.', { about: '', act: { label: 'Geri al', run: () => void this.choose(i.room, i.topic, { drop: ['state', 'at', 'sign'] }) } });
   }
   follow(room: string, topic: string, on: boolean) {
     return this.choose(room, topic, on ? { state: 'followed' } : { drop: ['state', 'at', 'sign'] });

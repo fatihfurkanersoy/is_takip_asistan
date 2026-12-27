@@ -30,7 +30,7 @@ test('429 taramayı durdurur, alınan kalır, süre dolmadan yeniden sormak iste
   await m.tarama(SORU);
   const p = await gecmis(m), once = r.istekler.length;
   assert.equal(p.state, 'failed');
-  assert.match(p.problem!, /bekletiyor/);
+  assert.match(p.problem!, /istek sınırı doldu/);
   await m.tarama(SORU);
   assert.deepEqual([(await gecmis(m)).state, r.istekler.length], ['failed', once]);
   await m.gecsin(6 * DK);

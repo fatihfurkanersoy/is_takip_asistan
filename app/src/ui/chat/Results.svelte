@@ -23,7 +23,7 @@
     q.quick && ['quick', q.quick === 'me' ? '@ben' : q.quick === 'all' ? '@all' : 'Özel'], q.text.trim() && ['text', `“${q.text.trim().replace(/^"|"$/g, '')}”`], q.from.length && ['from', `Gönderen: ${names(q.from, (x) => desk.nameOf(x))}`], q.with.length && ['with', `Konuştuğum: ${names(q.with, (x) => desk.nameOf(x))}`],
     q.tagged.length && ['tagged', `Etiketlenen: ${names(q.tagged, (x) => desk.nameOf(x))}`], q.rooms.length && ['rooms', names(q.rooms, (x) => desk.roomOf(x))], q.heads.length && ['heads', `Başlık: ${names(q.heads, (x) => desk.book.get(x).name)}`],
     q.projects.length && ['projects', `Asistan: ${names(q.projects, (x) => a.project(x)?.name ?? 'Projesiz')}`], (q.since || q.until) && ['dates', q.since && q.until ? rangeText(q.since, q.until) : q.since ? `${fmtFar(q.since, desk.today)} ve sonrası` : `${fmtFar(q.until!, desk.today)} ve öncesi`],
-    q.kept && ['kept', 'Sakladıklarım'],
+    q.kept && ['kept', 'Yalnız sakladıklarım'],
     q.file && ['file', FILES.find(([id]) => id === q.file)?.[1] ?? `.${q.file.replace(/^\./, '')}`],
   ] as ([Part, string] | false | null | '' | 0)[]).filter((x) => !!x));
   const CLASH: Record<Part, string> = { quick: '', text: 'Yazılan metni kaldır', from: 'Göndereni kaldır', with: 'Konuştuğum kişiyi kaldır', tagged: 'Etiketleneni kaldır', rooms: 'Kanalı kaldır', heads: 'Başlığı kaldır', projects: 'Projeyi kaldır', dates: 'Tarihi kaldır', file: 'Ek türünü kaldır', kept: 'Saklananlar koşulunu kaldır' };

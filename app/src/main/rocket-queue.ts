@@ -1,5 +1,6 @@
 // Rocket.Chat’e giden bütün isteklerin tek sırası: bağlantı denemesi, saklanan mesaj, eşitleme, yorum, fotoğraf ve geçmiş araması.
 // Aynı anda tek istek gider. Sunucu beklettiyse süresi dolmadan kimse geçemez: “Yenile”, başka oda ve programı yeniden açmak da.
+import { RESTS, type RestWhy, type Waiting } from '../core/chat/box.ts';
 import { CHAT } from '../core/chat/limits.ts';
 import { Refusal } from '../core/commands.ts';
 import { clock as fmtClock, minutesAt } from '../core/dates.ts';
@@ -13,7 +14,10 @@ export interface Rest {
   server: string; until: number; strikes: number;
   /** Sunucuya hiç ulaşılamadı. Bekleten sunucu değildir, kullanıcının kendi isteği hemen denenir. */
   soft?: true;
+  /** Sunucu hata verdi. Bekleme aynıdır, yalnız nedeni ayrı söylenir. */
+  failed?: true;
 }
+const whyOf = ({ soft, failed }: Rest): RestWhy => (soft ? 'lost' : failed ? 'error' : 'busy');
 const SERVERS = 5;
 /** Sunucunun hız bilgisi. `route`: yalnız o uç beklesin, `after`: her şey beklesin. Süreler milisaniyedir. */
 export interface Pressure { route?: number; after?: number }
@@ -25,9 +29,9 @@ export class Stopped extends Refusal {
 }
 export class Resting extends Refusal {
   readonly until: number;
-  constructor({ until, soft }: Rest) {
-    super(`${soft ? 'Rocket.Chat’e ulaşılamadı.' : 'Rocket.Chat bir süre bekletiyor.'} ${fmtClock(minutesAt(until + 59_999)).replace(':', '.')} itibarıyla yeniden denenecek.`);
-    this.until = until;
+  constructor(rest: Rest) {
+    super(`${RESTS[whyOf(rest)]}. ${fmtClock(minutesAt(rest.until + 59_999)).replace(':', '.')} olunca yeniden denenebilir.`);
+    this.until = rest.until;
   }
 }
 interface Job { server: string; route: string; rank: Rank; key: string | null; run(): Promise<unknown>; done(value: unknown): void; fail(error: unknown): void; signal: AbortSignal | undefined; result: Promise<unknown> }
@@ -61,9 +65,10 @@ export class RocketQueue {
   get #now() {
     return this.#o.clock.now();
   }
-  /** Beklenen an. Kullanıcının isteği (`user`) yalnız sunucu beklettiyse bekler. */
-  restingUntil(server: string, rank: Rank = 'fresh'): number | null {
-    return this.#resting(server, rank)?.until ?? null;
+  /** Beklenen an ve nedeni. Kullanıcının isteği (`user`) ulaşılamayan sunucuyu beklemez. */
+  resting(server: string, rank: Rank = 'fresh'): Waiting | null {
+    const rest = this.#resting(server, rank);
+    return rest && { until: rest.until, why: whyOf(rest) };
   }
   #resting(server: string, rank: Rank) {
     const rest = this.#restOf(server);
@@ -137,11 +142,11 @@ export class RocketQueue {
     if (after) this.#hold(server, this.#now + after, this.#restOf(server)?.strikes ?? 0);
   }
   /** Sunucu reddetti ya da yanıt vermedi. `told` sunucunun söylediği süredir, yoksa bekleme her seferinde uzar. */
-  strike(server: string, told: number | null, soft = false) {
+  strike(server: string, told: number | null, why: RestWhy) {
     const strikes = Math.min((this.#restOf(server)?.strikes ?? 0) + 1, CHAT.rests.length), wait = CHAT.rests[strikes - 1]!;
     this.#calm = 0;
     // Aynı anda bekleyen bilgisayarlar birlikte dönmesin.
-    this.#hold(server, this.#now + (told ?? wait) + Math.round((this.#o.random?.() ?? 0) * 3000), strikes, soft);
+    this.#hold(server, this.#now + (told ?? wait) + Math.round((this.#o.random?.() ?? 0) * 3000), strikes, why);
   }
   calm(server: string) {
     const rest = this.#restOf(server);
@@ -154,9 +159,9 @@ export class RocketQueue {
   keep() {
     this.#o.save?.(this.#rests);
   }
-  #hold(server: string, until: number, strikes: number, soft = false) {
+  #hold(server: string, until: number, strikes: number, why: RestWhy = 'busy') {
     this.#rests = this.#rests.filter((x) => x.server !== server);
-    if (strikes || until > this.#now) this.#rests = [...this.#rests, { server, until, strikes, ...(soft && { soft }) }].slice(-SERVERS);
+    if (strikes || until > this.#now) this.#rests = [...this.#rests, { server, until, strikes, ...(why === 'lost' && { soft: true as const }), ...(why === 'error' && { failed: true as const }) }].slice(-SERVERS);
     this.#o.save?.(this.#rests);
   }
 }

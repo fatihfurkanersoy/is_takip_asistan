@@ -136,17 +136,32 @@ await dene('yenilemek açık konuşmayı, kaydırmayı ve yazılanı bozmaz; yen
 await dene('istek sınırına gelince beklenir, Yenile de istek göndermez; okunanlar aranır', async ({ p }) => {
   rc.araya = (yol, yanit) => { if (yol.includes('/me')) return false; yanit.writeHead(429, { 'content-type': 'application/json', 'retry-after': '120' }); yanit.end('{"success":false}'); return true; };
   await dugme(p, 'Yenile').click();
-  await p.locator('.ch-health', { hasText: 'Sunucu bekletiyor' }).waitFor({ timeout: 8000 });
+  await p.locator('.ch-health', { hasText: /Rocket\.Chat’in istek sınırı doldu · sonraki deneme 12:0\d/ }).waitFor({ timeout: 8000 });
   const n = rc.istekler.length;
   await dugme(p, 'Yenile').click();
-  await p.getByText(/Rocket\.Chat bekletiyor\. 12:0\d sonrasında/).waitFor();
+  await p.getByText(/Rocket\.Chat’in istek sınırı doldu\. 12:0\d olunca kendiliğinden yeniden bakılacak/).waitFor();
   await p.waitForTimeout(500);
   assert.equal(rc.istekler.length, n, 'süre dolmadan istek gitmez');
   await ara(p).fill('arac17_0501');
   await sonuclar(p).first().waitFor();
   assert.equal(rc.istekler.length, n, 'arama da istek göndermez');
   await p.locator('.ch-health').click();
+  await p.locator('#ch-durum').getByText('Kısa sürede çok istek gittiği için').waitFor();
   await cek(p, 'chat-bekleme');
+});
+
+await dene('sunucuya ulaşılamayınca bekletiyor denmez; Yenile beklemeden dener', async ({ p }) => {
+  rc.araya = (_, yanit) => { yanit.destroy(); return true; };
+  await dugme(p, 'Yenile').click();
+  await p.locator('.ch-health', { hasText: /Rocket\.Chat’e ulaşılamadı · sonraki deneme 12:0\d/ }).waitFor({ timeout: 8000 });
+  await p.locator('.ch-health').click();
+  await p.locator('#ch-durum').getByText(/konuşma okundu\. Son kontrol 12:0\d/).waitFor();
+  await p.locator('#ch-durum').getByText('beklemek istemezsen Yenile de').waitFor();
+  await cek(p, 'chat-ulasilamadi');
+  await p.keyboard.press('Escape');
+  rc.araya = null;
+  await dugme(p, 'Yenile').click();
+  await p.locator('.ch-health', { hasText: 'Son kontrol' }).waitFor({ timeout: 8000 });
 });
 
 await dene('geçmiş ancak açıkça istenince taranır; şerit ilerler, bulunan rapor arşivde kalır, ikinci soru istek göndermez', async ({ p }) => {

@@ -9,6 +9,11 @@ import type { ChatItem } from './view.ts';
 
 /** `off` Rocket.Chat bağlı değil. `ready` bağlı, takip daha başlatılmadı. `lost` arşivin anahtarı bu bilgisayarda yok. */
 export type ChatPhase = 'off' | 'ready' | 'lost' | 'on';
+/** Rocket.Chat’e neden şimdi sorulmuyor: `busy` istek sınırı doldu, `error` sunucu hata verdi, `lost` sunucuya hiç ulaşılamadı. */
+export type RestWhy = 'busy' | 'error' | 'lost';
+export const RESTS: Record<RestWhy, string> = { busy: 'Rocket.Chat’in istek sınırı doldu', error: 'Rocket.Chat yanıt vermiyor', lost: 'Rocket.Chat’e ulaşılamadı' };
+/** Yeniden sorulacak an ve neden beklendiği. */
+export interface Waiting { until: number; why: RestWhy }
 export interface ChatSyncView {
   busy: boolean;
   /** Son tamamlanan kontrol. */
@@ -17,7 +22,7 @@ export interface ChatSyncView {
   ready: number; total: number; missing: number; missingDms: number;
   /** Uzun aradan sonra eksik günler tamamlanıyor. */
   behind: boolean;
-  problem: string | null; rest: number | null;
+  problem: string | null; rest: Waiting | null;
 }
 export const noSync: ChatSyncView = { busy: false, at: null, ready: 0, total: 0, missing: 0, missingDms: 0, behind: false, problem: null, rest: null };
 /** Yapay zekânın çözümlemesi. `off` kapalı, `none` yapay zekâ bağlı değil, `ask` kullanıcının izni bekleniyor. */

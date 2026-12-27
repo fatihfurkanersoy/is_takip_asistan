@@ -1,6 +1,7 @@
 import { after, afterEach, beforeEach, test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import type { ServerResponse } from 'node:http';
 import { archiveKey, ChatArchive } from '../../src/main/chat-archive.ts';
 import { Refusal } from '../../src/core/commands.ts';
 import { sahteRocket } from '../sahte-rocket.ts';
@@ -149,6 +150,24 @@ test('429 gelince süre dolmadan elle yenileme ve yeniden açılış dahil hiçb
   assert.equal(r.istekler.length, sayi, 'program yeniden açılınca da beklenir');
   await x.gecsin(4 * DK);
   assert.deepEqual(await x.metinler(), ['merhaba']);
+});
+
+test('neden beklendiği ayrı söylenir: sınır, sunucu hatası ve ulaşılamayan sunucu; program yeniden açılınca da', async () => {
+  const yanit = (kod: number) => (_: string, y: ServerResponse) => { y.writeHead(kod, { 'content-type': 'application/json' }); y.end('{"success":false}'); return true; };
+  const durumlar = [['busy', yanit(429), 'rest'], ['error', yanit(503), 'rest'], ['lost', (_: string, y: ServerResponse) => { y.destroy(); return true; }, null]] as const;
+  for (const [neden, araya, elle] of durumlar) {
+    r.sifirla();
+    r.odalar = { kanal: { tur: 'c', ad: 'motor-test' } };
+    r.araya = araya;
+    const ilk = await kur();
+    await ilk.gecsin(30_000);
+    assert.equal(ilk.es.view.rest?.why, neden);
+    ilk.es.stop(); ilk.arsiv.close();
+    const x = await kur({ klasor: ilk.klasor, kasa: ilk.kasa, an: BASLANGIC + 40_000, bekleme: ilk.hafiza.bekleme });
+    assert.equal(x.es.view.rest?.why, neden, 'program yeniden açılınca da');
+    assert.equal(x.es.enter(true), elle, 'ulaşılamayan sunucu Yenile ile hemen denenir');
+    await x.saat.ilerle(1000);
+  }
 });
 
 test('sunucunun kendi hız sınırına çarpmadan ilerler', async () => {

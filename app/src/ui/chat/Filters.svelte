@@ -36,7 +36,7 @@
       <Pick label="Asistan projesi" options={Object.values(a.state.projects).map((p) => ({ id: p.id, name: p.name }))} chosen={q.projects} placeholder="Proje yaz" onchange={(projects) => set({ projects })} />
       <div class="ch-dates"><label>Başlangıç<input class="field" type="date" value={q.since ?? ''} onchange={(e) => set({ since: (e.currentTarget.value as Day) || null })}></label><label>Bitiş<input class="field" type="date" value={q.until ?? ''} onchange={(e) => set({ until: (e.currentTarget.value as Day) || null })}></label></div>
       <label>Ek türü<select class="field" value={q.file ?? ''} onchange={(e) => set({ file: e.currentTarget.value || null })}><option value="">Hepsi</option>{#each FILES as [id, name] (id)}<option value={id}>{name}</option>{/each}{#if q.file && !FILES.some(([id]) => id === q.file)}<option value={q.file}>.{q.file}</option>{/if}</select></label>
-      <label class="ch-tickrow"><input type="checkbox" checked={q.kept} onchange={(e) => set({ kept: e.currentTarget.checked })}>Sakladıklarım<small>Kaynak olarak sakladığın konuşmalar</small></label>
+      <label class="ch-tickrow"><input type="checkbox" checked={q.kept} onchange={(e) => set({ kept: e.currentTarget.checked })}>Yalnız sakladıklarım<small>İş açmadan, sonra bakmak için kenara ayırdığın konuşmalar</small></label>
     </div>
     {#if desk.prefs?.saved.length}
       <div class="ch-kept"><h4>Kayıtlı aramalar</h4><div class="ch-chips">{#each desk.prefs.saved as s (s.id)}<button type="button" class="ch-chip" onclick={() => { menu.hidePopover(); desk.open(s); }}>{s.name}</button>{/each}</div></div>

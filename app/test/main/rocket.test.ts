@@ -153,7 +153,7 @@ test('sunucu bekletirse kalan mesajlar bir dakika sonra okunur', async () => {
   let hak = 1;
   r.araya = (yol, y) => { if (!yol.includes('getMessage') || hak-- > 0) return false; y.writeHead(429, { 'content-type': 'application/json' }); y.end('{"success":false}'); return true; };
   await rc.connect(r.url, KULLANICI, JETON);
-  assert.deepEqual([dolu(), /bekletiyor/.test(rc.status.problem!)], [1, true]);
+  assert.deepEqual([dolu(), /istek sınırı doldu/.test(rc.status.problem!)], [1, true]);
   r.araya = null;
   await rc.tick();
   assert.equal(dolu(), 1, 'hemen yeniden sorulmaz');

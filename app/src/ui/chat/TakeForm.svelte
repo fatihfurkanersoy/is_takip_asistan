@@ -18,7 +18,7 @@
   let time = $state(time0 === null ? '' : clock(time0)), busy = $state(false), form: HTMLFormElement;
   /** Talep yeni görev olur, var olan görevin kaynağı olur ya da yalnız saklanır. */
   type Way = 'new' | 'bind' | 'keep';
-  const WAYS: readonly [Way, string][] = [['new', 'Yeni görev'], ['bind', 'Var olan göreve bağla'], ['keep', 'Yalnız kaynak olarak sakla']];
+  const WAYS: readonly [Way, string][] = [['new', 'Yeni görev'], ['bind', 'Var olan göreve bağla'], ['keep', 'İş açmadan sakla']];
   let way = $state<Way>('new'), task = $state('');
   const tasks = $derived(kind === 'task' ? tasksFor(a.state, item) : []), near = $derived(tasks.filter((x) => x.near)), rest = $derived(tasks.filter((x) => !x.near));
   const start = $derived(parseClock(time)), full = $derived({ ...f, start }), missing = $derived(way === 'keep' ? null : way === 'bind' ? (a.state.tasks[task] ? null : 'Görevi seç.') : lacks(full));
@@ -64,7 +64,7 @@
     </div>
     <p class="ch-hint">Konuşma bu görevin kaynağı olur. Görevin adı, tarihi, GitLab işi ve süreleri değişmez.</p>
   {:else if way === 'keep'}
-    <p class="ch-hint">Görev, toplantı ya da süre oluşmaz. Konuşma özetten çekilir, <b>Filtreler → Sakladıklarım</b>’da durur. Metnini projeye de yazmak istersen <b>Notlara al</b> de.</p>
+    <p class="ch-hint">Görev, toplantı ya da süre oluşmaz. Konuşma özetten çekilir, sonra <b>Filtreler → Yalnız sakladıklarım</b> ile bulursun. Metnini projeye de yazmak istersen <b>Notlara al</b> de.</p>
   {:else}
   <div class="ch-fields">
     <label class="ch-wide">Başlık<input class="field" bind:value={f.title} autocomplete="off" maxlength="200"></label>

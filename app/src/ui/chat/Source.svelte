@@ -102,7 +102,7 @@
           <div class="ch-take"><p><b>{VERBS[i.kind].name}</b> · {i.summary || i.title}</p><Acts item={i} at="{at} {i.ref}" full /></div>
         {:else}
           {const own = $derived(desk.takePost(source.posts.find((p) => p.id === post) ?? main, topic, source.version, source.project))}
-          <div class="ch-take"><p class="ch-dim">{source.choice.state === 'skipped' ? 'Bu konuyu geçtin.' : source.choice.state === 'solved' ? 'Bu konuyu çözüldü saydın.' : source.choice.state === 'kept' ? 'Bu konuşmayı kaynak olarak sakladın.' : 'Bu konuşmadan özet çıkarılmadı.'}</p><PostActs {own} {room} {topic} choice={source.choice} at="{at} {own.ref}" /></div>
+          <div class="ch-take"><p class="ch-dim">{source.choice.state === 'skipped' ? 'Bu konuyu geçtin.' : source.choice.state === 'solved' ? 'Bu konuyu çözüldü saydın.' : source.choice.state === 'kept' ? 'Bu konuşmayı iş açmadan sakladın.' : 'Bu konuşmadan özet çıkarılmadı.'}</p><PostActs {own} {room} {topic} choice={source.choice} at="{at} {own.ref}" /></div>
         {/each}
       {:else}
         {#each items as i (i.ref)}{#if i.followed || source.items.length > 1}<div class="ch-take"><p><b>{VERBS[i.kind].name}</b> · {i.summary || i.title}</p></div>{/if}{/each}

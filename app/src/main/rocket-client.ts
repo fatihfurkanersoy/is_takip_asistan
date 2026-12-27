@@ -1,4 +1,5 @@
 // Rocket.Chat’e açılan tek kapı. Yalnız aşağıdaki uçlar, yalnız GET ile istenir. Mesaj yazan, okundu sayan ya da okundu durumunu geri alan bir yol bilerek yoktur.
+import { RESTS } from '../core/chat/box.ts';
 import { CHAT } from '../core/chat/limits.ts';
 import { row } from '../core/chat/message.ts';
 import { Refusal } from '../core/commands.ts';
@@ -92,22 +93,22 @@ export class RocketClient {
     } catch (error) {
       if (signal?.aborted) throw new RocketError('İstek bırakıldı.', 'message');
       const cause = failure(error);
-      if (cause === 'network' || cause === 'timeout') queue.strike(url, null, true);
-      throw new RocketError(cause === 'redirect' ? REDIRECTS : cause === 'certificate' ? BAD_CERTIFICATE : 'Rocket.Chat’e ulaşılamadı.');
+      if (cause === 'network' || cause === 'timeout') queue.strike(url, null, 'lost');
+      throw new RocketError(cause === 'redirect' ? REDIRECTS : cause === 'certificate' ? BAD_CERTIFICATE : `${RESTS.lost}.`);
     }
     const { status, type, headers } = reply, date = Date.parse(headers.get('date') ?? ''), now = this.#o.clock.now();
     if (Number.isFinite(date)) this.#skew.set(url, Math.abs(date - now) < 1500 ? 0 : date - now);
     const wait = told(headers, now);
     if (status === 429) {
-      queue.strike(url, wait);
-      throw new RocketError('Rocket.Chat bir süre bekletiyor.', 'server', wait ?? MINUTE);
+      queue.strike(url, wait, 'busy');
+      throw new RocketError(`${RESTS.busy}.`, 'server', wait ?? MINUTE);
     }
     if (headers.get('x-ratelimit-remaining')?.trim() === '0' && wait) queue.press(url, route, { route: wait });
     if (status === 401) throw new RocketError(BAD_KEY, 'key');
     if (type === 'opaqueredirect' || (status >= 300 && status < 400)) throw new RocketError(REDIRECTS, route === 'file' ? 'message' : 'server');
     if (status >= 500) {
-      queue.strike(url, wait);
-      throw new RocketError(`Rocket.Chat yanıt vermiyor (${status}).`);
+      queue.strike(url, wait, 'error');
+      throw new RocketError(`${RESTS.error} (${status}).`);
     }
     queue.calm(url);
     if (reply.ok) return reply;
@@ -129,7 +130,7 @@ export class RocketClient {
         parts.push(part);
       }
     } catch (error) {
-      throw error instanceof RocketError ? error : new RocketError('Rocket.Chat’e ulaşılamadı.');
+      throw error instanceof RocketError ? error : new RocketError(`${RESTS.lost}.`);
     }
     return Buffer.concat(parts);
   }

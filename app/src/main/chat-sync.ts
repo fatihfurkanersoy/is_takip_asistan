@@ -1,7 +1,7 @@
 // Rocket.Chat eşitlemesi: hangi oda ne zaman, hangi aralıkla okunur. Adım adım ilerler, her adım tek istektir; program nerede kapanırsa kapansın kaldığı sayfadan sürer.
 // Yalnız okur. İlk kurulumda son 14 gün alınır, sonrasında her oda son eksiksiz okunduğu andan bugüne tamamlanır. Yaşı yüzünden hiçbir mesaj silinmez.
 import { CHAT } from '../core/chat/limits.ts';
-import type { Held } from '../core/chat/box.ts';
+import type { Held, Waiting } from '../core/chat/box.ts';
 import { list, readMember, readPost, row, time, type Member, type Read as ReadPost } from '../core/chat/message.ts';
 import type { Pace, Post, RoomKind } from '../core/chat/types.ts';
 import { newSync, type ChatArchive, type RoomRow, type RoomSync, type Scan } from './chat-archive.ts';
@@ -20,8 +20,8 @@ export interface SyncView {
   /** Hazır konuşma, toplam ve okunamayanlar. */
   ready: number; total: number; missing: number; missingDms: number;
   problem: string | null;
-  /** Sunucu beklettiyse yeniden sorulacak an. */
-  rest: number | null;
+  /** Şimdi sorulamıyorsa nedeni ve yeniden sorulacak an. */
+  rest: Waiting | null;
 }
 /** Eşitlemenin oda dışındaki yeri. Arşivde durur. */
 interface Course {
@@ -83,7 +83,7 @@ export class ChatSync {
     const rows = this.#rows.filter((r) => r.sync.state !== 'left'), lost = rows.filter((r) => r.sync.state === 'denied' || r.sync.problem);
     return {
       busy: this.#work !== null, at: this.#course.at, ready: rows.filter((r) => r.sync.done !== null && !lost.includes(r)).length, total: rows.length,
-      missing: lost.length, missingDms: lost.filter((r) => r.room.kind === 'dm').length, problem: this.#problem, rest: this.#o.client.queue.restingUntil(this.#start.url),
+      missing: lost.length, missingDms: lost.filter((r) => r.room.kind === 'dm').length, problem: this.#problem, rest: this.#o.client.queue.resting(this.#start.url),
     };
   }
 
@@ -122,7 +122,7 @@ export class ChatSync {
   }
   #go(user = false) {
     if (this.#work) return;
-    if (this.#o.client.queue.restingUntil(this.#start.url, user ? 'user' : 'fresh')) return this.#o.onView();
+    if (this.#o.client.queue.resting(this.#start.url, user ? 'user' : 'fresh')) return this.#o.onView();
     this.#work = this.#run(user).catch((error) => {
       if (error instanceof Stopped || this.#stop.signal.aborted) return;
       if (error instanceof RocketError && error.about === 'key') this.#o.onRefused();
