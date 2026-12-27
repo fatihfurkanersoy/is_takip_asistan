@@ -47,7 +47,7 @@ Planım, Projeler, Takvim, Çalışma Günlüğü ve GitLab aynı yerde kalır. 
 - Özgün yorumlar ana mesaja bağlı kalır. AI’ın aynı konuyla ilişkilendirdiği diğer iletiler **İlgili mesajlar** altında, geldikleri oda ve zamanla gösterilir. Kaynaktan ayrılmış yapay bir alıntı üretilmez.
 - **Büyüt** fotoğrafı Asistan içinde açar. Tekerlek, çift tık ve artı/eksiyle yakınlaştırma, sürüklemeyle gezinme, **Sığdır**, **Esc** ve kapat düğmesi vardır. Kapanınca odak aynı fotoğrafa döner. Hata durumunda dosya adı ve gerekçe kalır. Tarayıcı kendiliğinden açılmaz.
 - **Rocket.Chat’te aç** ayrı bir eylemdir. Gerçek istemcinin mesajı okundu sayabileceği belirtilir. Asistan içindeki **Geç**, **Takip et**, **Planım’a al** ve **Takvime ekle** işlemleri sohbet uygulamasına yanıt göndermez.
-- **Planım’a al** formunun üstünde üç hap durur: **Yeni görev**, **Var olan göreve bağla**, **Yalnız kaynak olarak sakla**. Formun geri kalanı seçime göre değişir (K91).
+- **Planım’a al** formunun üstünde üç hap durur: **Yeni görev**, **Var olan göreve bağla**, **İş açmadan sakla**. Formun geri kalanı seçime göre değişir (K91).
 - Yapay zekâ izni istenirken gün özetinin üstünde tek bir kart çıkar: sunucunun adı, iki anahtar ve iki düğme (K92). Yanıtlanınca kalkar.
 
 ## Her mesajı bulmak

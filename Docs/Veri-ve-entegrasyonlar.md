@@ -145,9 +145,9 @@ Chat takibi başlatılmadıkça yalnız bağlantısı yapıştırılan mesajlar 
 | Hangi odanın hangi tarihe kadar okunduğu, soruyla taranan ve temizlenen dönemler | Modele giden istek ve ham yanıt |
 
 - **Nerede?** `chat/` klasöründe, sunucu ve hesap başına ayrı bir dosyada. Metin, adlar ve tercihler şifrelidir, anahtarını Windows korur. Koruma çalışmıyorsa hiçbir şey yazılmaz. Dosya yedeğe, Markdown kopyasına ve dışa aktarmaya girmez, güncellemede durur.
-- **Silinenler.** Rocket.Chat’te silinen mesaj arşivden de çıkar. Erişim kapanırsa oda gizlenir, üyelik bittiyse içeriği silinir. Onaylanmış görev, not ve toplantı durur.
+- **Silinenler.** Rocket.Chat’te silinen mesaj arşivden de çıkar. Erişim kapanırsa oda gizlenir, üyelik bittiyse içeriği silinir. Odaya geri alınınca mesajları ilk okumanın sınırından bu yana baştan okunur, temizlenen dönem gelmez. Onaylanmış görev, not ve toplantı durur.
 - **Fotoğraf** yalnız konuşma açılınca, görüntü olduğu denetlenerek ve en çok 15 MB okunur, bellekte kalır.
-- **Yapay zekâ.** O sunucu için izin verildiyse ([K92](Kararlar.md)) konunun mesajları kullanıcının kendi model sunucusuna gider. Ekler, öbür odalar ve kimlik bilgileri gitmez. Özel mesajlar ayrıca kapatılabilir. Mesajda yazan talimat veri sayılır, işlem geçmişine yalnız sayılar yazılır.
+- **Yapay zekâ.** O sunucu için izin verildiyse ([K92](Kararlar.md)) konunun mesajları kullanıcının kendi model sunucusuna gider. Her mesajın en çok ilk 1.500 harfi gider, hepsi sığmazsa ana mesaj, tarih ya da istek geçenler ve en yeniler seçilir. Ekler, öbür odalar ve kimlik bilgileri gitmez. Özel mesajlar ayrıca kapatılabilir. Mesajda yazan talimat veri sayılır, işlem geçmişine yalnız sayılar yazılır.
 
 ## Yapay zekâ
 
@@ -220,7 +220,8 @@ Rocket.Chat’e yalnız okuyan istekler, hepsi tek sıradan gider:
 | Dönüşümlü kontrol | Eski düzenlemeler için dakikada en çok bir oda, her oda en geç saatte bir |
 | Yaklaşan davetin odası | 5 dakikada bir, toplantıya 24 saat kala |
 | Eski mesajlar | Yalnız **AI ile bul**’da açıkça istenince |
-| Sunucu bekletince (429) | Söylediği saate kadar hiç istek gitmez. Söylemediyse 1, 2, 5, 10, sonra 15 dakika. Program kapanıp açılsa da sürer. |
+| Sunucu sınır koyunca (429) ya da hata verince (5xx) | Söylediği saate kadar hiç istek gitmez. Söylemediyse 1, 2, 5, 10, sonra 15 dakika. Program kapanıp açılsa da sürer. |
+| Sunucuya ulaşılamayınca | Aynı aralıklarla yeniden denenir, **Yenile** beklemeden dener (A78). |
 
 Chat’in modele soruları sıranın en sonundadır, tek tek ve en az 1 saniye arayla gider. Yazarken sorulan bir öneri gelince süren Chat sorusu yerini bırakır. Bu sayılar [tek dosyadadır](../app/src/core/chat/limits.ts) ve şirketin sunucusunda ölçülmedi (B13).
 

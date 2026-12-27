@@ -1,6 +1,6 @@
 # Asistan
 
-Kişisel, çevrimdışı proje ve görev takibi · Sürüm 1.13.1 · 27 Aralık 2026
+Kişisel, çevrimdışı proje ve görev takibi · Sürüm 1.13.2 · 27 Aralık 2026
 
 **[Kararlar](Kararlar.md)** · [Akışlar](Akislar.md) · [Tasarım](Tasarim/README.md) · [Kod](../app/README.md)
 
@@ -21,7 +21,7 @@ Kendi işini izleyen biri, ekip üyesi ya da ekip lideri kullanabilir. Sana atan
 
 ## Kur ve başla
 
-1. [Releases sayfasından](https://github.com/fatihfurkanersoy/is_takip_asistan/releases/latest) `Asistan-Kurulum-1.13.1.exe` dosyasını indir ve çalıştır. Kurulum internet ve yönetici izni istemez. Kurmadan kullanmak için `Asistan-Tasinabilir-1.13.1.zip` dosyasını indirip bir klasöre aç. Program imzasız olduğu için Windows uyarırsa **Ek bilgi**, sonra **Yine de çalıştır** de.
+1. [Releases sayfasından](https://github.com/fatihfurkanersoy/is_takip_asistan/releases/latest) `Asistan-Kurulum-1.13.2.exe` dosyasını indir ve çalıştır. Kurulum internet ve yönetici izni istemez. Kurmadan kullanmak için `Asistan-Tasinabilir-1.13.2.zip` dosyasını indirip bir klasöre aç. Program imzasız olduğu için Windows uyarırsa **Ek bilgi**, sonra **Yine de çalıştır** de.
 2. İlk açılışta [kurulum adımları](Akislar.md#kurulum-adımları) GitLab’ı, lokal yapay zekâyı ve projelerini sorar. Her adım atlanır. Önce denemek istersen **Örnek verilerle gez** de, örnekler kendi kayıtlarınla karışmaz.
 3. `Ctrl N` ile aklındakini yaz. Aşağıdaki satırlar alanları kendisi doldurur. GitLab bağlıysa [uyan iş ve projesi de](Akislar.md#hızlı-ekle) kendiliğinden gelir.
 4. Pencereyi kapatınca Asistan saatin yanında bekler ve toplantıdan 10 dakika önce haber verir. Tamamen kapatmak için simgeye sağ tıkla, **Çıkış** de.
@@ -98,7 +98,16 @@ Okuma sırası ve çalışma kuralları [AGENTS.md](../AGENTS.md) içindedir. He
 
 ## Son durum
 
-1.13.1 yayımda. Yenilikleri [sürüm sayfasında](https://github.com/fatihfurkanersoy/is_takip_asistan/releases), önceki sürümlerden farklı davrananlar [yön değişikliklerinde](Kararlar.md#yön-değişiklikleri) yazar.
+1.13.2 yayımda. Yenilikleri [sürüm sayfasında](https://github.com/fatihfurkanersoy/is_takip_asistan/releases), önceki sürümlerden farklı davrananlar [yön değişikliklerinde](Kararlar.md#yön-değişiklikleri) yazar.
+
+**1.13.2 ile Chat’te düzelenler:**
+
+- Sürüm numarası ve ölçü, tarih ya da saat sanılmaz. “3.8 sürümü” olduğu gibi aranır, “2.10 sürümünü konuşacağız” yazan davetin saati belirsiz görünmez.
+- **AI ile bul** “ölçüm”, “bakım” ve “yazılım” gibi sözcükleri de arar, eski mesajları yalnız istenince tarar.
+- Çıkarılıp geri alındığın grubun eski mesajları da gelir.
+- Ana mesaj çok uzunsa yapay zekâ yanıtları da görür.
+- Takip edilen konunun biten toplantısı üst kartta kalmaz.
+- Konuşma **İş açmadan sakla** ile saklanır (A74). Chat bakamayınca başlıkta asıl neden ile sonraki denemenin saati yazar (A78).
 
 **1.13.1 ile gelenler:**
 

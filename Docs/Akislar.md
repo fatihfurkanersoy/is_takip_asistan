@@ -251,13 +251,13 @@ Rocket.Chat’te üye olunan kanalların, grupların ve özel mesajların konula
 | **Takvime ekle**, **Planım’a al**, **Notlara al** | Düzeltilebilir bir form açılır, kaydedilene kadar kayıt oluşmaz (A75). |
 | **Planım’a al**’da **Yeni görev** | Görev ve konuşmanın bağı birlikte oluşur. Benzer bir görev varsa adı yazar, basınca ona bağlamaya geçilir. |
 | **Planım’a al**’da **Var olan göreve bağla** | Konuşma seçilen görevin kaynağı olur, görevin kendisi değişmez (K91). Planım’daki satırından konuşmaya dönülür. |
-| **Planım’a al**’da **Yalnız kaynak olarak sakla** | Hiçbir kayıt oluşmaz. Konu özetten çekilir, **Filtreler → Sakladıklarım**’da durur. |
-| **Geç**, **Çözüldü**, **Takip et** | İlk ikisi konuyu özetten kaldırır, aramada bırakır (A74). Takip edilen konu özette durur. |
+| **Planım’a al**’da **İş açmadan sakla** | Hiçbir kayıt oluşmaz. Konu özetten çekilir, **Filtreler → Yalnız sakladıklarım** ile bulunur. |
+| **Geç**, **Çözüldü**, **Takip et** | İlk ikisi konuyu özetten kaldırır, aramada bırakır (A74). Takip edilen konu özette durur, toplantısı bitince üst karttan iner. |
 | **Güncelle** ya da **Mevcut saati koru** | Eklenmiş toplantının saati Rocket.Chat’te değişince çıkar. İptalde yerinde **Takvimden kaldır** ve **Kaydım kalsın** vardır. Toplantı takvimde tekrarlanıyorsa yalnız o gün ya da bütün seri seçilir. |
 | **İzin ver** ya da **Kurallarla devam et** | Yapay zekâ takipten sonra bağlandıysa ya da sunucusu değiştiyse üstte sorulur. Yanıtlanana kadar konuşma metni modele gitmez (K92). |
 | **@ben**, **@all**, **Özel** | Özeti ve aramayı tek dokunuşla daraltır. |
-| **Yenile** | Hemen bakar. Son bir dakikada bakıldıysa ya da sunucu bekletiyorsa nedenini yazar (A78). |
-| **Son kontrol 12:00** | Kaç konuşmanın güncel olduğunu ve erişilemeyenleri gösterir. |
+| **Yenile** | Hemen bakar. Son bir dakikada bakıldıysa ya da Rocket.Chat’in istek sınırı dolduysa nedenini yazar (A78). |
+| **Son kontrol 12:00** | Kaç konuşmanın güncel olduğunu ve erişilemeyenleri gösterir. Bakılamıyorsa yerinde nedeni ile sonraki denemenin saati yazar: “Rocket.Chat’e ulaşılamadı · sonraki deneme 12:05”. |
 
 #### Chat’te aramak
 
@@ -265,7 +265,7 @@ Rocket.Chat’te üye olunan kanalların, grupların ve özel mesajların konula
 
 **Mesajlarda ara** arşivin tamamına bakar, bir harf yazmak yeter ve çevrimdışıyken de çalışır. `v3.8`, `#428`, `.blf` ve tırnak içindeki ifade olduğu gibi aranır. **Filtreler** gönderen, konuşulan kişi, etiketlenen, kanal, proje, tarih ve dosya türüdür, hepsi birlikte geçerlidir. Sonuç çıkmazsa hangi koşul kaldırılınca çıkacağı yazar.
 
-**AI ile bul** “Ece’nin gönderdiği son filo raporu hangisi?” gibi bir soruyu görünür filtrelere çevirir ve son sürümü nedeniyle gösterir. “Eski mesajları da tara” ya da “üç ay önce…” gibi açık bir istek, ilk okumadan önceki dönemi Rocket.Chat’te arar. Şeritte ilerleme ve **Durdur** durur, bulunanlar arşive eklenir. Aynı soru ikinci kez istek göndermez.
+**AI ile bul** “Ece’nin gönderdiği son filo raporu hangisi?” gibi bir soruyu görünür filtrelere çevirir ve son sürümü nedeniyle gösterir. “Eski mesajları da tara” ya da “üç ay önce…” gibi açık bir istek, ilk okumadan önceki dönemi Rocket.Chat’te arar. “3.8 sürümü” ve “ölçüm raporu” böyle bir istek değildir, olduğu gibi arşivde aranır. Şeritte ilerleme ve **Durdur** durur, bulunanlar arşive eklenir. Aynı soru ikinci kez istek göndermez.
 
 #### Chat’i özelleştirmek
 
@@ -451,7 +451,7 @@ Gerçek pencerede denenir: [gorunum](../app/test/e2e/gorunum.test.ts) ve [okunur
 | S98 | Rocket.Chat’i bağla, bekle, sonra takibi başlat | Başlatmadan hiçbir oda okunmaz. Sonra 24 konuşmadan 55 mesaj, 30 konu ve 8 başlık çıkar. Yalnız okuyan istekler gider, okunmamış sayıları değişmez. |
 | S99 | 14 gün sınırındaki mesaja, aynı anda yazılmış 51 mesaja, geç gelen düzenlemeye ve silmeye bak | Hepsi bir kez görünür, sınırdan eskisi hiç gelmez, silinen geri dönmez. |
 | S100 | Programı 21 gün kapat, 15., 90. ve 365. gün aç | Aradaki günlerin tamamı gelir. İlk günün mesajı durur, bir yıl sonraki yorum ona bağlanır. |
-| S101 | Sunucu 429 döndürsün, **Yenile** de, programı kapatıp aç, yedeğe dön | Süre dolmadan hiçbir istek gitmez, bekleme saati yazar, arşiv aranır. |
+| S101 | Sunucu 429 döndürsün, **Yenile** de, programı kapatıp aç, yedeğe dön | Süre dolmadan hiçbir istek gitmez, nedeni ile sonraki denemenin saati yazar, arşiv aranır. |
 | S102 | **Mert + @ben**, **Mert + .blf**, **Ece + filo_v2.pdf** ve birlikte olamayan iki koşul | Her birinde tek ve doğru mesaj. Sonuncusunda kaldırılacak koşul önerilir. |
 | S103 | Üç ay önceki raporu normal aramayla, eski tarih filtresiyle, sonra açık bir soruyla ara | İlk ikisi istek göndermez. Soru düzeltilmiş v2’yi bulur, sonradan paylaşılan eski kopyayı seçmez. İkinci kez sorunca istek gitmez. |
 | S104 | Kesinleşen, iptal edilen ve saati belirsiz davetlere, bir de `@all` duyurusuna bak | Tek toplantı önerisi, iptal, “Saat belirsiz”. Duyuru kimseye iş yazmaz. |
@@ -460,10 +460,14 @@ Gerçek pencerede denenir: [gorunum](../app/test/e2e/gorunum.test.ts) ve [okunur
 | S107 | Özel mesajları kapat, bağlantıyı kes, başka sunucuya bağlan, dönemi temizle | Eski içerik hiçbir ekranda ve modelde görünmez, hesaplar karışmaz, temizlenen dönem geri inmez, onaylanmış kayıtlar durur. |
 | S108 | Kayıt dosyasında, yedekte, hata günlüğünde ve arşiv dosyasında mesaj metni ara | Hiçbirinde açık metin yoktur. |
 | S109 | Önceki günlerden önce 4, sonra 15 açık iş bırak, birini satırından çöz ve geri al | Dörtken hepsi görünür. On beşken en eski gecikme karttadır, altında “2 geciken · 4 dünden açık · 8 günlerdir açık” ile ilk altısı durur. Açılan konuşma basılan satırın altına girer. |
-| S116 | Planım’daki #428’e bağlı görev için gelen talebi **Var olan göreve bağla**, bir daha dene, geri al; başka bir talebi yalnız sakla | Görev tek kalır, hem #428’e hem konuşmaya gider. İkinci bağ oluşmaz. Saklanan talep kayıt açmaz, **Sakladıklarım**’da bulunur. |
+| S116 | Planım’daki #428’e bağlı görev için gelen talebi **Var olan göreve bağla**, bir daha dene, geri al; başka bir talebi iş açmadan sakla | Görev tek kalır, hem #428’e hem konuşmaya gider. İkinci bağ oluşmaz. Saklanan talep kayıt açmaz, **Yalnız sakladıklarım** ile bulunur. |
 | S117 | Chat’ten alınan salı toplantısını haftalık yap, sonra bu salı iptal edilsin; aynısını saat değişikliğiyle dene | Yalnız o gün ya da bütün seri açıkça seçilir. Tek günde öbür salılar, notlar, katılım ve süreler durur. Geri alınca üçü de görünür. Onaydan önce toplantı değiştiyse işlem yapılmaz. |
 | S118 | Takibi yapay zekâ bağlı değilken başlat, sonra bağla; kanallara izin ver, özel mesajlara verme; sunucuyu değiştir | İzin verilene kadar hiçbir konuşma metni gitmez. Özel mesaj model isteğine girmez. Yeni sunucuda yeniden sorulur, sıradaki sorular da durur. |
 | S119 | A hesabında bir mesajı projeye sakla, B hesabına geçip ara, A’ya dön, özel mesajları kapat | B’nin sonuçlarında çıkmaz, projesinde durur. A’da bir kez listelenir. Kapatılan özel mesaj proje kopyasından geri gelmez. |
+| S121 | Rocket.Chat’in sunucusunu kapat, **Yenile** de, sunucuyu açıp yeniden **Yenile** de | “Rocket.Chat’e ulaşılamadı” ile sonraki denemenin saati yazar, istek sınırından söz etmez. İkinci **Yenile** saati beklemeden okur. |
+| S122 | “Yarın 14.00’teki toplantıda 2.10 sürümünü konuşacağız” diye bir davet al, sonra “3.8 sürümünün ölçüm raporu hangisi?” diye sor | Davet yarın 14.00’tür, “Saat belirsiz” yazmaz. Soru “3.8” ile “ölçüm”ü arşivde arar, tarih filtresi koymaz ve Rocket.Chat’e gitmez. |
+| S123 | Özel bir gruptan çıkarıl, ertesi gün geri alın; önceden bir dönemi temizlemiş ol | Çıkınca grubun mesajları arşivden gider. Dönünce eskileri de gelir, yalnız temizlenen dönem gelmez. |
+| S124 | Bugünkü toplantının konusunu takip et, toplantı bitince ve üç gün sonra özete bak | Bitince üst karttan ve haftanın tarihlerinden iner, konu tablodaki satırında durur. |
 
 ## Uygulamada ayrıca doğrulananlar
 
