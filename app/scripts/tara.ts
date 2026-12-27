@@ -2,6 +2,7 @@
 //   npm run tara   gönderilmemiş commit’ler ile commit’lenmemiş değişiklikler
 //   --push         .git/hooks/pre-push çağırır, yalnız gönderilenlere bakar ve bir şey bulursa gönderimi durdurur
 // Özel sözcükler (kişi, şirket, proje, sunucu adı) depoya girmeyen .git/info/ozel-sozcukler.txt dosyasındadır, satır başına bir tane.
+// “sözcük: dosya, dosya” yazılırsa kullanıcının izin verdiği o dosyalarda geçebilir, başka her yerde yine aranır.
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -14,7 +15,9 @@ process.chdir(kok);
 const sade = (x: string) => x.toLocaleLowerCase('tr').replaceAll('ı', 'i');
 const kacis = (x: string) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const liste = git('rev-parse', '--git-path', 'info/ozel-sozcukler.txt').trim();
-const ozel = (fs.existsSync(liste) ? fs.readFileSync(liste, 'utf8') : '').split(/\r?\n/).map((x) => x.trim()).filter((x) => x && !x.startsWith('#'));
+const satirlar = (fs.existsSync(liste) ? fs.readFileSync(liste, 'utf8') : '').split(/\r?\n/).map((x) => x.trim()).filter((x) => x && !x.startsWith('#')).map((x) => x.split(':'));
+const ozel = satirlar.map(([sozcuk]) => sozcuk!.trim());
+const izinli = new Map(satirlar.map(([sozcuk, yerler = '']) => [sade(sozcuk!.trim()), yerler.split(',').map((x) => x.trim()).filter(Boolean)]));
 
 /** Örneklerde ve commit’lerde geçmesi olağan adresler. */
 const OLAGAN = /@(users\.noreply\.github\.com|(.+\.)?(ornek|example)\.com|.+\.(example|test|sirket))$|^(noreply@(anthropic|github)\.com|git@.+)$/i;
@@ -33,7 +36,7 @@ function bak(yer: string, metin: string) {
     // Anahtarın tamamı ekrana da yazılmaz.
     if (!gecer?.(x)) bulgular.add(`${yer}  ${ad}: ${ad === 'erişim anahtarı' ? `${x.slice(0, 10)}…` : x}`);
   }
-  if (SOZCUKLER) for (const [x] of sade(metin).matchAll(SOZCUKLER)) bulgular.add(`${yer}  özel sözcük: ${x}`);
+  if (SOZCUKLER) for (const [x] of sade(metin).matchAll(SOZCUKLER)) if (!izinli.get(x)?.includes(yer.replace(/:\d+$/, ''))) bulgular.add(`${yer}  özel sözcük: ${x}`);
 }
 function dosya(ad: string) {
   bak(ad, ad);
