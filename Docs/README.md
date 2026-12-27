@@ -1,16 +1,27 @@
 # Asistan
 
-Kişisel, çevrimdışı proje ve görev takibi · Sürüm 1.12.1 · 27 Aralık 2026
+Kişisel, çevrimdışı proje ve görev takibi · Sürüm 1.13.0 · 27 Aralık 2026
 
 **[Kararlar](Kararlar.md)** · [Akışlar](Akislar.md) · [Tasarım](Tasarim/README.md) · [Kod](../app/README.md)
 
-Asistan, birden fazla projeyi aynı hafta yürüten kişinin hangi işe döneceğini hatırlamasına yardım eder. Haftanın işleri tek yerde durur. Bir güne hiç iş koymamak da beş ayrı projeye bakmak da normaldir.
+Asistan, işlerini planlamana, farklı uygulamalardan gelen önemli konuları tek yerde izlemene ve çalıştığın süreyi bir kez yazıp GitLab’daki işine aktarmana yardım eder. Bir mesaj ya da kâğıda alınan bir not arada kaybolmaz, iş değiştirince kaldığın yeri hatırlarsın.
 
-![Planım’da solda gecikenler, bugünün ve haftanın işleri ile altı projenin son durumu, sağda günün toplantıları ve GitLab işlerim](Uygulama/plan.png)
+Kendi işini izleyen biri, ekip üyesi ya da ekip lideri kullanabilir. Sana atanan işleri ve ekibinkileri görürsün, hangisini ne zaman yapacağına sen karar verirsin. Kişisel planın kimseyle paylaşılmaz. Hiçbir şey bağlamadan da planlama ve günlük çalışır.
+
+| Ekran | Yanıtladığı soru |
+|---|---|
+| Planım | Bu hafta ne yapacağım, bugün hangi işe döneceğim? |
+| Projeler | Nerede kaldım, hangi notlar ve kararlar önemli? |
+| Takvim | Hangi toplantıya katılacağım, hangi teslim yaklaşıyor? |
+| [Çalışma Günlüğü](#çalışma-günlüğü) | Hangi gün neye ne kadar zaman ayırdım, GitLab’a ne kadarı işlendi? |
+| [GitLab](#gitlab-sekmesi) | Bana ve ekip arkadaşlarıma hangi işler verilmiş? |
+| [Chat](#chat-sekmesi) | Hangi istek, tarih değişikliği ya da karar gözümden kaçabilir? |
+
+![Planım’da solda gecikenler, bugünün ve haftanın işleri ile altı projenin son durumu, sağda günün toplantıları ve Issues](Uygulama/plan.png)
 
 ## Kur ve başla
 
-1. [Releases sayfasından](https://github.com/fatihfurkanersoy/is_takip_asistan/releases/latest) `Asistan-Kurulum-1.12.1.exe` dosyasını indir ve çalıştır. Kurulum internet ve yönetici izni istemez. Kurmadan kullanmak için `Asistan-Tasinabilir-1.12.1.zip` dosyasını indirip bir klasöre aç. Program imzasız olduğu için Windows uyarırsa **Ek bilgi**, sonra **Yine de çalıştır** de.
+1. [Releases sayfasından](https://github.com/fatihfurkanersoy/is_takip_asistan/releases/latest) `Asistan-Kurulum-1.13.0.exe` dosyasını indir ve çalıştır. Kurulum internet ve yönetici izni istemez. Kurmadan kullanmak için `Asistan-Tasinabilir-1.13.0.zip` dosyasını indirip bir klasöre aç. Program imzasız olduğu için Windows uyarırsa **Ek bilgi**, sonra **Yine de çalıştır** de.
 2. İlk açılışta [kurulum adımları](Akislar.md#kurulum-adımları) GitLab’ı, lokal yapay zekâyı ve projelerini sorar. Her adım atlanır. Önce denemek istersen **Örnek verilerle gez** de, örnekler kendi kayıtlarınla karışmaz.
 3. `Ctrl N` ile aklındakini yaz. Aşağıdaki satırlar alanları kendisi doldurur. GitLab bağlıysa [uyan iş ve projesi de](Akislar.md#hızlı-ekle) kendiliğinden gelir.
 4. Pencereyi kapatınca Asistan saatin yanında bekler ve toplantıdan 10 dakika önce haber verir. Tamamen kapatmak için simgeye sağ tıkla, **Çıkış** de.
@@ -30,7 +41,7 @@ Asistan, birden fazla projeyi aynı hafta yürüten kişinin hangi işe dönece�
 | `Ctrl N` · `Ctrl K` | Hızlı ekle · ara |
 | `Ctrl Alt H` | Başka programdayken hızlı ekle |
 | `Ctrl Z` · `Ctrl Y` | Geri al · yinele |
-| `1` – `5` · `←` `→` · `B` | Ekranlar · önceki ve sonraki gün · bugün |
+| `1` – `6` · `←` `→` · `B` | Ekranlar · önceki ve sonraki gün · bugün |
 | `Alt ↑` · `Alt ↓` | Seçili işi listede taşı |
 | `Ctrl V` | Proje sayfasında, kopyaladığın Rocket.Chat mesaj bağlantısını sakla |
 | `Ctrl +` · `Ctrl -` · `Ctrl 0` | Yazıyı büyüt · küçült · ekrana göre ayarla |
@@ -42,7 +53,7 @@ Asistan, birden fazla projeyi aynı hafta yürüten kişinin hangi işe dönece�
 - Görevi bitirirken [ne kadar sürdüğünü ve hangi gün çalıştığını yaz](Uygulama/planim-sure.png), iş o günün altında görünür. Günler sonra da yazabilirsin.
 - Günün adına basınca satırları kapanır, molayı başlıktan seçersin. Sağda kaydı eksik ya da fazla olan günler durur.
 - Plansız iş için adını yazmak yeter. Süresini hatırlamıyorsan boş bırak.
-- GitLab bağlıysa [süreler iki taraftan eşitlenir](Akislar.md#gitlab-süreleri): oraya yazdığın kendiliğinden gelir, tiklediğin satırın süresi oraya yazılır. Farkları uyarı üçgeni gösterir.
+- GitLab bağlıysa [süreler iki taraftan eşitlenir](Akislar.md#gitlab-süreleri): oraya yazdığın kendiliğinden gelir, tiklediğin satırın süresi oraya yazılır. Yeşil tik GitLab’da doğrulanan süredir, gri tik senin işaretindir. Farkları uyarı üçgeni gösterir.
 - **Dışa aktar** seçtiğin dönemi Obsidian’a yapıştıracağın metne çevirir.
 - GitLab bağlıysa [yazarken uyan iş önerilir](Akislar.md#günlükte-yapay-zekâ), yapay zekâ gerekmez. O da bağlıysa uyan iş yokken yeni işin başlığı hazırlanır. Günlük ikisi olmadan da eksiksiz çalışır.
 
@@ -60,28 +71,46 @@ Klavyede `4` ile açılır. Bütün eylemler [akışlarda](Akislar.md#çalışma
 
 Klavyede `5` ile açılır. Bütün eylemler [akışlarda](Akislar.md#gitlab-sekmesi).
 
+## Chat sekmesi
+
+![Chat’te günün özeti, açılmış bir konuşma ve fotoğrafı](Uygulama/chat.png)
+
+- Rocket.Chat’te üye olduğun konuşmaların işlerini, tarihlerini ve son kararlarını konu konu gösterir. Rocket.Chat’e bir şey yazılmaz.
+- Toplantı takvime, iş Planım’a ancak sen onaylayınca geçer. Gelen istek var olan bir görevinle ilgiliyse ona bağlanır. Saat sonradan değişirse Asistan sorar.
+- Son 14 günle başlar, sonrası bu bilgisayarda şifreli birikir. Özette görünmeyen mesaj da aranır.
+- Eski bir raporu bulmak için **AI ile bul**’a “üç ay önce Ece’nin gönderdiği raporu bul” gibi yaz.
+
+Klavyede `6` ile açılır. Bütün eylemler [akışlarda](Akislar.md#chat-sekmesi). Bağlamadan önce örnek verilerle gezilebilir.
+
 ## Devam edecek kişi için
+
+Okuma sırası ve çalışma kuralları [AGENTS.md](../AGENTS.md) içindedir. Her konunun tek ana kaynağı vardır, öbür sayfalar ona bağlantı verir.
 
 | Konu | Kaynak |
 |---|---|
 | Neye karar verdik, hangi ayrıntılar açık? | [Karar kaydı](Kararlar.md) |
 | Bir kullanıcı eylemi hangi bilgiyi değiştirmeli? | [Akışlar ve kabul senaryoları](Akislar.md) |
-| Aynı görünümü nasıl üretiriz? | [Tasarım rehberi, ekranlar ve kaynak](Tasarim/README.md) |
+| Aynı görünümü nasıl üretiriz? | [Tasarım rehberi](Tasarim/README.md) · [Chat ekranı](Tasarim/Chat.md) |
 | Hangi bilgi kişisel, hangisi dışarıdan geliyor, nerede saklanıyor? | [Veri ve entegrasyonlar](Veri-ve-entegrasyonlar.md) |
 | Neden Electron ve Svelte? | [Teknoloji kaydı](Teknoloji.md) |
+| İleride gelecek bağımsız kasalar nasıl düşünülüyor? | [Kasa ve eşitleme taslağı](Esitleme-taslagi.md), henüz uygulanmadı |
 | Kodu nasıl çalıştırır, dener ve paketlerim? | [Kodla çalışmak](../app/README.md) |
 
-**Son durum.** 1.12.1 çalışıyor ve Windows 11’de denendi. Yenilikleri:
+## Son durum
 
-- Aynı ad ve süreyle iki günde yazan çalışma artık hata gibi durmaz: hafif sarı bir işareti vardır, satırdaki **Sorun yok, kalsın** ile tek tıkla geçilir ([K77, A67](Kararlar.md)).
-- **AI ile incele** ve **Yeniden dene** önceki bir hata yüzünden bekletmez. Yanıt gelmezse asıl nedeni yazar ([A35](Kararlar.md)).
+1.13.0 yayımda. Yenilikleri [sürüm sayfasında](https://github.com/fatihfurkanersoy/is_takip_asistan/releases), önceki sürümlerden farklı davrananlar [yön değişikliklerinde](Kararlar.md#yön-değişiklikleri) yazar.
 
-**Önceki sürümler.** 1.12.0’da GitLab’daki süre hep kendi gününe eklenir oldu, GitLab kartına son gelenler, zile geçmiş bildirimler geldi, iş her alanda adıyla bulunur ve Issues tek liste oldu ([K77, K78, A41, A50, A51, A67–A70](Kararlar.md)). 1.11.0’da GitLab süreleri günlükle eşitlenir oldu, tik süreyi GitLab’a yazmaya başladı, uyarı üçgeni ile zil geldi ([K67–K76, A61–A66](Kararlar.md)). 1.10.0’da açık tema ile dört yazı tipi geldi, yeni kurulum normal süreleriyle hazır başlar oldu, günlükte günler kapanır, mola başlıktan seçilir ve kayıt farkları sağda durur oldu ([K60–K62, A58–A60](Kararlar.md)). 1.9.0’da AI ile incele aynı işe benzeyen kayıtları birlikte getirir, yeni issue etiketleri ve şablonuyla açılır, GitLab’dan yalnız değişenler okunur oldu ([K63–K66, A55–A57](Kararlar.md)). 1.8.1’de Planım’daki kart Issues oldu, takvimde görevler günün altına indi, süre ve mola tek kutuya yazılır oldu ([K58, K59, A17, A19](Kararlar.md)). 1.8.0’da Planım, Takvim ve Çalışma Günlüğü yeni düzenine geçti, işler son gününe göre sıralandı, Diğer işler geldi, Asistan’ın koyduğu tarih gecikme saydırmaz oldu ([K54–K59, A54, K43](Kararlar.md)). 1.7.0’da uyan iş yapay zekâ kapalıyken de bulunur oldu, Hızlı ekle kendisi dolmaya başladı, kurulum adımları geldi, yönergelerin tamamı açıldı, ekipte kişi sırası seçilir oldu ([K47–K53](Kararlar.md)). 1.6.2’de takvim ayla açılır oldu, günlükte kutu başa geçti, mola saatle yazıldı, cumartesinin normali 5 saat oldu, ekipte yalnız açık işi olanlar kaldı ([A04, A19, A21, A27, A34, K29](Kararlar.md)). 1.6.1 not kaybı, yanlış güne bağlanan toplantı kaydı ve karışan GitLab önerileri gibi hataları giderdi ([A18, A22, A24, A26](Kararlar.md)). Çalışma Günlüğü’ne yapay zekâ desteği 1.6.0’da geldi ([K40–K45](Kararlar.md)). Ekip planı 1.5.1’de sıklaştı ve fareyle yakınlaşır oldu ([A28, A30, A31](Kararlar.md)). GitLab sekmesi 1.5.0’da geldi ([K30–K34](Kararlar.md)), günü geçen işler 1.4.1’de Gecikenler’e ayrıldı ([K28](Kararlar.md)), Çalışma Günlüğü 1.4.0’da geldi ([K24–K27](Kararlar.md)).
+**1.13.0 ile gelenler:**
 
-**Şirkette denenmeyi bekleyen.** Kullanıcı 1.1.0’ı şirketin GitLab’ına bağladı. Ondan sonra gelen GitLab özellikleri, yapay zekâ ve Rocket.Chat yalnız sahte sunucularla denendi ([B01, B02, B04, B06–B11](Kararlar.md)).
+- [Chat sekmesi](#chat-sekmesi) (K79–K87, A71–A79). Talep yeni görev olur, var olan göreve bağlanır ya da yalnız saklanır (K91). Konuşma metni modele gitmeden önce izin istenir (K92).
+- GitLab işinin kendi tarihi yoksa milestone’unki geçerlidir (K88). Ertelenen iş eski gününden gecikmiş kalmaz (K56).
+- Görevin GitLab bağı kendiliğinden değişmez, aynı adlı başka iş yalnız haber verilir (K89, A80).
+- Elle işaret gri, GitLab’da doğrulanan süre yeşildir (K25). Başka güne taşınan ve ortak kalan süreler doğru sayılır (A81, A82).
+- Geri al, basmadan ne olacağını yazar (A83). Örnek verilerle gezerken yedek alınmaz (K93).
+- Tarihsiz bir işe ilk son günü gelince zilde haber çıkar (K94).
 
-**Kaynakların önceliği.** Son kullanıcı kararları ve [karar kaydı](Kararlar.md) ürün davranışını, [onaylanan taslak](Tasarim/Asistan.html) görünümü tarif eder. `arsiv/referans/` ilk görsel fikri, `arsiv/reports/` ve `arsiv/research_notes/` önceki araştırmaları saklar. Eski adlar, tek odaklı açılış ve araştırmadaki teknoloji önerisi tarihsel bağlamdır.
+**Yalnız gerçek sunucuda anlaşılacak sorular** [açık konularda](Kararlar.md#açık-konular) durur.
+
+**Arşiv.** `arsiv/` yalnız tarihsel bağlamdır, yeni işe dayanak olmaz: ilk görsel fikir ve araştırmalar.
 
 **Lisans.** [GPL-3.0](../LICENSE). Kodu kullanabilir ve değiştirebilirsin. Değiştirdiğin sürümü dağıtırsan onun kodunu da aynı lisansla açman gerekir.
-
-Yeni bir karar geldiğinde ilgili satırı ve gerekçesini güncelle. Ekran değiştiyse ilgili akışı da güncelle. Yalnız belge için görüntü alma, denerken aldığın görüntü varsa onu koy. Açık bir soruyu yalnızca dayanağı olan bir cevaba ulaştığında kapat.

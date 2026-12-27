@@ -2,9 +2,21 @@
 
 [Başlangıç](../README.md) · [Çevrimdışı taslak](Asistan.html) · [Okunabilir kaynak](Kaynak/asistan.html)
 
-Bu rehber, 22 Aralık 2026 tarihli haftalık taslağın görünümünü yeniden üretmek içindir. Ölçüler ve renkler kaynak dosyadan alınmıştır. Uygulamanın temel stili [aynı kaynaktan üretilir](../../app/scripts/tasarim.ts), yalnız taslakta olmayan parçalar [app.css](../../app/src/ui/app.css) içindedir. Taslaktaki altı proje örnektir, uygulamanın kendi örneğinde dördü vardır.
+**Hangi ekranın görünümü nereden gelir?** Sonra onaylanan düzen ilk taslağın yerine geçer. Taslağa bakıp güncel bir ekranı eski hâline çevirme.
+
+| Ekran | Geçerli görünüm |
+|---|---|
+| Planım, Çalışma Günlüğü, Takvim | [1.8.0’da ve sonrasında onaylanan düzen](#planım-günlük-ve-takvim), günlüğün [kartları](#çalışma-günlüğü) (K57, K62) |
+| Projeler, proje sayfası, Odak, Hızlı ekle | İlk taslak ve [uygulamadaki farkları](#uygulamada-farklı-olanlar) |
+| GitLab | [Ayrı onaylanan tasarım](#gitlab-sekmesi) (K30) |
+| Chat | [Chat ekranı](Chat.md) (K81) |
+| Renkler, yazı tipleri, simgeler, dar pencere | Bu sayfa. Tema ve yazı tipi K60 |
+
+Rehberin geri kalanı 22 Aralık 2026 tarihli haftalık taslağın görünümünü yeniden üretmek içindir. Ölçüler ve renkler kaynak dosyadan alınmıştır. Uygulamanın temel stili [aynı kaynaktan üretilir](../../app/scripts/tasarim.ts), yalnız taslakta olmayan parçalar [app.css](../../app/src/ui/app.css) içindedir. Taslaktaki altı proje örnektir, uygulamanın kendi örneğinde dördü vardır.
 
 ## Ekran dizini
+
+**Chat sekmesi** · [Sekiz projeli görünüm, kaynak mesajlar, arama ve Özelleştir](Chat.md) · [Örnek veri](Chat-ornek.json) · [Onaylanan taslağın kaynağı](Kaynak/chat-gun-ozeti.html)
 
 | Görüntü | Nasıl açılır? | Görselin anlattığı |
 |---|---|---|
@@ -87,10 +99,10 @@ Tablodaki değerler koyu temanındır. Kaynaktaki `light-dark()` çiftlerinin il
 
 | Yer | Fark | Neden |
 |---|---|---|
-| Üst çubuk | 55 px yükseklik. Sağda pencere düğmelerine yer, aramanın solunda Ayarlar. Menüde beş bölüm olduğu için 905 px ve altında ikinci satıra iner. | Taslak üç bölümlü bir sayfaydı, uygulama bir penceredir. |
+| Üst çubuk | 55 px yükseklik. Sağda pencere düğmelerine yer, aramanın solunda Ayarlar. Menüde altı bölüm olduğu için daralınca önce boşluklar azalır, 1220 px’te `Ctrl K` yazısı, 1160 px’te menü simgeleri gider, 1000 px ve altında menü ikinci satıra iner. | Taslak üç bölümlü bir sayfaydı, uygulama bir penceredir. |
 | Vurgu rengi | Ayarlar’dan değişir. Odak rengi ondan etkilenmez. | Odağın rengi projeden gelir. |
 | Kalabalık gün | Toplantılar sığmazsa günün akışı kendi içinde kayar, altındaki Issues ekranda kalır. | Taslak paneli 650 px’te kesiyordu, kutular alttaki kartların üstüne biniyordu. |
-| Kaldığın yer | Kartlar sol sütunda ikişerli durur, her biri iki satırdır. | Sağ sütun GitLab işlerine kaldı (K58). |
+| Kaldığın yer | Kartlar sol sütunda ikişerli durur, her biri iki satırdır. | Sağ sütun Issues’a kaldı (K58). |
 | Uzun proje adı | Etikette en çok iki satır | Komşu sütuna taşmamalı. |
 | Klavye | Seçili düğmenin çevresinde çelik mavisi çizgi | Taslak bunu tarayıcıya bırakıyordu. |
 | Takvim | Ayla açılır, Hafta / Ay seçimi vardır (A04). Haftada 08:00–21:00 arası iki saatlik çizgilerle tek ekranda, teslimler saatlerin üstünde. Kutunun soldaki çizgisi gerçek süre, kısa toplantı boş yere doğru büyür, şimdiki saatin çizgisi vardır. | Taslaktaki ızgara yalnız örnek saatleri gösteriyordu, kısa toplantılar okunmuyordu. |
@@ -107,7 +119,7 @@ Tablodaki değerler koyu temanındır. Kaynaktaki `light-dark()` çiftlerinin il
 
 ### Planım, Günlük ve Takvim
 
-![Planım’da solda haftanın işleri ve proje kartları, sağda ajanda ve GitLab işlerim](../Uygulama/plan.png)
+![Planım’da solda haftanın işleri ve proje kartları, sağda ajanda ve Issues](../Uygulama/plan.png)
 
 1.8.0’da kullanıcının onayladığı düzene geçti (K57). Taslaktaki renkler kaldı, boşluklar azaldı.
 
@@ -118,7 +130,7 @@ Tablodaki değerler koyu temanındır. Kaynaktaki `light-dark()` çiftlerinin il
 | Teslimin rengi | Geciken `#FF998B`, bugün biten `#FFCB76`, sonrası `#BBCDE8`. Yanında her zaman tarihi ya da sözü yazar. |
 | Issues | Başlığın yanında küçük **Etiketlenenleri göster** kutusu, sağ uçta geciken sayısı. Satırda numara, en çok iki satır ad, proje ve gün. Yarım satır görünmez, kalanların sayısı yazar. |
 | Günlük | Gün başlığı 25 px, kayıt satırı 24 px, 860 px ve daha yüksek pencerede 33 ve 27 px. 1270 × 720’de yedi gün kaydırmadan görünür. Haftanın tarihinin yanında 1 px çizgi vardır. |
-| GitLab’a girilen satır | Kutu mat yeşildir. Yalnız işin adı çizilir, çizgi yaklaşık 1,5 px ve %85 opaktır. |
+| GitLab’a girilen satır | GitLab’da doğrulanan satırın kutusu mat yeşille doludur. Elle işaretlenenin kutusu boş, tiki gridir. İkisinde de yalnız işin adı çizilir, çizgi yaklaşık 1,5 px ve %85 opaktır (K25). |
 | Ay | Pencerenin yarısını kaplar, hücre en az 63 px’tir. Toplantı ve teslim 18 px’lik şerittir, yazısı 12 px. |
 | Hafta | Teslimler günün üstünde, en çok dört saatlik yerde. Saatler onlardan etkilenmez. |
 | Dar pencere | 710 px ve altında bütün sütunlar alt alta gelir. 711–1040 px arasında Takvim’in panelleri iki sütundur. |
@@ -136,7 +148,7 @@ Taslakta yoktur. Düzenini önerilenler arasından kullanıcı seçti (K24, K62)
 | Gün başlığı | Solda gün adı ve kapatma oku, yanında saatler ve mola, sağda net, kayıt, fark ve **+**. Hepsi aynı yazı çizgisindedir. Saatler normal, net kalın, mola ve kayıt soluktur. |
 | Satırlar | Başta GitLab kutusu, yanında süre ve işin adı, sağda GitLab’ın durumu, iş numarası ve proje (K29). Süre sütunu en az 60 px’tir, çerçevesi yoktur. |
 | Sağdaki kartlar | GitLab’la eşleşenler, gönderilecek süre ve son kontrol, dönemin özeti, kayıt farkları. Köşeleri 9 px. |
-| GitLab’ın durumu | Fark kehribar üçgenle, gönderilecek satır mavi okla ve açık mavi zeminle, GitLab’dan gelen soluk yazar. Kehribar kutunun içinde çizgi vardır, renk tek başına anlam taşımaz. |
+| GitLab’ın durumu | Fark kehribar üçgenle, gönderilecek satır mavi okla ve açık mavi zeminle, GitLab’dan gelen soluk yazar. Kehribar kutunun içinde çizgi, sonucu beklenenin yerinde bekleme simgesi vardır, renk tek başına anlam taşımaz. |
 | Uyarı üçgeni ve zil | Üçgen araçların en solunda, altında açılan [panel](../Uygulama/gunluk-sureler.png) 456 px. Zil üst çubukta, aynı kutuyla açılır, sayı yerine nokta gösterir. |
 | Silme soruları | Ortada küçük pencere. İşareti kaldırırken kırmızı düğme GitLab’dan siler. Satırı silerken öne çıkan düğme **Gizle**’dir. |
 | Yeni iş | Tek satırda, aynı sütunların altında yazılır. İmleç süreden başlar. Görev, GitLab işi ve not istenince açılır. |

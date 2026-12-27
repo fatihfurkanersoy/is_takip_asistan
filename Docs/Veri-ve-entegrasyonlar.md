@@ -2,7 +2,7 @@
 
 [Başlangıç](README.md) · [Kararlar](Kararlar.md) · [Teknoloji kaydı](Teknoloji.md)
 
-Bu sayfa 1.12.1 sürümünü anlatır.
+Hangi bilginin nereden geldiği, nerede durduğu ve hangi isteğin ne zaman gittiği buradadır. Kullanıcının göreceği adımlar [akışlarda](Akislar.md) yazar.
 
 ## Bilgiler arasındaki ilişkiler
 
@@ -15,7 +15,7 @@ Aşağıdaki ayrım ekranların tutarlı davranmasını sağlar. Tabloların ala
 | Görev | Tek kimliği olan bir iş. Proje ve plan ekranı aynı kayda bakar. | CAN hattını yükte test et |
 | Görev alt başlığı ve adım | Bir işin kendi içindeki gruplar ve tamamlanabilir maddeler | Hazırlık → Akım probunu kalibre et |
 | Plan haftası ve günü | Üzerinde çalışılmak istenen hafta ve isteğe bağlı tarih | 21–27 Aralık, gün henüz belirsiz |
-| Teslim tarihi | İşin son günü. Takvimde ayrıca görünür. | 24 Aralık |
+| Teslim tarihi | İşin son günü. Takvimde ayrıca görünür. GitLab işinde önce kendi tarihi, o boşsa milestone’unki ([K88](Kararlar.md)). | 24 Aralık |
 | Kendiliğinden konan gün | Tarih verilmeden eklenen görevin haftadaki yerini belirler. Son gün sayılmaz, takvimde görünmez ([K56](Kararlar.md)). | Bu haftanın cumartesisi |
 | Toplantı | Proje bağlantısı, başlangıç, süre, konum ve hatırlatma. Her günü için “katıldım” ayrı işaretlenir. | Pazartesi 10.00, 30 dakika, Toplantı odası |
 | Not | Birkaç satırlık yazı. Bir toplantının gününe ya da doğrudan projeye aittir. | Toplantıda konuşulanlar |
@@ -25,7 +25,7 @@ Aşağıdaki ayrım ekranların tutarlı davranmasını sağlar. Tabloların ala
 | Odak | Kullanıcının seçtiği açık göreve bağlantı. Seçimsiz durum geçerlidir. | Bugün planlanmamış bir test de açılabilir. |
 | Görev notu / proje özeti | Biri işe dönerken, diğeri projeler arasında geçerken okunur. | “Grafik kaldı” / “Paket kaybı %1’e düştü” |
 
-**Önemli ayrım.** Kullanıcı pazartesi planladığı işi çarşambaya taşırsa teslim günü perşembe kalır. Toplantı saati, dış işin durumu ve odak seçimi ayrı bilgilerdir. Günün boşaltılması bir silme işlemi değildir.
+**Önemli ayrım.** Kullanıcı pazartesi planladığı işi çarşambaya taşırsa teslim günü perşembe kalır. Son günü değiştirirse yalnız eski tarihten gelen gün kalkar ([K56](Kararlar.md)). Toplantı saati, dış işin durumu ve odak seçimi ayrı bilgilerdir. Günün boşaltılması bir silme işlemi değildir.
 
 Görevin kısa notu, görev değişiminde kendi üzerinde kalır. Proje kartı kullanıcının en yeni izini gösterir ([A02](Kararlar.md)). Karttaki tarih o izin tarihidir. GitLab’da daha yeni bir hareket varsa altında ayrı satırda görünür ve proje “uzun süredir dokunulmadı” sayılmaz.
 
@@ -51,7 +51,7 @@ Kullanıcının ekip yapısında iş planlama ve geliştirme farklı depolarda y
 |---|---|
 | Kime atanmış? | İşin atama alanı |
 | Kim etiketlenmiş? | Başlık, açıklama ve kullanıcı yorumlarındaki tam `@kullanıcıadı`. Kod, adres, e-posta, sistem notu, grup etiketi ve projede olmayan adlar sayılmaz. |
-| Ne zaman açılmış, son günü ne? | İşin açıldığı yerel gün ve kendi son tarihi. Tarih yoksa ya da bozuksa yerine başkası konmaz. |
+| Ne zaman açılmış, son günü ne? | İşin açıldığı yerel gün. Son günü kendi tarihi, o yoksa ya da bozuksa milestone’unkidir ([K88](Kararlar.md)). |
 | Tamamlanmış mı? | Kapalıysa ya da açıklamasındaki `Tamamlanan Kısım: done, t1, 0, 100` gibi satırın son geçerli yüzdesi 100 ise. Önce Mermaid çizimine, sonra metne bakılır. |
 
 | Durum | Üç ekran ne yapar? |
@@ -61,6 +61,16 @@ Kullanıcının ekip yapısında iş planlama ve geliştirme farklı depolarda y
 | Üyeler ya da bazı yorumlar okunamıyor | Neyin eksik olduğunu yazar, sonraki okumada yeniden dener. |
 | Erişim izni kalktı | Eldeki bilgiyi siler, nedenini yazar. |
 | Bağlantı kesildi; sunucu, proje ya da hesap değişti | Ekip bilgisini ve fotoğrafları siler, yoldaki cevapları atar ([A26](Kararlar.md)). |
+
+**Öneri ile arama aynı şey değildir.**
+
+| Nerede? | Hangi işler? | GitLab’a istek gider mi? |
+|---|---|---|
+| Planım’daki öneriler | Yalnız kullanıcıya atananlar | 15 dakikalık kişisel okumayla |
+| Planım’daki **Issues** ve Takvim | Atananlar ve etiketlendikleri | Ekip okumasıyla |
+| Günlükte ve Hızlı ekle’de yazarken çıkan öneri | Ekipten işler de olabilir | Gitmez, okunmuş işlere bakılır |
+| **GitLab işi** alanına yazılan ad | Bilinen işlerin hepsi | Elde yoksa yazma durunca bir kez |
+| **GitLab’da ara** ve **Eski işlerde de ara** | Kapalı ve eski işler de | Her basışta |
 
 **İş araması ne okur?** Günlük, Hızlı ekle ve süre formu; kişisel okumanın, ekip okumasının ve görevlerdeki bağların zaten bildiği işlere bakar. Ekip okuması yapılamadıysa projenin açık işleri arka planda okunur, son kapananlar tam okumadan sonra bir kez istenir ([sıklığı](#sunucuya-giden-istekler)). Yazmak hiçbir okuma başlatmaz. Bilgi 15 dakikadan eskiyse ve kullanıcı bir işi arıyor, inceliyor ya da taslak açıyorsa projenin en son değişen 50 işi tek istekle yenilenir. **GitLab’da ara** ve **Eski işlerde de ara** kapalı işlere de bakar. Bu okumalar projenin tamamı olmayabilir: içinde görünmeyen iş kapanmış sayılmaz, GitLab sekmesinin bilgisi de yenilenmiş gösterilmez. Sonuç bellekte durur, öneri ya da görev oluşturmaz.
 
@@ -81,9 +91,10 @@ Kullanıcının ekip yapısında iş planlama ve geliştirme farklı depolarda y
 | GitLab’da ne oldu? | Asistan ne yapar? |
 |---|---|
 | Yeni iş atandı | Haftanın işlerinin altında önerir, en son değişen önce gelir. 30 gündür dokunulmayan iş “eski öneri” sayılır, son günü yaklaşan sayılmaz. Eklenince açıklamadaki maddeler alt adım, teslim tarihi son gün olur. Geçilen öneri “geçilen öneriler” altında bekler. |
-| Aynı ad ve projede açık bir yerel iş var | İkinci kez önermez, var olan işe bağlar. |
+| Aynı ad ve projede, ne kendisinin ne başlığının işi olan açık bir görev var | Tek iş uyuyorsa ona bağlar, ayrıca önermez. Birden çok iş uyuyorsa kullanıcıya sorar ([A80](Kararlar.md)). |
+| İşi olan bir görevle aynı adı ve aynı S3, S2, S1 etiketlerini taşıyan başka iş var | Bağı değiştirmez. Zilde bir kez, görevin satırında simgeyle söyler. |
 | Bağlı iş kapandı ya da işi anan istek birleşti | İşin satırında “bitti mi?” diye sorar. |
-| Teslim tarihi değişti | Son günü GitLab’dan gelen görev izler. Asistan’da konan ya da kaldırılan tarih değişmez ([A48](Kararlar.md)). |
+| İşin ya da milestone’unun tarihi değişti | Son günü GitLab’dan gelen görev izler. Asistan’da konan ya da kaldırılan tarih değişmez ([A48](Kararlar.md)). |
 | Depoya gönderim yapıldı | Proje kartında ayrı satırda gösterir. |
 
 **Süreler nasıl eşitlenir?** Kullanıcının süre kayıtları GitLab’ın GraphQL arayüzünden okunur ve günlükle karşılaştırılır ([K67, A61](Kararlar.md)). Ne göründüğü [akışlarda](Akislar.md#gitlab-süreleri), ne zaman okunduğu [istek tablosunda](#sunucuya-giden-istekler).
@@ -93,6 +104,8 @@ Kullanıcının ekip yapısında iş planlama ve geliştirme farklı depolarda y
 | Kimin süreleri? | Yalnız anahtarın sahibinin, yalnız bağlı projenin işlerine yazdıkları. İkisi de gelen cevapta bir kez daha denetlenir. |
 | Hangi güne düşer? | Süre yazılırken gün verildiyse o güne, verilmediyse bu bilgisayarın saatine göre yazıldığı güne |
 | Eksi düzeltme varsa? | Birbirini götürenler alınmaz, tek kaydı düzelten ondan düşer. Belirsizse üçgende sorulur. |
+| Bir kayıt birkaç satırı karşılıyorsa? | Bir kez sayılır. Sonradan değişirse ve kimin payı olduğu bilinmiyorsa grubun ortak süresi olarak durur ([A81](Kararlar.md)). |
+| Gün ya da iş tutmuyorsa? | Her gün ve iş ayrı karşılaştırılır, toplamın tutması yetmez ([A82](Kararlar.md)). |
 | İlk seferde? | Bütün geçmiş okunur, sonra hepsi birden karşılaştırılır ([K75, A65](Kararlar.md)). |
 | Eksik kayıt varsa? | O dönem karşılaştırılmaz, günlük değişmez, nedeni yazar. |
 | Yeniden okununca? | GitLab’daki kayıt numarası satırda durur, aynı kayıt ikinci kez eklenmez. |
@@ -104,9 +117,11 @@ Kullanıcının ekip yapısında iş planlama ve geliştirme farklı depolarda y
 
 ## Rocket.Chat
 
+İki ayrı kullanımı vardır: seçilen mesajı projeye saklamak ve [Chat sekmesinde](#chat-arşivi) bütün konuşmaları izlemek. İkincisi ancak kullanıcı başlatınca çalışır.
+
 Kullanıcı seçtiği mesajları ilgili projeyle ilişkilendirmek istiyor. İletilen çalışma koşulunda mesajlar altı ay sonra silinebiliyor. Bu yüzden yalnız bağlantı veya ID saklamak kalıcı bağlam sağlamayabilir, metin de burada durur.
 
-**Nasıl saklanır?** Rocket.Chat’te mesajın menüsünden bağlantısı kopyalanır, proje sayfasında `Ctrl V` denir. Aynı bağlantı **+** ile açılan alana da yapıştırılır. Asistan mesajın metnini, göndereni ve gününü sunucudan bir kez okuyup bu bilgisayarda saklar. Mesaj sonradan Rocket.Chat’ten silinse de burada kalır. **Mesaja git** özgün mesajı tarayıcıda açar.
+**Nasıl saklanır?** Rocket.Chat’te mesajın menüsünden bağlantısı kopyalanır, proje sayfasında `Ctrl V` denir. Aynı bağlantı **+** ile açılan alana da yapıştırılır. Asistan mesajın metnini, göndereni ve gününü sunucudan bir kez okuyup bu bilgisayarda saklar. Bu kopya kişisel kayıttır: kayıt dosyasında, yedekte ve açıksa Markdown kopyasında durur. Onu okuyan hesap da yazılır, Chat aramasında yalnız o hesapla çıkar, özel mesajlar kapatıldıysa özelden saklanan çıkmaz. Mesaj sonradan Rocket.Chat’ten silinse de burada kalır. **Mesaja git** özgün mesajı tarayıcıda açar.
 
 **Nasıl bağlanır?** Ayarlar’da sunucunun adresi yazılır, **Anahtar sayfasını aç** denir. Rocket.Chat’in açılan sayfasında bir anahtar oluşturulur, orada bir kez gösterilen kullanıcı kimliği ile anahtar Asistan’a yapıştırılır. Sayfa açılmıyorsa Rocket.Chat yöneticisinden kişisel anahtar oluşturma izni (`create-personal-access-tokens`) istenir.
 
@@ -117,7 +132,22 @@ Kullanıcı seçtiği mesajları ilgili projeyle ilişkilendirmek istiyor. İlet
 | Sunucuya ulaşılamıyor | 10 dakika sonra kendiliğinden yeniden denenir. |
 | Bağlantı kesildi | Anahtar silinir, saklanan mesajlar kalır. |
 
-Yalnız bağlantısı yapıştırılan mesajlar okunur, odalar taranmaz. Mesaj gönderilmez, okundu sayılmaz. Anahtar yalnız yazılan sunucuya gider. Saklanan metnin kurum kurallarına uygunluğu kullanıcının sorumluluğundadır.
+Chat takibi başlatılmadıkça yalnız bağlantısı yapıştırılan mesajlar okunur, odalar taranmaz. Mesaj gönderilmez, okundu sayılmaz. Anahtar yalnız yazılan sunucuya gider. Saklanan metnin kurum kurallarına uygunluğu kullanıcının sorumluluğundadır.
+
+### Chat arşivi
+
+**Chat takibini başlat** denince üye olunan kanalların, grupların ve özel mesajların son 14 günü okunur. Sonraki okumalar her odanın kaldığı yerden sürer, program haftalarca kapalı kalsa da aradaki günler tamamlanır. Hiçbir mesaj yaşı yüzünden silinmez ([K82, K86, K87](Kararlar.md)).
+
+| Saklanan | Saklanmayan |
+|---|---|
+| Mesajların ve yorumların metni, yazanı, zamanı, etiketleri, dosyaların adı ve türü | Dosyaların ve fotoğrafların içeriği, sunucunun ham yanıtı |
+| Konular, dayandıkları mesajlar, kullanıcının geçtiği, çözdüğü ve taşıdığı konular | Erişim anahtarı ve dosyaların geçici adresleri |
+| Hangi odanın hangi tarihe kadar okunduğu, soruyla taranan ve temizlenen dönemler | Modele giden istek ve ham yanıt |
+
+- **Nerede?** `chat/` klasöründe, sunucu ve hesap başına ayrı bir dosyada. Metin, adlar ve tercihler şifrelidir, anahtarını Windows korur. Koruma çalışmıyorsa hiçbir şey yazılmaz. Dosya yedeğe, Markdown kopyasına ve dışa aktarmaya girmez, güncellemede durur.
+- **Silinenler.** Rocket.Chat’te silinen mesaj arşivden de çıkar. Erişim kapanırsa oda gizlenir, üyelik bittiyse içeriği silinir. Onaylanmış görev, not ve toplantı durur.
+- **Fotoğraf** yalnız konuşma açılınca, görüntü olduğu denetlenerek ve en çok 15 MB okunur, bellekte kalır.
+- **Yapay zekâ.** O sunucu için izin verildiyse ([K92](Kararlar.md)) konunun mesajları kullanıcının kendi model sunucusuna gider. Ekler, öbür odalar ve kimlik bilgileri gitmez. Özel mesajlar ayrıca kapatılabilir. Mesajda yazan talimat veri sayılır, işlem geçmişine yalnız sayılar yazılır.
 
 ## Yapay zekâ
 
@@ -162,9 +192,9 @@ Bir istekte uyan iş, gerekirse yeni işin başlığı ile etiketleri ve yazım 
 | Sunucu | Ne zaman? | Sınır |
 |---|---|---|
 | Model, yazarken | Son tuştan 0,2–0,5 saniye sonra, metin gerçekten değiştiyse ve eldeki bilgi yetmediyse | Aynı anda bir istek, yalnız en son metin bekler. Son yanıtı yarım saniyeden kısa süren sunucuda aralarında en az 0,25 saniye, dakikada en çok 30. Yavaşsa ya da hızı bilinmiyorsa en az 5 saniye, dakikada en çok 6. |
-| Model, kullanıcı isteyince | **AI ile incele**, **AI ile doldur**, **AI ile bul**, **Yeniden öner** ya da promptu **Dene** | Aynı anda bir istek. Yazarken sorulanın önüne geçer, hatadan sonraki beklemeyi atlamaz. |
+| Model, kullanıcı isteyince | **AI ile incele**, **AI ile doldur**, **AI ile bul**, **Yeniden öner** ya da promptu **Dene** | Aynı anda bir istek. Yazarken sorulanı keser, önceki hatanın beklemesine takılmaz ([A35](Kararlar.md)). |
 | GitLab, ekip okuması, ilk kez | Pencere görünürken | Açık işler (sayfada 100) ve üyeler, sonra yorumu olan her açık iş için bir istek. Liste yorumları beklemez. Yorumlar okunurken program kapanırsa kaldığı yerden sürer. |
-| GitLab, ekip okuması, sonra | Pencere görünürken 15 dakikada bir, GitLab sekmesi açıkken 5–15 dakikada bir | Yalnız son okumadan beri değişen işler ve onların yorumları. Değişiklik yoksa tek istek. |
+| GitLab, ekip okuması, sonra | Pencere görünürken 15 dakikada bir, GitLab sekmesi açıkken 5–15 dakikada bir | Yalnız son okumadan beri değişen işler ve onların yorumları. Milestone’a bağlı iş varsa son günü değişen milestone’lar için bir istek daha. Değişiklik yoksa başka istek gitmez. |
 | GitLab, tam okuma | Günde bir: 04.00–06.00 arasında, tepside beklerken de. Gece program kapalıysa 08.00–21.00 arasında, pencere görünürken | Açık işler ve üyeler. Yorumlar yalnız değişen işlerde. |
 | GitLab, yeni issue için | Taslak ya da Etiket düzeni açılınca | Etiketler ve şablon adları günde bir, içleri yalnız değişince. Şablon anlaşılmadıysa benzer 10 eski issue’ya bir kez bakılır. |
 | GitLab, arka planda | Asistan öndeyken, öneriler açıksa ve ekip okuması yapılamadıysa | 15 dakikada bir, projenin açık işleri, en çok 5 sayfa, 500 iş |
@@ -179,6 +209,20 @@ Bir istekte uyan iş, gerekirse yeni işin başlığı ile etiketleri ve yazım 
 | GitLab, süreler | Günlüğe girince ve eski bir dönem seçilince | Son iki ay 14’er, seçilen dönem 31’er günlük parçalarla. 30 dakika içinde okunan parça yeniden istenmez. |
 | GitLab, süreler | 02.00–07.30 arasında, tepside beklerken de | Bütün geçmiş geriye doğru, dakikada en çok bir parça. Boş çıkan dönemde parça 372 güne kadar uzar. Yarım kalan tur ertesi gece sürer. |
 | GitLab, süre yazmak ve silmek | Yalnız tik ya da onayla | Önce o gün yeniden okunur, son 15 saniyede okunduysa okunmaz. Kayıt başına tek istek, yanıt gelmezse tekrarlanmaz. |
+
+Rocket.Chat’e yalnız okuyan istekler, hepsi tek sıradan gider:
+
+| Ne zaman? | Sınır |
+|---|---|
+| Her zaman | Aynı anda bir istek, aralarında en az 1 saniye, dakikada en çok 20. Geçmişin okunması bunun 15’ini kullanır. Sunucunun bildirdiği sınır daha düşükse o geçerlidir. |
+| Chat ekrandayken, başka ekran açıkken, tepside | 1, 2 ve 5 dakikada bir. **Seyrek** seçilince 5, 10 ve 15. **Duraklat** denince yalnız **Yenile** ile. Değişiklik yoksa tek istek, varsa değişen oda başına bir. |
+| Üyelikler | 15 dakikada bir, tam liste günde bir |
+| Dönüşümlü kontrol | Eski düzenlemeler için dakikada en çok bir oda, her oda en geç saatte bir |
+| Yaklaşan davetin odası | 5 dakikada bir, toplantıya 24 saat kala |
+| Eski mesajlar | Yalnız **AI ile bul**’da açıkça istenince |
+| Sunucu bekletince (429) | Söylediği saate kadar hiç istek gitmez. Söylemediyse 1, 2, 5, 10, sonra 15 dakika. Program kapanıp açılsa da sürer. |
+
+Chat’in modele soruları sıranın en sonundadır, tek tek ve en az 1 saniye arayla gider. Yazarken sorulan bir öneri gelince süren Chat sorusu yerini bırakır. Bu sayılar [tek dosyadadır](../app/src/core/chat/limits.ts) ve şirketin sunucusunda ölçülmedi (B13).
 
 Ekip okumasında istekler tek tek gider, aralarında gündüz 0,25, gece 5 saniye durulur. Sahte sunucuda 1000 işlik bir projenin on saatlik iş günü, ilk okumadan sonra 50 istek tuttu. Her seferinde baştan okunsaydı 450 olacaktı.
 
@@ -200,12 +244,14 @@ Modelin bağlam kapasitesi sunucu bildiriyorsa oradan alınır. Bildirmiyorsa �
 
 | Ne | Nerede | Not |
 |---|---|---|
-| Kayıtlar ve ayarlar | `%APPDATA%\Asistan\asistan.db` | Taşınabilir sürümde programın yanındaki `veri` klasörü |
-| Günlük yedekler | aynı klasörde `yedekler/` | İlk kayıttan sonra aynı gün başlar, son 30’u saklanır. Ayarlar’dan başka yere de yedek alınır ve yedeğe dönülür. Dönmeden önce o anki kayıtlar da yedeklenir ([A07](Kararlar.md)). |
+| Kayıtlar ve ayarlar | `%APPDATA%\Asistan\asistan.db` | Taşınabilir sürümde programın yanındaki `veri` klasörü. Projeye saklanan Rocket.Chat mesajları da buradadır. |
+| Günlük yedekler | aynı klasörde `yedekler/` | İlk kayıttan sonra aynı gün başlar, son 30’u saklanır. Ayarlar’dan başka yere de yedek alınır ve yedeğe dönülür. Dönmeden önce o anki kayıtlar da yedeklenir ([A07](Kararlar.md)). GitLab’daki süreler ve Chat arşivi geri sarılmaz, açıksa Markdown kopyası dönülen hâle göre yenilenir. |
 | Güncelleme öncesi yedek | `yedekler/guncelleme-oncesi-…` | Yeni sürüm kayıtlara dokunmadan önce alınır, son 10’u saklanır. Yedeğe dönerken seçilebilir. |
 | Geçmiş | kayıt dosyasının içinde | Son bir yıldaki her işlem. Herhangi bir ana dönülür, dönüş de geri alınabilir. |
-| Örnek veriler | yalnız bellekte | Klasöre yazılmaz, kendi kayıtlarına dönünce ya da uygulama kapanınca silinir. |
+| Örnek veriler | yalnız bellekte | Klasöre yazılmaz, kendi kayıtlarına dönünce ya da uygulama kapanınca silinir. Bu moddayken yedek alınmaz, yedeğe dönülmez ([K93](Kararlar.md)). |
 | GitLab, Rocket.Chat ve yapay zekâ anahtarları | `sistem/` altında, şifreli | Güncellemede durur. Yedeğe girmez, başka bilgisayarda açılmaz. |
+| Chat’in otomatik arşivi: mesajlar, konular ve tercihler | `chat/` altında, hesap başına şifreli bir dosya | Güncellemede durur, yedeğe girmez. Özelleştir’den temizlenir ([A77](Kararlar.md)). |
+| Chat’ten eklenen kayıtların bağı | kayıt dosyasının içinde | Mesaj metni yoktur: kimlik, gün, saat ve yer. |
 | Önbellek, pencerenin yeri, hata günlüğü | `sistem/` | Her güncellemede silinir. |
 | Ekip yorumlarında kimlerin etiketlendiği | `sistem/ekip-yorumlari.json` | Güncellemede durur, yoksa bütün yorumlar yeniden istenirdi. Yorum metni yazılmaz. Bağlantı kesilince silinir. |
 | Yeni issue için etiketler ve şablonlar | `sistem/issue-formu.json` | Yedeğe girmez, güncellemede ve bağlantı kesilince silinir. |
