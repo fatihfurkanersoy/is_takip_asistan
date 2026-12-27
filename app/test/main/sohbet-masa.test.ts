@@ -52,7 +52,7 @@ test('takip ancak başlatılınca başlar; ilk okuma örnekteki özeti gerçek y
   assert.equal(m.chat.source('R01', 'M01').posts.length, 4);
   assert.ok(b.items.every((x) => x.key === topicKey(x.room, x.topic)));
 });
-const an = (gun: string, saat = '09:00') => Date.parse(`${gun}T${saat}:00+03:00`);
+const an = (gun: string, saat = '09:00') => Date.parse(`${gun}T${saat}:00`);
 const bul = async (m: Awaited<ReturnType<typeof masa>>, konu: string) => (await m.chat.box()).items.find((x) => x.topic === konu)!;
 const calistir = (m: Awaited<ReturnType<typeof masa>>, c: Command) => { m.chat.guard(c); return m.own.run(c); };
 const toplanti = (i: ChatItem): Command => ({ type: 'chat.accept', ref: i.ref, version: i.version, source: { day: i.when!.day, start: i.when!.start, end: i.when!.end, place: i.place }, make: { type: 'meeting.add', title: i.title, projectId: null, day: i.when!.day, start: i.when!.start!, duration: 30, place: i.place } });

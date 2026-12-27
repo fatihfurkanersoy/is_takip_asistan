@@ -27,7 +27,7 @@ test('uygulamadaki örnek, belgedeki 55 mesajla kelimesi kelimesine aynıdır', 
   assert.equal(ornek.posts.length, 55);
   for (const [i, m] of belge.messages.entries()) {
     const p = ornek.posts[i]!;
-    assert.deepEqual([p.id, p.room, p.root ?? undefined, p.from, p.at, p.text, p.mentions, p.files[0]?.name], [m.id, m.room, m.threadRoot, m.sender, Date.parse(m.at), m.text, m.mentions ?? [], m.file]);
+    assert.deepEqual([p.id, p.room, p.root ?? undefined, p.from, p.at, p.text, p.mentions, p.files[0]?.name], [m.id, m.room, m.threadRoot, m.sender, Date.parse(m.at.slice(0, 19)), m.text, m.mentions ?? [], m.file]);
   }
   assert.deepEqual(ornek.rooms.map((r) => [r.id, r.kind, r.name]), belge.rooms.map((r) => [r.id, r.type, r.name.replace(/^#/, '')]));
 });

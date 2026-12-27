@@ -13,7 +13,8 @@ import { elSaati } from './saat.ts';
 
 export const DK = 60_000, SA = 60 * DK, GUN = 24 * SA;
 /** 5 Ocak 2027 Salı, 12.00 */
-export const BASLANGIC = Date.parse('2027-01-05T12:00:00+03:00');
+/** Program gibi bilgisayarın kendi saatiyle. GitHub’ın makinesi UTC’dedir, sabit saat dilimi orada düşürür. */
+export const BASLANGIC = Date.parse('2027-01-05T12:00:00');
 export const iso = (an: number) => new Date(an).toISOString();
 export const klasorAc = () => fs.mkdtempSync(path.join(os.tmpdir(), 'asistan-chat-'));
 

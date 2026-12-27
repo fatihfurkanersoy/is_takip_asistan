@@ -14,7 +14,7 @@ import { sahteModel } from '../sahte-model.ts';
 import { JETON, KULLANICI, sahteRocket } from '../sahte-rocket.ts';
 import { ac, boyut, cagir, cikti, disariyiTut, dugme, kayitlar, kok, otur, type Uygulama } from './yardim.ts';
 
-const SAAT = '2027-01-05T12:00:00+03:00', AN = Date.parse(SAAT);
+const SAAT = '2027-01-05T12:00:00', AN = Date.parse(SAAT);
 const rc = await sahteRocket(), ai = await sahteModel(), ornek = demoChat(dayAt(AN));
 
 /** Model, örneğin hazır yanıtlarını verir. Hangi konu olduğu ilk mesajından anlaşılır. */
