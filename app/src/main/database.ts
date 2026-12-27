@@ -72,13 +72,13 @@ const MIGRATIONS: ((db: DatabaseSync) => void)[] = [
     addMissing(db, 'hiddenWorks');
     addMissing(db, 'timeLogs');
   },
-  // 1.13.0: Rocket.Chat’ten onaylanan kayıtların kaynağı. Boş başlar.
+  // 1.13.1: Rocket.Chat’ten onaylanan kayıtların kaynağı. Boş başlar.
   (db) => addMissing(db, 'chatLinks'),
-  // 1.13.0: görevde istenmeyen GitLab işleri. Boş başlar, var olan bağlar değişmez.
+  // 1.13.1: görevde istenmeyen GitLab işleri. Boş başlar, var olan bağlar değişmez.
   (db) => addMissing(db, 'tasks', 'declined'),
-  // 1.13.0: Chat’ten alınan toplantının takvimdeki günü.
+  // 1.13.1: Chat’ten alınan toplantının takvimdeki günü.
   (db) => addMissing(db, 'chatLinks', 'spot'),
-  // 1.13.0: saklanan mesajın metnini hangi hesap okudu?
+  // 1.13.1: saklanan mesajın metnini hangi hesap okudu?
   (db) => addMissing(db, 'messages', 'reader'),
 ];
 export const SCHEMA_VERSION = MIGRATIONS.length;

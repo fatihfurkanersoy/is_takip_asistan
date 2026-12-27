@@ -2,7 +2,7 @@
 
 [Onaylanan taslak kaynağı](Kaynak/chat-gun-ozeti.html) · [Örnek konuşmalar](Chat-ornek.json) · [Kararlar](../Kararlar.md) · [Akışlar](../Akislar.md#chat-sekmesi) · [Tasarım rehberi](README.md)
 
-**1.13.0 ile yayımlandı.** Kullanıcı sekiz projeli Gün özeti görünümünü, açılan konuşma ayrıntısını ve fotoğraf önizlemesini beğendi. Arama ve Özelleştir bu görünümün üzerine kuruldu. Bugünkü hâli [akışlarda](../Akislar.md#chat-sekmesi), ekranın kodu [ui/chat](../../app/src/ui/chat) içinde.
+**1.13.1 ile yayımlandı.** Kullanıcı sekiz projeli Gün özeti görünümünü, açılan konuşma ayrıntısını ve fotoğraf önizlemesini beğendi. Arama ve Özelleştir bu görünümün üzerine kuruldu. Bugünkü hâli [akışlarda](../Akislar.md#chat-sekmesi), ekranın kodu [ui/chat](../../app/src/ui/chat) içinde.
 
 [HTML kaynağı](Kaynak/chat-gun-ozeti.html) onaylanan prototipin değiştirilmemiş parçasıdır. Bazı simge ve stil ayarları özgün görüntüleyiciye bağlıdır. Görsel hiyerarşi ve etkileşimler için kullan. Sonradan eklenen arama, arşiv ve ayarların görünümü bu belgede, kuralları [karar kaydındadır](../Kararlar.md) (K79–K87, K91, K92, A71–A79).
 
