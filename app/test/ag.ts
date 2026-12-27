@@ -25,8 +25,8 @@ export function denemeAgi() {
     const no = String(++sira);
     yolda.add(no);
     try {
-      const yanit = await globalThis.fetch(url, { ...init, headers: { ...(init.headers as Record<string, string>), [NO]: no } }), metin = await yanit.text();
-      return Object.assign(yanit, { text: async () => metin });
+      const yanit = await globalThis.fetch(url, { ...init, headers: { ...(init.headers as Record<string, string>), [NO]: no } }), veri = await yanit.arrayBuffer(), metin = new TextDecoder().decode(veri);
+      return Object.defineProperty(Object.assign(yanit, { text: async () => metin, json: async () => JSON.parse(metin) as unknown, arrayBuffer: async () => veri }), 'body', { value: null });
     } finally {
       yolda.delete(no);
     }

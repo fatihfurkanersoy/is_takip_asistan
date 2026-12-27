@@ -59,10 +59,8 @@ export class IssuePool {
     this.#o = options;
     options.records.onRestore(() => this.#forget());
   }
-  /** Bağlı proje. Örnek veriler gezilirken gerçek işler karışmaz. */
   get #home(): Home | null {
-    const { records } = this.#o, { on, url, project } = records.settings.gitlab;
-    return on && url && project && !records.demo ? { url, project } : null;
+    return this.#o.records.home;
   }
   #ownOf(home: Home | null): Own | null {
     return home && this.#own?.url === home.url && this.#own.project === home.project ? this.#own : null;
@@ -76,7 +74,7 @@ export class IssuePool {
     if (this.#built?.from.every((x, i) => x === from[i])) return this.#built.pool;
     const last = home ? records.own.getMeta<LastRead>('gitlab') : undefined;
     const pool = buildPool({
-      state: store.state, home, at: last?.at ?? null, me: own?.user ?? personal?.me ?? last?.user ?? null, whole: !last?.partial, dated: last?.dated ?? [], ended: last?.ended ?? [],
+      state: store.state, home, at: last?.at ?? null, me: own?.user ?? personal?.me ?? last?.user ?? null, whole: !last?.partial, ended: last?.ended ?? [],
       personal, team: known?.team ?? null, finished: known?.finished ?? [], listed: own?.listed ?? null, pages: own?.pages ?? [], closed: own?.closed ?? null,
     });
     this.#built = { from, pool };

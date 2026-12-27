@@ -2,6 +2,9 @@
 import type { AiLog, Tokens } from './ai-log.ts';
 import type { Pref } from './ai-memory.ts';
 import type { PromptId, PromptTexts } from './ai-prompts.ts';
+import type { Asked } from './chat/ask.ts';
+import type { ChatAnswer, ChatArchiveView, ChatBox, ChatFound, ChatNews, ChatSource, ChatSpan, Held } from './chat/box.ts';
+import type { ChatPrefs, ChatQuery, TopicChoice } from './chat/types.ts';
 import type { Command } from './commands.ts';
 import type { Day } from './dates.ts';
 import type { TemplateBy } from './issue-form.ts';
@@ -16,7 +19,11 @@ import type { Cover } from './time-cover.ts';
 import type { WikiPage } from './wiki.ts';
 
 export interface UndoLabel { text: string; about: string }
-export interface UndoInfo { undo: UndoLabel | null; redo: UndoLabel | null }
+export interface UndoInfo {
+  /** `effect`: geri alınca görevde, günlükte ve GitLab’da ne olacağı. Söylenecek bir şey yoksa null. */
+  undo: (UndoLabel & { effect: string | null }) | null;
+  redo: UndoLabel | null;
+}
 export interface RunResult { rev: number; changes: Change[]; notice: string | null; created: Id | null; undo: UndoInfo }
 export interface HistoryEntry { id: number; at: number; kind: 'do' | 'undo' | 'redo' | 'restore'; text: string; about: string }
 
@@ -86,7 +93,11 @@ export type Sent = 'sent' | 'there' | 'look';
  * Üst çubuktaki zilin bildirimi. Uyarı değildir: bekleyen GitLab farkları Çalışma Günlüğü’ndeki üçgende durur.
  * `past` yalnız Geçmiş’te görünür: listeden temizlenmiş ya da ekranda bir an çıkmış uyarıdır, zilde nokta yakmaz.
  */
-export interface BellItem { id: Id; at: number; text: string; about: string; go: 'times' | null; past?: true }
+export interface BellItem {
+  id: Id; at: number; text: string; about: string; go: 'times' | 'chat' | 'task' | null; past?: true;
+  /** `go` görevse hangisi. */
+  task?: Id;
+}
 export interface BellView { items: BellItem[]; seen: number }
 
 /** Bir metin için istenen öneri. Kayıtlara dokunmaz. */
@@ -385,6 +396,36 @@ export interface Api {
   /** Markdown kopyasının yazılacağı klasörü seçtirir. Vazgeçilirse hiçbir şey değişmez. */
   pickMirror(): Promise<void>;
 
+  // Chat. Mesaj metni yalnız açılan kaynakta ve arama sonuçlarında gelir. Rocket.Chat’e hiçbir şey yazılmaz.
+
+  /** Özet. Eldeki bilgi hemen gelir, sunucuyu beklemez. */
+  chatBox(): Promise<ChatBox>;
+  /** Chat ekranına girildi ya da çıkıldı. Son kontrol eskidiyse eşitleme başlar. */
+  seeChat(on: boolean): void;
+  /** “Chat takibini başlat”. `fresh`: anahtarı kaybolmuş eski arşivi silip yenisine başlamaya kullanıcı izin verdi. */
+  startChat(fresh: boolean, first: Pick<ChatPrefs, 'dms' | 'ai' | 'aiDms' | 'aiFor'>): Promise<void>;
+  /** “Yenile”. İstek gitmediyse nedeni döner: az önce bakıldı ya da sunucu bekletiyor. */
+  readChat(): Held;
+  chatSource(room: string, topic: string): ChatSource;
+  /** Yalnız bu bilgisayardaki arşivde arar. */
+  findChat(query: ChatQuery, page: { offset?: number; limit?: number; latest?: boolean }): Promise<ChatFound>;
+  /** “AI ile bul”. Rocket.Chat’in geçmişine ancak bu cümle açıkça istiyorsa gidilir. */
+  askChat(text: string, before: Asked | null): Promise<ChatAnswer>;
+  stopChatPast(): void;
+  chooseChat(room: string, topic: string, patch: Partial<TopicChoice> & { drop?: (keyof TopicChoice)[] }): void;
+  keepChatPrefs(prefs: ChatPrefs): void;
+  /** Yalnız bu konuşmanın son hâli okunur. */
+  checkChat(room: string): Promise<void>;
+  /** Mesajın kendi fotoğrafı, `data:` adresi olarak. Diske yazılmaz. */
+  chatPhoto(room: string, post: string, file: string): Promise<string>;
+  openChatPost(room: string, post: string): void;
+  chatArchive(): ChatArchiveView;
+  countChat(span: ChatSpan): number;
+  /** Seçilen dönemi arşivden siler. Silinen, eşitlemede geri gelmez. */
+  clearChat(span: ChatSpan): void;
+  /** Hesabın arşivini tümüyle siler, takip durur. */
+  forgetChat(): void;
+
   /** `rest` haberine yanıt: yarım iş yoksa kalınan yer verilir, gizli pencere kapanır. */
   rest(view: unknown): void;
 
@@ -407,6 +448,8 @@ export type Push =
   | { type: 'team'; box: Pick<TeamBox, 'status'> & Partial<TeamBox> }
   | { type: 'times'; view: TimesView }
   | { type: 'bell'; view: BellView }
+  /** Chat’in durumu. `rev` değiştiyse özet yeniden istenir, mesaj metni bu haberle gelmez. */
+  | { type: 'chat'; news: ChatNews }
   | { type: 'place'; place: Place }
   /** İnceleme panelinden açılan formla oluşturulan issue bulundu. Bağı kullanıcı kurar. */
   | { type: 'opened'; issue: PoolIssue }

@@ -21,6 +21,7 @@ import { noteQuestions } from '../core/notes.ts';
 import type { FullPool } from '../core/pool.ts';
 import type { Advice, AdviceBy, AdviceEnd, AiContext, Ask, DraftCheck, FindHow, FormChoice, FoundIssues, IssueDraft, OpenedForm, PromptPreview, Trial } from '../core/protocol.ts';
 import { clean } from '../core/text.ts';
+import { chatSample } from '../core/chat/ai.ts';
 import { chatBodies, LEAST_ANSWER, longAnswer, probeBody, type Prompt } from './ai-client.ts';
 import type { IssueDesk } from './issue-desk.ts';
 import { AssistQueue, kindOf, newSeat, PROBLEMS, type Outcome, type QueueOptions, type Seat, type Spec } from './assist-queue.ts';
@@ -67,8 +68,7 @@ export class Assist {
     return this.#o.records.settings.ai;
   }
   get #home() {
-    const { records } = this.#o, { on, url, project } = records.settings.gitlab;
-    return on && url && project && !records.demo ? { url, project } : null;
+    return this.#o.records.home;
   }
   get #usable() {
     return this.#ai.on && !!this.#ai.model && !this.#o.records.demo;
@@ -391,6 +391,16 @@ export class Assist {
     return { ...about, issues: issues.slice(0, SHOWN), more: Math.max(0, issues.length - SHOWN) };
   }
 
+  // Chat
+
+  /** Chat’in sorusu da bu kuyruktan geçer. `idle` arka plandadır: öbür öneriler hep önündedir. */
+  ask(spec: Spec, lane: true | 'idle', seat: Seat = newSeat()): Promise<Outcome | null> {
+    return this.#usable ? this.#queue.request(spec, seat, lane) : Promise.resolve(null);
+  }
+  get usable() {
+    return this.#usable;
+  }
+
   // Ayarlar
 
   context(): AiContext {
@@ -469,6 +479,10 @@ export class Assist {
     if (id === 'projects') {
       const q = labelQuestions([text], [], book)[0]!;
       return { ...about, ...sized(q), lines: (raw) => q.read(parseAnswer(raw))?.map((x) => x.name ?? 'Proje değil') ?? null };
+    }
+    if (id === 'chat' || id === 'chatCheck' || id === 'chatFind') {
+      const { question: q, read } = chatSample(id, text, at, book);
+      return { ...about, ...sized(q), lines: (raw) => read(parseAnswer(raw)) };
     }
     const q = trialQuestion(id, text, book);
     return { ...about, ...sized(q), lines(raw) { const line = q.read(raw); return line === null ? null : [line]; } };

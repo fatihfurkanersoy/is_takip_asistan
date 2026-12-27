@@ -1,5 +1,7 @@
 // Öneri isteklerinin modele gittiği tek kuyruk. Pencerelerin hepsi buradan geçer: aynı anda tek istek, yazarken bütçe,
-// geçici hatada bekleme, aynı içerik için tek çağrı. Bütçe ve bekleme yalnız yazarken sorulanlar içindir, kullanıcının istediği hep hemen gider. Ne sorulduğunu ve yanıttan ne çıkacağını assist-link.ts bilir.
+// geçici hatada bekleme, aynı içerik için tek çağrı. Bütçe ve bekleme yalnız yazarken sorulanlar içindir, kullanıcının istediği hep hemen gider.
+// Chat’in arka plan soruları en son sıradadır: yazılan günlük ve Hızlı ekle beklemez, araya girilen soru ise düşmez, sırası gelince yeniden gider.
+// Ne sorulduğunu ve yanıttan ne çıkacağını assist-link.ts bilir.
 import type { AiEnd, AiPlace, Tokens } from '../core/ai-log.ts';
 import type { PromptBook, PromptId } from '../core/ai-prompts.ts';
 import { guessTokens } from '../core/assist.ts';
@@ -16,6 +18,8 @@ export interface QueueOptions {
   /** Özetlerle aynı sunucu. Bağlantı kapalıysa null. */
   access: () => Promise<Server | null>;
   fetch?: Fetch; log?: (where: string, error: unknown) => void;
+  /** Arka plan soruları arasında bırakılan ara. Pencere denemelerinde sıfırdır. */
+  idleGap?: number | undefined;
 }
 /** Bir formun beklediği yer. Yerinden kalkan forma sonuç verilmez. */
 export interface Seat {
@@ -37,16 +41,22 @@ export interface Spec {
   most?: number;
   /** Ham yanıt kabul edilebilir mi? */
   check: (raw: string) => boolean;
+  /** Tam gönderilirken yeniden sorulur: sırada beklerken izin kalktıysa istek hiç gitmez. */
+  allowed?: () => boolean;
   /** Geçmişe yazılacak satır. Metin içermez. */
   row: { job: (raw: string) => { job: PromptId; end: AiEnd; iid: number | null }; place: AiPlace; parts: PromptId[]; prompts: PromptBook; scanned: number; sent: number; labels: number; prefs: number; shortened: boolean };
 }
+/** Kullanıcının istediği, yazarken sorulan ve arka planda bekleyen. */
+export type Lane = boolean | 'idle';
 interface Job extends Spec {
   /** Kullanıcı mı istedi? Yalnız yazarken sorulanlar bütçeye girer ve hatadan sonra bekler. */
   asked: boolean;
+  /** Arka plan sorusu. Öncelikli bir istek gelince yerini bırakır ve sıraya döner. */
+  idle: boolean;
   /** Sıraya girdiği an. */
   made: number;
   seats: Map<Seat, (outcome: Outcome | null) => void>;
-  halt: (why: 'timeout' | 'cancelled') => void;
+  halt: (why: 'timeout' | 'cancelled' | 'yield') => void;
   /** Kullanıcı süren isteğe katılınca bekleme uzar. */
   extend: () => void;
 }
@@ -62,6 +72,9 @@ export class AssistQueue {
   /** Kullanıcının istedikleri sırayla, yazarken sorulanın ise yalnız en yenisi bekler. */
   #queue: Job[] = [];
   #latest: Job | null = null;
+  /** Arka plan soruları, sırasıyla ve son bitenin anı. */
+  #idle: Job[] = [];
+  #idleAt = -Infinity;
   #wake: (() => void) | null = null;
   #starts: number[] = [];
   /** Son yanıtın süresi. Sunucu hızlıysa yazarken sık sorulabilir, yavaşsa ya da hızı bilinmiyorsa seyrek sorulur. */
@@ -91,7 +104,7 @@ export class AssistQueue {
   }
   /** Süren ya da sırada bekleyen istek. */
   #find(key: string): Job | null {
-    return [this.#running, ...this.#queue, this.#latest].find((j) => j?.key === key) ?? null;
+    return [this.#running, ...this.#queue, this.#latest, ...this.#idle].find((j) => j?.key === key) ?? null;
   }
   /** Bu içerik daha önce soruldu ya da şu an soruluyor. */
   knows(key: string) {
@@ -103,16 +116,16 @@ export class AssistQueue {
   }
   /** Yazarken sorulsa yanıtı o ana kadar gelebilir mi? Gelemeyecekse kimse boşuna bekletilmez. */
   soon(key: string, until: number) {
-    return !!this.answer(key) || ((this.#speed ?? 0) + (this.#running ? this.#o.clock.now() : this.#allowed) < until);
+    return !!this.answer(key) || ((this.#speed ?? 0) + (this.#running && !this.#running.idle ? this.#o.clock.now() : this.#allowed) < until);
   }
   /** Aynı içerik bellekteyse hemen döner, soruluyorsa ona katılır. Formdan çıkılırsa ya da yazarken sunucu dinleniyorsa null döner. */
-  request(spec: Spec, seat: Seat, asked: boolean): Promise<Outcome | null> {
-    const held = this.answer(spec.key), made = this.#o.clock.now();
+  request(spec: Spec, seat: Seat, lane: Lane): Promise<Outcome | null> {
+    const held = this.answer(spec.key), made = this.#o.clock.now(), asked = lane === true, idle = lane === 'idle';
     if (held) return Promise.resolve(held);
     if (!asked && this.resting) return Promise.resolve(null);
     return new Promise((resolve) => {
       const same = this.#find(spec.key);
-      const job: Job = same ?? { ...spec, asked, made, seats: new Map(), halt: () => {}, extend: () => {} };
+      const job: Job = same ?? { ...spec, asked, idle, made, seats: new Map(), halt: () => {}, extend: () => {} };
       job.seats.set(seat, resolve);
       seat.asking = true;
       seat.leave = (stop) => {
@@ -120,15 +133,17 @@ export class AssistQueue {
         resolve(null);
         if (!job.seats.size) this.#abandon(job, stop);
       };
+      if (!same && idle) this.#idle.push(job);
       if (!same && asked) {
         this.#queue.push(job);
         // Yazarken sorulan başka bir şey yanıt bekliyorsa bırakılır, kullanıcının istediği onun süresini beklemez.
-        if (this.#running && !this.#running.asked) this.#running.halt('cancelled');
+        if (this.#running && !this.#running.asked && !this.#running.idle) this.#running.halt('cancelled');
       }
-      if (!same && !asked) {
+      if (!same && !asked && !idle) {
         this.#dismiss(this.#latest);
         this.#latest = job;
       }
+      if (!idle && this.#running?.idle && this.#running !== job) this.#running.halt('yield');
       if (same && asked && !same.asked) {
         same.asked = true;
         same.extend();
@@ -149,6 +164,7 @@ export class AssistQueue {
   #abandon(job: Job, stop: boolean) {
     if (this.#latest === job) this.#latest = null;
     this.#queue = this.#queue.filter((j) => j !== job);
+    this.#idle = this.#idle.filter((j) => j !== job);
     if (this.#running === job && stop) job.halt('cancelled');
   }
   /** Sunucunun hızına göre yazarken sorma sınırı. Dakikası dolan istekler sayılmaz. */
@@ -176,16 +192,17 @@ export class AssistQueue {
       this.#dismiss(this.#latest);
       this.#latest = null;
     }
-    const asked = this.#queue.shift(), job = asked ?? this.#latest;
+    const asked = this.#queue.shift(), job = asked ?? this.#latest ?? this.#idle[0];
     if (!job) return;
-    const from = asked ? now : this.#allowed;
+    const from = asked ? now : job.idle ? Math.max(now, this.#idleAt + (this.#o.idleGap ?? LIMITS.idleGap), this.#rest.until) : this.#allowed;
     this.#wake?.();
     this.#wake = null;
     if (from > now) {
       this.#wake = clock.after(from - now, () => { this.#wake = null; this.#pump(); });
       return;
     }
-    if (!asked) this.#latest = null;
+    if (job.idle) this.#idle.shift();
+    else if (!asked) this.#latest = null;
     void this.#run(job);
   }
   /** Yan işin hatası yanıtı düşürmez, kuyruğu durdurmaz. */
@@ -204,40 +221,41 @@ export class AssistQueue {
 
   async #run(job: Job) {
     const { clock, book, access } = this.#o, control = new AbortController(), started = clock.now(), epoch = this.#epoch, { url, model } = this.#ai();
-    let why: 'timeout' | 'cancelled' | null = null;
+    let why: 'timeout' | 'cancelled' | 'yield' | null = null;
     job.halt = (reason) => { why ??= reason; control.abort(); };
     const late = () => job.halt('timeout');
-    let stop = clock.after(job.asked ? LIMITS.askedWait : LIMITS.autoWait, late);
+    let stop = clock.after(job.asked || job.idle ? LIMITS.askedWait : LIMITS.autoWait, late);
     job.extend = () => { stop(); stop = clock.after(Math.max(0, started + LIMITS.askedWait - clock.now()), late); };
     this.#running = job;
-    if (!job.asked) this.#starts.push(started);
+    if (!job.asked && !job.idle) this.#starts.push(started);
 
     let end: AiEnd = 'error', problem: string | null = null, raw: string | null = null, tokens: Tokens | null = null, sent = false;
     const known = this.#guarded(() => book.shapeOf(url, model)), shape = known ?? 'schema';
     try {
       const server = await access();
-      if (server && !control.signal.aborted) {
+      if (server && !control.signal.aborted && (job.allowed?.() ?? true)) {
         const bodies = chatBodies(model, job.prompt, job.most ?? LIMITS.answer);
         sent = true;
         // Aynı istek başka biçimle yinelenmez. Biçim tanınmadıysa öğrenilir, sonraki istek sade gider.
         const answer = chatAnswer(await callAi(this.#o.fetch ?? globalThis.fetch, server, 'chat/completions', { body: shape === 'plain' ? bodies.plain : bodies.shaped, signal: control.signal }));
         tokens = answer.tokens ?? { input: job.tokens, output: guessTokens(answer.text), guessed: true };
-        this.#speed = Math.max(0, clock.now() - started);
+        // Uzun arka plan sorusu, yazarken sorma hızını belirlemez.
+        if (!job.idle) this.#speed = Math.max(0, clock.now() - started);
         if (job.check(answer.text)) raw = answer.text;
         else {
           end = 'broken';
           problem = PROBLEMS.broken;
-          this.#cool(0);
+          if (!job.idle) this.#cool(0);
         }
         this.#barred = false;
         if (!known) this.#guarded(() => book.setShape(url, model, shape));
       } else end = 'cancelled';
     } catch (error) {
-      if (why === 'cancelled') end = 'cancelled';
+      if (why === 'cancelled' || why === 'yield') end = 'cancelled';
       else if (why === 'timeout' || (error instanceof AiError && error.late)) {
         end = 'timeout';
         problem = PROBLEMS.timeout;
-        this.#speed = null;
+        if (!job.idle) this.#speed = null;
         this.#cool(0);
       } else if (error instanceof AiError) {
         const refused = [400, 422].includes(error.status), learns = !known && shape === 'schema' && (refused || [500, 501].includes(error.status));
@@ -253,13 +271,20 @@ export class AssistQueue {
     } finally {
       stop();
     }
+    if (job.idle) this.#idleAt = clock.now();
+    // Yerini bırakan soru sonuçsuz sayılmaz, sıranın başına döner. Bu arada kimse beklemiyorsa bırakılır.
+    if (why === 'yield' && raw === null && epoch === this.#epoch) {
+      this.#running = null;
+      if (job.seats.size) this.#idle.unshift(job);
+      return this.#pump();
+    }
     if (raw !== null) this.#rest = { until: 0, count: 0 };
 
     const ms = Math.max(0, clock.now() - started), { place, parts, prompts, scanned, sent: issues, labels, prefs, shortened } = job.row;
     const text: string | null = raw, about = (text === null ? null : this.#guarded(() => job.row.job(text))) ?? { job: parts[0]!, end, iid: null };
     const row = sent ? this.#guarded(() => book.add({ at: started, ms, place, parts, scanned, sent: issues, labels, prefs, records: 1, shortened, tokens, ...about }, prompts)) : null;
     const outcome: Outcome = { text: raw, problem, row, tokens, ms, queue: Math.max(0, started - job.made), cached: false };
-    if (raw !== null && epoch === this.#epoch) {
+    if (raw !== null && !job.idle && epoch === this.#epoch) {
       this.#cache.set(job.key, { at: clock.now(), outcome });
       if (this.#cache.size > LIMITS.cache) this.#cache.delete(this.#cache.keys().next().value!);
     }
@@ -276,9 +301,10 @@ export class AssistQueue {
   /** Bekleyenleri ve bellekteki yanıtları bırakır. Sunucunun dinlenmesi sürer. */
   clear() {
     this.#epoch++;
-    for (const job of [...this.#queue, this.#latest]) this.#dismiss(job);
+    for (const job of [...this.#queue, this.#latest, ...this.#idle]) this.#dismiss(job);
     this.#running?.halt('cancelled');
     this.#queue = [];
+    this.#idle = [];
     this.#latest = null;
     this.#wake?.();
     this.#wake = null;

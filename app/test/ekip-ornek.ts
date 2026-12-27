@@ -3,7 +3,7 @@
 export interface OrnekKisi { id: number; username: string; name: string; avatar_url: string | null; state?: string }
 export interface OrnekIs {
   project_id: number; iid: number; title: string; description: string | null; state: string; labels?: string[];
-  created_at: string | null; updated_at: string; due_date: string | null; milestone: { title: string; due_date: string | null } | null;
+  created_at: string | null; updated_at: string; due_date: string | null; milestone: { id: number; title: string; due_date: string | null } | null;
   assignees: OrnekKisi[]; web_url: string; user_notes_count?: number;
 }
 export interface OrnekYorum { id: number; system: boolean; body: string }
@@ -29,7 +29,7 @@ export const ornekIsler = (): OrnekIs[] => [
   ornekIs(61, 'Not düzeni', '2026-12-18', null, [], '@deniz proje çalışanı\n@ahmet proje çalışanı'),
   ornekIs(49, 'Besleme kontrolü', '2026-12-06', '2026-12-28', [ahmet], 'Yazışma: ekip@deniz.example ve destek@osman'),
   ornekIs(42, 'Sürüm incelemesi', '2026-12-16', '2027-01-09', [osman], 'Kod: `@deniz` ve bilinmeyen @deniz2'),
-  ornekIs(67, 'Deneme planı', '2026-12-20', null, [osman], null, { milestone: { title: 'Ara sürüm', due_date: '2026-12-26' } }),
+  ornekIs(67, 'Deneme planı', '2026-12-20', null, [osman], null, { milestone: { id: 9, title: 'Ara sürüm', due_date: null } }),
   ornekIs(71, 'Akım sınırı', '2026-12-09', '2026-12-22', [eda]),
   ornekIs(75, 'Hata kayıtları', '2026-12-19', '2026-12-30', []),
   ornekIs(79, 'Ön deneme', '2026-11-23', '2026-12-21', [deniz], cizim(45).trim(), { state: 'closed' }),

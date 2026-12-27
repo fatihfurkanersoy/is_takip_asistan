@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { capitalize, clean, fold, hasWord, listLines } from '../../src/core/text.ts';
+import { capitalize, clean, fold, listLines, wordIndex } from '../../src/core/text.ts';
 
 test('arama Türkçe harflere ve büyük küçük harfe takılmaz', () => {
   assert.equal(fold('ŞARJ Eğrisi'), 'sarj egrisi');
@@ -13,9 +13,9 @@ test('fold metnin uzunluğunu korur, bulunan yer özgün metinde aynıdır', () 
 });
 
 test('kelime bütün olarak aranır', () => {
-  assert.ok(hasWord('Batarya toplantısı', 'batarya'));
-  assert.ok(hasWord('X — Motor ECU testi', 'motor ecu'));
-  assert.equal(hasWord('Bataryalar', 'batarya'), false);
+  assert.equal(wordIndex('Batarya toplantısı', 'batarya'), 0);
+  assert.equal(wordIndex('X — Motor ECU testi', 'motor ecu'), 4);
+  assert.equal(wordIndex('Bataryalar', 'batarya'), -1);
 });
 
 test('metin temizlenir ve sınırlanır', () => {

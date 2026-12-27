@@ -30,6 +30,8 @@
   }
   async function go(item: BellItem) {
     panel.hidePopover();
+    if (item.go === 'chat') return a.go('chat');
+    if (item.go === 'task') return a.reveal('task', item.task!);
     if (item.go !== 'times') return;
     a.go('worklog');
     // Ekran geçişi bitince üçgen yerindedir.
@@ -40,7 +42,7 @@
 
 {#snippet row(item: BellItem, time: string)}
   {#snippet inside()}
-    <span class="badge plain"><Icon name={item.go === 'times' ? 'git' : 'bell'} /></span>
+    <span class="badge plain"><Icon name={item.go === 'times' || item.go === 'task' ? 'git' : item.go === 'chat' ? 'chat' : 'bell'} /></span>
     <span class="underinfo"><b>{item.text}</b>{#if item.about}<span>{item.about}</span>{/if}</span><time>{time}</time>
   {/snippet}
   {#if item.go}<button type="button" class={['bellrow', { fresh: item.at > since && !item.past }]} onclick={() => go(item)}>{@render inside()}</button>

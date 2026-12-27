@@ -47,7 +47,7 @@ test('listede her iş bir satırdır, tarihsizler istenince en sona gelir', () =
   assert.deepEqual(nolar(bak(ornek())), [47, 71, 38, 52, 49, 2, 75, 1, 56, 42]);
   const v = bak(ornek(), { undated: true });
   assert.deepEqual(nolar(v), [47, 71, 38, 52, 49, 2, 75, 1, 56, 42, 61, 67]);
-  assert.equal(v.issues.at(-1)!.due, null, 'milestone tarihi son tarih yerine geçmez');
+  assert.equal(v.issues.at(-1)!.due, null, 'milestone’un da tarihi yoksa iş tarihsizdir');
   assert.deepEqual([v.late, v.undated], [2, 2]);
   assert.equal(satirlar(v).deniz, '47 @38 52 @2 1 @56 @61');
   const { assigned, mentioned } = v.issues.find((i) => i.iid === 2)!;

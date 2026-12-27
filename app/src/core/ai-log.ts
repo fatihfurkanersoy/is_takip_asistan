@@ -5,9 +5,9 @@ import { LIMITS } from './assist-limits.ts';
 import type { Id } from './model.ts';
 
 /** İsteğin çıktığı ekran. Özetler kendiliğinden hazırlanır, Planım’da görünür. */
-export type AiPlace = 'log' | 'quick' | 'notes' | 'plan' | 'settings';
+export type AiPlace = 'log' | 'quick' | 'notes' | 'plan' | 'chat' | 'settings';
 export type AiEnd = 'ready' | 'nothing' | 'linked' | 'applied' | 'seen' | 'opened' | 'skipped' | 'broken' | 'timeout' | 'error' | 'cancelled';
-export const PLACE_NAMES: Record<AiPlace, string> = { log: 'Çalışma Günlüğü', quick: 'Hızlı ekle', notes: 'Notlar', plan: 'Planım', settings: 'Ayarlar' };
+export const PLACE_NAMES: Record<AiPlace, string> = { log: 'Çalışma Günlüğü', quick: 'Hızlı ekle', notes: 'Notlar', plan: 'Planım', chat: 'Chat', settings: 'Ayarlar' };
 export const END_NAMES: Record<AiEnd, string> = {
   ready: 'Hazır', nothing: 'Öneri yok', linked: 'Bağlandı', applied: 'Uygulandı', seen: 'İncelendi', opened: 'Form açıldı', skipped: 'Geçildi',
   broken: 'Yanıt okunamadı', timeout: 'Yanıt yok', error: 'Hata', cancelled: 'Vazgeçildi',

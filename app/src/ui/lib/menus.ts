@@ -1,5 +1,5 @@
 // Sağ tık (ve klavyedeki menü tuşu) seçenekleri. Aynı işlemlerin düğmeyle yapılan yolu da vardır.
-import { addDays, weekDays, weekOf, type Day } from '../../core/dates.ts';
+import { addDays, dayAt, fmtNear, weekDays, weekOf, type Day } from '../../core/dates.ts';
 import { byPos, type Id, type Meeting, type Project, type Section, type Step, type StepGroup, type Suggestion, type Task, type Wait, type WorkEntry } from '../../core/model.ts';
 import { canLeave, planned } from '../../core/plan.ts';
 import { isBacked } from '../../core/time-sync.ts';
@@ -12,7 +12,7 @@ import { KEEP, times } from './times.svelte.ts';
 export const openLink = (url: string) => void attempt(() => api.openLink(url));
 /** Seçilen maddenin kendi seçenekleri, aynı yerde açılır. */
 let last: Omit<OpenMenu, 'items' | 'label'>;
-const submenu = (label: string, items: MenuItem[]) => (a.menu = { ...last, label, items });
+export const submenu = (label: string, items: MenuItem[]) => (a.menu = { ...last, label, items });
 export const headingsOf = (projectId: Id | null) => Object.values(a.state.sections).filter((s) => s.projectId === projectId).sort(byPos);
 /** Projenin başlıkları arasından seçtirir. */
 const headings = (projectId: Id, current: Id | null, pick: (sectionId: Id | null) => void): MenuItem[] =>
@@ -20,11 +20,17 @@ const headings = (projectId: Id, current: Id | null, pick: (sectionId: Id | null
 
 const link = (url: string | null | undefined, label: string): MenuItem[] => (url ? [{ icon: 'git', label, run: () => openLink(url) }] : []);
 
+type Row = Exclude<MenuItem, null | { days: Day[] }>;
+/** Göreve kaynak olan Chat konuşmaları, yenisi önce. */
+export function talksOf(taskId: Id): Row[] {
+  const links = Object.values(a.state.chatLinks).filter((x) => x.kind === 'task' && x.record === taskId).sort((x, y) => y.createdAt - x.createdAt);
+  return links.map((x): Row => ({ icon: 'chat', label: links.length > 1 ? `Chat’teki konuşma · ${fmtNear(dayAt(x.createdAt), a.today)}` : 'Chat’teki konuşma', run: () => a.openTalk(x.id) }));
+}
 export function taskMenu(t: Task): MenuItem[] {
   const id = t.id, p = planned(t, a.today), now = weekOf(a.today), shown = weekOf(a.day);
   const edit: MenuItem = { icon: 'edit', label: 'Düzenle', run: () => a.show({ type: 'edit', kind: 'task', id, day: null }) };
   const remove: MenuItem = { icon: 'trash', label: 'Sil', danger: true, run: () => void a.run({ type: 'task.remove', id }) };
-  if (t.doneAt) return [{ icon: 'undo', label: 'Yeniden aç', run: () => void a.run({ type: 'task.done', id, done: false }) }, ...link(t.link?.url, 'GitLab’da aç'), null, remove];
+  if (t.doneAt) return [{ icon: 'undo', label: 'Yeniden aç', run: () => void a.run({ type: 'task.done', id, done: false }) }, ...link(t.link?.url, 'GitLab’da aç'), ...talksOf(id), null, remove];
   const plan = (day: Day) => void a.run({ type: 'task.plan', id, day });
   const week = (day: Day | null) => void a.run({ type: 'task.plan', id, week: day });
   const toHeading = () => {
@@ -36,7 +42,7 @@ export function taskMenu(t: Task): MenuItem[] {
     ]);
   };
   return [
-    { icon: 'target', label: a.focus?.id === id ? 'Odağa dön' : 'Odaklan', run: () => void a.open(id) }, edit, ...link(t.link?.url, 'GitLab’da aç'),
+    { icon: 'target', label: a.focus?.id === id ? 'Odağa dön' : 'Odaklan', run: () => void a.open(id) }, edit, ...link(t.link?.url, 'GitLab’da aç'), ...talksOf(id),
     null, { days: weekDays(shown), current: p.day, run: plan },
     ...(p.day && canLeave(p, p.day) ? [{ icon: 'down', label: 'Günü kaldır', run: () => void a.run({ type: 'task.plan', id, day: null }) } as const] : []),
     ...(p.week !== now ? [{ icon: 'calendar', label: 'Bu haftaya al', run: () => week(now) } as const] : []),
@@ -85,7 +91,7 @@ export function meetingMenu(m: Pick<Meeting, 'id' | 'repeat' | 'duration'>, day:
 }
 /** Günlük satırı. Görevin kendisine dokunan tek seçenek odaklanmaktır. */
 export function workMenu(e: WorkEntry, edit: () => void): MenuItem[] {
-  const id = e.id, state = times.markOf(e), loose = times.isLoose(e), twin = times.twinOf(id), task = a.state.tasks[e.taskId ?? ''], press = () => void times.press(e, edit), changed = times.boxOf(e) === 'changed' && times.troubles.some((t) => t.key === id);
+  const id = e.id, state = times.markOf(e), loose = times.isLoose(e), twin = times.twinOf(id), task = a.state.tasks[e.taskId ?? ''], press = () => void times.press(e, edit), changed = state === 'changed' && times.isTrouble(id);
   return [
     { icon: 'edit', label: 'Düzenle', run: edit }, ...link(e.link?.url, 'GitLab’da aç'),
     ...(task && !task.doneAt ? [{ icon: 'target', label: 'Göreve odaklan', run: () => void a.open(task.id) } as const] : []),
@@ -93,7 +99,7 @@ export function workMenu(e: WorkEntry, edit: () => void): MenuItem[] {
     ...(twin?.log ? [{ icon: 'check', label: KEEP, run: () => void a.run({ type: 'time.leave', id: twin.log! }) } as const] : []),
     ...(twin ? [{ icon: 'calendar', label: 'Öbür güne bak', run: () => void times.open(id) } as const] : []),
     ...(times.work(id) || (twin && times.isHeld(e)) ? [] : changed || times.isHeld(e) ? [{ icon: 'caution', label: 'GitLab farkına bak', run: () => void times.open(id) } as const]
-      : state === 'done' ? [{ icon: 'x', label: loose ? 'Tiki kaldır' : 'GitLab işaretini kaldır', run: press } as const]
+      : state === 'done' || state === 'hand' ? [{ icon: 'x', label: loose ? 'Tiki kaldır' : 'GitLab işaretini kaldır', run: press } as const]
       : [{ icon: state === 'open' && times.sends(e.link) ? 'arrow' : 'check', label: state === 'kept' ? 'İşareti geri koy' : times.sends(e.link) && state === 'open' ? 'GitLab’a gönder' : loose ? 'Tikle' : 'GitLab’a girdim', run: press } as const]),
     ...(state === 'changed' && !changed ? [{ icon: 'x', label: 'GitLab işaretini kaldır', run: () => void a.run({ type: 'work.mark', id, done: false }) } as const] : []),
     null, ...(isBacked(e) ? [{ icon: 'eye', label: 'Günlükten gizle', run: () => void a.run({ type: 'work.hide', id }) } as const] : []),

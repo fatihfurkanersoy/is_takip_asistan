@@ -9,7 +9,8 @@ import { an, ornek, projeId, PZT, sirala, yap } from './yardim.ts';
 const SUNUCU = 'https://sohbet.firma.test', KIMLIK = 'CeXwh5eBbdrtvnqG6', BAG = `${SUNUCU}/channel/motor-ekibi?msg=${KIMLIK}`;
 
 test('kopyalanan mesaj bağlantısından sunucu ve mesajın kimliği ayrılır', () => {
-  assert.deepEqual(messageLink(` ${BAG}\n`), { url: SUNUCU, id: KIMLIK, href: BAG });
+  assert.deepEqual(messageLink(` ${BAG}\n`), { url: SUNUCU, id: KIMLIK, href: BAG, direct: false });
+  assert.equal(messageLink(`${SUNUCU}/direct/abc?msg=${KIMLIK}`)!.direct, true);
   for (const yol of ['group/gizli-oda', 'direct/KPkEYwKKBKZnEEPptaobEdbYhXfu5hkeqG', 'channel/genel/thread/7aDSXtjMA3KPLxLjt']) {
     assert.equal(messageLink(`${SUNUCU}/${yol}?msg=${KIMLIK}`)?.id, KIMLIK, yol);
   }
@@ -55,9 +56,9 @@ test('yalnız bağlantısı verilen mesaj saklanır, metni sonra dolar', () => {
   assert.deepEqual(unread(state, SUNUCU), [{ id: created, msgId: KIMLIK }]);
   assert.deepEqual(unread(state, 'https://baska.test'), [], 'anahtar yalnız kendi sunucusuna gider');
   assert.equal(search(state, 'rocket mesaj', PZT)[0]!.title, 'Rocket.Chat mesajı');
-  const dolu = applyChanges(state, fillMessage(state, created!, { text: 'Düzenek hazır.', author: 'Ahmet', day: '2026-12-18' }));
-  assert.deepEqual(dolu.messages[created!], { ...state.messages[created!]!, text: 'Düzenek hazır.', author: 'Ahmet', day: '2026-12-18' });
-  assert.deepEqual([unread(dolu, SUNUCU), fillMessage(dolu, created!, { text: 'Başka', author: '', day: null }), fillMessage(s0, 'yok', { text: 'x', author: '', day: null })], [[], [], []]);
+  const dolu = applyChanges(state, fillMessage(state, created!, { text: 'Düzenek hazır.', author: 'Ahmet', day: '2026-12-18' }, 'u1'));
+  assert.deepEqual(dolu.messages[created!], { ...state.messages[created!]!, text: 'Düzenek hazır.', author: 'Ahmet', day: '2026-12-18', reader: 'u1' });
+  assert.deepEqual([unread(dolu, SUNUCU), fillMessage(dolu, created!, { text: 'Başka', author: '', day: null }, 'u2'), fillMessage(s0, 'yok', { text: 'x', author: '', day: null }, 'u1')], [[], [], []]);
   assert.throws(() => yap(state, ekle), (e) => e instanceof Refusal && /zaten saklı/.test(e.message));
   assert.ok(yap(state, { ...ekle, projectId: projeId(s0, 'Batarya') }).created, 'başka projeye de saklanabilir');
 });

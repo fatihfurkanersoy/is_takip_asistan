@@ -19,7 +19,7 @@ test('örnek on günün toplamları tutar', () => {
   assert.deepEqual([o.net, o.netDays, o.missing, o.over], [65 * 60 + 30, 7, 6 * 60, 0]);
   assert.deepEqual([o.noHours, o.leave, o.holiday], [1, 1, 1]);
   assert.deepEqual(o.waiting, { count: 5, known: 11 * 60 + 15, unknown: 1, changed: 0 });
-  assert.equal(o.marked, o.known - o.waiting.known);
+  assert.deepEqual([o.proven, o.hand], [0, o.known - o.waiting.known], 'GitLab’da karşılığı bilinmeyen işaret doğrulanmış sayılmaz');
   assert.deepEqual(o.projects.map((p) => [p.name, p.minutes]), [
     ['Sensör Kartı', 1035], ['Motor ECU', 990], ['Telemetri', 645], ['Batarya', 600], ['Test Standı', 450], ['Planlayıcı', 280],
   ]);

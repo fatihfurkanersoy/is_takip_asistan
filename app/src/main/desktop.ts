@@ -55,6 +55,7 @@ export class Desktop {
     links.onTeam = (box) => send(this.#main, { type: 'team', box });
     links.onOpened = (issue) => send(this.#main, { type: 'opened', issue });
     links.onTimes = () => send(this.#main, { type: 'times', view: links.timesView });
+    links.onChat = (news) => send(this.#main, { type: 'chat', news });
     links.bell.onView = () => send(this.#main, { type: 'bell', view: links.bell.view });
     this.#watch = new ReminderWatch({
       // Örnek veriler gezilirken de kullanıcının kendi toplantıları hatırlatılır.

@@ -1,13 +1,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { Command } from '../../src/core/commands.ts';
-import type { State } from '../../src/core/model.ts';
+import { applyChanges, revert, type State } from '../../src/core/model.ts';
 import { answeredWaits, attendedIn, blocks, defaultDue, dueBetween, foremost, landing, openWaits, otherTasks, planned, planView, progress, slotOf, stepped, toAttend, type Wish } from '../../src/core/plan.ts';
 import { meetingsOn, otherDays } from '../../src/core/calendar.ts';
 import { addDays, monthDays, weekday } from '../../src/core/dates.ts';
 import { parseQuick } from '../../src/core/quick.ts';
 import { demoState } from '../../src/core/demo.ts';
-import { markOf } from '../../src/core/work.ts';
+import { markOf } from '../../src/core/time-view.ts';
 import { an, baglam, bul, gun, ornek, projeId, PZT, sirala, yap } from './yardim.ts';
 
 const adlar = (l: { title: string }[]) => l.map((t) => t.title);
@@ -240,7 +240,7 @@ test('örnek günlük önceki iş günlerini doldurur, bugünü kullanıcıya b�
     assert.deepEqual([gunler.length, isler.length, new Set(hepsi).size], [4, 8, 5], bugun);
     assert.ok(hepsi.every((d) => d < bugun && weekday(d) < 5), bugun);
     assert.ok(isler.every((e) => s.projects[e.projectId!]!.name === e.projectName), 'proje bağı ve saklanan adı aynıdır');
-    assert.deepEqual(['open', 'done', 'changed'].map((x) => isler.filter((e) => markOf(e) === x).length), [3, 4, 1], 'üç durum da örnekte görünür');
+    assert.deepEqual(['open', 'hand', 'changed'].map((x) => isler.filter((e) => markOf(e, {}) === x).length), [3, 4, 1], 'üç durum da örnekte görünür');
   }
 });
 
@@ -459,6 +459,30 @@ test('K56 kullanıcı güne koyunca ya da son gün seçince tarih onundur, yaln�
   assert.deepEqual(bak({ type: 'task.edit', id, title: 'Yeni ad', due: null }), [EKLENEN, null], 'adı değişen iş esnek kalır');
   // Günü geçmiş iş yeniden bugüne alınırsa o gün artık kullanıcınındır.
   assert.deepEqual(bak({ type: 'task.plan', id, day: YARIN }, YARIN), [null, { days: 2, due: false }]);
+});
+
+test('son gün ertelenince iş eski gününden gecikmez: pazartesi eklenen, salı cumaya bırakılan iş cumartesi bir gün gecikir', () => {
+  const [SAL, CUM, SON] = [1, 4, 5].map((n) => addDays(EKLENEN, n)) as [string, string, string];
+  const ertele = (g: { state: State; id: string }, due: string | null, bugun = SAL) => yap(g.state, { type: 'task.edit', id: g.id, due }, baglam(bugun));
+  const nerede = (s: State, id: string, gun: string) => { const p = planView(s, gun, gun); return (['late', 'day', 'pool'] as const).find((k) => p[k].some((t) => t.id === id)) ?? null; };
+  // Asistan’ın koyduğu gün, bugün biten iş ve bugüne eklenen iş: üçünde de formda tek tarih görünür.
+  for (const [ad, istek] of Object.entries({ kendiliginden: { issueDue: SAL }, bugunBiten: { own: EKLENEN }, buguneEklenen: { day: EKLENEN } })) {
+    const g = eklenen(EKLENEN, istek), { state: s, changes } = ertele(g, CUM), t = s.tasks[g.id]!;
+    assert.deepEqual([g.kayit.day, t.due, t.day, t.week], [EKLENEN, CUM, null, EKLENEN], ad);
+    assert.deepEqual([SAL, CUM, SON].map((gun) => nerede(s, g.id, gun)), ['pool', 'day', 'late'], ad);
+    assert.deepEqual(planned(t, SON).late, { days: 1, due: true }, ad);
+    assert.deepEqual(applyChanges(s, revert(s, changes)).tasks[g.id], g.kayit, 'geri alınca eski günü döner');
+    const bitti = sirala(s, { type: 'task.done', id: g.id, done: true }), acildi = yap(bitti, { type: 'task.done', id: g.id, done: false }, baglam(SAL)).state;
+    assert.equal(planned(acildi.tasks[g.id]!, CUM).late, null, 'yeniden açılınca eski gün geri gelmez');
+    assert.equal(planned(ertele(g, null).state.tasks[g.id]!, SON).late, null, 'tarihi kaldırılan iş de gecikmez');
+  }
+  // Kullanıcının ayrıca seçtiği gün son günden ayrıdır, tarih değişince yerinde durur.
+  const plan = eklenen(EKLENEN, { own: CUM }), secili = yap(plan.state, { type: 'task.plan', id: plan.id, day: SAL }, baglam(EKLENEN)).state;
+  const sonra = ertele({ state: secili, id: plan.id }, addDays(CUM, 7)).state.tasks[plan.id]!;
+  assert.deepEqual([sonra.day, planned(sonra, CUM).late], [SAL, { days: 3, due: false }]);
+  // Gelecek haftanın bir gününe eklenen iş öne çekilince bu haftada görünür.
+  const ileri = eklenen(EKLENEN, { day: addDays(CUM, 7) }), one = ertele(ileri, CUM).state.tasks[ileri.id]!;
+  assert.deepEqual([ileri.kayit.week, one.week, one.day], [addDays(EKLENEN, 7), EKLENEN, null]);
 });
 
 test('K56 teslimi olan iş, tarihini Asistan’ın koyduğundan önce gelir', () => {

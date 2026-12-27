@@ -2,10 +2,12 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { app, BrowserWindow, clipboard, dialog, ipcMain, shell } from 'electron';
 import { DEFAULTS } from '../core/ai-prompts.ts';
+import { readQuery } from '../core/chat/prefs.ts';
 import { Refusal } from '../core/commands.ts';
 import { dayAt, isDay, type Day } from '../core/dates.ts';
 import { noTeam, type Api, type Push, type Reply } from '../core/protocol.ts';
 import { START_CHOICE } from '../core/team.ts';
+import { hintsOf, markOf } from '../core/time-view.ts';
 import { workFileName, workMarkdown } from '../core/work-markdown.ts';
 import type { Desktop } from './desktop.ts';
 import { folder, now, shift } from './env.ts';
@@ -36,10 +38,15 @@ export function serveApi(records: Records, desktop: Desktop, links: Links) {
   records.onSettings = (settings) => broadcast({ type: 'settings', settings });
   records.onChange = (changes) => broadcast({ type: 'changes', rev: records.store.rev, changes, undo: records.store.undoInfo });
 
+  /** Yedekler kullanıcının kendi kayıtlarıdır, örnek veriler gezilirken alınmaz ve geri yüklenmez. */
+  const ownOnly = () => {
+    if (records.demo) throw new Refusal('Yedekler kendi kayıtların içindir. Önce kendi kayıtlarına dön.');
+  };
   /** Dışa aktarılan metin hep buradaki kayıtlardan üretilir, arayüzün gönderdiği metin dosyaya yazılmaz. */
   const workText = (from: Day, to: Day) => {
     if (!isDay(from) || !isDay(to) || from > to) throw new Refusal('Geçerli bir tarih aralığı seç.');
-    const { text } = workMarkdown(records.store.state, from, to);
+    const { state } = records.store, { send, working } = links.timesView, hints = hintsOf(state, records.settings.gitlab, records.demo ? 'off' : send, records.demo ? {} : working);
+    const { text } = workMarkdown(state, from, to, Infinity, (e) => markOf(e, state.timeLogs, hints));
     if (!text) throw new Refusal('Bu aralıkta kayıt yok.');
     return text;
   };
@@ -64,7 +71,10 @@ export function serveApi(records: Records, desktop: Desktop, links: Links) {
         shift, demo, version: app.getVersion(), folder, setup: records.setup, ...once,
       };
     },
-    run: (command) => records.store.run(command),
+    run(command) {
+      links.chat.guard(command);
+      return records.store.run(command);
+    },
     undo: () => records.store.undo(),
     redo: () => records.store.redo(),
     rewind: (entry) => records.store.rewind(entry),
@@ -76,7 +86,8 @@ export function serveApi(records: Records, desktop: Desktop, links: Links) {
     },
     demo(on) {
       records.setDemo(on);
-      follow(() => assist.apply());
+      picked = null;
+      follow(() => assist.apply(), () => links.chat.demo());
       broadcast({ type: 'reload' });
     },
     keepSetup: (step) => records.keepSetup(step),
@@ -87,24 +98,29 @@ export function serveApi(records: Records, desktop: Desktop, links: Links) {
     },
 
     async backup() {
+      ownOnly();
       const { canceled, filePath } = await dialog.showSaveDialog(win!, {
         title: 'Yedeği nereye kaydedelim?', filters: FILTERS, defaultPath: path.join(app.getPath('documents'), `Asistan yedeği ${dayAt(now())}.db`),
       });
       if (canceled || !filePath) return null;
+      ownOnly();
       records.own.backupTo(filePath);
       return path.basename(filePath);
     },
     async pickBackup() {
+      ownOnly();
       const { canceled, filePaths } = await dialog.showOpenDialog(win!, {
         title: 'Yedek dosyasını seç', filters: FILTERS, defaultPath: path.join(folder, 'yedekler'), properties: ['openFile'],
       });
       picked = null;
       if (canceled || !filePaths[0]) return null;
+      ownOnly();
       const info = records.own.inspect(filePaths[0]);
       picked = filePaths[0];
       return { name: path.basename(picked), ...info };
     },
     restore() {
+      ownOnly();
       if (!picked) throw new Refusal('Önce bir yedek seç.');
       const before = records.settings;
       records.restore(picked);
@@ -218,6 +234,24 @@ export function serveApi(records: Records, desktop: Desktop, links: Links) {
       });
       if (!canceled && filePaths[0]) links.mirror.connect(filePaths[0]);
     },
+
+    chatBox: () => links.chat.box(),
+    seeChat: (on) => links.chat.seen(on === true),
+    startChat: (fresh, first) => links.chat.start(fresh === true, first),
+    readChat: () => links.chat.refresh(),
+    chatSource: (room, topic) => links.chat.source(room, topic),
+    findChat: (query, page) => links.chat.search(readQuery(query), page),
+    askChat: (text, before) => links.chat.ask(text, before),
+    stopChatPast: () => links.chat.stopPast(),
+    chooseChat: (room, topic, patch) => links.chat.choose(room, topic, patch),
+    keepChatPrefs: (prefs) => links.chat.savePrefs(prefs),
+    checkChat: (room) => links.chat.check(room),
+    chatPhoto: (room, post, file) => links.chat.photo(room, post, file),
+    openChatPost: (room, post) => links.chat.openPost(room, post),
+    chatArchive: () => links.chat.archive(),
+    countChat: (span) => links.chat.count(span),
+    clearChat: (span) => links.chat.clear(span),
+    forgetChat: () => links.chat.forget(),
 
     rest: (view) => desktop.rest(win, view),
 

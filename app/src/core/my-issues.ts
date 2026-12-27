@@ -1,11 +1,14 @@
 // Kullanıcının kendi GitLab işleri. Planım’daki “Issues” ile Takvim’deki teslimler aynı listeden gelir.
 // Yalnız gösterir: görev, öneri ya da süre üretmez. GitLab sekmesinin kişi ve etiket seçimlerine de bakmaz.
-import { keysIn, linkKey, projectOfIssue, splitTitle } from './gitlab.ts';
+import { followsIssue, issueOf, keysIn, linkKey, projectOfIssue, splitTitle } from './gitlab.ts';
 import { addDays, type Day } from './dates.ts';
 import { byPos, type Id, type State, type Task } from './model.ts';
 import { dueBetween, shelved } from './plan.ts';
 import { byDue, type Team, type TeamIssue } from './team.ts';
 import { capitalize } from './text.ts';
+
+/** Teslimin Planım’da ve Takvim’deki rengi. */
+export const dueTone = (due: Day | null, today: Day) => (!due ? 'none' : due < today ? 'late' : due === today ? 'today' : 'later');
 
 export interface MyIssue {
   issue: TeamIssue;
@@ -24,9 +27,7 @@ export interface MyIssue {
 export function myIssues(s: State, team: Team, server: string): MyIssue[] {
   const { me, project } = team, keysOf = keysIn(s, server, project), projects = Object.values(s.projects), tasks = Object.values(s.tasks).sort(byPos);
   if (me === null) return [];
-  /** Görevin kendi işi yoksa başlığınınki geçerlidir. */
-  const linkOf = (t: Task) => t.link ?? s.sections[t.sectionId ?? '']?.link ?? null;
-  const own = Map.groupBy(tasks.filter((t) => !t.doneAt && linkOf(t)), (t) => linkKey(linkOf(t)!));
+  const own = Map.groupBy(tasks.filter((t) => !t.doneAt && issueOf(t, s.sections)), (t) => linkKey(issueOf(t, s.sections)!));
   // Kullanıcının seçtiği proje, başlıktan ve etiketten okunandan önce gelir. Sonra yazılan öncekini ezer.
   const placed = new Map<string, Id>(), done = tasks.filter((t) => t.doneAt), open = tasks.filter((t) => !t.doneAt);
   for (const x of [...Object.values(s.suggestions), ...done, ...Object.values(s.sections), ...open]) if (x.link && x.projectId) placed.set(linkKey(x.link), x.projectId);
@@ -53,17 +54,15 @@ export interface Delivery {
   tasks: Task[];
 }
 /**
- * İki gün arasındaki teslimler, tarih sırasıyla; aynı günde önce GitLab işleri. İşin tarihi yalnız kendi son günüdür.
+ * İki gün arasındaki teslimler, tarih sırasıyla; aynı günde önce GitLab işleri. İşin tarihini izleyen görev hep işiyle birliktedir: iki okuma arasında tarih değişse de teslim çoğalmaz.
  * İşe bağlı görev aynı gün bitiyorsa ortak teslim bir kez sayılır, başka gün bitiyorsa ikisi de kendi gününde durur. Son günü olmayan göreve işinden ulaşılır. Adı benzeyenler birleşmez.
  */
 export function deliveries(s: State, mine: readonly MyIssue[], from: Day, to: Day): Delivery[] {
   const local = dueBetween(s, from, to), shared = new Set<Id>(), out: Delivery[] = [];
   for (const m of mine) {
-    const day = m.issue.due;
-    if (!day || day < from || day > to) continue;
-    const tasks = m.tasks.filter((t) => (t.due ?? day) === day && !shelved(s, t.projectId));
-    for (const t of tasks) shared.add(t.id);
-    out.push({ id: `gl:${m.issue.iid}`, day, mine: m, tasks });
+    const day = m.issue.due, tasks = m.tasks.filter((t) => !shelved(s, t.projectId) && (followsIssue(t) || (t.due ?? day) === day));
+    if (day) for (const t of tasks) shared.add(t.id);
+    if (day && day >= from && day <= to) out.push({ id: `gl:${m.issue.iid}`, day, mine: m, tasks });
   }
   for (const t of local) if (!shared.has(t.id)) out.push(alone(t));
   return out.sort((a, b) => a.day.localeCompare(b.day));

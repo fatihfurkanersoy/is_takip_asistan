@@ -5,7 +5,7 @@ import type { Context } from './commands.ts';
 import { addDays, dayAt, dayName, instant, type Day } from './dates.ts';
 import { activeProjects, allSteps, Draft, type Change, type Id, type Project, type State } from './model.ts';
 import { nextStep, nextTask } from './plan.ts';
-import { clean, fold } from './text.ts';
+import { clean, fold, hash } from './text.ts';
 
 /** Açık bölümler ve kullanıcının düzenlediği yönergeler. */
 export interface Allowed extends PromptBook { status: boolean; day: boolean; tasks: boolean }
@@ -168,11 +168,6 @@ const words = (text: string) => fold(text).match(/[\p{L}]{4,}/gu) ?? [];
 export function related(text: string, source: string) {
   const known = words(source);
   return words(text).some((w) => known.some((k) => { const n = Math.min(5, w.length, k.length); return w.slice(0, n) === k.slice(0, n); }));
-}
-function hash(text: string) {
-  let h = 0x811c9dc5;
-  for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 0x01000193);
-  return (h >>> 0).toString(36);
 }
 
 /** Bugün gösterilecek günün cümlesi. */

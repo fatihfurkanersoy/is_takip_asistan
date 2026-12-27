@@ -32,7 +32,7 @@ test('aralığın iki ucu da dahildir, hafta başlığı tam hafta olsa da içer
   const s = onGun();
   assert.equal(metin(s, CARSAMBA), [
     '# ARALIK 2026', '## 21.12.2026 – 27.12.2026', '### Çarşamba · 23.12.2026 · 08:30–18:30 · Net 9 sa · Mola 1 sa',
-    '- [ ] (2 saat) Saha testine hazırlık\n- [x] (2 saat 30 dk) CAN kayıtlarını inceleme\n- [ ] (1 saat 30 dk) Şarj eğrilerini karşılaştırma\n',
+    '- [ ] (2 saat) Saha testine hazırlık\n- [x] (2 saat 30 dk) CAN kayıtlarını inceleme · elle işaretlendi\n- [ ] (1 saat 30 dk) Şarj eğrilerini karşılaştırma\n',
   ].join('\n\n'));
   assert.deepEqual(metin(s, '2026-12-16', '2026-12-18').match(/^### \S+ · \S+/gm), ['### Cuma · 18.12.2026', '### Perşembe · 17.12.2026', '### Çarşamba · 16.12.2026']);
   assert.deepEqual(workMarkdown(s, '2026-01-01', '2026-01-31'), { text: '', days: 0, works: 0 }, 'kaydı olmayan günler yazılmaz');

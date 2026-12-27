@@ -38,7 +38,7 @@ export function taslakHaftasi(): State {
     s.projects[p.id] = p;
     const bolumler = basliklar.map((title, i) => ({ id: id(), projectId: p.id, title, pos: pos * 2 + i, link: null }) satisfies Section);
     for (const b of bolumler) s.sections[b.id] = b;
-    const m: Message = { id: id(), projectId: p.id, text: mesaj, author: 'Ahmet', day: gun(-3), ref: null, createdAt: an(-3, 600) };
+    const m: Message = { id: id(), projectId: p.id, text: mesaj, author: 'Ahmet', day: gun(-3), ref: null, reader: null, createdAt: an(-3, 600) };
     s.messages[m.id] = m;
     sonra.forEach((title, i) => {
       const t: Task = { ...is('Hata sayaçlarını kaydet'), id: id(), projectId: p.id, sectionId: bolumler[i]!.id, title, pos: 100 + pos * 2 + i };

@@ -11,7 +11,7 @@ import { an, baglam, projeId, yap } from './yardim.ts';
 const EV = { url: 'https://git.test', project: 'ekip/isler' }, OGLE = an(BUGUN, '12:00'), DK = 60_000;
 const kisi = ({ id, username, name }: OrnekKisi): RawPerson => ({ id, username, name, avatar: null });
 const ham = (i: OrnekIs): RawTeamIssue => ({
-  iid: i.iid, title: i.title, description: i.description, state: i.state, labels: i.labels ?? [], created_at: i.created_at, updated_at: i.updated_at, due_date: i.due_date, assignees: i.assignees.map(kisi), notes: null,
+  iid: i.iid, title: i.title, description: i.description, state: i.state, labels: i.labels ?? [], created_at: i.created_at, updated_at: i.updated_at, due_date: i.due_date, milestone: i.milestone, assignees: i.assignees.map(kisi), notes: null,
 });
 /** Kişisel okumanın gördüğü: bana atanmış açık işler. */
 const benim = (isler: OrnekIs[]) => isler.filter((i) => i.state === 'opened' && i.assignees.some((p) => p.id === deniz.id)) as unknown as RawIssue[];
@@ -21,7 +21,7 @@ function ekip(at: number, isler = oneriIsleri()): Team {
 }
 const projeli = yap(emptyState(), { type: 'project.add', name: 'KTR', color: '#ff7b61', icon: 'chip' }).state;
 const oku = (s: State, issues: RawIssue[], linked: RawIssue[] = []) => applyChanges(s, absorb(s, { server: EV.url, project: EV.project, issues, linked, unsure: [], merges: [], pushes: [] }, baglam(BUGUN)));
-const kur = (ek: Partial<Sources>): FullPool => buildPool({ state: projeli, home: EV, at: null, me: null, whole: true, dated: [], ended: [], personal: null, team: null, finished: [], listed: null, pages: [], closed: null, ...ek });
+const kur = (ek: Partial<Sources>): FullPool => buildPool({ state: projeli, home: EV, at: null, me: null, whole: true, ended: [], personal: null, team: null, finished: [], listed: null, pages: [], closed: null, ...ek });
 const bul = (p: FullPool, iid: number) => p.issues.find((i) => i.iid === iid);
 const acik = (p: FullPool) => p.issues.filter((i) => !i.done).map((i) => i.iid).sort((a, b) => a - b);
 const kisiselOkuma = (at: number, isler = oneriIsleri(), linked: RawIssue[] = []) => ({ at, issues: benim(isler), linked });
@@ -117,14 +117,14 @@ test('açık listeyi havuz kendisi okuduysa ekip işi GitLab sekmesi açılmadan
   assert.deepEqual([at(OGLE, OGLE - DK), at(OGLE, OGLE + DK)], [null, 'gone']);
 });
 
-test('son tarih yalnız işin kendi alanından gelir, milestone tarihi onun yerine geçmez', () => {
+test('kendi son günü olmayan iş milestone’unkini alır; hangi okumadan gelirse gelsin tarih aynıdır', () => {
   const [bir, iki] = benim(oneriIsleri()), tasli = { ...iki!, due_date: null, milestone: { due_date: '2026-12-31' } } as RawIssue, s = oku(projeli, [bir!, tasli]);
+  const isler = oneriIsleri().map((i) => (i.iid === 18 ? { ...i, due_date: null, milestone: { id: 9, title: 'Sürüm', due_date: '2026-12-31' } } : i)), BEKLENEN = ['2026-12-28', '2026-12-31'];
   const son = (ek: Partial<Sources>) => [12, 18].map((n) => bul(kur({ state: s, at: OGLE, ...ek }), n)!.due);
-  assert.equal(Object.values(s.suggestions).find((x) => x.link?.iid === 18)!.link!.due, '2026-12-31', 'öneride milestone tarihi yazar');
-  assert.deepEqual(son({ dated: [12] }), ['2026-12-28', null], 'program yeni açıldıysa hangi tarihin işin kendisinden geldiği kayıttan bilinir');
-  assert.deepEqual(son({}), [null, null], 'bilinmiyorsa tarih yok sayılır');
-  assert.deepEqual(son({ personal: { at: OGLE, issues: [bir!, tasli], linked: [] } }), ['2026-12-28', null]);
-  assert.deepEqual(son({ listed: acikListe(OGLE + DK, true) }), ['2026-12-28', null]);
+  assert.deepEqual(son({}), BEKLENEN, 'program yeni açıldıysa kayıttan bilinir');
+  assert.deepEqual(son({ personal: { at: OGLE, issues: [bir!, tasli], linked: [] } }), BEKLENEN);
+  assert.deepEqual(son({ listed: acikListe(OGLE + DK, true, isler) }), BEKLENEN);
+  assert.deepEqual(son({ team: ekip(OGLE + DK, isler) }), BEKLENEN);
 });
 
 test('program yeni açılmışken %100 tamamlanan iş kayıttan da bilinir', () => {

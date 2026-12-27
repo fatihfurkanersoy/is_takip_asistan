@@ -66,7 +66,13 @@ await dene('bitir ve kaydet görevi ve süresini tek adımda yazar, geri al ikis
   assert.ok(sonra.tasks[id]!.doneAt);
   assert.deepEqual([yeni!.title, yeni!.minutes, yeni!.taskId, yeni!.markedAt, eski.length], [IS, 120, id, null, 2]);
 
-  await bildirim.getByRole('button', { name: 'Geri al' }).click();
+  // Basmadan önce ne olacağı okunur. Bildirimin kendi cümlesi yinelenmez.
+  const geri = bildirim.getByRole('button', { name: 'Geri al' }), etki = bildirim.getByRole('tooltip');
+  assert.equal(await etki.isVisible(), false);
+  await geri.hover();
+  await etki.waitFor();
+  assert.equal(await etki.innerText(), 'Görev yeniden açılacak. Günlükteki satırı kaldırılacak (2 saat).');
+  await geri.click();
   await satir(p, IS).waitFor();
   assert.deepEqual(await kayitlar(p), once, 'görev de satır da eski hâlinde');
   await p.keyboard.press('Control+y');

@@ -1,16 +1,20 @@
 <script lang="ts">
   import { dayName, dayShort, fmtDay, fmtNear, fmtShort, weekOf } from '../../core/dates.ts';
+  import { issueOf } from '../../core/gitlab.ts';
   import { canLeave, dayOf, type PlannedTask } from '../../core/plan.ts';
   import { a, colorOf, iconOf, nameOf } from '../lib/app.svelte.ts';
   import { flash } from '../lib/flash.ts';
   import { drag, type Zone } from '../lib/drag.svelte.ts';
   import { logTask } from '../lib/logging.ts';
-  import { openMenu, taskMenu } from '../lib/menus.ts';
+  import { openMenu, talksOf, taskMenu } from '../lib/menus.ts';
   import Ask from '../parts/Ask.svelte';
+  import Rival from '../parts/Rival.svelte';
+  import RivalMark from '../parts/RivalMark.svelte';
   import Icon from '../parts/Icon.svelte';
   import IssueChip from '../parts/IssueChip.svelte';
   import LogForm from '../parts/LogForm.svelte';
   import Stamp from '../parts/Stamp.svelte';
+  import TalkChip from '../parts/TalkChip.svelte';
   import Tick from '../parts/Tick.svelte';
   let { task, inside = false, when, far = false, drops, onkeydown }: {
     task: PlannedTask;
@@ -40,8 +44,8 @@
   );
   const hint = $derived(info === 'Esnek' ? 'Son günü yok, gecikmiş sayılmaz' : undefined);
   const section = $derived(inside ? undefined : a.state.sections[task.sectionId ?? '']);
-  /** Görevin kendi işi, yoksa başlığının işi. */
-  const issue = $derived(task.link ?? section?.link);
+  const issue = $derived(inside ? task.link : issueOf(task, a.state.sections));
+  const rivals = $derived(a.rivals.has(task.id)), talks = $derived(talksOf(task.id).length > 0);
   /** Tarihin rengi: geciken mercan, bugün biten sarı, sonrası mavi-gri. */
   const tone = $derived(late ? 'late' : due && due <= a.today ? 'today' : 'later');
   const lateDay = $derived(late && (late.due ? due! : task.day!));
@@ -62,20 +66,22 @@
     {#if done}
       <span class="plain">{task.title}</span>
     {:else}
-      <button type="button" class="namebtn" aria-label="Odaklan, {task.title}" onclick={() => a.open(task.id)}><span>{task.title}</span><Stamp {task} />{#if info && !due && !late && !issue && !section}<span class="aloneinfo" title={hint}>{info}</span>{/if}</button>
+      <button type="button" class="namebtn" aria-label="Odaklan, {task.title}" onclick={() => a.open(task.id)}><span>{task.title}</span><Stamp {task} />{#if info && !due && !late && !issue && !section && !rivals && !talks}<span class="aloneinfo" title={hint}>{info}</span>{/if}</button>
     {/if}
-    {#if late || due || issue || section}
+    {#if late || due || issue || section || rivals || talks}
       <span class="lineinfo" data-tone={tone}>
         {#if lateDay}<span class="duedate" title="{late!.due ? 'Son günü' : 'Planlanan günü'} {fmtDay(lateDay)} {dayName(lateDay)}"><Icon name="flag" />{late!.days} gün gecikti</span>{/if}
         {#if due && !late?.due}
           <span class={['duedate', { after: late }]} title="Son günü {fmtDay(due)} {dayName(due)}">{#if !late}<Icon name="flag" />{/if}{due === a.today ? 'Son gün bugün' : `Son gün ${fmtNear(due, a.today)}`}</span>
         {/if}
         {#if issue}<IssueChip link={issue} plain />{/if}
+        {#if rivals}<RivalMark {task} />{/if}
+        <TalkChip {task} plain />
         {#if info}<span class={{ warn: task.carried > 1 }} title={hint}>{info}</span>{/if}
         {#if section}<span class="under ell" title="Başlık: {section.title}">{section.title}</span>{/if}
       </span>
     {/if}
-    {#if !done && !logging}<Ask taskId={task.id} />{/if}
+    {#if !done && !logging}<Ask taskId={task.id} /><Rival {task} />{/if}
   </div>
   <!-- Düğmeler satırın sağ ucunda yan yanadır, proje rozeti varsa hemen solunda durur. -->
   <span class="rowend">

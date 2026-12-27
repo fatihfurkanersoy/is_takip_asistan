@@ -133,7 +133,7 @@
   <div class="stack">
     <RecordsPanel />
     <!-- Bağlantılar yalnız kullanıcının kendi kayıtlarıyla çalışır. -->
-    {#if !a.demo}<GitLabPanel />{#if s.chat}<RocketPanel />{/if}<AiPanel />{/if}
+    {#if !a.demo}<GitLabPanel /><RocketPanel /><AiPanel />{/if}
   </div>
 </div>
 <p class="small muted">Asistan {a.info.version} · Kayıtların bu bilgisayarda durur.</p>

@@ -1,8 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { absorb, forget, knownIssues, linkedIssues, offeredIssues, parseAddress, parseIssue, splitTitle, stepsFrom, unplaced, type RawIssue, type RawMerge, type RawPush, type Reading } from '../../src/core/gitlab.ts';
-import { applyChanges, type State } from '../../src/core/model.ts';
-import { offers } from '../../src/core/plan.ts';
+import { absorb, forget, knownIssues, linkedIssues, offeredIssues, parseAddress, parseIssue, rivalsOf, splitTitle, stepsFrom, unplaced, type RawIssue, type RawMerge, type RawPush, type Reading } from '../../src/core/gitlab.ts';
+import { applyChanges, revert, type State } from '../../src/core/model.ts';
+import { offers, planned } from '../../src/core/plan.ts';
 import { projectStatus } from '../../src/core/status.ts';
 import { an, baglam, bul, gun, ornek, projeId, PZT, sirala, yap } from './yardim.ts';
 
@@ -36,6 +36,23 @@ test('atanan iş onay bekleyen öneri olur, kendiliğinden göreve dönüşmez',
     ['task', 'gitlab', 'Termokapül okuma', projeId(s, 'Motor ECU'), gun(4), '#300 · Sürüm 2.4', 300, 'ekip/isler']);
 });
 
+test('#428: önerinin ve ondan alınan görevin son günü işin kendi tarihini, o yoksa milestone’unkini izler', () => {
+  const tas = (due_date: string | null) => ({ title: 'Sürüm 2.4', due_date }), is = (due_date: string | null, milestone: RawIssue['milestone']) => ({ issues: [isKaydi(428, 'Batarya — Batarya testi', { due_date, milestone })] });
+  const adimlar = [[null, null, null], [null, tas(gun(9)), gun(9)], [gun(12), tas(gun(9)), gun(12)], [gun(12), tas(gun(17)), gun(12)], [null, tas(gun(17)), gun(17)], [null, null, null]] as const;
+  let oneri = ornek(), alinan = sirala(oku(ornek(), is(null, null)), { type: 'suggestion.take', id: 'gl:is:ekip/isler#428' }), elle = sirala(alinan, { type: 'task.edit', id: bul(alinan, 'Batarya testi').id, due: gun(3) });
+  for (const [son, milestone, beklenen] of adimlar) {
+    [oneri, alinan, elle] = [oneri, alinan, elle].map((s) => oku(s, is(son, milestone))) as [State, State, State];
+    assert.deepEqual([oneri.suggestions['gl:is:ekip/isler#428']!.due, bul(alinan, 'Batarya testi').due, bul(elle, 'Batarya testi').due], [beklenen, beklenen, gun(3)]);
+  }
+});
+
+test('Asistan’ın koyduğu tarih, işin GitLab’daki tarihi gelince onunla değişir; eski gün gecikme saydırmaz', () => {
+  let s = sirala(oku(ornek(), {}), { type: 'task.add', title: 'Batarya testi', projectId: null, link: { project: 'ekip/isler', iid: 428, url: `${SUNUCU}/ekip/isler/-/issues/428`, state: 'opened', due: null, spent: 0, estimate: 0 }, day: PZT, autoDue: PZT });
+  s = oku(s, { issues: [isKaydi(428, 'Batarya testi', { milestone: { title: 'Sürüm', due_date: gun(9) } })] });
+  const t = bul(s, 'Batarya testi');
+  assert.deepEqual([t.due, t.day, t.autoDue, planned(t, gun(3)).late], [gun(9), null, null, null]);
+});
+
 test('zaten bağlı olan iş yeniden önerilmez, GitLab bilgisi güncellenir', () => {
   const s0 = ornek(), rapor = bul(s0, 'Dünkü testin raporunu yaz');
   assert.deepEqual(linkedIssues(s0, 'https://gitlab.ornek'), new Map([['ekip/isler', [142, 187, 205, 212]]]));
@@ -45,22 +62,58 @@ test('zaten bağlı olan iş yeniden önerilmez, GitLab bilgisi güncellenir', (
   assert.deepEqual([s.tasks[rapor.id]!.link!.spent, s.tasks[rapor.id]!.link!.estimate, s.tasks[rapor.id]!.title], [7200, 28800, rapor.title]);
 });
 
-test('elle yazılmış aynı işlere sırayla bağlanır: her işe bir görev, her göreve bir iş', () => {
+/** Bağı kendisinde ya da başlığında olmayan görevlere uyan işler ve kaldırılan bağlar. */
+const adaylar = (s: State) => rivalsOf(Object.values(s.tasks), Object.values(s.suggestions), s.sections).map((r) => [r.task.title, r.link?.iid ?? null, r.issues.map((x) => x.link.iid)]);
+
+test('bağı olmayan görev yalnız tek iş uyuyorsa bağlanır; birkaç iş uyuyorsa adaylar gösterilir, kullanıcı seçer', () => {
   const s0 = ornek(), motor = projeId(s0, 'Motor ECU'), batarya = projeId(s0, 'Batarya');
   const yaz = (title: string, projectId: string | null, ek = {}) => ({ type: 'task.add', title, projectId, ...ek }) as const;
-  let s = sirala(s0, yaz('Kart çiz', motor, { due: gun(2) }), yaz('kart-ÇİZ', motor), yaz('Kart çiz', batarya), yaz('Kart çiz', null), yaz('Bitmiş kart', motor), yaz('Şema', motor));
+  let s = sirala(s0, yaz('Kart çiz', motor, { due: gun(2) }), yaz('Kart çiz', batarya), yaz('Kart çiz', null), yaz('Bitmiş kart', motor), yaz('Şema', motor), yaz('Lehim', motor), yaz('lehim!', motor));
   s = sirala(s, { type: 'task.done', id: bul(s, 'Bitmiş kart').id, done: true });
   const isler = [
-    isKaydi(301, 'Motor ECU — Kart çiz', { due_date: gun(5) }), isKaydi(302, 'Motor ECU — Kart çiz', { due_date: gun(6) }), isKaydi(303, 'Motor ECU — Kart çiz'),
-    isKaydi(304, 'Kart çiz'), isKaydi(305, 'Motor ECU — Bitmiş kart'), isKaydi(306, 'Telemetri — Şema'),
+    isKaydi(301, 'Motor ECU — Kart çiz', { due_date: gun(5) }), isKaydi(302, 'Motor ECU — kart-ÇİZ', { due_date: gun(6) }), isKaydi(304, 'Kart çiz'), isKaydi(305, 'Motor ECU — Bitmiş kart'),
+    isKaydi(306, 'Telemetri — Şema'), isKaydi(307, 'Motor ECU — Lehim', { due_date: gun(4) }),
   ];
-  const sonra = oku(s, { issues: isler }), yeniler = Object.values(sonra.tasks).filter((t) => !s0.tasks[t.id]);
-  assert.deepEqual(yeniler.map((t) => [t.title, t.link?.iid ?? null, t.due]), [
-    ['Kart çiz', 301, gun(2)], ['kart-ÇİZ', 302, gun(6)], ['Kart çiz', null, null], ['Kart çiz', 304, null], ['Bitmiş kart', null, null], ['Şema', null, null],
-  ], 'görevler eklendikleri sırayla bağlanır, öbür projenin görevi ve bitmiş görev bağlanmaz');
-  assert.deepEqual(oneriler(sonra).map((o) => o.link!.iid), [303, 305, 306], 'karşılığı kalmayan iş önerilir');
-  const bir = Object.values(oku(sonra, { issues: isler }).tasks);
-  assert.deepEqual(bir.map((t) => t.link?.iid), Object.values(sonra.tasks).map((t) => t.link?.iid), 'ikinci okuma bağları değiştirmez');
+  const sonra = oku(s, { issues: isler }), yeniler = (x: State) => Object.values(x.tasks).filter((t) => !s0.tasks[t.id]).map((t) => [t.title, t.link?.iid ?? null, t.due]);
+  assert.deepEqual(yeniler(sonra), [
+    ['Kart çiz', null, gun(2)], ['Kart çiz', null, null], ['Kart çiz', 304, null], ['Bitmiş kart', null, null], ['Şema', null, null], ['Lehim', 307, gun(4)], ['lehim!', null, null],
+  ], 'öbür projenin görevi ve bitmiş görev bağlanmaz, bir iş tek göreve bağlanır');
+  assert.deepEqual([oneriler(sonra).map((o) => o.link!.iid), adaylar(sonra)], [[301, 302, 305, 306], [['Kart çiz', null, [301, 302]]]]);
+  assert.deepEqual(yeniler(oku(sonra, { issues: isler })), yeniler(sonra), 'ikinci okuma bağları değiştirmez');
+  // Seçilen bağlanır, öbürü öneri olarak kalır ve bu görev için bir daha sorulmaz.
+  const secilen = oku(sirala(sonra, { type: 'task.match', id: Object.values(sonra.tasks).find((t) => t.projectId === motor && t.title === 'Kart çiz')!.id, offer: 'gl:is:ekip/isler#302' }), { issues: isler });
+  assert.deepEqual([yeniler(secilen)[0], adaylar(secilen), oneriler(secilen).map((o) => o.link!.iid)], [['Kart çiz', 302, gun(2)], [], [301, 305, 306]]);
+});
+
+test('#31’e bağlı başlığın Kalibrasyon görevi: aynı adlı #52 atanınca bağ değişmez, yalnız haber verilir', () => {
+  const s0 = ornek(), batarya = projeId(s0, 'Batarya'), UC = ['S3::Batarya', 'S2::Araç A', 'S1::Test', 'ekip'], ust = isKaydi(31, 'Batarya — Hat kurulumu', { labels: UC }), elli = isKaydi(52, 'Batarya — Kalibrasyon', { labels: UC, due_date: gun(9) });
+  let s = sirala(s0, { type: 'section.add', projectId: batarya, title: 'Hat' });
+  const hat = Object.values(s.sections).find((x) => x.title === 'Hat')!.id, link = { project: 'ekip/isler', iid: 31, url: `${SUNUCU}/ekip/isler/-/issues/31`, state: 'opened', due: null, spent: 0, estimate: 0 } as const;
+  s = sirala(s, { type: 'section.link', id: hat, link }, { type: 'task.add', title: 'Kalibrasyon', projectId: batarya, sectionId: hat }, { type: 'task.add', title: 'Kablo', projectId: batarya, sectionId: hat });
+  const id = bul(s, 'Kalibrasyon').id, sure = (x: State) => Object.values(sirala(x, { type: 'work.log', id, day: PZT, minutes: 60 }).workEntries).find((e) => e.taskId === id)!.link!.iid;
+  const okunan = oku(s, { issues: [elli], linked: [ust] });
+  assert.deepEqual([okunan.tasks[id]!.link, sure(okunan), adaylar(okunan)], [null, 31, [['Kalibrasyon', 31, [52]]]]);
+  assert.deepEqual(absorb(okunan, { ...bos, issues: [elli], linked: [ust] }, baglam()), [], 'yenilemek yeni bir şey çıkarmaz');
+  // Adı ya da üç etiketten biri farklı ya da eksikse uyarı yoktur.
+  for (const ek of [{ title: 'Batarya — Kalibrasyon 2' }, { labels: ['S3::Batarya', 'S2::Araç B', 'S1::Test'] }, { labels: ['S3::Batarya', 'S1::Test'] }]) assert.deepEqual(adaylar(oku(s, { issues: [{ ...elli, ...ek }], linked: [ust] })), []);
+  assert.deepEqual(adaylar(oku(s, { issues: [elli], linked: [{ ...ust, labels: ['S3::Batarya', 'S1::Test'] }] })), []);
+  // “#31 kalsın”: bir daha sorulmaz, bağ durur.
+  const kalan = oku(sirala(okunan, { type: 'task.match', id, offer: null }), { issues: [elli], linked: [ust] });
+  assert.deepEqual([adaylar(kalan), kalan.tasks[id]!.link, sure(kalan)], [[], null, 31]);
+  // “#52 işine bağla”: yalnız bu görev değişir. Başlık, kardeş görev ve yazılmış süre durur.
+  const yazilmis = sirala(okunan, { type: 'work.log', id, day: PZT, minutes: 60 }), gecen = oku(sirala(yazilmis, { type: 'task.match', id, offer: 'gl:is:ekip/isler#52' }), { issues: [elli], linked: [ust] });
+  assert.deepEqual([gecen.tasks[id]!.link!.iid, gecen.tasks[id]!.due, gecen.sections[hat]!.link!.iid, bul(gecen, 'Kablo').link, adaylar(gecen)], [52, gun(9), 31, null, []]);
+  assert.deepEqual(Object.values(gecen.workEntries).filter((e) => e.taskId === id).map((e) => e.link!.iid), [31]);
+  assert.throws(() => yap(kalan, { type: 'task.match', id, offer: 'gl:is:ekip/isler#52' }), /artık önerilmiyor/);
+});
+
+test('kullanıcının kaldırdığı bağ sonraki okumada geri gelmez, elle yeniden kurulabilir', () => {
+  const s1 = sirala(ornek(), { type: 'task.add', title: 'Hücre dengeleme', projectId: null }), issues = [isKaydi(300, 'Hücre dengeleme')], id = bul(s1, 'Hücre dengeleme').id, bagli = oku(s1, { issues }), link = bagli.tasks[id]!.link!;
+  assert.equal(link.iid, 300);
+  const kaldiran = yap(bagli, { type: 'task.edit', id, link: null }), sonra = oku(oku(kaldiran.state, { issues }), { issues });
+  assert.deepEqual([sonra.tasks[id]!.link, oneriler(sonra).map((x) => x.link!.iid), adaylar(sonra)], [null, [300], []]);
+  assert.deepEqual([sirala(sonra, { type: 'task.edit', id, link }).tasks[id]!].map((t) => [t.link!.iid, t.declined]), [[300, null]]);
+  assert.deepEqual(applyChanges(kaldiran.state, revert(kaldiran.state, kaldiran.changes)).tasks[id], bagli.tasks[id], 'geri alınca bağ ve tercih birlikte döner');
 });
 
 test('hakkında karar verilemeyen işin önerisi olduğu gibi durur, göreve de bağlanmaz', () => {

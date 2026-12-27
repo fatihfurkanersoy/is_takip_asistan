@@ -110,6 +110,7 @@ export class TimeSend {
       const { own } = this.#o.records, days = (e: WorkEntry) => [e.day, ...[e, ...matesIn(own.state, e)].flatMap((x) => logsOf(own.state, x)).map((t) => t.day)];
       await this.#o.times.renew(place, days(this.#entry(id)), 0);
       const e = this.#entry(id), plan = this.#plan(kind, e);
+      if (kind !== 'fix' && e.source?.pool) throw new Refusal('Bu kaydın GitLab’daki payı belli değil. Önce uyarılardan ortak süreyi paylaştır.');
       if (planSign(plan) !== sign) throw new Refusal(CHANGED);
       if (plan.add.length || plan.remove.length) await this.#apply(place, kind, e, plan);
     });
@@ -167,7 +168,7 @@ export class TimeSend {
     }
     times.hold(place);
     const op: Op = {
-      id: newId(now()), kind, entry: e.id, mates: plan.add.map((a) => a.entry).filter((id) => id !== e.id), scope: place.scope, at: now(),
+      id: newId(now()), kind, entry: e.id, mates: plan.add.flatMap((a) => [a.entry, ...(a.mates ?? [])]).filter((id) => id !== e.id), scope: place.scope, at: now(),
       days: [...new Set([...plan.remove.map((t) => t.day), ...plan.add.map((a) => a.day)])],
     };
     this.#keepOps([...this.#ops, op]);
@@ -176,7 +177,7 @@ export class TimeSend {
         times.hold(place);
         await git.dropTime(log.no);
         times.hold(place);
-        own.external(released(own.state, log, kind === 'clear' || kind === 'drop' ? e.id : null));
+        own.external(released(own.state, log, kind === 'clear' || kind === 'drop' ? e.id : null, times.context));
       }
       for (const [i, a] of plan.add.entries()) {
         times.hold(place);
@@ -184,7 +185,7 @@ export class TimeSend {
         times.hold(place);
         const [log] = sortTimes({ times: [raw], unread: 0, total: null }, { ...place, from: '0001-01-01', to: '9999-12-31' }).logs;
         if (!log) throw new UnsureError('GitLab yazdığı süreyi göstermedi.');
-        own.external(written(own.state, a.entry, log, times.context));
+        own.external(written(own.state, a.entry, log, times.context, a.mates));
       }
     } catch (error) {
       // Sonucu bilinmeyen işlem saklanır. Reddedilen istek ise hiçbir şey değiştirmemiştir.

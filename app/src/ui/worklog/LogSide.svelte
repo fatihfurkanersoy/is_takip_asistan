@@ -11,8 +11,8 @@
   import CheckLine from './CheckLine.svelte';
   import NewsRow from './NewsRow.svelte';
   let { days, current, onpick }: { days: DayWork[]; current: Day | null; onpick: (day: Day) => void } = $props();
-  const sum = $derived(workStats(a.state, days, times.isLoose)), waiting = $derived(sum.waiting);
-  const entries = $derived(days.flatMap((d) => d.entries)), marked = $derived(entries.filter((e) => times.boxOf(e) === 'done' && !times.isLoose(e)).length);
+  const sum = $derived(workStats(a.state, days, times.markOf)), waiting = $derived(sum.waiting);
+  const entries = $derived(days.flatMap((d) => d.entries)), marked = $derived(entries.filter((e) => { const mark = times.markOf(e); return mark === 'done' || (mark === 'hand' && !times.on); }).length);
   /** Tikle GitLab’a gidecek satırlar. Bağlı projenin işi olmayan satır gönderilmez, “GitLab’a girilecekler” içinde durur. */
   const due = $derived(times.writes ? entries.filter((e) => times.isDue(e) && times.sends(e.link)) : []), dueUnknown = $derived(unknownIn(due));
   const toSend = $derived(sumOf(due) ? shortSpan(sumOf(due)) : due.length ? 'Bilinmiyor' : 'Yok');

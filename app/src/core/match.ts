@@ -56,6 +56,8 @@ export function groupLabels(issues: Pick<PoolIssue, 'labels'>[]): Record<Group, 
 
 /** Eşdeğer metinler aynı kalır: boşluk, tek tip harf dizisi ve sondaki nokta. Büyük küçük harf ve Türkçe işaretler durur. */
 export const normalText = (text: string) => clean(text.normalize('NFC')).replace(/[\s.,;:!?…]+$/u, '');
+/** İki ad aynı mı diye bakılırken karşılaştırılan hâli: harf büyüklüğü, Türkçe harf ve sondaki noktalama sayılmaz. */
+export const titleKey = (text: string) => fold(normalText(text));
 /** Tek harf, sayı ve noktalama öneri aratmaz. */
 export const isMeaningful = (text: string) => (normalText(text).match(/\p{L}/gu)?.length ?? 0) >= 3;
 

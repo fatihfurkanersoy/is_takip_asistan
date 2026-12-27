@@ -48,6 +48,8 @@ async function birakildi(u: Uygulama) {
 async function kapatVeBirak(u: Uygulama) {
   await kapat(u);
   assert.ok(await birakildi(u), 'pencere bırakıldı');
+  // Kapanan sayfa Playwright’ın listesinde biraz daha durabilir, yenisiyle karışmasın.
+  if (!u.p.isClosed()) await u.p.waitForEvent('close');
 }
 
 await dene('gizli pencere bir süre sonra bırakılır, açılınca kaldığı yerdedir', {}, async (u) => {

@@ -8,7 +8,7 @@
   import { sameIssue } from '../../core/gitlab.ts';
   import { isAskable, isMeaningful, normalText, type PoolIssue } from '../../core/match.ts';
   import { activeProjects, allSteps, type Id, type IssueLink, type Repeat, type WorkLink } from '../../core/model.ts';
-  import { planned, slotOf } from '../../core/plan.ts';
+  import { planned, slotOf, withDue } from '../../core/plan.ts';
   import { parseQuick, type Mark } from '../../core/quick.ts';
   import type { RunResult } from '../../core/protocol.ts';
   import { Adviser, aiOn, hasProject, hush, isHushed, settle, whyOf } from '../lib/advice.svelte.ts';
@@ -98,8 +98,13 @@
   /** Elle yazılan ya da cümlede geçen işin bilinenleri. Yalnız bu bilgisayardaki bilgiye bakılır, istek gitmez. */
   let facts = $state.raw<PoolIssue | null>(null);
   const linkedProject = $derived(auto?.issue.projectId ?? offer?.projectId ?? facts?.projectId ?? null);
-  const f = $derived<Fields>({ ...first.fields, ...(linkedProject && { projectId: linkedProject }), ...read, ...own });
-  /** Yeni görevin son günü ve listedeki yeri. İşin yalnız kendi teslimine bakılır, milestone tarihi onun yerine geçmez. */
+  /** Son günü değişen görevin planı, kaydedince olacağı gibi yazar. */
+  const replanned = $derived.by(() => {
+    const t = dialog.type === 'edit' && dialog.kind === 'task' ? a.state.tasks[dialog.id] : undefined;
+    return t && own.due !== undefined && (own.due || null) !== t.due ? planOf(planned(withDue(t, own.due || null, a.today), a.today)) : null;
+  });
+  const f = $derived<Fields>({ ...first.fields, ...(linkedProject && { projectId: linkedProject }), ...(replanned && { plan: replanned }), ...read, ...own });
+  /** Yeni görevin son günü ve listedeki yeri. */
   const slot = $derived(slotOf(a.today, { own: own.due, said: quick, day: preset.day, week: preset.week, issueDue: (auto?.issue ?? facts)?.due }));
   const sections = $derived(headingsOf(f.projectId));
   const showDue = $derived(more.due || !!f.due);
@@ -125,6 +130,9 @@
     return [...new Set(values)].map((v) => [v, name(v)] as const);
   });
 
+  function planOf({ day, week }: { day: Day | null; week: Day | null }) {
+    return day ? 'd' + day : week ? 'w' + week : 'none';
+  }
   function dialogAsk() {
     return dialog.type === 'edit' ? dialog.ask : undefined;
   }
@@ -146,7 +154,7 @@
       const p = planned(t, a.today);
       return {
         title: t.title, link: t.link,
-        fields: { ...fields, projectId: t.projectId, sectionId: t.sectionId, plan: p.day ? 'd' + p.day : p.week ? 'w' + p.week : 'none', due: t.due ?? '' },
+        fields: { ...fields, projectId: t.projectId, sectionId: t.sectionId, plan: planOf(p), due: t.due ?? '' },
       };
     }
     if (dialog.kind === 'meeting' && m) {

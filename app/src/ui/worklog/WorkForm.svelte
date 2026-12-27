@@ -3,6 +3,7 @@
   import { onMount, tick, untrack } from 'svelte';
   import { FIRST_DAY, type Merge } from '../../core/commands.ts';
   import { addDays, dayAt, fmtDay, fmtFar, isDay, type Day } from '../../core/dates.ts';
+  import { issueOf } from '../../core/gitlab.ts';
   import { isAskable, isMeaningful, normalText, type PoolIssue } from '../../core/match.ts';
   import { activeProjects, byPos, type Id, type Task, type WorkEntry, type WorkLink } from '../../core/model.ts';
   import { clean } from '../../core/text.ts';
@@ -54,6 +55,8 @@
   let pair = $state.raw({ from: '', text: '' });
   const both = $derived(twin ? joinNotes(twin.note, f.note) : ''), joined = $derived(both && pair.from === both ? pair.text : null);
   const over = $derived(Math.max(0, clean(joined ?? both).length - WORK_NOTE_MAX));
+  /** Günü değişen satırın GitLab’daki kaydı yerinde kalır. Kaydettikten sonra ne yapılacağı satırdan seçilir. */
+  const stays = $derived(first && !boxed && !dayProblem && f.day !== first.day ? `GitLab’daki ${shortSpan(first.source!.pool?.total ?? first.source!.minutes)} ${fmtFar(first.day, a.today)} gününde kalır.` : null);
   const reading = $derived(warned && problem ? problem : span.minutes !== null && f.span.trim() !== shortSpan(span.minutes) ? `Süre: ${shortSpan(span.minutes)}` : '');
   /** Yanlış süre, yazarken değil alandan çıkınca söylenir. */
   let left = $state(false);
@@ -69,7 +72,7 @@
     const groups = Map.groupBy(Object.values(a.state.tasks).filter(listed).sort((x, y) => Number(!!x.doneAt) - Number(!!y.doneAt) || byPos(x, y)), (t) => t.projectId);
     return [...groups].sort(([x], [y]) => Number(y === f.projectId) - Number(x === f.projectId) || nameOf(x).localeCompare(nameOf(y), 'tr'));
   });
-  const linkOf = (t: Task | undefined) => t?.link ?? a.state.sections[t?.sectionId ?? '']?.link ?? null;
+  const linkOf = (t: Task | undefined) => issueOf(t, a.state.sections);
 
   /** Görevin adı, projesi ve işi hazır gelir. Kullanıcının yazdığı alana dokunulmaz. */
   function chooseTask(taskId: Id | null) {
@@ -316,7 +319,7 @@
       {#if boxed}
         <div class="markcell">
           <span aria-hidden="true">{sends ? 'Gönder' : 'GitLab'}</span>
-          <MarkBox mark={box === null ? own : box ? 'done' : 'open'} {sends} {loose} label="{sends ? 'Kaydedince GitLab’a gönder' : loose ? 'GitLab’a bağlı değil' : 'GitLab’a girdim'}, {first.title}" onclick={() => (box = !(box ?? own === 'done'))} />
+          <MarkBox mark={box === null ? own : box ? 'hand' : 'open'} {sends} {loose} label="{sends ? 'Kaydedince GitLab’a gönder' : loose ? 'GitLab’a bağlı değil' : 'GitLab’a girdim'}, {first.title}" onclick={() => (box = !(box ?? own === 'hand'))} />
         </div>
       {/if}
       <label class="short">Süre<input bind:this={spanInput} class="field" autocomplete="off" maxlength="24" placeholder="Süre gir" value={f.span} oninput={(e) => set({ span: valueOf(e) })}></label>
@@ -325,6 +328,7 @@
     </div>
     <div class="formrow"><label>Proje{@render project()}</label>{@render task()}{@render issue()}</div>
     <div class="formrow">{@render note()}</div>
+    {#if stays}<p class="small muted" role="status">{stays} Kaydettikten sonra oradan da taşıyabilirsin.</p>{/if}
     {#if twin}{@render conflict(twin)}{/if}
     <div class="pair wrap workfoot">
       {#if box === null && !loose && !sends && markNote(first)}<p class="marknote"><Icon name="repeat" /><span>{markNote(first)}</span></p>{/if}

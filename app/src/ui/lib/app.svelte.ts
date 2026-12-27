@@ -1,7 +1,10 @@
 import { tick } from 'svelte';
 import { prefersReducedMotion } from 'svelte/motion';
+import type { Asked } from '../../core/chat/ask.ts';
+import { noQuery, type ChatQuery } from '../../core/chat/types.ts';
 import { Refusal, type Command } from '../../core/commands.ts';
 import { addDays, clock, dateOf, dayAt, daysInMonth, diffDays, fmtShort, makeDay, minutesAt, monthOf, weekOf, yearOf, type Day } from '../../core/dates.ts';
+import { rivalsOf } from '../../core/gitlab.ts';
 import { applyChanges, emptyState, type Change, type Id, type NotePage, type ProjectIcon, type State, type Suggestion, type Task } from '../../core/model.ts';
 import { attendedIn, dayOf, focused, offers, planned, planView, toAttend } from '../../core/plan.ts';
 import { noLink, noTimes, type BellView, type Place, type Push, type RunResult, type SetupStep, type Status, type TimesView, type UndoInfo } from '../../core/protocol.ts';
@@ -12,7 +15,7 @@ import { api } from './bridge.ts';
 import type { IconName } from '../design/cizim.ts';
 import { drag } from './drag.svelte.ts';
 
-export type Nav = 'today' | 'projects' | 'calendar' | 'worklog' | 'gitlab' | 'history' | 'settings';
+export type Nav = 'today' | 'projects' | 'calendar' | 'worklog' | 'gitlab' | 'chat' | 'history' | 'settings';
 export type Kind = 'task' | 'meeting' | 'wait';
 export interface Preset { projectId?: Id | null; day?: Day | null; week?: Day | null; start?: number; duration?: number; title?: string }
 export type Dialog =
@@ -93,6 +96,26 @@ export interface TeamPlace {
   top: number;
 }
 export const TEAM_START: TeamPlace = { key: '', at: null, text: '', label: null, late: false, shut: [], top: 0 };
+/** Chat’te açık kaynağın yeri: üst kart, bekleyenler, teslim çizgisi, tablo satırı, proje adı, arama sonucu ya da başka ekrandaki bir görevin kaynağı. */
+export interface ChatSpot { at: 'card' | 'more' | 'date' | 'row' | 'head' | 'hit' | 'link'; /** İşin kimliği. Proje adından açıldıysa başlığın kimliği. */ id: string }
+export type TunePage = 'rooms' | 'look' | 'care' | 'find' | 'dates' | 'data';
+/** Chat’te kalınan yer. Program kapanınca unutulur, kayıtlı aramalar ve tercihler hesabın arşivindedir. */
+export interface ChatPlace {
+  /** Hesap değişince baştan başlar. */
+  account: string;
+  query: ChatQuery;
+  /** Özetin yerinde sonuçlar duruyor. */
+  finding: boolean; count: number;
+  /** “AI ile bul” alanı açık, son soru ve anlaşılan koşullar. */
+  asking: boolean; asked: { said: string; asked: Asked; problem: string | null } | null;
+  open: ChatSpot | null;
+  /** Dikkat isteyenlerin kalanı, diğer bekleyenler ve bütün tarihler açık mı? */
+  late: boolean; more: boolean; dates: boolean;
+  tune: TunePage | null;
+  /** Özetin ve sonuçların kaydırıldığı yer. */
+  top: number; findTop: number;
+}
+export const CHAT_START: ChatPlace = { account: '', query: noQuery, finding: false, count: 50, asking: false, asked: null, open: null, late: false, more: false, dates: false, tune: null, top: 0, findTop: 0 };
 /** Bildiriminde “Günlükte gör” olan işlemler. */
 const LOGS: readonly Command['type'][] = ['work.finish', 'work.log', 'work.meet', 'work.edit'];
 
@@ -103,7 +126,7 @@ export type MenuItem =
 export interface OpenMenu { x: number; y: number; items: MenuItem[]; label: string; from: HTMLElement | null }
 
 /** Pencere tepside beklerken bırakılıp yeniden kurulunca aynı kalan alanlar. */
-const KEPT = ['nav', 'projectId', 'picked', 'tab', 'zoom', 'showDone', 'allLate', 'allMine', 'allOffers', 'oldOffers', 'skippedOffers', 'month', 'log', 'gitlab'] as const;
+const KEPT = ['nav', 'projectId', 'picked', 'tab', 'zoom', 'showDone', 'allLate', 'allMine', 'allOffers', 'oldOffers', 'skippedOffers', 'month', 'log', 'gitlab', 'chat'] as const;
 type View = Pick<Asistan, (typeof KEPT)[number]> & { scroll: number[] };
 /** Sayfa ve Planım’ın kendi içinde kayan listesi. */
 const scrollers = () => [...document.querySelectorAll('.scroll, .fitlist')];
@@ -146,6 +169,7 @@ class Asistan {
   month = $state(true);
   log = $state.raw<LogView>(LOG_START);
   gitlab = $state.raw<TeamPlace>(TEAM_START);
+  chat = $state.raw<ChatPlace>(CHAT_START);
   /** Ayarlar’da açık olan yapay zekâ sayfası. Boşsa ayarların kendisi görünür. */
   aiPage = $state<AiPage | null>(null);
   /** Ayarlar’da GitLab’ın açık olan sayfası. */
@@ -172,8 +196,15 @@ class Asistan {
   offers = $derived(offers(this.state, this.today));
   /** Görev → GitLab’da kapandığı için sorulan “Bitti mi?”. */
   asks = $derived(new Map<Id | null, Suggestion>(Object.values(this.state.suggestions).filter((x) => x.kind === 'done' && x.state === 'open').map((x) => [x.taskId, x])));
+  /** Görev → aynı adı taşıyan başka GitLab işleri. Bağ kendiliğinden değişmez, seçim satırdadır. */
+  rivals = $derived(new Map(rivalsOf(Object.values(this.state.tasks), Object.values(this.state.suggestions), this.state.sections).map((r) => [r.task.id, r])));
+  /** Eşleşen işleri açılmış görev. */
+  rival = $state<Id | null>(null);
   /** Kullanıcı daha hiçbir şey eklemedi. */
   blank = $derived(!this.demo && (['projects', 'tasks', 'meetings', 'waits'] as const).every((t) => !Object.keys(this.state[t]).length));
+
+  /** Kaydedilmemiş taslağı olan ekran. Ekran değişecekse önce sorar, `go` kullanıcı seçince çağrılır. */
+  hold: ((go: () => void) => void) | null = null;
 
   #rev = 0;
   #shift = 0;
@@ -206,6 +237,7 @@ class Asistan {
     if (view) for (const key of KEPT) (this[key] as unknown) = view[key];
     // Ekibin işleri birazdan gelir, sayfayı o zaman kendi ekranı kaydırır.
     if (view?.nav === 'gitlab') this.gitlab = { ...this.gitlab, top: view.scroll[0] ?? 0 };
+    if (view?.nav === 'chat') this.chat = { ...this.chat, [this.chat.finding ? 'findTop' : 'top']: view.scroll[0] ?? 0 };
     if (this.projectId && !this.state.projects[this.projectId]) this.projectId = null;
     this.ready = true;
     if (boot.place) this.#visit(boot.place);
@@ -237,7 +269,7 @@ class Asistan {
   }
   /** Pencere bir süredir gizli. Yeniden kurulunca aynen gelmeyecek bir şey açıksa yanıt verilmez, pencere bellekte kalır. */
   #rest() {
-    const busy = this.dialog || this.entry || this.menu || drag.cargo || !['today', 'projects', 'calendar', 'worklog', 'gitlab'].includes(this.nav)
+    const busy = this.dialog || this.entry || this.menu || drag.cargo || !['today', 'projects', 'calendar', 'worklog', 'gitlab', 'chat'].includes(this.nav) || this.hold
       || document.querySelector('form, .review, dialog[open], :popover-open') || (this.nav === 'projects' && document.querySelector('[aria-expanded=true]'));
     if (busy) return;
     const view = { ...Object.fromEntries(KEPT.map((key) => [key, this[key]])), scroll: scrollers().map((x) => x.scrollTop) };
@@ -303,6 +335,7 @@ class Asistan {
 
   /** Ekran değişimini yumuşak gösterir. Hareket istemeyen kullanıcıda anında değişir. */
   #move(change: () => void) {
+    if (this.hold) return this.hold(() => this.#move(change));
     if (prefersReducedMotion.current || !document.startViewTransition || document.hidden) return change();
     document.startViewTransition(async () => {
       change();
@@ -317,6 +350,8 @@ class Asistan {
     this.tab = 'tasks';
     this.log = LOG_START;
     this.gitlab = TEAM_START;
+    this.chat = CHAT_START;
+    this.hold = null;
   }
   go(nav: Nav, projectId: Id | null = null) {
     this.#move(() => {
@@ -326,6 +361,11 @@ class Asistan {
       if (nav === 'today') this.zoom = false;
       if (nav === 'worklog') this.leaveLog();
     });
+  }
+  /** Onaylanan kaydın kaynağı olan konuşma, Chat’in üstünde açılır. Özette görünmese de arşivden gelir. */
+  openTalk(ref: Id) {
+    this.go('chat');
+    this.chat = { ...this.chat, tune: null, open: { at: 'link', id: ref } };
   }
   /** İlk kurulumun adımına geçer. Null kurulumu bitirir, Planım görünür. */
   toSetup(step: SetupStep | null) {

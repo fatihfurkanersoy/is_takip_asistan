@@ -1,15 +1,17 @@
 // GitLab’daki süreler ile günlüğün karşılaştırılması: toplam kuralı, kesin ve belirsiz eşleşmeler, eklenen satırlar, düzeltmeler ve silinen kayıtlar.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Refusal } from '../../src/core/commands.ts';
-import { emptyState, type State } from '../../src/core/model.ts';
-import { noNews, reconcile } from '../../src/core/time-sync.ts';
-import { askedOf, troublesOf } from '../../src/core/time-view.ts';
+import { Refusal, type Command } from '../../src/core/commands.ts';
+import { applyChanges, emptyState, revert, type State } from '../../src/core/model.ts';
+import { fixPlan } from '../../src/core/time-plan.ts';
+import { keepBacked, noNews, reconcile, written } from '../../src/core/time-sync.ts';
+import { askedOf, gapText, markOf, troublesOf } from '../../src/core/time-view.ts';
 import { dayOfTime, sortTimes, timesSpan, type RawTime } from '../../src/core/timelogs.ts';
-import { markOf, recordedDays, waitingOf, worksBetween } from '../../src/core/work.ts';
+import { recordedDays, worksBetween } from '../../src/core/work.ts';
+import { waitingOf, workStats } from '../../src/core/work-stats.ts';
 import { workMarkdown } from '../../src/core/work-markdown.ts';
 import { adres, bag, bul, ctx, esitle, gunluk, kisa, oku, satirlar, sorunlar, sure, SUNUCU, yaz, YER } from './sure-ornek.ts';
-import { projeId } from './yardim.ts';
+import { projeId, yap } from './yardim.ts';
 
 const G = '2026-12-24', testVeRapor = () => gunluk([G, 'Test', 30, 31], [G, 'Rapor', 45, 31]);
 /** Aynı okuma ikinci kez hiçbir şeyi değiştirmez. */
@@ -56,14 +58,14 @@ test('eksik okuma hiçbir şeyi değiştirmez, işi görünmeyen kaydın günü 
   for (const ek of [{ unread: 1 }, { total: 9 }]) assert.deepEqual(esitle(s, [sure(1, 32, G, 60, 'Çizim')], {}, ek).changes, []);
   assert.deepEqual(esitle(s, [sure(1, 32, 'dün', 60)]).changes, [], 'günü okunamayan kayıt');
   const kor = [sure(1, 32, G, 60, 'Çizim'), sure(2, 9, G, 60, '', { issue: null }), sure(3, 32, '2026-12-23', 20, 'Kart')];
-  assert.deepEqual(kisa(kez(s, kor).state), [['Kart', 20, 'done', 20, null], ['Test', 30, 'done', null, null]]);
+  assert.deepEqual(kisa(kez(s, kor).state), [['Kart', 20, 'done', 20, null], ['Test', 30, 'hand', null, null]]);
 });
 
 test('tek 1 sa 15 dk iki satırı birlikte karşılar: ikisi de işaretlenir, satırlar ve metinler durur', () => {
   const { state, news } = kez(testVeRapor(), [sure(1, 31, G, 75, 'Saha işleri')]);
   assert.deepEqual(kisa(state), [['Test', 30, 'done', 30, null], ['Rapor', 45, 'done', 45, null]]);
   assert.deepEqual([satirlar(state).map((e) => e.source!.ids), news.matched.length, news.added.length, sorunlar(state)], [[[1], [1]], 2, 0, []]);
-  assert.deepEqual(waitingOf(satirlar(state)), { count: 0, known: 0, unknown: 0, changed: 0 });
+  assert.deepEqual(waitingOf(state, satirlar(state), (e) => markOf(e, state.timeLogs)), { count: 0, known: 0, unknown: 0, changed: 0 });
 });
 test('ayrı ayrı girilmiş süreler kendi satırlarına bağlanır, açıklamaları farklı olsa da', () => {
   for (const [a, b] of [['Test', 'Rapor'], ['', ''], ['sabah', 'öğleden sonra']]) {
@@ -125,13 +127,13 @@ test('süresi de adı da başka olan kayıt ayrı bir çalışmadır, süresi ya
 test('elle atılmış işaretler: karşılığı bulunan doğrulanır, bulunmayan silinmez, kontrol istenir', () => {
   const s = gunluk([G, 'Test', 30, 31, true], [G, 'Rapor', 45, 31], ['2026-12-23', 'Kart', 60, 32, true], ['2026-12-22', 'Bağsız iş', 15, null, true]);
   const { state } = kez(s, [sure(1, 31, G, 30, 'başka sözcükler')]);
-  assert.deepEqual(kisa(state), [['Bağsız iş', 15, 'done', null, null], ['Kart', 60, 'changed', 0, 'gone'], ['Test', 30, 'done', 30, null], ['Rapor', 45, 'open', null, null]]);
+  assert.deepEqual(kisa(state), [['Bağsız iş', 15, 'hand', null, null], ['Kart', 60, 'changed', 0, 'gone'], ['Test', 30, 'done', 30, null], ['Rapor', 45, 'open', null, null]]);
   assert.equal(bul(state, 'Kart').markedAt, bul(s, 'Kart').markedAt);
   // Okunan aralığın dışındaki satıra dokunulmaz.
   assert.deepEqual(esitle(s, [], { from: '2026-12-24' }).state.workEntries[bul(s, 'Kart').id], bul(s, 'Kart'));
   // “Böyle kalsın” denince sayılmaz, sonra GitLab’a girilirse yine bulunur.
   const kalan = yaz(state, { type: 'time.leave', id: bul(state, 'Kart').id });
-  assert.deepEqual([sorunlar(kalan), kisa(kalan)[1]![2]], [[], 'done']);
+  assert.deepEqual([sorunlar(kalan), kisa(kalan)[1]![2]], [[], 'changed']);
   assert.deepEqual(kisa(kez(kalan, [sure(1, 31, G, 30, 'başka sözcükler'), sure(2, 32, '2026-12-23', 60)]).state)[1], ['Kart', 60, 'done', 60, null]);
 });
 test('“Böyle kalsın” süre değişince yeniden sorulur', () => {
@@ -161,7 +163,7 @@ test('başka günün satırıyla hiçbir kayıt eşleşmez: süresi aynı ve tik
 
 test('adı da süresi de aynı olan başka günün satırı yalnız haber verilir: kayıt kendi günündedir, “Sorun yok, kalsın” ikisini de bırakır', () => {
   const kayitlar = [sure(1, 31, '2026-12-21', 300, 'Kart ölçümü')], { state } = kez(gunluk(['2026-12-24', 'kart ölçümü', 300]), kayitlar), [t] = troublesOf(state), satir = satirlar(state)[1]!;
-  assert.deepEqual([satirlar(state).map((e) => [e.day, markOf(e)]), sorunlar(state)], [[['2026-12-21', 'done'], ['2026-12-24', 'open']], [['twin', 'Kart ölçümü', 'kart ölçümü']]]);
+  assert.deepEqual([satirlar(state).map((e) => [e.day, markOf(e, state.timeLogs)]), sorunlar(state)], [[['2026-12-21', 'done'], ['2026-12-24', 'open']], [['twin', 'Kart ölçümü', 'kart ölçümü']]]);
   assert.ok(askedOf(troublesOf(state)).has(satir.id), 'karar verilene kadar öbür satır gönderilmez, aynı süre iki kez yazılmasın');
   const kalan = yaz(state, { type: 'time.leave', id: t!.key });
   assert.deepEqual([satirlar(kalan).length, sorunlar(kalan), askedOf(troublesOf(kalan)).size, esitle(kalan, kayitlar).changes], [2, [], 0, []]);
@@ -216,7 +218,7 @@ test('GitLab’da silinen kayıt günlükten silinmez, işareti de kaldırılmaz
 
 test('işareti kaldırılan satırın tiki geri konmaz, kaydı yeniden eklenmez, süresi gönderileceklere katılmaz', () => {
   const kayit = [sure(1, 31, G, 60, 'Test')], bir = esitle(gunluk([G, 'Test', 60, 31]), kayit).state, id = bul(bir, 'Test').id, kalkan = yaz(bir, { type: 'work.mark', id, done: false });
-  assert.deepEqual([kisa(kalkan), sorunlar(kalkan), waitingOf(satirlar(kalkan)).count], [[['Test', 60, 'kept', 60, 'kept']], [['kept', 'Test']], 0]);
+  assert.deepEqual([kisa(kalkan), sorunlar(kalkan), waitingOf(kalkan, satirlar(kalkan), (e) => markOf(e, kalkan.timeLogs)).count], [[['Test', 60, 'kept', 60, 'kept']], [['kept', 'Test']], 0]);
   assert.deepEqual(esitle(kalkan, kayit).changes, []);
   assert.deepEqual(kisa(yaz(kalkan, { type: 'work.mark', id, done: true })), [['Test', 60, 'done', 60, null]]);
   // GitLab’dan da silinince satır yeniden gönderilebilir.
@@ -250,6 +252,55 @@ test('günü ya da işi değişen satır GitLab’daki yerini unutmaz', () => {
   const yok = esitle(gunluk([G, 'Test', 60, 31, true]), []).state, tasinan = yaz(yok, { type: 'work.edit', id: bul(yok, 'Test').id, day: '2026-12-23' });
   assert.deepEqual([bul(yok, 'Test').source!.gone, bul(tasinan, 'Test').source], [true, null]);
   assert.deepEqual(kisa(kez(tasinan, [sure(1, 31, '2026-12-23', 60)]).state), [['Test', 60, 'done', 60, null]]);
+});
+
+test('iki günün satırı birleşince toplam tutsa da eşleşmiş sayılmaz: GitLab’daki gün durur, farkın üç çıkışı vardır', () => {
+  const [SAL, CAR] = ['2026-12-22', '2026-12-23'], kayit = [sure(1, 31, SAL, 30, 'Kalibrasyon'), sure(2, 31, CAR, 60, 'Kalibrasyon')];
+  const s0 = yap(emptyState(), { type: 'task.add', title: 'Kalibrasyon', projectId: null, link: { ...bag(31), state: 'opened', due: null, spent: 0, estimate: 0 } }, ctx()), gorev = s0.created!;
+  const bir = esitle(yaz(s0.state, { type: 'work.log', id: gorev, day: SAL, minutes: 30 }, { type: 'work.log', id: gorev, day: CAR, minutes: 60 }), kayit).state, [sali, carsamba] = satirlar(bir);
+  const { state: s, changes } = yap(bir, { type: 'work.edit', id: carsamba!.id, day: SAL, merge: 'add' }, ctx()), e = satirlar(s)[0]!;
+  assert.deepEqual([kisa(s), sorunlar(s), gapText(e, 'moved', s.timeLogs, G)], [[['Kalibrasyon', 90, 'changed', 90, 'moved']], [['moved', 'Kalibrasyon']], 'GitLab’da 1 sa 23 Ara gününde']);
+  assert.deepEqual(esitle(s, kayit).changes, [], 'yenilemek farkı ne gizler ne büyütür');
+  assert.deepEqual([workStats(s, worksBetween(s, SAL, CAR)).proven, workMarkdown(s, SAL, CAR).text.includes('- [ ] (1 saat 30 dk) Kalibrasyon · GitLab’da 1 sa 23 Ara gününde')], [0, true]);
+  // 1. GitLab’a uygula: yerinde duran 30 dakikaya dokunulmaz, 60 dakika bir kez taşınır.
+  const plan = fixPlan(s, e);
+  assert.deepEqual([plan.remove.map((t) => t.no), plan.add.map((a) => [a.day, a.link.iid, a.minutes])], [[2], [[SAL, 31, 60]]]);
+  assert.deepEqual(kisa(esitle(s, [sure(1, 31, SAL, 30, 'Kalibrasyon'), sure(3, 31, SAL, 60, 'Kalibrasyon')]).state), [['Kalibrasyon', 90, 'done', 90, null]]);
+  // 2. GitLab’daki dağılıma dön: iki gün, iki satır. Geri alınınca tek satır döner, hiçbir kayıt iki satırda kalmaz.
+  const ayri = yap(s, { type: 'time.spread', entry: e.id }, ctx()), geri = applyChanges(ayri.state, keepBacked(ayri.state, revert(ayri.state, ayri.changes)));
+  assert.deepEqual([satirlar(ayri.state).map((x) => [x.day, x.minutes, x.taskId, x.source!.ids]), sorunlar(ayri.state), esitle(ayri.state, kayit).changes], [[[SAL, 30, gorev, [1]], [CAR, 60, gorev, [2]]], [], []]);
+  assert.deepEqual(geri, s);
+  // 3. Böyle kalsın: uyarı sayılmaz, satır yine doğrulanmış olmaz.
+  const kalan = yaz(s, { type: 'time.leave', id: e.id }), ozet = workStats(kalan, worksBetween(kalan, SAL, CAR));
+  assert.deepEqual([sorunlar(kalan), kisa(kalan)[0]![2], ozet.proven, ozet.waiting.changed], [[], 'changed', 0, 0]);
+  // Birleştirmeyi geri almak iki satırı da kendi kaydıyla getirir.
+  assert.deepEqual(satirlar(applyChanges(s, keepBacked(s, revert(s, changes)))).map((x) => [x.id, x.source!.ids]), [[sali!.id, [1]], [carsamba!.id, [2]]]);
+});
+
+test('ortak kaydı azalan satırlar: kalan 15 dakika kimseye yazılmaz, üç not da durur, eksik 75 dakikadır', () => {
+  const uc = [sure(1, 31, G, 75), sure(2, 31, G, 15)], az = [sure(2, 31, G, 15)];
+  const bir = esitle(gunluk([G, 'Isı ölçümü', 30, 31], [G, 'Kablo', 30, 31], [G, 'Rapor', 30, 31], ['2026-12-23', 'Gönderilmemiş', 20, 31]), uc).state, { state: s, news } = kez(bir, az), notlar = () => satirlar(s).slice(1);
+  assert.deepEqual([notlar().map((e) => [e.minutes, e.source!.minutes]), notlar()[0]!.source!.pool!.total, notlar()[0]!.source!.pool!.was, news.changed.length], [[[30, 0], [30, 0], [30, 0]], 15, 90, 1]);
+  assert.deepEqual([kisa(s).map((x) => x[2]), troublesOf(s).map((t) => [t.kind, 'rows' in t && t.rows.length])], [['open', 'changed', 'changed', 'changed'], [['pool', 3]]]);
+  assert.equal(workStats(s, worksBetween(s, G, G)).proven, 0);
+  // GitLab’ı düzelt: gerçek fark tek ortak kayıttır. Yazılınca da, yanıtı kaybolup sonradan okununca da üç satır tamamlanır.
+  const plan = fixPlan(s, notlar()[1]!), [ek] = plan.add;
+  assert.deepEqual([plan.remove, plan.add.map((a) => [a.minutes, a.summary])], [[], [[75, 'Isı ölçümü, Kablo, Rapor']]]);
+  const yeni = sure(3, 31, G, 75, ek!.summary), yazilan = applyChanges(s, written(s, ek!.entry, oku([yeni]).logs[0]!, ctx(), ek!.mates));
+  for (const x of [yazilan, esitle(s, [...az, yeni]).state]) assert.deepEqual([kisa(x).slice(1).map((y) => [y[1], y[2], y[3]]), esitle(x, [...az, yeni]).changes] as const, [[[30, 'done', 30], [30, 'done', 30], [30, 'done', 30]], []]);
+  // Yerel değerleri koru: yeniden okununca seçim durur, GitLab yeniden değişince sorulur.
+  const kalan = yaz(s, { type: 'time.leave', id: notlar()[0]!.id });
+  assert.deepEqual([sorunlar(kalan), esitle(kalan, az).changes, sorunlar(kez(kalan, [sure(4, 31, G, 10)]).state).length], [[], [], 1]);
+  // Kalanın kime ait olduğunu kullanıcı söyler: öbürlerinin karşılığı yoktur, yeniden gönderilebilirler.
+  const secilen = yaz(s, { type: 'time.claim', entry: bul(s, 'Kablo').id });
+  assert.deepEqual([kisa(secilen).slice(1), esitle(secilen, az).changes], [[['Isı ölçümü', 30, 'open', null, null], ['Kablo', 30, 'changed', 15, 'short'], ['Rapor', 30, 'open', null, null]], []]);
+  // Süreleri düzelten kullanıcı toplamı tutturunca da dağılım bellidir.
+  const elle = yaz(s, ...notlar().map((e): Command => ({ type: 'work.edit', id: e.id, minutes: 5 })));
+  assert.deepEqual([kisa(elle).slice(1).map((x) => [x[1], x[2]]), sorunlar(elle)], [[[5, 'done'], [5, 'done'], [5, 'done']], []]);
+});
+test('ortak kayda eklenen süre dağıtılmadan bekler, yalnız bir satırın olan kayıt silinince pay ondan düşer', () => {
+  const bir = esitle(testVeRapor(), [sure(1, 31, G, 75)]).state, cok = kez(bir, [sure(1, 31, G, 90)]).state;
+  assert.deepEqual([satirlar(cok).map((e) => e.source!.minutes), satirlar(cok)[0]!.source!.pool!.total, fixPlan(cok, satirlar(cok)[0]!).add.map((a) => a.minutes)], [[30, 45], 90, [30, 45]]);
 });
 
 test('eski sürümden alınan satırların numaraları korunur, projesi ve sahibi ilk okumada dolar', () => {

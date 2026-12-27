@@ -24,3 +24,5 @@ const vault = (name: string): Vault => {
   };
 };
 export const gitlabVault = vault('gitlab'), rocketVault = vault('rocket-chat'), aiVault = vault('yapay-zeka');
+/** Mesaj arşivini açan anahtar. Kaybolursa arşiv okunamaz, bu yüzden güncellemede de silinmez. */
+export const chatVault = vault('sohbet-arsivi');

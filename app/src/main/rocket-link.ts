@@ -1,33 +1,29 @@
 // Rocket.Chat bağlantısı: bağlantısı saklanan mesajın metnini, göndereni ve gününü okur.
-// Ağa çıkan tek yer `#get`, tek yöntem GET’tir; mesaj yazan ya da okundu sayan bir yol bilerek yoktur.
+// Ağa rocket-client.ts üzerinden çıkar: yalnız GET gider, mesaj yazan ya da okundu sayan bir yol bilerek yoktur.
 import { Refusal } from '../core/commands.ts';
 import type { Id } from '../core/model.ts';
 import { noLink, type LinkStatus } from '../core/protocol.ts';
 import { fillMessage, serverUrl, toMessage, unread, type ChatMessage } from '../core/rocket.ts';
-import { BAD_CERTIFICATE, failure, isToken, NOT_KEPT, ServerKey, type Fetch, type Vault } from './outside.ts';
+import { realClock } from './clock.ts';
+import { isToken, NOT_KEPT, ServerKey, type Fetch, type Vault } from './outside.ts';
 import type { Records } from './records.ts';
+import { BAD_KEY, NO_SERVER, RocketClient, RocketError, UNREADABLE, type Access, type Read } from './rocket-client.ts';
+import { Resting } from './rocket-queue.ts';
 
-interface Options { records: Records; vault: Vault; now: () => number; fetch?: Fetch; onStatus?: () => void; log?: (where: string, error: unknown) => void }
-interface Access { url: string; user: string; token: string }
-
-const MINUTE = 60_000, LATER = 10 * MINUTE, TIMEOUT = 20_000;
-const BAD_KEY = 'Kullanıcı kimliği ya da anahtar geçersiz.', NO_KEY = 'Rocket.Chat’in verdiği kullanıcı kimliğini ve anahtarı yaz.';
-const NO_SERVER = 'Bu adreste Rocket.Chat bulunamadı.', UNREADABLE = 'Bu mesaj okunamadı.', REDIRECTS = 'Bu adres başka yere yönlendiriyor. Tarayıcıda açılan son adresi yapıştır.';
-
-/** Kullanıcıya gösterilecek tek cümle. `wait` dolmadan sunucuya yeniden sorulmaz. */
-class RocketError extends Refusal {
-  readonly about: 'server' | 'key' | 'message';
-  readonly wait: number;
-  constructor(message: string, about: RocketError['about'] = 'server', wait = about === 'server' ? LATER : Infinity) {
-    super(message);
-    this.about = about;
-    this.wait = wait;
-  }
+interface Options {
+  records: Records; vault: Vault; now: () => number; fetch?: Fetch; onStatus?: () => void; log?: (where: string, error: unknown) => void;
+  /** Bütün Rocket.Chat isteklerinin ortak kapısı. Verilmezse beklemesiz bir tane kurulur. */
+  client?: RocketClient;
+  /** Başka hesaba geçildi ya da bağlantı kesildi. */
+  onAccount?: () => void;
 }
+
+const LATER = 10 * 60_000, NO_KEY = 'Rocket.Chat’in verdiği kullanıcı kimliğini ve anahtarı yaz.';
 
 export class RocketLink {
   status = noLink;
   #o: Options;
+  #client: RocketClient;
   #key: ServerKey;
   #kept = true;
   #work: Promise<void> | null = null;
@@ -36,6 +32,7 @@ export class RocketLink {
 
   constructor(options: Options) {
     this.#o = options;
+    this.#client = options.client ?? new RocketClient({ clock: realClock(options.now), fetch: options.fetch, gap: 0, window: 0 });
     this.#key = new ServerKey(options.vault);
     options.records.own.onChange(() => void this.#start());
     options.records.onRestore(() => {
@@ -55,6 +52,16 @@ export class RocketLink {
     return user && token ? { url, user, token } : null;
   }
 
+  /** Açık bağlantının kimliği. Chat eşitlemesi de bunu kullanır. */
+  async access(): Promise<Access | null> {
+    const { on, url } = this.#settings;
+    return on ? this.#access(url) : null;
+  }
+  /** Sunucu anahtarı reddetti: yeniden bağlanana kadar kimse sormaz. */
+  refuse() {
+    this.#report({ ready: false, busy: false, problem: `${BAD_KEY} Yeniden bağlan.` });
+  }
+
   /** Adresi ve anahtarı sınar, bağlanır, bekleyen mesajları okur. İkisi de boşsa o sunucu için kayıtlı olan kullanılır. */
   async connect(address: string, user: string, token: string) {
     const url = serverUrl(address), typed = [user.trim(), token.trim()] as const;
@@ -62,12 +69,14 @@ export class RocketLink {
     const access = typed.some(Boolean) ? { url, user: typed[0], token: typed[1] } : await this.#access(url);
     if (!access?.user || !access.token) throw new Refusal(NO_KEY);
     if (![access.user, access.token].every(isToken)) throw new RocketError(BAD_KEY, 'key');
-    const me = (await this.#get(access, 'me').catch((error) => {
+    const before = await this.access(), me = (await this.#get(access, 'me').catch((error) => {
       throw error instanceof RocketError && error.about === 'message' ? new RocketError(NO_SERVER) : error;
     })) as { username?: unknown } | null;
     if (typeof me?.username !== 'string') throw new RocketError(NO_SERVER);
     if (typed.some(Boolean)) this.#kept = await this.#key.keep(url, typed.join(' '));
     this.#o.records.saveSettings({ rocket: { on: true, url, name: me.username } });
+    this.#report({ ready: true, problem: null });
+    if (before?.url !== url || before.user !== access.user || before.token !== access.token) this.#o.onAccount?.();
     await this.read();
   }
   /** Saklanan mesajlar kalır, yalnız anahtar silinir. Süren okumanın yanıtı atılır. */
@@ -76,6 +85,7 @@ export class RocketLink {
     this.#later.clear();
     this.#kept = true;
     this.#report(noLink);
+    this.#o.onAccount?.();
     await this.#key.clear();
   }
 
@@ -119,7 +129,7 @@ export class RocketLink {
       const found = await this.#message(access, m.msgId);
       // Okurken bağlantı kesildiyse ya da değiştiyse sonuç atılır.
       if (!this.#settings.on || this.#settings.url !== url) return this.#report({ busy: false });
-      if (!(found instanceof RocketError)) own.external(fillMessage(own.state, m.id, found));
+      if (!(found instanceof RocketError)) own.external(fillMessage(own.state, m.id, found, access.user));
       else if (found.about === 'message') this.#wait(Infinity, [m]);
       else {
         // Sunucunun kendisi yanıt vermiyorsa öteki mesajlar da bekler.
@@ -136,32 +146,12 @@ export class RocketLink {
       return toMessage(await this.#get(access, 'chat.getMessage', { msgId })) ?? new RocketError(UNREADABLE, 'message');
     } catch (error) {
       if (error instanceof RocketError) return error;
+      // Sunucu daha önce bekletmişti, süresi dolmadan istek gönderilmedi.
+      if (error instanceof Resting) return new RocketError(error.message, 'server', error.until - this.#o.now());
       throw error;
     }
   }
-
-  async #get({ url, user, token }: Access, path: string, query: Record<string, string> = {}): Promise<unknown> {
-    let reply: Response;
-    try {
-      reply = await (this.#o.fetch ?? globalThis.fetch)(`${url}/api/v1/${path}?${new URLSearchParams(query)}`, {
-        method: 'GET', headers: { 'X-User-Id': user, 'X-Auth-Token': token, accept: 'application/json' },
-        // Yönlendirme izlenmez, anahtar yalnız kullanıcının yazdığı sunucuya gider.
-        redirect: 'manual', credentials: 'omit', cache: 'no-store', signal: AbortSignal.timeout(TIMEOUT),
-      });
-    } catch (error) {
-      const cause = failure(error);
-      throw new RocketError(cause === 'redirect' ? REDIRECTS : cause === 'certificate' ? BAD_CERTIFICATE : 'Rocket.Chat’e ulaşılamadı.');
-    }
-    const { status, type } = reply;
-    if (status === 401) throw new RocketError(BAD_KEY, 'key');
-    if (status === 429) throw new RocketError('Rocket.Chat bir süre bekletiyor.', 'server', MINUTE);
-    if (type === 'opaqueredirect' || (status >= 300 && status < 400)) throw new RocketError(REDIRECTS);
-    if (status >= 500) throw new RocketError(`Rocket.Chat yanıt vermiyor (${status}).`);
-    if (!reply.ok) throw new RocketError(UNREADABLE, 'message');
-    try {
-      return JSON.parse(await reply.text());
-    } catch {
-      throw new RocketError(NO_SERVER);
-    }
+  #get(access: Access, path: Read, query: Record<string, string> = {}) {
+    return this.#client.get(access, path, query);
   }
 }

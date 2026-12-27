@@ -81,17 +81,21 @@ await dene('numara ve proje her kartta aynı sütundadır, uzun ad kırılır, h
   assert.ok(yan!.top >= akis!.bottom && yan!.width === akis!.width, 'özet altta');
 }, { en: 1270, boy: 720 });
 
-await dene('GitLab’a girilen satırın yalnız adı çizilir, kutusu mat yeşildir, süre değişince ikisi de kalkar', async (u) => {
+await dene('işaretli satırın yalnız adı çizilir: GitLab’da olanın kutusu mat yeşil, elle işaretlenenin tiki gridir, süre değişince ikisi de kalkar', async (u) => {
   const { p } = u, AD = 'Akım sensörünün kalibrasyon verilerini iki farklı sıcaklıkta karşılaştırıp sonuçları ekipteki tabloya işleme', once = await kayitlar(p);
-  // Tikle gönderme kapalıyken kutu kullanıcının beyanıdır. Gönderileni sureler.test.ts dener, görünüşü aynıdır.
+  // Tikle gönderme kapalıyken kutu kullanıcının beyanıdır: GitLab’da karşılığı bulunan yeşile döner, bulunmayan gri kalır.
   await cagir(p, 'settings', { gitlab: { send: false } });
   const id = await u.run({ type: 'work.add', day: BUGUN, title: AD, minutes: 60, projectId: u.proje['Batarya']!, link: { project: 'ekip/isler', iid: 205, url: `${git.url}/ekip/isler/-/issues/205` }, note: 'Tablo ekipte' });
+  const EKLI = 'Ekipteki kayıtla aynı iş';
+  await u.run({ type: 'work.add', day: BUGUN, title: EKLI, minutes: 45, link: { project: 'ekip/isler', iid: 142, url: `${git.url}/ekip/isler/-/issues/142` } });
+  git.sureler!.push({ id: 950, iid: 142, at: `${BUGUN}T09:00:00Z`, sn: 2700, ozet: EKLI });
   await p.keyboard.press('4');
-  const satir = satiri(p, AD), kutu = satir.getByRole('checkbox');
+  const satir = satiri(p, AD), kutu = satir.getByRole('checkbox'), yesil = satiri(p, EKLI);
+  await yesil.and(p.locator('.done')).waitFor();
   /** Satırın o anki görünüşü. Renkler 0–255 arası üçlüdür. */
-  const bak = async () => {
+  const bak = async (hangi = satir) => {
     await p.mouse.move(0, 0);
-    return satir.evaluate(async (x) => {
+    return hangi.evaluate(async (x) => {
       await Promise.all(x.getAnimations({ subtree: true }).map((a) => a.finished));
       const tuval = new OffscreenCanvas(1, 1).getContext('2d', { willReadFrequently: true })!;
       const oku = (renk: string) => { tuval.clearRect(0, 0, 1, 1); tuval.fillStyle = renk; tuval.fillRect(0, 0, 1, 1); const [r, g, b, s] = tuval.getImageData(0, 0, 1, 1).data; return { r: r!, g: g!, b: b!, s: s! / 255 }; };
@@ -99,7 +103,7 @@ await dene('GitLab’a girilen satırın yalnız adı çizilir, kutusu mat yeşi
       const ad = x.querySelector('.namebtn>span')!, st = getComputedStyle(ad), i = x.querySelector('.markbox i')!;
       return {
         cizili: cizgi.map((e) => e.textContent), kalin: parseFloat(st.textDecorationThickness), yogun: oku(st.textDecorationColor).s, yazi: oku(st.color).s,
-        kutu: oku(getComputedStyle(i).backgroundColor), tik: oku(getComputedStyle(i, '::after').borderLeftColor), hal: x.querySelector('[role=checkbox]')!.ariaChecked,
+        kutu: oku(getComputedStyle(i).backgroundColor), tik: oku(getComputedStyle(i, '::after').borderLeftColor), zemin: oku(getComputedStyle(x.closest('.workday')!).backgroundColor), hal: x.querySelector('[role=checkbox]')!.ariaChecked,
       };
     });
   };
@@ -113,12 +117,15 @@ await dene('GitLab’a girilen satırın yalnız adı çizilir, kutusu mat yeşi
     assert.deepEqual([bos.cizili, bos.kutu.s, bos.hal], [[], 0, 'false'], `${theme}: boş kutu nötrdür`);
     await kutu.focus();
     await p.keyboard.press('Space');
-    await satir.and(p.locator('.done')).waitFor();
+    await satir.and(p.locator('.hand')).waitFor();
     const girildi = await bak();
     assert.deepEqual([girildi.cizili, girildi.hal, await kacSatir(p, AD)], [[AD], 'true', 2], `${theme}: iki satırlık adın kendisi çizilir`);
     assert.ok(girildi.kalin >= 1.5 && girildi.kalin <= 2 && girildi.yogun >= 0.8 && girildi.yogun <= 0.9 && girildi.yazi === 1, `${theme}: çizgi ${girildi.kalin} px, %${girildi.yogun * 100}`);
-    assert.ok(girildi.kutu.g > girildi.kutu.r + 25 && girildi.kutu.g > girildi.kutu.b + 15, `${theme}: yeşil ${JSON.stringify(girildi.kutu)}`);
-    assert.ok(fark(girildi.kutu, girildi.tik) >= 4.5, `${theme}: tikin kontrastı ${fark(girildi.kutu, girildi.tik)}`);
+    assert.ok(girildi.kutu.s === 0 && fark(girildi.zemin, girildi.tik) >= 4.5, `${theme}: elle işaretin tiki ${fark(girildi.zemin, girildi.tik)}, kutusu ${JSON.stringify(girildi.kutu)}`);
+    const dogru = await bak(yesil);
+    assert.deepEqual([dogru.cizili, dogru.hal], [[EKLI], 'true'], `${theme}: GitLab’da olan`);
+    assert.ok(dogru.kutu.g > dogru.kutu.r + 25 && dogru.kutu.g > dogru.kutu.b + 15, `${theme}: yeşil ${JSON.stringify(dogru.kutu)}`);
+    assert.ok(fark(dogru.kutu, dogru.tik) >= 4.5, `${theme}: tikin kontrastı ${fark(dogru.kutu, dogru.tik)}`);
     // Girilen süre değişince uyarı amberdir. Yeniden işaretlenince yeni süreyle geri gelir.
     await u.run({ type: 'work.edit', id, minutes: 90 });
     await satir.getByText('1 sa olarak işaretledin · Şimdi 1 sa 30 dk · +30 dk · GitLab’ı kontrol et').waitFor();
@@ -126,7 +133,7 @@ await dene('GitLab’a girilen satırın yalnız adı çizilir, kutusu mat yeşi
     assert.deepEqual([degisti.cizili, degisti.hal], [[], 'mixed']);
     assert.ok(degisti.kutu.r > degisti.kutu.g && degisti.kutu.g > degisti.kutu.b, `${theme}: amber ${JSON.stringify(degisti.kutu)}`);
     await kutu.click();
-    await satir.and(p.locator('.done')).waitFor();
+    await satir.and(p.locator('.hand')).waitFor();
     assert.deepEqual([(await bak()).cizili, await satir.locator('.marknote').count()], [[AD], 0]);
     await kutu.click();
     await satir.and(p.locator('.open')).waitFor();

@@ -2,14 +2,14 @@
 // Temel kural: aynı işin aynı gündeki toplamı tutuyorsa fark yoktur. Kendi gününde karşılığı kesin olmayan kayıt eklenmez, sorulur. Aynı okuma ikinci kez hiçbir şeyi değiştirmez.
 // Başka bir günün satırıyla hiçbir kayıt eşleşmez (K77): kendi gününe eklenir. Adı da süresi de aynı olan satır varsa yalnız haber verilir.
 import type { Context } from './commands.ts';
-import { diffDays, type Day } from './dates.ts';
-import { placeIssue, siteOf } from './gitlab.ts';
-import { bareIssue, keywords, normalText, rank, sameWord, wordsOf } from './match.ts';
-import { byPos, Draft, type Change, type Id, type State, type TimeLog, type WorkEntry, type WorkLink, type WorkSource } from './model.ts';
-import { clean, fold } from './text.ts';
+import { diffDays, fmtSpan, type Day } from './dates.ts';
+import { placeIssue, siteOf, taskIssue } from './gitlab.ts';
+import { bareIssue, keywords, rank, sameWord, titleKey, wordsOf } from './match.ts';
+import { byPos, Draft, type Change, type Id, type SharedTime, type State, type TimeLog, type WorkEntry, type WorkLink, type WorkSource } from './model.ts';
+import { clean } from './text.ts';
 import { isIn, logId, type TimesRead } from './timelogs.ts';
-import { DAY_MINUTES, WORK_NOTE_MAX } from './work.ts';
-import { newWork } from './work-rows.ts';
+import { DAY_MINUTES, sumOf, WORK_NOTE_MAX } from './work.ts';
+import { bottom, newWork, worksOn } from './work-rows.ts';
 
 /** Aynı ad ve süreyle yazılmış satır en çok bu kadar gün uzakta aranır. */
 const NEAR_DAYS = 14;
@@ -62,7 +62,7 @@ export function linkOf({ scope, iid, url }: Pick<TimeLog, 'scope' | 'iid' | 'url
 
 /** Kayıtları satıra bağlar ve işaretler. `share`, satırın payına düşen dakikadır. */
 export function tie(d: Draft, ctx: Context, e: WorkEntry, logs: TimeLog[], share: number, more: Partial<WorkSource> = {}, table: 'workEntries' | 'hiddenWorks' = 'workEntries') {
-  const t = logs[0]!, was = isBacked(e) ? e.source! : null, { gone: _, half: __, calm: ___, ...kept } = was ?? { site: t.site, ids: [], day: t.day, minutes: 0, own: true as const };
+  const t = logs[0]!, was = isBacked(e) ? e.source! : null, { gone: _, half: __, calm: ___, pool: ____, ...kept } = was ?? { site: t.site, ids: [], day: t.day, minutes: 0, own: true as const };
   const source: WorkSource = { ...kept, scope: t.scope, iid: kept.iid ?? t.iid, ids: [...new Set([...kept.ids, ...logs.map((x) => x.no)])], minutes: share, ...more };
   d.patch(table, e.id, { source, link: e.link ?? linkOf(t), markedAt: e.markedAt ?? ctx.now, markedMinutes: share });
   for (const x of logs) d.patch('timeLogs', x.id, { ask: null, leftAt: null });
@@ -74,8 +74,7 @@ export function isAlike(a: string, b: string) {
   const x = keywords(a), y = keywords(b), [p, q] = x.length && y.length ? [x, y] : [wordsOf(a), wordsOf(b)];
   return p.some((w) => q.some((v) => sameWord(w, v)));
 }
-const nameOf = (text: string) => fold(normalText(text));
-export const isSame = (a: string, b: string) => !!nameOf(a) && nameOf(a) === nameOf(b);
+export const isSame = (a: string, b: string) => !!titleKey(a) && titleKey(a) === titleKey(b);
 
 /** Birlikte sayılan kayıtlar: tek kayıt ya da düzeltmesiyle birlikte bir kayıt. */
 interface Unit { logs: TimeLog[]; minutes: number; text: string }
@@ -99,9 +98,9 @@ export function reconcile(s: State, r: TimesRead, ctx: Context): { changes: Chan
   const news = noNews();
   if (!r.whole) return { changes: [], news };
   const d = new Draft(s), blind = new Set(r.blind), inside = (day: Day) => day >= r.from && day <= r.to && !blind.has(day);
-  const isGone = mirror(d, r, inside);
-  dropGone(d, r, isGone, ctx, news);
-  shareOut(d, r, ctx, news);
+  dropGone(d, r, mirror(d, r, inside), ctx, news);
+  // Payları, kayıtların şimdiki süresinden yeniden hesapla.
+  for (const group of partners(rowsOf(d, (e) => isOurs(e, r) && isBacked(e)), ({ e }) => e.source!.ids)) allot(d, ctx, group, { scope: r.scope, news });
 
   // Sahibi olmayan kayıtlar. Birbirini götüren artı ve eksi hiç yazılmamış gibidir.
   const owned = new Set([...d.all('workEntries'), ...d.all('hiddenWorks')].flatMap((e) => (e.source?.site === r.site ? e.source.ids : [])));
@@ -142,12 +141,12 @@ export function reconcile(s: State, r: TimesRead, ctx: Context): { changes: Chan
 
 /** Okunanı kopyaya geçirir. Tam okumada görünmeyen kayıt GitLab’da silinmiştir. */
 function mirror(d: Draft, r: TimesRead, inside: (day: Day) => boolean) {
-  const read = new Map(r.logs.filter((t) => inside(t.day)).map((t) => [t.id, t])), gone = new Set<number>();
+  const read = new Map(r.logs.filter((t) => inside(t.day)).map((t) => [t.id, t])), gone = new Map<number, TimeLog>();
   for (const old of d.all('timeLogs')) {
     if (old.scope !== r.scope || old.site !== r.site) d.remove('timeLogs', old.id);
     else if (inside(old.day) && !read.has(old.id)) {
       d.remove('timeLogs', old.id);
-      gone.add(old.no);
+      gone.set(old.no, old);
     }
   }
   for (const t of read.values()) {
@@ -155,17 +154,17 @@ function mirror(d: Draft, r: TimesRead, inside: (day: Day) => boolean) {
     d.put('timeLogs', { ...t, ask: old?.ask ?? null, leftAt: old?.leftAt ?? null });
   }
   /** Kopyası hiç tutulmamış numaranın günü, satırın kaynağında yazar. */
-  return (source: WorkSource, no: number) => gone.has(no) || (inside(source.day) && !d.get('timeLogs', logId(r.site, no)));
+  return { gone, isGone: (source: WorkSource, no: number) => gone.has(no) || (inside(source.day) && !d.get('timeLogs', logId(r.site, no))) };
 }
 const isOurs = (e: WorkEntry, r: TimesRead) => !!e.source && e.source.site === r.site && (e.source.scope === undefined || e.source.scope === r.scope);
 
 /** Silinen kayıtların numaraları satırlardan düşer. İşaretin kendisi kaldırılmaz: numaranın görünmemesi, sürenin yeniden gönderilmesi için yeterli değildir. */
-function dropGone(d: Draft, r: TimesRead, isGone: (source: WorkSource, no: number) => boolean, ctx: Context, news: TimeNews) {
-  for (const table of ['workEntries', 'hiddenWorks'] as const) for (const e of d.all(table)) {
-    if (!isOurs(e, r) || !isBacked(e)) continue;
-    const { calm: _, ...source } = e.source!, ids = source.ids.filter((no) => !isGone(source, no));
+function dropGone(d: Draft, r: TimesRead, { gone, isGone }: ReturnType<typeof mirror>, ctx: Context, news: TimeNews) {
+  const rows = rowsOf(d, (e) => isOurs(e, r) && isBacked(e)), owners = ownersOf(rows);
+  for (const { table, e } of rows) {
+    const { calm: _, pool, ...source } = e.source!, ids = source.ids.filter((no) => !isGone(source, no));
     if (ids.length === source.ids.length) continue;
-    if (ids.length) d.patch(table, e.id, { source: { ...source, ids } });
+    if (ids.length) d.patch(table, e.id, { source: { ...source, ids, minutes: lessOwn(source, ids, owners, (no) => gone.get(no)), ...(pool && { pool }) } });
     else if (e.markedAt === null && table === 'workEntries') d.patch(table, e.id, { source: null });
     else {
       d.patch(table, e.id, { source: { ...source, scope: r.scope, ids, minutes: 0, gone: true, was: { minutes: source.minutes, at: ctx.now } }, ...(e.markedAt !== null && { markedMinutes: e.minutes }) });
@@ -174,23 +173,71 @@ function dropGone(d: Draft, r: TimesRead, isGone: (source: WorkSource, no: numbe
   }
 }
 
-/** Satırların payları, kayıtların şimdiki süresinden. Bir kayıt birkaç satırı karşılıyorsa hepsi birlikte sayılır. */
-function shareOut(d: Draft, r: TimesRead, ctx: Context, news: TimeNews) {
-  const rows = [...d.all('workEntries').map((e) => ({ table: 'workEntries' as const, e })), ...d.all('hiddenWorks').map((e) => ({ table: 'hiddenWorks' as const, e }))].filter(({ e }) => isOurs(e, r) && isBacked(e));
-  for (const group of partners(rows, ({ e }) => e.source!.ids)) {
-    const logs = [...new Set(group.flatMap(({ e }) => e.source!.ids))].map((no) => d.get('timeLogs', logId(r.site, no)));
-    // Bir bölümü henüz okunmamış eski kayıt: tamamı bilinmeden payı değişmez.
-    if (logs.some((t) => !t)) continue;
-    const total = minutesOf(logs as TimeLog[]), shares = split(total, group.map(({ e }) => e));
-    group.forEach(({ table, e }, i) => {
-      const { half, ...source } = e.source!, share = shares[i]!, iid = source.iid ?? e.link?.iid;
-      // GitLab’dan gelen satır, kullanıcı süresini değiştirmediyse oradaki düzeltmeyi izler.
-      const follows = !source.own && table === 'workEntries' && e.minutes === source.minutes && share > 0 && share !== source.minutes;
-      if (follows) news.changed.push(e.id);
-      d.patch(table, e.id, {
-        source: { ...source, scope: r.scope, ...(iid && { iid }), minutes: share, ...(half && share < (e.minutes ?? 0) && { half }), ...(follows && { was: { minutes: source.minutes, at: ctx.now } }) }, ...(e.markedAt !== null && { markedMinutes: share }), ...(follows && { minutes: share, updatedAt: ctx.now }),
-      });
+type Row = { table: 'workEntries' | 'hiddenWorks'; e: WorkEntry };
+/** Günlükteki ve gizlenen satırlar. */
+const rowsOf = (d: Draft, test: (e: WorkEntry) => boolean): Row[] => (['workEntries', 'hiddenWorks'] as const).flatMap((table) => d.all(table).filter(test).map((e) => ({ table, e })));
+/** Satırla aynı kayıtları paylaşanlar, kendisi ve gizlenenler de içinde. */
+const groupOf = (d: Draft, e: WorkEntry): Row[] => partners(rowsOf(d, (x) => isBacked(x) && x.source!.site === e.source!.site), (r) => r.e.source!.ids).find((g) => g.some((r) => r.e.id === e.id)) ?? [];
+const sum = (list: readonly (number | null)[]) => list.reduce<number>((n, x) => n + (x ?? 0), 0);
+
+/** Kayıt numarası → onu taşıyan satırların sayısı. */
+const ownersOf = (rows: readonly Row[]) => new Map([...Map.groupBy(rows.flatMap(({ e }) => e.source!.ids), (no) => no)].map(([no, all]) => [no, all.length]));
+/** Yalnız bu satırın taşıdığı kayıt silindiyse ortak payından düşecek dakika bellidir. Tek başına duran satırın payını zaten kalan kayıtları söyler. */
+function lessOwn(source: WorkSource, left: readonly number[], owners: Map<number, number>, logOf: (no: number) => TimeLog | undefined): number {
+  if (!left.some((no) => owners.get(no)! > 1)) return source.minutes;
+  const own = source.ids.filter((no) => !left.includes(no) && owners.get(no) === 1).map(logOf).filter((t) => t !== undefined);
+  return Math.max(0, source.minutes - minutesOf(own));
+}
+
+/**
+ * Aynı kayıtları taşıyan satırların payları. Bir kayıt birkaç satırı karşılıyorsa hepsi birlikte, bir kez sayılır.
+ * Hangi satıra kaç dakika düştüğü bilinmiyorsa kalan kimseye yazılmaz: grubun ortak süresi olarak (`pool`) durur, satırların kendi süreleri değişmez.
+ */
+function allot(d: Draft, ctx: Context, group: Row[], { scope, news }: { scope?: string; news?: TimeNews } = {}) {
+  const { site } = group[0]!.e.source!, logs = [...new Set(group.flatMap(({ e }) => e.source!.ids))].map((no) => d.get('timeLogs', logId(site, no)));
+  // Bir bölümü henüz okunmamış eski kayıt: tamamı bilinmeden payı değişmez.
+  if (logs.some((t) => !t)) return;
+  const total = minutesOf(logs as TimeLog[]), { shares, left } = split(total, group.map(({ e }) => e)), old = group.find(({ e }) => e.source!.pool)?.e.source!.pool;
+  const pool: SharedTime | null = !left ? null : old?.total === total ? old : { total, was: old?.total ?? sum(group.map(({ e }) => e.source!.minutes)), at: ctx.now };
+  if (pool && pool !== old) news?.changed.push(group[0]!.e.id);
+  group.forEach(({ table, e }, i) => {
+    const { half, pool: _, ...source } = e.source!, share = shares[i]!, iid = source.iid ?? e.link?.iid;
+    // GitLab’dan gelen satır, kullanıcı süresini değiştirmediyse oradaki düzeltmeyi izler.
+    const follows = !source.own && table === 'workEntries' && group.length === 1 && e.minutes === source.minutes && share > 0 && share !== source.minutes;
+    if (follows) news?.changed.push(e.id);
+    d.patch(table, e.id, {
+      source: {
+        ...source, ...(scope && { scope }), ...(iid && { iid }), minutes: share, ...(half && !pool && share < (e.minutes ?? 0) && { half }), ...(follows && { was: { minutes: source.minutes, at: ctx.now } }), ...(pool && { pool }),
+      },
+      ...(e.markedAt !== null && { markedMinutes: share }), ...(follows && { minutes: share, updatedAt: ctx.now }),
     });
+  });
+}
+/** Kullanıcı ortak kaydın bir satırını değiştirdi. Süreler GitLab’daki toplamı tutuyorsa dağılım artık bellidir. */
+export function reshare(d: Draft, ctx: Context, id: Id) {
+  const e = d.get('workEntries', id);
+  if (e && isBacked(e)) allot(d, ctx, groupOf(d, e));
+}
+/** Dağıtılmamış ortak süre bu satırındır. Hiç payı kalmayan satırların GitLab’da karşılığı yoktur, yeniden gönderilebilirler. */
+export function claimPool(d: Draft, e: WorkEntry) {
+  const group = groupOf(d, e), left = e.source!.pool!.total - sum(group.map((r) => r.e.source!.minutes));
+  for (const { table, e: x } of group) {
+    const { pool: _, calm: __, ...source } = x.source!, minutes = source.minutes + (x.id === e.id ? left : 0);
+    if (minutes || table === 'hiddenWorks') d.patch(table, x.id, { source: { ...source, minutes }, ...(x.markedAt !== null && { markedMinutes: minutes }) });
+    else d.patch(table, x.id, { source: null, markedAt: null, markedMinutes: null });
+  }
+}
+/** Birleşirken ya da taşınırken başka günlerin ve işlerin kaydını da almış satırı GitLab’daki yerlerine ayırır. Adı ve notu kendisinde kalır. */
+export function spread(d: Draft, ctx: Context, e: WorkEntry) {
+  const { calm: _, half: __, late: ___, pool: ____, ...source } = e.source!, logs = source.ids.map((no) => d.get('timeLogs', logId(source.site, no))).filter((t) => t !== undefined);
+  const sets = [...Map.groupBy(logs.filter((t) => t.seconds > 0), (t) => `${t.day}/${t.iid}`).values()], here = sets.find(([t]) => t!.day === e.day && t!.iid === e.link?.iid) ?? sets[0]!;
+  // Eksi düzeltme, kendisinden önceki en yakın günün kaydındandır.
+  for (const t of logs) if (t.seconds < 0) (sets.filter(([x]) => x!.iid === t.iid && x!.day <= t.day).sort(([x], [y]) => y!.day.localeCompare(x!.day))[0] ?? here).push(t);
+  for (const set of sets) {
+    const { day, iid } = set[0]!, minutes = minutesOf(set), moved = day !== e.day, taken = worksOn(d, day).some((x) => x.taskId === e.taskId && x.id !== e.id);
+    const fields = { day, minutes: minutes || null, link: linkOf(set[0]!), markedMinutes: e.markedAt === null ? null : minutes, source: { ...source, ids: set.map((t) => t.no), day, iid, minutes }, ...(taken && { taskId: null }) };
+    if (set === here) d.patch('workEntries', e.id, { ...fields, updatedAt: ctx.now, ...(moved && { pos: bottom(worksOn(d, day)) }) });
+    else d.put('workEntries', newWork(d, ctx, { projectId: e.projectId, projectName: e.projectName, taskId: e.taskId, markedAt: e.markedAt, title: clean(set[0]!.summary, 200) || e.title, ...fields }));
   }
 }
 /** Ortak kaydı olan satırlar birlikte. */
@@ -203,14 +250,15 @@ export function partners<T>(rows: T[], idsOf: (row: T) => readonly number[]): T[
   }
   return groups.map((g) => g.rows);
 }
-function split(total: number, rows: WorkEntry[]): number[] {
-  if (rows.length === 1) return [total];
-  const sum = (list: readonly (number | null)[]) => list.reduce<number>((n, x) => n + (x ?? 0), 0), were = rows.map((e) => e.source!.minutes), now = rows.map((e) => e.minutes);
-  if (sum(were) === total) return were;
-  if (!now.includes(null) && sum(now) === total) return now as number[];
-  // Ortak kaydın süresi değişti: fark, payı onu kaldıran ilk satırda görünür.
-  const over = total - sum(were), at = Math.max(0, were.findIndex((n) => n + over > 0));
-  return were.map((n, i) => (i === at ? Math.max(0, n + over) : n));
+/** Toplamın satırlara dağılımı ve kimin olduğu bilinmeyen kalanı. */
+function split(total: number, rows: WorkEntry[]): { shares: number[]; left: number } {
+  if (rows.length === 1) return { shares: [total], left: 0 };
+  const were = rows.map((e) => e.source!.minutes), now = rows.map((e) => e.minutes);
+  if (sum(were) === total) return { shares: were, left: 0 };
+  if (!now.includes(null) && sum(now) === total) return { shares: now as number[], left: 0 };
+  // Artan süre dağıtılmadan bekler. Azalan sürede hangi satırın payının kaldığı bilinmez.
+  const shares = total > sum(were) ? were : were.map(() => 0);
+  return { shares, left: total - sum(shares) };
 }
 
 /** Aynı işte, aynı süreyle geri alınmış kayıtlar ve geri alan eksiler. */
@@ -226,6 +274,14 @@ function voided(free: TimeLog[]): Set<TimeLog> {
 
 /** Bir işin bir gündeki sahipsiz kayıtlarını o günün satırlarıyla eşler. Hiçbir satırı ilgilendirmeyenler geri döner. */
 function settle(d: Draft, ctx: Context, logs: TimeLog[], rows: WorkEntry[], news: TimeNews): TimeLog[] {
+  // Dağıtılmamış ortak sürenin eksiği tam bu kadardı: kayıtlar o satırların hepsinindir.
+  for (const [first] of partners(rows.filter((e) => e.source?.pool), (e) => e.source!.ids)) {
+    const group = groupOf(d, first!), now = group.map(({ e }) => e.minutes);
+    if (now.includes(null) || sum(now) - first!.source!.pool!.total !== minutesOf(logs)) continue;
+    for (const { table, e } of group) tie(d, ctx, e, logs, e.source!.minutes, {}, table);
+    allot(d, ctx, groupOf(d, d.get('workEntries', first!.id)!));
+    return [];
+  }
   const live = (e: WorkEntry) => d.get('workEntries', e.id)!, shared = new Set(partners(rows.filter(isBacked), (e) => e.source!.ids).filter((g) => g.length > 1).flat());
   // İşareti kaldırılmış satır kendi kaydını taşır, yenisini beklemez.
   let open: Open[] = rows.flatMap((e): Open[] => {
@@ -306,11 +362,8 @@ function matchAll(rows: Open[], units: Unit[], bind: (o: Open, units: Unit[], sh
   for (const o of rows) bind(o, units, o.need!);
 }
 
-/** Kendisinde iş yazmıyorsa görevinin ya da başlığının işidir. */
-function issueOf(d: Draft, e: WorkEntry) {
-  const task = d.get('tasks', e.taskId);
-  return e.link ?? task?.link ?? d.get('sections', task?.sectionId ?? null)?.link ?? null;
-}
+/** Satırın işi. Kendisinde yazmıyorsa görevinin ya da başlığının işidir. */
+const workIssue = (d: Draft, e: WorkEntry) => e.link ?? taskIssue(d, d.get('tasks', e.taskId));
 type Here = (e: WorkEntry) => boolean;
 /** Kaydın kendi gününde, o işe bağlanmadan yazılmış aynı çalışma olabilecek satırlar. */
 function sameDayOf(d: Draft, unbacked: WorkEntry[], t: TimeLog, isHere: Here): WorkEntry[] {
@@ -319,7 +372,7 @@ function sameDayOf(d: Draft, unbacked: WorkEntry[], t: TimeLog, isHere: Here): W
   const projects = d.all('projects'), minutes = minutesOf([t]), place = placeIssue(projects, t.title, t.labels);
   const issue = { ...bareIssue(linkOf(t), 'assigned'), title: t.title, labels: t.labels, projectId: place.project?.id ?? null };
   return rows.filter((e) => {
-    const link = issueOf(d, e), marked = e.markedAt !== null;
+    const link = workIssue(d, e), marked = e.markedAt !== null;
     if (link) return link.iid === t.iid && isHere({ ...e, link }) && (marked || !t.summary || e.minutes === minutes || isAlike(e.title, t.summary));
     if (e.projectId && issue.projectId && e.projectId !== issue.projectId && !isSame(e.title, t.summary)) return false;
     return (marked && e.minutes === minutes) || isSame(e.title, t.summary) || (e.minutes === minutes && !!t.summary && isAlike(e.title, t.summary))
@@ -331,7 +384,7 @@ function twinsOf(d: Draft, unbacked: WorkEntry[], t: TimeLog, isHere: Here): Wor
   const minutes = minutesOf([t]), far = (e: WorkEntry) => Math.abs(diffDays(e.day, t.day));
   return unbacked.filter((e) => {
     if (e.minutes !== minutes || e.day === t.day || far(e) > NEAR_DAYS || !isSame(e.title, t.summary)) return false;
-    const link = issueOf(d, e);
+    const link = workIssue(d, e);
     return !link || (link.iid === t.iid && isHere({ ...e, link }));
   }).sort((a, b) => far(a) - far(b) || byPos(a, b)).slice(0, RIVALS);
 }
@@ -341,32 +394,51 @@ const backOf = (d: Draft, t: TimeLog): WorkEntry[] =>
     .sort((a, b) => b.day.localeCompare(a.day) || Number(b.source!.minutes * 60 >= -t.seconds) - Number(a.source!.minutes * 60 >= -t.seconds) || byPos(a, b)).slice(0, RIVALS);
 
 /** Kayıt GitLab’dan silindi. `cleared` satırının işareti de kalkar; öbürleri yeniden yazılana kadar yarım kalmış sayılır. */
-export function released(s: State, log: TimeLog, cleared: Id | null): Change[] {
-  const d = new Draft(s);
+export function released(s: State, log: TimeLog, cleared: Id | null, ctx: Context): Change[] {
+  const d = new Draft(s), rows = rowsOf(d, (e) => e.source?.site === log.site && isBacked(e)), owners = ownersOf(rows), touched = rows.filter(({ e }) => e.source!.ids.includes(log.no));
   d.remove('timeLogs', log.id);
-  for (const table of ['workEntries', 'hiddenWorks'] as const) for (const e of d.all(table)) {
-    if (e.source?.site !== log.site || !e.source.ids.includes(log.no)) continue;
-    const { calm: _, ...source } = e.source, ids = source.ids.filter((no) => no !== log.no), minutes = Math.min(source.minutes, minutesOf(ids.map((no) => d.get('timeLogs', logId(log.site, no))).filter((t) => t !== undefined)));
+  for (const { table, e } of touched) {
+    const { calm: _, pool, ...source } = e.source!, ids = source.ids.filter((no) => no !== log.no), minutes = ids.length ? lessOwn(source, ids, owners, () => log) : 0;
     if (e.id === cleared && !ids.length) d.patch(table, e.id, { source: null, markedAt: null, markedMinutes: null });
-    else d.patch(table, e.id, { source: { ...source, ids, minutes, ...(e.id !== cleared && { half: true as const }) }, ...(e.markedAt !== null && { markedMinutes: minutes }) });
+    else d.patch(table, e.id, { source: { ...source, ids, minutes, ...(e.id !== cleared && { half: true as const }), ...(pool && ids.length && { pool }) }, ...(e.markedAt !== null && { markedMinutes: minutes }) });
   }
+  const left = touched.map(({ table, e }) => ({ table, e: d.get(table, e.id)! })).filter(({ e }) => isBacked(e));
+  for (const [first] of partners(left, ({ e }) => e.source!.ids)) allot(d, ctx, groupOf(d, first!.e));
   return d.changes();
 }
-/** Satır için yazılan yeni kayıt. */
-export function written(s: State, entry: Id, log: Omit<TimeLog, 'ask' | 'leftAt'>, ctx: Context): Change[] {
-  const d = new Draft(s), t: TimeLog = { ...log, ask: null, leftAt: null }, table = d.get('workEntries', entry) ? 'workEntries' : 'hiddenWorks', e = d.get(table, entry);
+/** Satır için yazılan yeni kayıt. `mates` doluysa kayıt onlarla ortaktır. */
+export function written(s: State, entry: Id, log: Omit<TimeLog, 'ask' | 'leftAt'>, ctx: Context, mates: readonly Id[] = []): Change[] {
+  const d = new Draft(s), t: TimeLog = { ...log, ask: null, leftAt: null };
   d.put('timeLogs', t);
-  if (e) tie(d, ctx, e, [t], (isBacked(e) ? e.source!.minutes : 0) + minutesOf([t]), { own: true }, table);
+  for (const id of [entry, ...mates]) {
+    const table = d.get('workEntries', id) ? 'workEntries' : 'hiddenWorks', e = d.get(table, id), was = e && isBacked(e) ? e.source!.minutes : 0;
+    if (e) tie(d, ctx, e, [t], mates.length ? was : was + minutesOf([t]), { own: true }, table);
+  }
+  const first = d.get('workEntries', entry);
+  if (mates.length && first) allot(d, ctx, groupOf(d, first));
   return d.changes();
 }
 /**
  * Eklenişi geri alınan ama süresi GitLab’da duran satır günlükte kalır, yoksa sonraki eşitlemede başka bir adla geri gelirdi.
- * Gizlenirken ya da “Ayrı çalışma” denirken doğan satır, kaydının yeri de geri alındığı için kalmaz.
+ * Gizlenirken, “Ayrı çalışma” denirken ya da satır günlerine ayrılırken doğan satır, kaydının yeri de geri alındığı için kalmaz.
  */
 export function keepBacked(s: State, changes: Change[]): Change[] {
   const moved = new Set(changes.filter((c) => c.t === 'hiddenWorks' && c.a).map((c) => c.id)), freed = new Set(changes.filter((c) => c.t === 'timeLogs' && (c.a as Partial<TimeLog> | null)?.ask).map((c) => c.id));
+  const back = new Set(changes.flatMap((c) => { const source = c.t === 'workEntries' ? c.a?.source : null; return source ? source.ids.map((no) => logId(source.site, no)) : []; }));
   return changes.filter((c) => {
     const source = c.t === 'workEntries' && c.a === null ? s.workEntries[c.id]?.source : null;
-    return !source?.ids.length || moved.has(c.id) || source.ids.some((no) => freed.has(logId(source.site, no)));
+    return !source?.ids.length || moved.has(c.id) || source.ids.some((no) => freed.has(logId(source.site, no))) || source.ids.every((no) => back.has(logId(source.site, no)));
   });
+}
+/** Geri almadan önce okunan etki: `all` geri alınacakların tamamı, `safe` onlardan gerçekten uygulanacaklar. Geri almak GitLab’a hiçbir şey yazmaz. */
+export function undoEffect(s: State, all: readonly Change[], safe: readonly Change[]): string | null {
+  const open = safe.filter((c) => c.t === 'tasks' && s.tasks[c.id]?.doneAt && c.a && 'doneAt' in c.a && !c.a.doneAt).length;
+  const gone = safe.flatMap((c) => (c.t === 'workEntries' && c.a === null && s.workEntries[c.id]) || []), kept = all.filter((c) => !safe.includes(c)).flatMap((c) => s.workEntries[c.id] ?? []);
+  const changed = safe.some((c) => c.t === 'workEntries' && c.a !== null && s.workEntries[c.id]?.source?.ids.length);
+  const time = (rows: readonly WorkEntry[]) => { const sum = sumOf(rows); return sum ? fmtSpan(sum) : null; };
+  return [
+    open === 1 ? 'Görev yeniden açılacak.' : open ? `${open} görev yeniden açılacak.` : '',
+    gone.length ? `Günlükteki ${gone.length > 1 ? `${gone.length} satır` : 'satırı'} kaldırılacak${time(gone) ? ` (${time(gone)})` : ''}.` : '',
+    kept.length ? `GitLab’a gönderilen ${time(kept) ?? 'süre'} günlükte ve GitLab’da kalacak.` : changed ? 'GitLab’daki süre değişmeyecek.' : '',
+  ].filter(Boolean).join(' ') || null;
 }

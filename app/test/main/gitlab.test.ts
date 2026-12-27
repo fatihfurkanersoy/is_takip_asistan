@@ -162,6 +162,48 @@ test('on beş dakikada bir okunur, uyarı verildiyse sunucunun dediği kadar bek
   assert.equal(git.status.problem, null);
 });
 
+test('bağı olan görevle aynı adı ve etiketleri taşıyan yeni iş bir kez haber verilir, yenilemek ve yeniden açmak tekrarlamaz', async () => {
+  const labels = ['S3::Batarya', 'S2::Araç A', 'S1::Test'], haber: unknown[] = [], k = kur();
+  s.isler = [sahteIs(s, 31, 'Hat kurulumu', { labels })];
+  const dinle = () => new GitLabLink({ records: k.records, vault: k.kasa, now: () => k.saat.simdi, onRivals: (news) => haber.push(news.map((r) => [r.task.title, r.link!.iid, r.issues.map((x) => x.link.iid)])) });
+  const git = dinle();
+  await git.connect(`${s.url}/ekip/isler`, ANAHTAR);
+  const { link } = Object.values(k.records.own.state.suggestions)[0]!, { created } = k.records.own.run({ type: 'task.add', title: 'Kalibrasyon', projectId: null, link });
+  await git.read();
+  assert.deepEqual(haber, []);
+  s.isler.push(sahteIs(s, 52, 'Kalibrasyon', { labels }));
+  await git.read();
+  await git.read();
+  await dinle().read();
+  assert.deepEqual([haber, k.records.own.state.tasks[created!]!.link!.iid], [[[['Kalibrasyon', 31, [52]]]], 31]);
+});
+
+test('tarihsiz işe ilk son gün gelince bir kez haber verilir (S120)', async () => {
+  const haber: unknown[] = [], k = kur();
+  s.isler = [sahteIs(s, 1, 'Batarya testi', { due_date: null }), sahteIs(s, 2, 'Kalibrasyon', { due_date: null }), sahteIs(s, 3, 'Tarihli iş', { due_date: '2026-12-30' })];
+  const dinle = () => new GitLabLink({ records: k.records, vault: k.kasa, now: () => k.saat.simdi, onDated: (news) => haber.push(news.map((x) => [x.link.iid, x.due, x.task])) });
+  const git = dinle(), tarih = (iid: number, x: object) => { s.isler = s.isler.map((i) => (i.iid === iid ? { ...i, ...x } : i)); };
+  await git.connect(`${s.url}/ekip/isler`, ANAHTAR);
+  await git.read();
+  assert.deepEqual(haber, [], 'ilk okumadaki tarihler haber değildir');
+  const { link } = Object.values(k.records.own.state.suggestions).find((x) => x.link!.iid === 2)!, { created } = k.records.own.run({ type: 'task.add', title: 'Kalibrasyon', projectId: null, link });
+  tarih(1, { milestone: { id: 5, title: 'Sürüm 2.4', due_date: '2027-06-30' } });
+  tarih(2, { due_date: '2027-01-08' });
+  tarih(3, { due_date: '2027-01-02' });
+  s.isler.push(sahteIs(s, 4, 'Yeni gelen', { due_date: '2027-01-05' }));
+  await git.read();
+  await git.read();
+  await dinle().read();
+  const beklenen = [[[2, '2027-01-08', created], [1, '2027-06-30', null]]];
+  assert.deepEqual(haber, beklenen, 'değişen tarih, yeni iş ve yeniden okuma haber değildir');
+  // Tarih kalkıp yeniden gelirse ilk kez gelmiş sayılmaz.
+  tarih(1, { milestone: null });
+  await git.read();
+  tarih(1, { due_date: '2027-07-03' });
+  await git.read();
+  assert.deepEqual(haber, beklenen);
+});
+
 test('yeniden açılınca anahtar kasadan gelir, okunamazsa yeniden istenir', async () => {
   const ilk = kur();
   await ilk.git.connect(`${s.url}/ekip/isler`, ANAHTAR);

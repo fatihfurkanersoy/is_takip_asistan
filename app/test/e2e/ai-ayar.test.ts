@@ -94,7 +94,7 @@ await dene('yönerge denenir, kaydedilir, geri alınır; deneme hiçbir şey olu
 
   await ayar(p, 'Promptlar');
   const liste = p.getByRole('navigation', { name: 'Promptlar' }), alan = p.getByRole('textbox', { name: 'Issue eşleştirme, Benim talimatlarım' }), ilk = await alan.inputValue();
-  assert.deepEqual((await liste.getByRole('button').allTextContents()).map((x) => x.trim()), ['Issue eşleştirme', 'Ortak kayıtlar', 'Yeni issue önerisi', 'Yazım düzeltmesi', 'Proje özeti', 'Günün özeti', 'Nottan görev çıkarma', 'Notlardan iş önerisi', 'Etiketten proje adı', 'Bağlantı denemesi']);
+  assert.deepEqual((await liste.getByRole('button').allTextContents()).map((x) => x.trim()), ['Issue eşleştirme', 'Ortak kayıtlar', 'Yeni issue önerisi', 'Yazım düzeltmesi', 'Proje özeti', 'Günün özeti', 'Nottan görev çıkarma', 'Notlardan iş önerisi', 'Etiketten proje adı', 'Chat konusu', 'Chat doğrulaması', 'Chat’te bulma', 'Bağlantı denemesi']);
   assert.ok(await dugme(p, 'Kaydet').isDisabled() && await dugme(p, 'Varsayılana dön, Benim talimatlarım').isDisabled());
   await alan.fill(`${ilk}\n${EK}`);
   // Yarım kalan yazı başka yönergeye, sekmeye ya da ekrana geçince kaybolmaz.

@@ -10,6 +10,9 @@
   import Icon from '../parts/Icon.svelte';
   import IssueChip from '../parts/IssueChip.svelte';
   import LogForm from '../parts/LogForm.svelte';
+  import Rival from '../parts/Rival.svelte';
+  import RivalMark from '../parts/RivalMark.svelte';
+  import TalkChip from '../parts/TalkChip.svelte';
   let { task }: { task: Task } = $props();
 
   const ART = art('odak');
@@ -39,6 +42,7 @@
       <span class="project-label"><Icon name={iconOf(task.projectId)} />{nameOf(task.projectId)}</span>
       {#if headingOf(task)}<span class="under">{headingOf(task)}</span>{/if}
       {#if task.link}<IssueChip link={task.link} />{/if}
+      <RivalMark {task} /><TalkChip {task} />
     </div>
     <h1>{task.title}</h1>
     <div class={['row wrap', { hiding: logging }]}>
@@ -46,7 +50,7 @@
       <button type="button" class="ghost" title="Süre yaz, görev açık kalır" aria-expanded={logging && !a.logging!.finish} onclick={() => logTask(task.id, false)}><Icon name="clock" />Süre yaz</button>
       <button type="button" class="ghost" onclick={() => a.release()}>Odağı bırak</button>
     </div>
-    {#if logging}<div class="logging"><LogForm title={task.title} ondone={() => a.leaveZoom()} /></div>{:else}<Ask taskId={task.id} />{/if}
+    {#if logging}<div class="logging"><LogForm title={task.title} ondone={() => a.leaveZoom()} /></div>{:else}<Ask taskId={task.id} /><Rival {task} />{/if}
   </div>
   <div class="inside zoominside">
     <div class="pair">

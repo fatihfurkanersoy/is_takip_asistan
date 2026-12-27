@@ -71,10 +71,23 @@ test('aynı işin aynı günkü teslimi bir kez sayılır, görevlerine ulaşıl
   assert.deepEqual(takvim(s, '2027-01-01', '2027-01-31'), ['01-01 #56'], 'ocak yalnız ocağın işlerini alır');
 });
 
-test('teslim günü yalnız işin kendi son günüdür, milestone tarihi sayılmaz', () => {
-  const isler = [ornekIs(5, 'Yalnız milestone', '2026-12-01', null, [deniz], null, { milestone: { title: 'Sürüm', due_date: '2026-12-26' } })];
-  assert.deepEqual(takvim(emptyState(), '2026-12-01', '2027-01-31', ekip(isler)), []);
-  assert.equal(liste(emptyState(), ekip(isler)), '5');
+test('#428: işin kendi son günü yoksa milestone’unki geçerlidir, ikisi de yoksa iş tarihsizdir', () => {
+  const YIL = ['2026-01-01', '2026-12-31'] as const, tas = (due_date: string | null) => ({ id: 9, title: 'Sürüm 2.4', due_date });
+  const oku = (son: Day | null, milestone: OrnekIs['milestone']) => ekip([ornekIs(428, 'Batarya testi', '2026-06-01', son, [deniz], null, { milestone })]);
+  // Tarihi GitLab’dan alan görev, son okumada bir önceki tarihle kalmış olabilir.
+  const izleyen = (due: Day | null) => { const s = kur(gorev('Batarya testi', due, bag(428, { due }))), id = bul(s, 'Batarya testi').id; return { ...s, tasks: { ...s.tasks, [id]: { ...s.tasks[id]!, dueSetAt: null } } }; };
+  const adimlar: [Day | null, OrnekIs['milestone'], string | null][] = [
+    [null, null, null], [null, tas('2026-06-30'), '06-30'], ['2026-07-03', tas('2026-06-30'), '07-03'], ['2026-07-03', tas('2026-07-08'), '07-03'], [null, tas('2026-07-08'), '07-08'], [null, null, null],
+  ];
+  let once: Day | null = null;
+  for (const [son, milestone, beklenen] of adimlar) {
+    const t = oku(son, milestone);
+    assert.deepEqual(takvim(emptyState(), ...YIL, t), beklenen ? [`${beklenen} #428`] : [], `${son} / ${milestone?.due_date}`);
+    if (beklenen) assert.deepEqual(takvim(izleyen(once), ...YIL, t), [`${beklenen} #428 (Batarya testi)`], 'aynı işin ikinci teslimi olmaz');
+    once = t.issues[0]!.due;
+  }
+  assert.deepEqual(takvim(kur(gorev('Kendi tarihim', '2026-06-20', bag(428))), ...YIL, oku('2026-07-03', null)), ['06-20 Kendi tarihim', '07-03 #428'], 'kullanıcının koyduğu tarih durur');
+  assert.equal(liste(emptyState(), oku(null, null)), '428');
 });
 
 test('başlığın işi, altındaki görevlerin de işidir; görevin kendi işi varsa o geçerlidir', () => {

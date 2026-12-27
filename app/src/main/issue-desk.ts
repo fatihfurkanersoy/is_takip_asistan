@@ -42,8 +42,7 @@ export class IssueDesk {
     this.#o = options;
   }
   get #home() {
-    const { records } = this.#o, { on, url, project } = records.settings.gitlab;
-    return on && url && project && !records.demo ? { url, project } : null;
+    return this.#o.records.home;
   }
   get #site() {
     const home = this.#home;

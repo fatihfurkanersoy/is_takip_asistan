@@ -58,6 +58,15 @@ function gizli(klasor: string, dosya: string, anahtar: string) {
   }
 }
 
+await dene('tarihsiz işe ilk son gün gelince zilde bir kez yazar', async ({ p }) => {
+  git.isler = [sahteIs(git, 428, 'Batarya testi', { due_date: null })];
+  await baglan(p);
+  git.isler = [sahteIs(git, 428, 'Batarya testi', { due_date: null, milestone: { id: 5, title: 'Sürüm 2.4', due_date: '2027-06-30' } })];
+  await dugme(p, 'Şimdi oku').click();
+  await dugme(p, 'Bildirimler, 1 yeni').click();
+  await p.locator('.bellpanel').getByText('#428 Batarya testi için son gün 30 Haziran olarak belirlendi', { exact: true }).waitFor();
+});
+
 await dene('GitLab işi satır arasında önerilir, onaylanınca görev olur', async ({ p, klasor }) => {
   await projeEkle(p, 'Motor ECU');
   git.isler = [

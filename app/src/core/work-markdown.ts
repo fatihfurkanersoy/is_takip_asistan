@@ -3,7 +3,8 @@
 import { addDays, clock, dayName, fmtDotted, fmtSpan, monthName, weekOf, yearOf, type Day } from './dates.ts';
 import type { State, WorkEntry } from './model.ts';
 import { clean } from './text.ts';
-import { dayWork, entriesByDay, markOf, netOf, recordedDays, shortSpan, type DayWork } from './work.ts';
+import { gapOf, gapText, markOf, type Mark } from './time-view.ts';
+import { dayWork, entriesByDay, netOf, recordedDays, shortSpan, type DayWork } from './work.ts';
 
 export interface WorkExport {
   text: string;
@@ -22,18 +23,18 @@ function shift({ hours, entries }: DayWork): string[] {
   const { start, end, rest } = hours, net = netOf(hours), time = (n: number | null) => (n === null ? '…' : clock(n)), span = `${time(start)}–${time(end)}`;
   return net === null ? [span, `${start === null ? 'Giriş' : 'Çıkış'} girilmedi`] : [span, `Net ${shortSpan(net)}`, rest ? `Mola ${shortSpan(rest)}` : 'Mola yok'];
 }
-/** İşaretli kutu, güncel süreyle GitLab’a girildi demektir. Süresi sonradan değişen satır açık kutuyla ve nedeniyle yazılır. */
-function line(e: WorkEntry): string {
-  const mark = markOf(e), was = e.markedMinutes === null ? 'süresizdi' : fmtSpan(e.markedMinutes);
-  const why = e.source ? (e.source.ids.length ? `GitLab’da ${fmtSpan(e.source.minutes)}` : 'GitLab’da bulunamadı') : `GitLab kontrolü gerekli, önceki işaret ${was}`;
+/** İşaretli kutu, süre GitLab’da doğrulandı demektir. Kullanıcının kendi işareti yanında yazar, farkı olan ya da sonucu beklenen satır açık kutuyla ve nedeniyle yazılır. */
+function line(s: State, e: WorkEntry, mark: Mark): string {
+  const gap = gapOf(e, s.timeLogs), was = e.markedMinutes === null ? 'süresizdi' : fmtSpan(e.markedMinutes);
+  const why = mark === 'pending' ? 'GitLab’ın yanıtı bekleniyor' : gap ? gapText(e, gap, s.timeLogs, '') : mark === 'hand' ? 'elle işaretlendi' : mark === 'changed' ? `GitLab kontrolü gerekli, önceki işaret ${was}` : '';
   return [
-    `- [${mark === 'done' ? 'x' : ' '}] (${e.minutes === null ? 'Süre girilmedi' : fmtSpan(e.minutes)}) ${plain(e.title)}${mark === 'changed' ? ` · ${why}` : ''}`,
+    `- [${mark === 'done' || mark === 'hand' ? 'x' : ' '}] (${e.minutes === null ? 'Süre girilmedi' : fmtSpan(e.minutes)}) ${plain(e.title)}${why && ` · ${why}`}`,
     ...(e.note ? [`  - ${plain(e.note)}`] : []),
   ].join('\n');
 }
 
-/** Aylar, haftalar, günler ve işleri. Yeniden eskiye, iki uç da dahil. `most` verilirse yalnız ilk günler yazılır. */
-export function workMarkdown(s: State, from: Day, to: Day, most = Infinity): WorkExport {
+/** Aylar, haftalar, günler ve işleri. Yeniden eskiye, iki uç da dahil. `most` verilirse yalnız ilk günler yazılır. `mark` satırın kutusunu söyler. */
+export function workMarkdown(s: State, from: Day, to: Day, most = Infinity, mark: (e: WorkEntry) => Mark = (e) => markOf(e, s.timeLogs)): WorkExport {
   const byDay = entriesByDay(s, from, to), days = recordedDays(s).filter((day) => day >= from && day <= to).map((day) => dayWork(s, day, byDay));
   const blocks: string[] = [];
   let month = '', week = '';
@@ -47,7 +48,7 @@ export function workMarkdown(s: State, from: Day, to: Day, most = Infinity): Wor
     }
     if (monday !== week) blocks.push(`## ${fmtDotted((week = monday))} – ${fmtDotted(addDays(monday, 6))}`);
     blocks.push(`### ${[dayName(day), fmtDotted(day), ...shift(w)].join(' · ')}`);
-    if (w.entries.length) blocks.push(w.entries.map(line).join('\n'));
+    if (w.entries.length) blocks.push(w.entries.map((e) => line(s, e, mark(e))).join('\n'));
   }
   return { text: blocks.length ? `${blocks.join('\n\n')}\n` : '', days: days.length, works: days.reduce((sum, w) => sum + w.entries.length, 0) };
 }

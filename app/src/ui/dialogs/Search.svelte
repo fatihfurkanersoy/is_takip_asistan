@@ -17,6 +17,7 @@
     { icon: 'calendar', title: 'Takvim', run: () => a.go('calendar') },
     { icon: 'book', title: 'Çalışma Günlüğü', words: 'mesai süre obsidian dışa aktar istatistik', run: () => a.go('worklog') },
     { icon: 'git', title: 'GitLab', words: 'ekip planı tüm işler bana özel issue', run: () => a.go('gitlab') },
+    { icon: 'chat', title: 'Chat', words: 'rocket mesaj sohbet kanal gün özeti yazışma', run: () => a.go('chat') },
     { icon: 'history', title: 'Geçmiş', words: 'önceki hâl geri dön', run: () => a.go('history') },
     { icon: 'gear', title: 'Ayarlar', words: 'yazı boyutu font tema renk bildirim gitlab yapay zeka yedek', run: () => a.go('settings') },
   ];

@@ -130,10 +130,10 @@ export async function gunluk({ run, proje }: Pick<UcEkran, 'run' | 'proje'>) {
   };
   const TAM = [510, 1110, 60] as [number, number, number];
   await gun(BUGUN, TAM, [120, 'Saha testine hazırlık', 'Test Standı', 241, false], [150, 'CAN kayıtlarını inceleme', 'Motor ECU', 142, true], [90, 'Şarj eğrilerini karşılaştırma', 'Batarya', 205, false]);
-  await gun('2026-12-23', TAM, [180, 'Kablo testi', 'Test Standı', 241, true], [300, 'Paket kaybı analizi', 'Telemetri', 157, true], [60, 'Şema kontrolü', 'Sensör Kartı', 212, false]);
+  await gun('2026-12-23', TAM, [180, 'Kablo testi', 'Test Standı', 241, true], [300, 'Paket kaybı analizi', 'Telemetri', 271, true], [60, 'Şema kontrolü', 'Sensör Kartı', 212, false]);
   await gun('2026-12-22', TAM, [345, 'Sunucu mimarisini kurma', 'Telemetri', 271, false], [195, 'Test sonuçlarını değerlendirme', 'Batarya', 205, true]);
   await gun('2026-12-21', TAM, [270, 'Kart tasarımını gözden geçirme', 'Sensör Kartı', 212, true], [270, 'Ölçüm verilerini inceleme', 'Motor ECU', 142, true]);
-  await gun('2026-12-19', [510, 810, 0], [180, 'Bağlantı testi', 'Test Standı', 178, true], [120, 'CAN testi', 'Motor ECU', 142, false]);
+  await gun('2026-12-19', [510, 810, 0], [180, 'Bağlantı testi', 'Test Standı', 233, true], [120, 'CAN testi', 'Motor ECU', 142, false]);
   await gun('2026-12-18', TAM, [540, 'Yük testi raporu', 'Şarj Ünitesi', 233, true]);
 }
 export const cek = (p: Page, ad: string) => p.screenshot({ path: path.join(cikti, `${ad}.png`) });

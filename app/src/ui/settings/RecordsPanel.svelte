@@ -26,19 +26,20 @@
     <Row title="Geçmiş" hint="Son bir yılda yaptığın her değişiklik">
       <button type="button" class="ghost" onclick={() => a.go('history')}><Icon name="history" />Geçmişi aç</button>
     </Row>
-    <Row
+    {#if !a.demo}<Row
       title="Yedek" warn={failed}
       hint={failed ? 'Bugünkü yedek alınamadı, diskte yer kalmamış olabilir' : last ? `Son yedek ${last}, her gün kendiliğinden alınır` : 'Her gün kendiliğinden alınır'}>
       <div class="row">
         <button type="button" class="ghost" onclick={save}>Yedek al</button>
         <button type="button" class="ghost" onclick={pick}>Yedekten dön</button>
       </div>
-    </Row>
-    {#if picked}
+    </Row>{/if}
+    {#if picked && !a.demo}
       <div class="notice wrap">
         <span class="flex ell">{picked.name}: {picked.projects} proje, {picked.tasks} görev, {picked.meetings} toplantı</span>
         <button type="button" onclick={restore}>Bu yedeğe dön</button>
         <button type="button" onclick={() => (picked = null)}>Vazgeç</button>
+        <p class="small muted whole">Kayıtların ve ayarların yedekteki hâline döner. GitLab’daki süreler ve Chat arşivi değişmez. Markdown kopyası açıksa yeniden yazılır.</p>
       </div>
     {/if}
     <Row title="Veri klasörü" hint={a.info.folder}><button type="button" class="ghost" onclick={() => attempt(() => api.openFolder())}>Aç</button></Row>

@@ -1,10 +1,9 @@
 // Çalışma yazarken, kayıtlı işe bakarken ve Hızlı ekle’de istenen öneri.
 // Sonuç yalnız ekranda durur: kullanıcı onaylayıp kaydedene kadar hiçbir kayda yazılmaz, hiçbir form onu beklemez.
 import { newId } from '../../core/ids.ts';
-import { DONE_NAMES, normalText, type PoolIssue } from '../../core/match.ts';
+import { DONE_NAMES, titleKey, type PoolIssue } from '../../core/match.ts';
 import type { Id } from '../../core/model.ts';
 import type { Advice, AdviceEnd, Ask } from '../../core/protocol.ts';
-import { fold } from '../../core/text.ts';
 import { a } from './app.svelte.ts';
 import { api } from './bridge.ts';
 
@@ -135,12 +134,11 @@ export const settle = (id: Id | null, end: AdviceEnd, record: Id | null = null) 
 
 /** Kapatılan öneriler. Aynı metin bu oturumda başka bir formda da yeniden önerilmez. */
 const hushed = new Set<string>(), HUSHED = 200;
-const keyOf = (text: string) => fold(normalText(text));
 export function hush(text: string) {
-  hushed.add(keyOf(text));
+  hushed.add(titleKey(text));
   if (hushed.size > HUSHED) hushed.delete(hushed.values().next().value!);
 }
-export const isHushed = (text: string) => hushed.has(keyOf(text));
+export const isHushed = (text: string) => hushed.has(titleKey(text));
 
 /** İşin adı. Yalnız numarası bilinen işte projesinin adı yazar. */
 export const titleOf = (i: PoolIssue) => i.title || i.link.project;

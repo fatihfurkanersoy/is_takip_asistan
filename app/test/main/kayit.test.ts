@@ -448,6 +448,7 @@ function surum120() {
     INSERT INTO sections VALUES ('b1', 'p1', 'Can hattı', 1);
     INSERT INTO tasks VALUES ('t1', 'p1', 'b1', 'Rapor', '${PZT}', '${PZT}', NULL, NULL, 1, NULL, '[]', NULL, 1);
     INSERT INTO meetings VALUES ('m1', 'p1', 'Haftalık', '${PZT}', 600, 30, 'weekly', NULL, '[]', 1);
+    INSERT INTO messages VALUES ('r1', 'p1', 'Düzenek hazır', 'Ahmet', '${PZT}', 'https://sohbet.test/channel/genel?msg=abcde1', 1);
     UPDATE app SET focus = 't1';`);
   db.prepare('INSERT INTO journal (at, kind, ref, text, about, undoable, changes) VALUES (?, ?, NULL, ?, ?, 1, ?)')
     .run(an(PZT, '09:00'), 'do', 'Toplantı silindi', 'Eski toplantı', JSON.stringify([{ t: 'meetings', id: 'm2', b: silinen, a: null }]));
@@ -458,6 +459,7 @@ function surum120() {
 test('1.2.0’ın kayıtları yükselir: hiçbir şey kaybolmaz, eski geçmiş geri alınabilir', () => {
   const dir = surum120(), { s } = ac(dir);
   assert.deepEqual(s.state.sections.b1, { id: 'b1', projectId: 'p1', title: 'Can hattı', pos: 1, link: null });
+  assert.deepEqual([s.state.messages.r1!.text, s.state.messages.r1!.reader, s.state.tasks.t1!.declined], ['Düzenek hazır', null, null], 'mesajın hesabı ve istenmeyen iş uydurulmaz');
   assert.deepEqual([s.state.meetings.m1!.place, s.state.meetings.m1!.attended], [null, null]);
   assert.deepEqual([s.state.tasks.t1!.title, s.state.app.app!.focus, s.state.notes], ['Rapor', 't1', {}]);
   s.undo();

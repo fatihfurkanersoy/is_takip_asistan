@@ -146,7 +146,7 @@ await dene('GitLab işine bağlı olmayan iş: kutusu kesik çizgilidir, tikleyi
   await bildirim.getByText('Bu iş bağlı projede değil').waitFor();
   await kapatildi();
   await cagir(p, 'settings', { gitlab: { send: false } });
-  await olana(async () => (await cizim('Yan proje')).join() === 'solid,dolu', 'elle işaret yeşildir');
+  await olana(async () => (await cizim('Yan proje')).join() === 'solid,boş', 'elle işaret yeşil değildir');
   await kutu(p, 'Yan proje').click();
   await kutu(p, 'Yan proje').click();
   await olana(async () => (await isaret(p, 'Yan proje')) === 'true', 'yeniden işaretlendi');

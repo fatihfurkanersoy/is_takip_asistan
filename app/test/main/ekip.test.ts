@@ -347,7 +347,7 @@ test('ilk okumadan sonra yalnız değişenler istenir: kapanan, tamamlanan, yeni
   await ac();
   assert.deepEqual(okumalar(), [1, 0, 1, 12]);
   const oku = async () => { s.istekler = []; await ekip.read(true); return okumalar(); };
-  assert.deepEqual([await oku(), s.istekler.length], [[0, 1, 0, 0], 1], 'bir şey değişmediyse tek istek');
+  assert.deepEqual([await oku(), s.istekler.length, yollar('/milestones').length], [[0, 1, 0, 0], 2, 1], 'bir şey değişmediyse bir işler, bir milestone’lar için istek');
   const sinir = new URL(yollar('updated_after=')[0]!.replaceAll('+', '%2B'), s.url).searchParams.get('updated_after')!;
   const enYeni = Math.max(...s.isler.filter((i) => i.state === 'opened').map((i) => Date.parse(i.updated_at as string)));
   assert.equal(Date.parse(sinir), enYeni - LIMITS.overlap, 'sınır sunucunun saatine göredir');
@@ -364,6 +364,32 @@ test('ilk okumadan sonra yalnız değişenler istenir: kapanan, tamamlanan, yeni
   degis(38, { state: 'opened' }, '2026-12-23T09:00:00Z');
   await oku();
   assert.deepEqual([nolar(son('team')).includes(38), ekip.peek().finished.some((i) => i.iid === 38)], [true, false]);
+});
+
+test('milestone’un günü değişince iş değişmiş sayılmasa da tarihi yenilenir; işin kendi günü ve bilinen tarih korunur', async () => {
+  const tas = (id: number, due_date: string | null) => ({ id, title: 'Sürüm 2.4', due_date });
+  ekibiKur(s, [ornekIs(428, 'Batarya testi', '2026-12-01', null, [deniz], null, { milestone: tas(9, '2026-12-30') }), ornekIs(429, 'Kendi günü var', '2026-12-01', '2026-12-28', [deniz], null, { milestone: tas(9, '2026-12-30') })]);
+  // En son değişen iş başkasıdır, bu ikisi yeniden okunmaz.
+  s.isler.push({ ...ekipIsi(s, ornekIs(430, 'Sonradan değişen', '2026-12-01', null, [eda])), updated_at: '2026-12-23T07:00:00Z' });
+  const { bagla, ac, ekip, son } = kur(), gunler = () => son('team')!.issues.filter((i) => i.iid !== 430).map((i) => i.due);
+  await bagla();
+  await ac();
+  assert.deepEqual(gunler(), ['2026-12-30', '2026-12-28']);
+  s.taslar = [{ id: 9, due_date: '2027-01-08', updated_at: '2026-12-23T08:00:00Z' }];
+  await ekip.read(true);
+  assert.deepEqual(gunler(), ['2027-01-08', '2026-12-28']);
+  s.taslar = null;
+  await ekip.read(true);
+  assert.deepEqual([gunler(), ekip.status.problem], [['2027-01-08', '2026-12-28'], null], 'liste görülemiyorsa bilinen tarih durur');
+  s.taslar = [{ id: 9, due_date: null, updated_at: '2026-12-23T09:00:00Z' }];
+  await ekip.read(true);
+  assert.deepEqual(gunler(), [null, '2026-12-28']);
+  // Kendi günü olmayan ve milestone’a bağlı iş kalmayınca fazladan istek de gitmez.
+  degis(428, { milestone: null });
+  await ekip.read(true);
+  s.istekler = [];
+  await ekip.read(true);
+  assert.deepEqual([s.istekler.length, yollar('/milestones').length], [1, 0]);
 });
 
 test('program yeniden açılınca saklanan liste sürer, tam okuma yapılmaz', async () => {

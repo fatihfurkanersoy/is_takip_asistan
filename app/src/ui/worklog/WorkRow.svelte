@@ -16,7 +16,7 @@
 
   // Satır düzeltilince kimliği değişmez, vurgu yeniden kaydırmaz.
   const id = $derived(entry.id);
-  const mark = $derived(times.boxOf(entry)), gap = $derived(times.gap(entry)), work = $derived(times.work(entry.id)), twin = $derived(times.twinOf(entry.id));
+  const mark = $derived(times.markOf(entry)), gap = $derived(times.gap(entry)), work = $derived(times.work(entry.id)), twin = $derived(times.twinOf(entry.id));
   /** Boş kutusu GitLab’a süre yazan, gönderilmeyi bekleyen satır. */
   const due = $derived(mark === 'open' && !work && times.sends(entry.link) && !times.isAsked(id));
   const WORKS = { sending: 'Gönderiliyor…', removing: 'Siliniyor…', unsure: 'Sonuç belirsiz' };

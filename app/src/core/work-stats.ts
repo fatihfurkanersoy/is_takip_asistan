@@ -2,7 +2,8 @@
 import { addDays, SATURDAY, weekday, weekOf, type Day } from './dates.ts';
 import type { Id, State, WorkEntry } from './model.ts';
 import { fold } from './text.ts';
-import { sumOf, unknownIn, waitingOf, workProject, type DayWork, type Waiting } from './work.ts';
+import { gapOf, isCalm, markOf, type Mark } from './time-view.ts';
+import { sumOf, unknownIn, workProject, type DayWork } from './work.ts';
 
 /** Kullanıcının normal çalışma düzeni. Günler pazartesiden başlayan sıra numaralarıdır: “01234”. */
 export interface Norm {
@@ -26,7 +27,21 @@ export interface WorkStats {
   missing: number; over: number;
   /** İşi yazılmış ama mesaisi tamamlanmamış günler. */
   noHours: number; leave: number; holiday: number;
-  projects: ProjectShare[]; jobs: Job[]; waiting: Waiting; marked: number;
+  projects: ProjectShare[]; jobs: Job[]; waiting: Waiting;
+  /** İşi, günü ve süresi GitLab’da doğrulanan kayıtların süresi. */
+  proven: number;
+  /** Kullanıcının kendi işaretledikleri. GitLab’da karşılığı aranmamış ya da yoktur. */
+  hand: number;
+}
+export interface Waiting {
+  /** Hiç işaretlenmemiş kayıtlar, bilinen süreleri ve içlerinde süresi olmayanların sayısı. */
+  count: number; known: number; unknown: number;
+  /** GitLab’la ya da işaretlendiği andaki süresiyle farkı olan, “Böyle kalsın” denmemiş kayıtlar. Bir kısmı zaten girildiği için süreleri toplama katılmaz. */
+  changed: number;
+}
+export function waitingOf(s: State, entries: readonly WorkEntry[], mark: (e: WorkEntry) => Mark): Waiting {
+  const open = entries.filter((e) => mark(e) === 'open'), isAccepted = (e: WorkEntry) => { const gap = gapOf(e, s.timeLogs); return !!gap && isCalm(e, gap); };
+  return { count: open.length, known: sumOf(open), unknown: unknownIn(open), changed: entries.filter((e) => mark(e) === 'changed' && !isAccepted(e)).length };
 }
 
 const byMinutes = (a: { minutes: number }, b: { minutes: number }) => b.minutes - a.minutes;
@@ -52,9 +67,9 @@ function jobsOf(s: State, entries: readonly WorkEntry[]): Job[] {
   }).filter((j) => j.minutes).sort((a, b) => byMinutes(a, b) || a.title.localeCompare(b.title, 'tr'));
 }
 
-/** `isLoose`: tiki GitLab’a girildi demek olmayan, işe bağlanmamış satır. Tiklendiyse girilenlere de bekleyenlere de sayılmaz. */
-export function workStats(s: State, days: readonly DayWork[], isLoose: (e: WorkEntry) => boolean = () => false): WorkStats {
-  const entries = days.flatMap((w) => w.entries), compared = days.filter((w) => w.left !== null), counted = entries.filter((e) => e.markedAt === null || !isLoose(e));
+/** `mark` satırın kutusunu söyler. Ekranda bağlantının durumunu da bilen aynı işlev verilir. */
+export function workStats(s: State, days: readonly DayWork[], mark: (e: WorkEntry) => Mark = (e) => markOf(e, s.timeLogs)): WorkStats {
+  const entries = days.flatMap((w) => w.entries), compared = days.filter((w) => w.left !== null);
   const kinds = (kind: string) => days.filter((w) => w.hours?.kind === kind).length;
   const projects = [...Map.groupBy(entries, projectKey).values()].map((all): ProjectShare => {
     const { projectId: id } = all[0]!;
@@ -68,7 +83,7 @@ export function workStats(s: State, days: readonly DayWork[], isLoose: (e: WorkE
     leave: kinds('leave'), holiday: kinds('holiday'),
     // Projesiz işler hep listededir, en sonda durur.
     projects: projects.sort((a, b) => Number(!a.name) - Number(!b.name) || byMinutes(a, b)),
-    jobs: jobsOf(s, entries), waiting: waitingOf(counted), marked: sumOf(counted.filter((e) => e.markedAt !== null && e.markedMinutes === e.minutes)),
+    jobs: jobsOf(s, entries), waiting: waitingOf(s, entries, mark), proven: sumOf(entries.filter((e) => mark(e) === 'done')), hand: sumOf(entries.filter((e) => mark(e) === 'hand')),
   };
 }
 

@@ -21,6 +21,8 @@ export const LIMITS = {
   autoWait: 8 * SECOND, askedWait: 60 * SECOND,
   /** Üst üste geçici hatada yazarken sorulanların bekleyişi. Sonuncusu en uzunudur. Kullanıcının istediği hiç beklemez. */
   rests: [10 * SECOND, 30 * SECOND, MINUTE],
+  /** Chat’in arka plan soruları arasında bırakılan ara. */
+  idleGap: SECOND,
   cache: 50, cacheFor: 10 * MINUTE,
   /** Tek istekte modele giden en çok iş ve grup başına en çok etiket. */
   candidates: 15, labels: 40,

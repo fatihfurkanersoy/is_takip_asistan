@@ -1,8 +1,8 @@
 // Çalışma günlüğünün hesapları. Süreler tam dakikadır. Boş süre “bilinmiyor” demektir, hiçbir yerde sıfır sayılmaz.
 import { addDays, diffDays, SATURDAY, SUNDAY, weekday, type Day } from './dates.ts';
-import { normalText } from './match.ts';
+import { titleKey } from './match.ts';
 import { byPos, type State, type WorkDay, type WorkEntry } from './model.ts';
-import { clean, fold } from './text.ts';
+import { clean } from './text.ts';
 
 export const DAY_MINUTES = 1440;
 /** Çalışma notuna sığan harf sayısı. */
@@ -17,8 +17,6 @@ export function shortSpan(minutes: number): string {
   const n = Math.abs(minutes), h = Math.floor(n / 60), m = n % 60;
   return (minutes < 0 ? '−' : '') + [(h || !m) && `${h} sa`, m && `${m} dk`].filter(Boolean).join(' ');
 }
-/** “6 / 9 sa”. Dakikası olan süre kendi birimleriyle yazar: “6 sa 30 dk / 9 sa”. */
-export const spanRatio = (part: number, whole: number) => (part % 60 || whole % 60 ? `${shortSpan(part)} / ${shortSpan(whole)}` : `${part / 60} / ${whole / 60} sa`);
 /** Gün başlığındaki hazır mola süreleri. Başka süre mesai formunda yazılır. */
 export const RESTS: readonly number[] = [0, 30, 60, 90, 120];
 /** Sıfır mola “0 dk” diye yazar: mola verilmedi demektir. */
@@ -164,41 +162,18 @@ export function dayStatus(w: DayWork): { state: DayState; text: string } {
 export const workProject = (s: State, e: Pick<WorkEntry, 'projectId' | 'projectName'>) => s.projects[e.projectId ?? '']?.name ?? e.projectName;
 /** Aynı işin başka günlerdeki, GitLab işi seçilmemiş satırları: aynı görevin ya da aynı projede aynı adla yazılanlar. En yakın gün önce gelir. */
 export function sameWorks(s: State, e: WorkEntry, most = 6): WorkEntry[] {
-  const nameOf = (x: WorkEntry) => fold(normalText(x.title)), name = nameOf(e), far = (x: WorkEntry) => Math.abs(diffDays(x.day, e.day));
-  const same = (x: WorkEntry) => (e.taskId && x.taskId ? x.taskId === e.taskId : nameOf(x) === name && (!x.projectId || !e.projectId || x.projectId === e.projectId));
+  const name = titleKey(e.title), far = (x: WorkEntry) => Math.abs(diffDays(x.day, e.day));
+  const same = (x: WorkEntry) => (e.taskId && x.taskId ? x.taskId === e.taskId : titleKey(x.title) === name && (!x.projectId || !e.projectId || x.projectId === e.projectId));
   return Object.values(s.workEntries).filter((x) => x.day !== e.day && !x.link && same(x)).sort((x, y) => far(x) - far(y) || y.day.localeCompare(x.day) || byPos(x, y)).slice(0, most);
 }
 /** Görevin o gündeki satırı. */
 export const workOf = (s: State, taskId: string, day: Day) => Object.values(s.workEntries).find((e) => e.taskId === taskId && e.day === day);
 
-// GitLab işareti
-
-/** `kept`: işareti kaldırıldı ama kaydı GitLab’da duruyor. Yeniden girilecekler arasında sayılmaz. */
-export type Mark = 'open' | 'done' | 'changed' | 'kept';
-type Marked = Pick<WorkEntry, 'minutes' | 'markedAt' | 'markedMinutes'> & Partial<Pick<WorkEntry, 'source'>>;
-/** Süre işaretlendiği andakine dönerse işaret yeniden geçerlidir. Karşılığı GitLab’da bulunamayan işaret, kullanıcı böyle bırakana kadar kontrol ister. */
-export function markOf({ minutes, markedAt, markedMinutes, source }: Marked): Mark {
-  if (markedAt === null) return source?.ids.length ? 'kept' : 'open';
-  return markedMinutes === minutes && !((source?.gone || source?.half) && !source.calm) ? 'done' : 'changed';
-}
-
-/** Elle işaretlendikten sonra süresi değişen satırın uyarısı. Bilinmeyen süreyle fark hesaplanmaz. GitLab’daki karşılığı bilinen satırın notu time-view.ts’tedir. */
-export function markNote(e: Marked): string | null {
-  if (e.source || markOf(e) !== 'changed') return null;
-  const { minutes, markedMinutes: was } = e;
+/** Elle işaretlendikten sonra süresi değişen satırın uyarısı. Bilinmeyen süreyle fark hesaplanmaz. GitLab’daki karşılığı bilinen satırın durumu ve notu time-view.ts’tedir. */
+export function markNote({ minutes, markedAt, markedMinutes: was, source }: Pick<WorkEntry, 'minutes' | 'markedAt' | 'markedMinutes' | 'source'>): string | null {
+  if (source || markedAt === null || was === minutes) return null;
   return [
     was === null ? 'Süresizken işaretledin' : `${shortSpan(was)} olarak işaretledin`, minutes === null ? 'Şimdi süresi yok' : `Şimdi ${shortSpan(minutes)}`,
     was === null || minutes === null ? 'Süre değişti' : signedSpan(minutes - was), 'GitLab’ı kontrol et',
   ].join(' · ');
-}
-
-export interface Waiting {
-  /** Hiç işaretlenmemiş kayıtlar, bilinen süreleri ve içlerinde süresi olmayanların sayısı. */
-  count: number; known: number; unknown: number;
-  /** İşaretlendikten sonra süresi değişenler. Bir kısmı zaten girildiği için süreleri toplama katılmaz. */
-  changed: number;
-}
-export function waitingOf(entries: readonly WorkEntry[]): Waiting {
-  const open = entries.filter((e) => markOf(e) === 'open');
-  return { count: open.length, known: sumOf(open), unknown: unknownIn(open), changed: entries.filter((e) => markOf(e) === 'changed').length };
 }

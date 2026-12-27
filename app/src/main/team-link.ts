@@ -5,10 +5,11 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { LIMITS } from '../core/assist-limits.ts';
+import { isDay } from '../core/dates.ts';
 import { noTeam, type Push, type TeamBox, type TeamStatus } from '../core/protocol.ts';
 import { seenIssue, type SeenIssue } from '../core/pool.ts';
 import type { Settings } from '../core/settings.ts';
-import { handlesIn, isActive, namesOf, peopleOf, readChoice, roster, toTeamIssue, withSaid, type Names, type RawPerson, type Team, type RawTeamIssue, type TeamChoice, type TeamIssue, type TeamReading } from '../core/team.ts';
+import { handlesIn, isActive, issueDue, namesOf, peopleOf, readChoice, roster, toTeamIssue, withSaid, type Names, type RawPerson, type Team, type RawTeamIssue, type TeamChoice, type TeamIssue, type TeamReading } from '../core/team.ts';
 import { GitLabError, type GitLab } from './gitlab.ts';
 
 export type TeamNews = Extract<Push, { type: 'team' }>['box'];
@@ -46,8 +47,8 @@ interface Held {
   newest: number;
   /** Son tam okuma. */
   whole: number;
-  /** Yorumlarda bulunanlar eklenmeden önceki işler. `handles`, başlıkta ve açıklamada yazan adlardır. */
-  base: { issue: TeamIssue; handles: string[]; mark: string; silent: boolean }[];
+  /** Yorumlarda bulunanlar eklenmeden önceki işler. `handles`, başlıkta ve açıklamada yazan adlardır. `milestone`, kendi son günü olmayan işin bağlı olduğu milestone’dur. */
+  base: { issue: TeamIssue; handles: string[]; mark: string; silent: boolean; milestone: number | null }[];
   names: Names;
   said: Record<number, Said>;
   faces: Record<number, Face>;
@@ -64,7 +65,9 @@ interface Held {
   wait: number;
 }
 
-const ISSUES = 'ekip.json', FACES = 'ekip-fotograflari.json', SAID = 'ekip-yorumlari.json', VERSION = 2;
+const ISSUES = 'ekip.json', FACES = 'ekip-fotograflari.json', SAID = 'ekip-yorumlari.json';
+/** Biçimi değişen dosya bir kez yeniden okunur, öbürleri durur. */
+const VERSIONS: Record<string, number> = { [ISSUES]: 3, [FACES]: 2, [SAID]: 2 };
 const MINUTE = 60_000, DAY = 24 * 60 * MINUTE;
 /** Sekme açık değilken okunamayan bilgi bu kadar sonra yeniden denenir. */
 const RETRY = 5 * MINUTE;
@@ -248,7 +251,9 @@ export class TeamLink {
     if (!team || !newest || this.#isWholeDue(held)) return null;
     const me = await git.me();
     if (team.key !== keyOf(held, me)) return null;
-    const changed = await git.changed(project, newest - LIMITS.overlap, this.#restOf(held));
+    const rested = this.#restOf(held), changed = await git.changed(project, newest - LIMITS.overlap, rested);
+    // Milestone’un günü değişince işin kendisi değişmiş sayılmaz. Tarihini milestone’dan alan iş varsa onlara da bakılır.
+    const dates = held.base.some((b) => b.milestone !== null) ? await rested().then(() => git.milestones(project, newest - LIMITS.overlap, rested)) : new Map<number, string | null>();
     if (!this.#isCurrent(held)) return null;
     const active = changed.filter(isActive), people = roster({ me, members: held.people, issues: active });
     held.people = people;
@@ -256,7 +261,8 @@ export class TeamLink {
     const ids = new Set(changed.map((i) => i.iid)), news = new Map(active.map((i) => [i.iid, this.#based(held, i)])), rest = (list: SeenIssue[]) => list.filter((i) => !ids.has(i.iid));
     const seen = changed.filter((i) => !news.has(i.iid)).map((i) => seenIssue(i, me, held.names));
     // Değişen iş yerinde yenilenir, yeni açılan sona eklenir.
-    held.base = held.base.flatMap((b) => { const { iid } = b.issue, now = news.get(iid); news.delete(iid); return now ? [now] : ids.has(iid) ? [] : [b]; }).concat([...news.values()]);
+    held.base = held.base.flatMap((b) => { const { iid } = b.issue, now = news.get(iid); news.delete(iid); return now ? [now] : ids.has(iid) ? [] : [b]; }).concat([...news.values()])
+      .map((b) => (b.milestone !== null && dates.has(b.milestone) ? { ...b, issue: { ...b.issue, due: issueDue({ due_date: null, milestone: { due_date: dates.get(b.milestone)! } }) } } : b));
     held.finished = [...rest(held.finished), ...seen.filter((i) => i.done === 'finished')];
     held.closed = [...seen.filter((i) => i.done === 'closed'), ...rest(held.closed)].slice(0, CLOSED);
     this.#forgetSaid(held);
@@ -267,6 +273,7 @@ export class TeamLink {
   }
   #based = ({ url, project, names }: Held, i: RawTeamIssue): Held['base'][number] => ({
     issue: toTeamIssue(i, `${url}/${project}/-/issues/${i.iid}`, names), handles: [...handlesIn(i.title), ...handlesIn(i.description)], mark: `${i.updated_at}/${i.notes}`, silent: i.notes === 0,
+    milestone: isDay(i.due_date) ? null : (i.milestone?.id ?? null),
   });
   /** Artık listede olmayan işin yorumlarından kalanlar bırakılır. */
   #forgetSaid(held: Held) {
@@ -344,7 +351,7 @@ export class TeamLink {
       }
     }
     if (!this.#isCurrent(held)) return;
-    this.#write(FACES, { version: VERSION, url: held.url, faces: held.faces });
+    this.#write(FACES, { url: held.url, faces: held.faces });
     this.#report(held, {}, { faces: facesOf(held) });
   }
 
@@ -360,17 +367,17 @@ export class TeamLink {
   }
   #store(held: Held) {
     const { url, project, team, base, finished, closed, people, newest, whole } = held;
-    this.#write(ISSUES, { version: VERSION, url, project, team, reads: { base, finished, closed, people, newest, whole } });
+    this.#write(ISSUES, { url, project, team, reads: { base, finished, closed, people, newest, whole } });
     this.#storeSaid(held);
   }
   /** Ayrı dosyadır, çünkü güncellemede silinmez (update.ts). */
   #storeSaid({ url, project, said }: Held) {
-    this.#write(SAID, { version: VERSION, url, project, said });
+    this.#write(SAID, { url, project, said });
   }
   #load(name: string): Record<string, unknown> | null {
     try {
       const saved = JSON.parse(fs.readFileSync(path.join(this.#o.folder, name), 'utf8')) as Record<string, unknown> | null;
-      return saved?.version === VERSION ? saved : null;
+      return saved?.version === VERSIONS[name] ? saved : null;
     } catch {
       return null;
     }
@@ -379,7 +386,7 @@ export class TeamLink {
     const file = path.join(this.#o.folder, name);
     try {
       fs.mkdirSync(this.#o.folder, { recursive: true });
-      fs.writeFileSync(`${file}.yeni`, JSON.stringify(data));
+      fs.writeFileSync(`${file}.yeni`, JSON.stringify({ version: VERSIONS[name], ...data }));
       fs.renameSync(`${file}.yeni`, file);
     } catch (error) {
       this.#o.log?.('ekip önbelleği', error);

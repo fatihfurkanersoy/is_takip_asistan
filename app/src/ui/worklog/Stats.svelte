@@ -19,7 +19,7 @@
   const period = $derived(a.statsPeriod);
   const length = $derived(diffDays(period.from, period.to) + 1);
   const days = $derived(worksBetween(a.state, period.from, period.to));
-  const sum = $derived(workStats(a.state, days, times.isLoose));
+  const sum = $derived(workStats(a.state, days, times.markOf));
   const over = $derived(overtime(days, a.settings.norm));
   const range = $derived(stats.span === 'year' ? String(yearOf(period.to)) : periodName(period));
 
@@ -152,15 +152,16 @@
       {#if sum.projects.length > SHOWN + 2}<button type="button" class="link" onclick={() => (allProjects = !allProjects)}>{allProjects ? 'Daha az göster' : `${sum.projects.length} projenin tümünü göster`}</button>{/if}
       <div class="statspart">
         <h3>GitLab</h3>
-        {#if sum.marked + sum.waiting.known}
-          <div class="split" aria-hidden="true"><i class="known" style:flex-grow={sum.marked}></i><i class="net" style:flex-grow={sum.waiting.known}></i></div>
+        {#if sum.proven + sum.hand + sum.waiting.known}
+          <div class="split" aria-hidden="true"><i class="known" style:flex-grow={sum.proven}></i><i class="loose" style:flex-grow={sum.hand}></i><i class="net" style:flex-grow={sum.waiting.known}></i></div>
         {/if}
         <div class="row wrap legend small">
-          <span><i class="known"></i>Girdiğini işaretledin <b>{shortSpan(sum.marked)}</b></span>
+          {#if times.on || sum.proven}<span><i class="known"></i>GitLab’da doğrulandı <b>{shortSpan(sum.proven)}</b></span>{/if}
+          {#if !times.on || sum.hand}<span><i class="loose"></i>Elle işaretledin <b>{shortSpan(sum.hand)}</b></span>{/if}
           <span><i class="net"></i>Bekleyen <b>{sum.waiting.count ? `${sum.waiting.count} kayıt${sum.waiting.known ? `, ${shortSpan(sum.waiting.known)}` : ''}` : 'yok'}</b></span>
         </div>
         {#if sum.waiting.unknown || sum.waiting.changed}
-          <p class="small late">{[sum.waiting.unknown ? `${sum.waiting.unknown} kayıtta süre yok` : '', sum.waiting.changed ? `${sum.waiting.changed} kaydın süresi değişti` : ''].filter(Boolean).join(' · ')}</p>
+          <p class="small late">{[sum.waiting.unknown ? `${sum.waiting.unknown} kayıtta süre yok` : '', sum.waiting.changed ? `${sum.waiting.changed} kayıtta fark var` : ''].filter(Boolean).join(' · ')}</p>
         {/if}
         {#if sum.waiting.count || sum.waiting.changed}<button type="button" class="link" onclick={openWaiting}>GitLab’a girilecekleri aç <Icon name="arrow" /></button>{/if}
       </div>

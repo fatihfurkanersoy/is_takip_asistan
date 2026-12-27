@@ -1,8 +1,11 @@
 // GitLab’dan okunan bilginin kişisel kayıtlara nasıl yansıyacağı.
 // Hiçbir iş kendiliğinden eklenmez ya da bitmez: yalnız öneri çıkar, karar kullanıcınındır.
 import type { Context } from './commands.ts';
-import { dayAt, isDay, type Day } from './dates.ts';
+import { dayAt, type Day } from './dates.ts';
+import { GROUPS, groupOf } from './match.ts';
+import { withDue } from './plan.ts';
 import { Draft, same, type Activity, type Change, type Id, type IssueLink, type Project, type State, type StepGroup, type Suggestion, type Task, type WorkLink } from './model.ts';
+import { issueDue } from './team.ts';
 import { capitalize, clean, fold } from './text.ts';
 
 export interface RawIssue {
@@ -68,12 +71,14 @@ export function isHome(s: State, server: string, project: string): (link: WorkLi
 }
 /** Atanan işten çıkan öneri mi? “Bitti mi?” soruları değildir. */
 const isOffer = (x: Suggestion): x is Suggestion & { link: IssueLink } => x.id.startsWith('gl:is:') && !!x.link;
-const dayOrNull = (value: string | null | undefined): Day | null => (isDay(value) ? value : null);
-const timeOf = (value: string | null) => Date.parse(value ?? '') || 0;
-const dueOf = (i: RawIssue) => dayOrNull(i.due_date) ?? dayOrNull(i.milestone?.due_date);
+export const timeOf = (value: string | null) => Date.parse(value ?? '') || 0;
+/** Son gününü kullanıcı hiç koymadıysa ve kaldırmadıysa görev, bağlı işin tarihini izler. */
+export const followsIssue = (t: Pick<Task, 'link' | 'due' | 'dueSetAt'>) => !!t.link && t.dueSetAt == null && t.due === (t.link.due ?? null);
+const kindsOf = (labels: string[]) => labels.filter((l) => groupOf(l) !== null);
 const toLink = (i: RawIssue): IssueLink => ({
-  project: pathOf(i), iid: i.iid, url: i.web_url, state: i.state, due: dueOf(i),
+  project: pathOf(i), iid: i.iid, url: i.web_url, state: i.state, due: issueDue(i),
   spent: i.time_stats?.total_time_spent ?? 0, estimate: i.time_stats?.time_estimate ?? 0, at: timeOf(i.updated_at) || timeOf(i.created_at),
+  title: clean(i.title, 200), labels: kindsOf(i.labels),
 });
 
 /** “X — Termokapül okuma”, “X: okuma” ve “[X] okuma” biçimlerinde baştaki adı ayırır. */
@@ -208,6 +213,48 @@ export function parseIssue(text: string, s: State, home: { url: string; project:
   return new Set(hits.map(linkKey)).size === 1 ? hits[0]! : null;
 }
 
+/** Görevin işi: kendi bağı, yoksa başlığınınki. Yeni süreler buraya yazılır. */
+export const issueOf = (t: Pick<Task, 'link' | 'sectionId'> | undefined, sections: State['sections']): IssueLink | null => t?.link ?? sections[t?.sectionId ?? '']?.link ?? null;
+/** Aynı kural, komutun daha kaydedilmemiş değişiklikleriyle. */
+export const taskIssue = (d: Draft, t: Task | undefined): IssueLink | null => t?.link ?? d.get('sections', t?.sectionId ?? null)?.link ?? null;
+/** İki işin ürünü, platformu ve türü aynı mı? Üçünden biri eksikse aynı sayılmaz. */
+function sameKind(a: IssueLink, b: IssueLink): boolean {
+  const of = (link: IssueLink, group: string) => (link.labels ?? []).filter((l) => groupOf(l) === group).sort().join('\n');
+  return GROUPS.every((g) => of(a, g) !== '' && of(a, g) === of(b, g));
+}
+export interface Rivals { task: Task; link: IssueLink | null; issues: (Suggestion & { link: IssueLink })[] }
+/**
+ * Görevle aynı adı taşıyan, kullanıcıya atanmış ve daha hiçbir göreve bağlanmamış işler.
+ * Bağı olan görevde ancak iş aynı GitLab projesindeyse ve üç etiketi de tutuyorsa sayılır. Bağ hiçbirinde kendiliğinden değişmez.
+ */
+export function rivalsOf(tasks: readonly Task[], offers: readonly Suggestion[], sections: State['sections']): Rivals[] {
+  const named = Map.groupBy(offers.filter(isOffer).filter((x) => x.state === 'open'), (x) => key(x.title));
+  return tasks.filter((t) => !t.doneAt).flatMap((task) => {
+    const link = issueOf(task, sections), fits = (x: Suggestion & { link: IssueLink }) => (link ? siteOf(x.link.url) === siteOf(link.url) && sameKind(x.link, link) : x.projectId === task.projectId);
+    const issues = (named.get(key(task.title)) ?? []).filter((x) => !sameIssue(x.link, link) && !task.declined?.includes(linkKey(x.link)) && fits(x)).sort((a, b) => a.link.iid - b.link.iid);
+    return issues.length ? [{ task, link, issues }] : [];
+  });
+}
+export interface FirstDue { link: IssueLink; due: Day; task: Id | null }
+/** İzlenen açık işler: bitmemiş görevlerin ve başlıkların işleri ile geçilmemiş öneriler. */
+function watched(s: State): Map<string, { link: IssueLink; task: Id | null }> {
+  const rows = [
+    ...Object.values(s.suggestions).filter(isOffer).filter((x) => x.state === 'open').map((x) => ({ link: x.link, task: null })),
+    ...Object.values(s.sections).map((x) => ({ link: x.link, task: null })), ...Object.values(s.tasks).filter((t) => !t.doneAt).map((t) => ({ link: t.link, task: t.id })),
+  ];
+  return new Map(rows.flatMap(({ link, task }) => (link?.state === 'opened' ? [[linkKey(link), { link, task }] as const] : [])));
+}
+/** Daha önce okunmuş ve tarihsiz olan işlerden bu okumada son günü gelenler. İlk kez görülen iş haber değildir. */
+export function firstDues(before: State, after: State): FirstDue[] {
+  const old = watched(before);
+  return [...watched(after)].flatMap(([key, { link, task }]) => {
+    const was = old.get(key)?.link;
+    return was?.at && !was.due && link.due ? [{ link, due: link.due, task }] : [];
+  }).sort((a, b) => a.due.localeCompare(b.due) || a.link.iid - b.link.iid);
+}
+/** Seçilen işe geçen görev. Son gününü kullanıcı koymadıysa yeni işinkini izler. */
+export const linkedTo = (t: Task, link: IssueLink, today: Day): Task => ({ ...(!t.doneAt && t.dueSetAt == null && (followsIssue(t) || (!t.due && link.due)) ? withDue(t, link.due, today) : t), link });
+
 /** Okunan bilginin kayıtlarda yaptığı değişiklikler. Görev eklemez, görev bitirmez. */
 export function absorb(s: State, r: Reading, ctx: Context): Change[] {
   const d = new Draft(s);
@@ -228,8 +275,7 @@ export function absorb(s: State, r: Reading, ctx: Context): Change[] {
     const issue = known.get(linkKey(t.link));
     if (issue) {
       const link = toLink(issue);
-      // Son günü Asistan’da belirlenmediyse GitLab’daki tarihi izler. Kullanıcının kaldırdığı tarih geri gelmez.
-      d.patch('tasks', t.id, { link, ...(!t.doneAt && t.dueSetAt == null && t.due === (t.link.due ?? null) && { due: link.due }) });
+      d.put('tasks', { ...(!t.doneAt && followsIssue(t) && t.due !== link.due ? withDue(t, link.due, ctx.today) : t), link });
       if (issue.state === 'closed' && !t.doneAt) ask(t, `kapandi:${issue.closed_at ?? ''}`, 'GitLab’da kapatıldı');
       else for (const x of d.all('suggestions')) if (x.state === 'open' && x.id.startsWith(`gl:bitti:${t.id}:kapandi:`)) d.remove('suggestions', x.id);
     }
@@ -245,24 +291,23 @@ export function absorb(s: State, r: Reading, ctx: Context): Change[] {
   }
 
   const taken = new Set([...linked, ...headings].map((x) => linkKey(x.link!)));
-  // Kullanıcının elle yazdığı, daha işe bağlanmamış açık görevler. Adları aynıysa her işe sıradaki düşer.
-  const named = (projectId: Id | null, title: string) => `${projectId ?? ''}/${key(title)}`;
-  const own = Map.groupBy(Object.values(s.tasks).filter((t) => !t.link && !t.doneAt), (t) => named(t.projectId, t.title));
   for (const [name, issue] of opened) {
     // Önerinin kimliğinde sunucu yazmaz. Başka sunucudan kalan satır bu işin geçmişi sayılmaz.
     const id = `gl:is:${name}`, keys = keysOf(issue), row = s.suggestions[id], old = row?.link && keys.includes(linkKey(row.link)) ? row : undefined;
     if (keys.some((key) => taken.has(key)) || (old && old.state !== 'open')) continue;
-    const offer = suggest(s, issue, id, old, ctx);
-    // Kullanıcı aynı işi elle yazdıysa ikincisi önerilmez, var olan göreve bağlanır.
-    const twin = own.get(named(offer.projectId, offer.title))?.shift();
-    if (twin) d.patch('tasks', twin.id, { link: offer.link, ...(twin.dueSetAt == null && { due: twin.due ?? offer.due }) });
-    if (twin) d.remove('suggestions', id);
-    else d.put('suggestions', offer);
+    d.put('suggestions', suggest(s, issue, id, old, ctx));
   }
   // Kapanan, başkasına geçen ve öteki projeden kalan öneri düşer. Ne olduğu anlaşılamayan durur, geçildiyse geçilmiş kalır.
   const here = sitesOf(homeRoots(s, r.server), r.project), unsure = new Set(r.unsure);
   for (const x of Object.values(s.suggestions)) {
     if (isOffer(x) && !opened.has(x.id.slice(6)) && !(unsure.has(x.link.iid) && here.includes(siteOf(x.link.url)))) d.remove('suggestions', x.id);
+  }
+
+  // Kullanıcının elle yazdığı işin kendisinin de başlığının da bağı yoksa ve tek bir iş uyuyorsa ikincisi önerilmez, görev ona bağlanır. Birkaç iş uyuyorsa kullanıcı seçer.
+  for (const { task, issues: [only, ...others] } of rivalsOf(d.all('tasks').filter((t) => !issueOf(t, s.sections)), d.all('suggestions'), s.sections)) {
+    if (!only || others.length || !d.get('suggestions', only.id) || !opened.has(only.id.slice(6))) continue;
+    d.put('tasks', linkedTo(task, only.link, ctx.today));
+    d.remove('suggestions', only.id);
   }
 
   recordMoves(s, d, r);
@@ -273,7 +318,7 @@ function suggest(s: State, issue: RawIssue, id: Id, old: Suggestion | undefined,
   const { project, title } = placeIssue(Object.values(s.projects), issue.title, issue.labels), steps = stepsFrom(issue.description, ctx);
   return {
     id, kind: 'task', source: 'gitlab', projectId: project?.id ?? null, taskId: null, title,
-    reason: [`#${issue.iid}`, issue.milestone?.title].filter(Boolean).join(' · '), due: dueOf(issue), link: toLink(issue),
+    reason: [`#${issue.iid}`, issue.milestone?.title].filter(Boolean).join(' · '), due: issueDue(issue), link: toLink(issue),
     // Adımlar aynıysa eski kimlikleriyle kalır, böylece her okumada yeniden yazılmaz.
     steps: old && same(outline(old.steps), outline(steps)) ? old.steps : steps, state: 'open', createdAt: timeOf(issue.created_at) || (old?.createdAt ?? ctx.now),
   };

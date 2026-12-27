@@ -2,6 +2,7 @@
   import { untrack } from 'svelte';
   import { a, colorOf } from './lib/app.svelte.ts';
   import Calendar from './calendar/Calendar.svelte';
+  import Chat from './chat/Chat.svelte';
   import Dock from './dialogs/Dock.svelte';
   import GitLab from './gitlab/GitLab.svelte';
   import { team } from './gitlab/team.svelte.ts';
@@ -44,13 +45,13 @@
       if (k === 'n') return a.add();
       if (k === '/') return a.show({ type: 'search' });
       if (k === 'b') return a.nav === 'worklog' ? a.setLog(a.log.stats ? { stats: { span: a.log.stats.span === 'range' ? 'days' : a.log.stats.span, at: null } } : { at: null, more: 0 }) : a.nav === 'gitlab' ? team.home() : void (a.picked = null);
-      const nav = ({ 1: 'today', 2: 'projects', 3: 'calendar', 4: 'worklog', 5: 'gitlab' } as const)[key as '1'];
+      const nav = ({ 1: 'today', 2: 'projects', 3: 'calendar', 4: 'worklog', 5: 'gitlab', 6: 'chat' } as const)[key as '1'];
       if (nav) return a.go(nav);
       const step = { ArrowLeft: -1, ArrowRight: 1 }[key];
       if (step && a.nav === 'worklog') return a.log.exporting ? false : a.shiftLog(step as -1 | 1);
       // Ekip çizelgesi kendi haftasını değiştirir, Planım’ın seçili günü yerinde kalır.
       if (step && a.nav === 'gitlab') return team.shift(step);
-      return step && a.nav !== 'projects' && !(a.setup && a.nav === 'today') ? a.shiftDay(step) : false;
+      return step && a.nav !== 'projects' && a.nav !== 'chat' && !(a.setup && a.nav === 'today') ? a.shiftDay(step) : false;
     };
     if (run() !== false) event.preventDefault();
   }
@@ -59,8 +60,8 @@
   $effect(() => { if (a.ready) untrack(() => void team.enter()); });
   $effect(() => {
     void [a.projectId, a.zoom, a.aiPage, a.gitlabPage, a.setup];
-    // GitLab sekmesi kaldığı yerden sürer, yerini kendisi bulur.
-    if (a.nav !== 'gitlab') scroller?.scrollTo(0, 0);
+    // GitLab sekmesi ve Chat kaldığı yerden sürer, yerlerini kendileri bulur.
+    if (a.nav !== 'gitlab' && a.nav !== 'chat') scroller?.scrollTo(0, 0);
   });
 </script>
 
@@ -77,10 +78,11 @@
       <main class="scroll" bind:this={scroller}>
         <Dock />
         <!-- Projenin içi projenin renginde, üst çubuk ve Planım vurgu renginde. -->
-        <div class={['page', { inproject: project, widest: a.nav === 'gitlab' }]} style:--steel={project?.color}>
+        <div class={['page', { inproject: project, widest: a.nav === 'gitlab' || a.nav === 'chat' }]} style:--steel={project?.color}>
           {#if a.nav === 'calendar'}<Calendar />
           {:else if a.nav === 'worklog'}<WorkLog />
           {:else if a.nav === 'gitlab'}<GitLab />
+          {:else if a.nav === 'chat'}<Chat />
           {:else if a.nav === 'history'}<History />
           {:else if a.nav === 'settings'}<Settings />
           {:else if project}{#key project.id}<ProjectView {project} />{/key}

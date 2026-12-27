@@ -6,7 +6,7 @@ import { clock, dayAt, fmtDay, isDay, minutesAt } from '../core/dates.ts';
 import { newId } from '../core/ids.ts';
 import { applyChanges, Draft, heal, revert, TABLE_NAMES, undoIn, type Change, type Id, type State } from '../core/model.ts';
 import type { HistoryEntry, RunResult, UndoInfo } from '../core/protocol.ts';
-import { keepBacked } from '../core/time-sync.ts';
+import { keepBacked, undoEffect } from '../core/time-sync.ts';
 import { APPLICATION_ID, migrate, pragma, readState, SCHEMA_VERSION, transaction, writeChange } from './database.ts';
 
 const FILE = 'asistan.db', BACKUPS = 'yedekler', BEFORE_UPDATE = 'guncelleme-oncesi-';
@@ -256,12 +256,9 @@ export class Store {
     }
   }
   get undoInfo(): UndoInfo {
-    const describe = (id: number | undefined) => {
-      if (id === undefined) return null;
-      const { text, about } = this.#entry(id);
-      return { text, about };
-    };
-    return { undo: describe(this.#undo.at(-1)), redo: describe(this.#redo.at(-1)) };
+    const [undo, redo] = [this.#undo.at(-1), this.#redo.at(-1)].map((id) => (id === undefined ? null : this.#entry(id)));
+    const effect = (e: Entry) => { const all = revert(this.state, changesOf(e, this.#cuts)); return undoEffect(this.state, all, keepBacked(this.state, all)); };
+    return { undo: undo ? { text: undo.text, about: undo.about, effect: effect(undo) } : null, redo: redo ? { text: redo.text, about: redo.about } : null };
   }
   history({ before = Number.MAX_SAFE_INTEGER, until = Number.MAX_SAFE_INTEGER, limit = 100 }: { before?: number; until?: number; limit?: number } = {}): HistoryEntry[] {
     return this.#db

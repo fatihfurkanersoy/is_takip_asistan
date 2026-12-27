@@ -1,13 +1,18 @@
 // İsteğe bağlı bağlantılar. Hepsi kapalı gelir ve yalnız kullanıcının kendi kayıtlarıyla çalışır, örnek veriyle değil.
+import fs from 'node:fs';
 import { session, shell } from 'electron';
+import { dayAt, fmtFar, type Day } from '../core/dates.ts';
+import type { FirstDue, Rivals } from '../core/gitlab.ts';
 import type { PoolIssue } from '../core/match.ts';
+import type { ChatNews } from '../core/chat/box.ts';
 import type { Status, TimesView } from '../core/protocol.ts';
 import { AiBook } from './ai-book.ts';
 import { AiLink } from './ai-link.ts';
 import { Assist } from './assist-link.ts';
 import { Bell } from './bell.ts';
+import { ChatDesk } from './chat-desk.ts';
 import { realClock } from './clock.ts';
-import { now, pause, system } from './env.ts';
+import { asset, folder, now, pause, system, testing } from './env.ts';
 import { GitLabLink } from './gitlab-link.ts';
 import { IssueDesk } from './issue-desk.ts';
 import { IssuePool } from './issue-pool.ts';
@@ -15,11 +20,12 @@ import { log } from './log.ts';
 import { Mirror } from './mirror.ts';
 import type { Fetch } from './outside.ts';
 import type { Records } from './records.ts';
+import { RocketClient } from './rocket-client.ts';
 import { RocketLink } from './rocket-link.ts';
 import { TeamLink, type TeamNews } from './team-link.ts';
 import { TimeSend } from './time-send.ts';
 import { Times } from './times.ts';
-import { aiVault, gitlabVault, rocketVault } from './vault.ts';
+import { aiVault, chatVault, gitlabVault, rocketVault } from './vault.ts';
 
 /**
  * Dışarı çıkan tek kapı. Arayüzün oturumu ağa tümüyle kapalıdır.
@@ -34,6 +40,20 @@ const fetchGitLab: Fetch = async (url, init) => {
   return once.fetch(url, init);
 };
 
+/** Bağı değiştirmeyen bilgi: görev eski işinde kalır, seçim satırdadır. */
+function rivalNews(news: Rivals[]): Parameters<Bell['ring']>[0] {
+  const [{ task, link, issues }] = news as [Rivals];
+  if (news.length === 1) return { text: `${task.title} için #${issues.map((x) => x.link.iid).join(', #')} işi de eşleşiyor`, about: `Görev hâlâ #${link!.iid} işine bağlı`, go: 'task', task: task.id };
+  return { text: `${news.length} görev için başka bir GitLab işi de eşleşiyor`, about: `${news.map((x) => x.task.title).join(', ')} · Bağları değişmedi`, go: null };
+}
+
+/** Tarihsiz işe ilk son gün geldi (K94). Yanıt beklemez, görevi varsa ona gider. */
+export function datedNews(news: FirstDue[], today: Day): Parameters<Bell['ring']>[0] {
+  const [{ link, due, task }] = news as [FirstDue], nameOf = (l: FirstDue['link']) => `#${l.iid} ${l.title ?? ''}`.trim();
+  if (news.length === 1) return { text: `${nameOf(link)} için son gün ${fmtFar(due, today)} olarak belirlendi`, about: '', ...(task ? { go: 'task', task } : { go: null }) };
+  return { text: `${news.length} GitLab işinin son günü belirlendi`, about: news.map((x) => `${nameOf(x.link)}: ${fmtFar(x.due, today)}`).join(' · '), go: null };
+}
+
 export class Links {
   /** Ana pencere ekranda mı? Tepside beklerken Planım ile Takvim için okunmaz, yalnız gecenin tam okuması yapılır. */
   isShown = () => false;
@@ -41,6 +61,7 @@ export class Links {
   onTeam: (news: TeamNews) => void = () => {};
   onOpened: (issue: PoolIssue) => void = () => {};
   onTimes: () => void = () => {};
+  onChat: (news: ChatNews) => void = () => {};
   readonly gitlab: GitLabLink;
   readonly team: TeamLink;
   /** Süre eşitlemesi, tikle gönderme ve zil. */
@@ -48,6 +69,8 @@ export class Links {
   readonly send: TimeSend;
   readonly bell: Bell;
   readonly rocket: RocketLink;
+  /** Rocket.Chat iş takibi: arşiv, eşitleme, konular ve arama. */
+  readonly chat: ChatDesk;
   readonly ai: AiLink;
   readonly book: AiBook;
   /** Günlükteki aramanın baktığı işler. Yeni bir eşitleme değildir, öbür okumaların sonucunu kullanır. */
@@ -68,7 +91,7 @@ export class Links {
       this.assist.reset();
       this.times.reset();
       this.send.reset();
-    }, onRead: () => { void this.keepFresh(); this.send.tick(); this.times.tick(); } });
+    }, onRead: () => { void this.keepFresh(); this.send.tick(); this.times.tick(); }, onRivals: (news) => this.bell.ring(rivalNews(news)), onDated: (news) => this.bell.ring(datedNews(news, dayAt(now()))) });
     this.bell = new Bell(records, now);
     this.times = new Times({
       records, gitlab: this.gitlab, now, pause, log, isQuiet: () => !this.gitlab.status.busy && !this.team.status.reading, onView: () => this.onTimes(),
@@ -82,13 +105,23 @@ export class Links {
       place: () => records.settings.gitlab, client: () => this.gitlab.client(), folder: system, now, pause, log, onNews: (news) => this.onTeam(news),
       load: () => records.own.getMeta('team'), save: (choices) => records.own.setMeta('team', choices),
     });
-    this.rocket = new RocketLink({ ...common, vault: rocketVault });
+    // Saklanan mesajın okunması da Chat’in eşitlemesi de tek sıradan geçer. Sunucunun beklettiği süre program kapanınca da durur.
+    const client = new RocketClient({
+      clock, fetch: fetchOutside, random: Math.random, gap: testing ? 0 : 1000, window: testing ? 0 : 60_000,
+      load: () => records.own.getMeta('rocketWait'), save: (rests) => records.own.setMeta('rocketWait', rests),
+    });
+    this.rocket = new RocketLink({ ...common, vault: rocketVault, client, onAccount: () => this.chat.account() });
     this.book = new AiBook(records, now);
     this.ai = new AiLink({ ...common, vault: aiVault, book: this.book, onConnect: () => this.assist.reset() });
     this.pool = new IssuePool({ records, gitlab: this.gitlab, team: this.team, clock, log, onOpened: (issue) => this.onOpened(issue) });
     this.desk = new IssueDesk({ records, gitlab: this.gitlab, pool: this.pool, folder: system, now, log });
-    this.assist = new Assist({ records, book: this.book, pool: this.pool, desk: this.desk, clock, log, fetch: fetchOutside, access: () => this.ai.access(), open: (url) => shell.openExternal(url) });
+    this.assist = new Assist({ records, book: this.book, pool: this.pool, desk: this.desk, clock, log, fetch: fetchOutside, access: () => this.ai.access(), open: (url) => shell.openExternal(url), ...(testing && { idleGap: 0 }) });
     this.mirror = new Mirror(common);
+    this.chat = new ChatDesk({
+      records, clock, client, vault: chatVault, folder, log, bell: this.bell, access: () => this.rocket.access(), refuse: () => this.rocket.refuse(),
+      ai: () => records.settings.ai, usable: () => this.assist.usable, capacity: () => this.book.capacity.capacity, ask: (spec, lane, seat) => this.assist.ask(spec, lane, seat),
+      isShown: () => this.isShown(), open: (url) => shell.openExternal(url), photo: () => fs.readFileSync(asset('ornek-gosterge.jpg')), onNews: (news) => this.onChat(news), ...(testing && { enter: 0 }),
+    });
   }
   get status(): Pick<Status, 'gitlab' | 'rocket' | 'ai' | 'mirror'> {
     return { gitlab: this.gitlab.status, rocket: this.rocket.status, ai: this.ai.status, mirror: this.mirror.status };
@@ -102,6 +135,7 @@ export class Links {
     this.send.tick();
     this.times.tick();
     void this.rocket.tick();
+    this.chat.tick();
     void this.ai.tick();
     void this.keepFresh();
     this.mirror.tick();
@@ -120,6 +154,7 @@ export class Links {
     this.onTimes();
   }
   stop() {
+    this.chat.stop();
     this.mirror.stop();
   }
 }

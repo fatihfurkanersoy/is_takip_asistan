@@ -1,8 +1,7 @@
 import { clock, fmtSpan } from '../../core/dates.ts';
 import { knownIssues, parseIssue, sameIssue, splitTitle } from '../../core/gitlab.ts';
-import { normalText, type PoolIssue } from '../../core/match.ts';
+import { titleKey, type PoolIssue } from '../../core/match.ts';
 import type { IssueLink, Meeting, Repeat, WorkLink } from '../../core/model.ts';
-import { fold } from '../../core/text.ts';
 import { a } from './app.svelte.ts';
 import { api } from './bridge.ts';
 export const REPEATS: [Repeat | '', string][] = [
@@ -32,7 +31,7 @@ export function asText(i: PoolIssue) {
 }
 /** Listeden seçilmeden adı yazılan iş. Adı birebir tutan tek iş varsa odur, baştaki ürün adı yazılmasa da olur. */
 export async function issueNamed(text: string): Promise<PoolIssue | null> {
-  const same = (x: string) => fold(normalText(x)) === fold(normalText(text));
+  const same = (x: string) => titleKey(x) === titleKey(text);
   const { issues } = await api.findIssues(text, 'local').catch(() => ({ issues: [] as PoolIssue[] })), found = issues.filter((i) => i.title && (same(i.title) || same(splitTitle(i.title).rest)));
   return found.length === 1 ? found[0]! : null;
 }

@@ -7,7 +7,8 @@ import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { Refusal } from '../../src/core/commands.ts';
 import type { Id } from '../../src/core/model.ts';
-import { dayStatus, dayWork, markOf } from '../../src/core/work.ts';
+import { markOf } from '../../src/core/time-view.ts';
+import { dayStatus, dayWork } from '../../src/core/work.ts';
 import { workMarkdown } from '../../src/core/work-markdown.ts';
 import { SCHEMA_VERSION } from '../../src/main/database.ts';
 import { Records } from '../../src/main/records.ts';
@@ -150,7 +151,7 @@ test('notları sığmayan birleştirme reddedilir: satırlar, süreler, GitLab i
   assert.deepEqual([s.state === once, s.history().length, s.undoInfo], [true, satir, geri]);
   assert.deepEqual(ac(dir).s.state, once);
   s.run({ type: 'work.edit', id: car!, day: PZT, merge: 'add', mergedNote: 'Kısa' });
-  assert.deepEqual(satirlar(s).map((e) => [e.id, e.minutes, e.note, markOf(e)]), [[pzt, 120, 'Kısa', 'done']]);
+  assert.deepEqual(satirlar(s).map((e) => [e.id, e.minutes, e.note, markOf(e, {})]), [[pzt, 120, 'Kısa', 'hand']]);
   s.undo();
   assert.deepEqual(s.state, once, 'geri alınca iki uzun not da yerindedir');
 });
@@ -212,7 +213,7 @@ test('yedekten dönünce günlük yedekteki hâline gelir, eski biçimdeki yedek
   for (const e of satirlar(s)) s.run({ type: 'work.remove', id: e.id });
   s.restoreFrom(dosya);
   assert.deepEqual(s.state, once);
-  assert.equal(satirlar(s).filter((e) => markOf(e) === 'done').length, 12);
+  assert.equal(satirlar(s).filter((e) => markOf(e, {}) === 'hand').length, 12);
   // Günlükten önceki sürümün yedeği.
   s.restoreFrom(path.join(eski('sema-1.3.0.sql'), 'asistan.db'));
   assert.deepEqual([Object.keys(s.state.tasks).length, s.state.workEntries], [2, {}]);

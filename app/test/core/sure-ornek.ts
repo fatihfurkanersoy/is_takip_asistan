@@ -3,9 +3,8 @@ import type { Command } from '../../src/core/commands.ts';
 import type { Day } from '../../src/core/dates.ts';
 import { applyChanges, emptyState, type State, type WorkEntry } from '../../src/core/model.ts';
 import { reconcile } from '../../src/core/time-sync.ts';
-import { gapOf, troublesOf } from '../../src/core/time-view.ts';
+import { gapOf, markOf, troublesOf } from '../../src/core/time-view.ts';
 import { sortTimes, type RawTime } from '../../src/core/timelogs.ts';
-import { markOf } from '../../src/core/work.ts';
 import { baglam, yap } from './yardim.ts';
 
 export const SUNUCU = 'https://git.test', YOL = 'ekip/isler', BUGUN = '2026-12-25';
@@ -32,7 +31,7 @@ export const gunluk = (...satirlar: [gun: Day, ad: string, dk: number | null, ii
 }, emptyState());
 export const satirlar = (s: State) => Object.values(s.workEntries).sort((a, b) => a.day.localeCompare(b.day) || a.pos - b.pos);
 /** Satırların adı, süresi, kutusu, GitLab’daki payı ve farkı. */
-export const kisa = (s: State) => satirlar(s).map((e) => [e.title, e.minutes, markOf(e), e.source?.minutes ?? null, gapOf(e, s.timeLogs)]);
+export const kisa = (s: State) => satirlar(s).map((e) => [e.title, e.minutes, markOf(e, s.timeLogs), e.source?.minutes ?? null, gapOf(e, s.timeLogs)]);
 export const sorunlar = (s: State) => troublesOf(s).filter((t) => !t.calm).map((t) => [t.kind, 'entry' in t ? t.entry.title : t.log.summary, ...('entry' in t ? [] : t.rivals.map((e) => e.title))]);
 export const bul = (s: State, ad: string): WorkEntry => {
   const e = satirlar(s).find((x) => x.title === ad);

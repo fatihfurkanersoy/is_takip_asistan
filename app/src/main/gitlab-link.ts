@@ -1,8 +1,9 @@
 // GitLab bağlantısı: anahtarı saklar, belirli aralıkla kişisel işleri okur, sonucu kayıtlara öneri olarak yansıtır.
 // Önerilere giden tek yol buradaki okumadır. Ekip okuması (team-link.ts) yalnız istemciyi paylaşır.
 import { Refusal } from '../core/commands.ts';
-import { addDays, dayAt, diffDays, isDay } from '../core/dates.ts';
-import { absorb, forget, linkedIssues, offeredIssues, parseAddress, pathOf, siteOf, type RawIssue } from '../core/gitlab.ts';
+import { addDays, dayAt, diffDays } from '../core/dates.ts';
+import { absorb, firstDues, forget, linkedIssues, linkKey, offeredIssues, parseAddress, pathOf, rivalsOf, siteOf, type FirstDue, type RawIssue, type Rivals } from '../core/gitlab.ts';
+import type { State } from '../core/model.ts';
 import { newId } from '../core/ids.ts';
 import { isSource, type ProjectLabel } from '../core/label-projects.ts';
 import { noLink, type LinkStatus } from '../core/protocol.ts';
@@ -18,6 +19,10 @@ interface Options {
   onAccount?: () => void;
   /** Kişisel okuma bitti. */
   onRead?: () => void;
+  /** Bağı olan görevlerle aynı adı ve etiketleri taşıyan yeni işler çıktı. Bağlar değişmedi. */
+  onRivals?: (news: Rivals[]) => void;
+  /** Tarihsiz işlere ilk kez son gün geldi. Her iş bir kez söylenir. */
+  onDated?: (news: FirstDue[]) => void;
 }
 /** Bu açılıştaki son kişisel okuma. Yalnız bellekte durur, yeni istek göndermeden günlükteki aramaya da yarar. */
 export interface Personal {
@@ -27,10 +32,14 @@ export interface Personal {
 }
 /**
  * Kayıtlarda duran son okuma. `user` okuyan hesaptır, sunucu hiç söylemediyse yoktur.
- * `partial`, bana atanmış işlerin tamamının görülemediğini söyler. `dated` son tarihi işin kendisinden gelen (milestone’dan değil),
- * `ended` açıklamasında %100 yazan işlerdir: internet yokken açılınca da bilinsinler.
+ * `partial`, bana atanmış işlerin tamamının görülemediğini söyler. `ended` açıklamasında %100 yazan işlerdir: internet yokken açılınca da bilinsinler.
  */
-export interface LastRead { at: number; user?: number; partial?: true; dated?: number[]; ended?: number[] }
+export interface LastRead { at: number; user?: number; partial?: true; ended?: number[] }
+
+const rivalsIn = (s: State) => rivalsOf(Object.values(s.tasks), Object.values(s.suggestions), s.sections).filter((r) => r.link);
+/** İlk son günü söylenmiş işler. */
+const DATED = 'gitlab-ilk-gun', DATED_MOST = 1000;
+const namesOf = ({ task, issues }: Rivals) => issues.map((x) => `${task.id} ${x.id}`);
 
 const UNCLEAR = 'Bazı işlerin sana atandığı doğrulanamadı, önerilere eklenmedi.';
 const NO_PUSHES = 'Gönderimlerin de görünmesi için anahtara read_user izni ekle.';
@@ -179,10 +188,18 @@ export class GitLabLink {
       if (me && last?.user && me.id !== last.user) this.#drop();
       const at = now();
       this.personal = { url, project, at, me: me?.id ?? null, issues: reading.issues, linked: reading.linked };
+      const old = records.own.state, before = new Set(rivalsIn(old).flatMap(namesOf));
       records.own.external(absorb(records.own.state, reading, { now: at, today, id: () => newId(at) }));
-      const user = me?.id ?? last?.user, all = [...reading.issues, ...reading.linked.filter((i) => pathOf(i) === project)], iids = (test: (i: RawIssue) => boolean) => [...new Set(all.filter(test).map((i) => i.iid))];
+      const fresh = rivalsIn(records.own.state).filter((r) => namesOf(r).some((name) => !before.has(name)));
+      if (fresh.length) this.#o.onRivals?.(fresh);
+      const told = records.own.getMeta<string[]>(DATED) ?? [], dated = firstDues(old, records.own.state).filter((x) => !told.includes(linkKey(x.link)));
+      if (dated.length) {
+        records.own.setMeta(DATED, [...dated.map((x) => linkKey(x.link)), ...told].slice(0, DATED_MOST));
+        this.#o.onDated?.(dated);
+      }
+      const user = me?.id ?? last?.user, all = [...reading.issues, ...reading.linked.filter((i) => pathOf(i) === project)];
       records.own.setMeta('gitlab', {
-        at, ...(user && { user }), ...(!whole && { partial: true }), dated: iids((i) => isDay(i.due_date ?? '')), ended: iids((i) => donePercent(i.description) === 100),
+        at, ...(user && { user }), ...(!whole && { partial: true }), ended: [...new Set(all.filter((i) => donePercent(i.description) === 100).map((i) => i.iid))],
       } satisfies LastRead);
       this.#report({ busy: false, at, problem: null, note: unclear ? UNCLEAR : limited ? NO_PUSHES : this.#kept ? null : NOT_KEPT });
       this.#o.onRead?.();

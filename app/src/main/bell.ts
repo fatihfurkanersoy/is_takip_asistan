@@ -27,7 +27,7 @@ export class Bell {
     this.#records.own.setMeta(BELL, { ...this.#kept, ...patch });
     this.onView();
   }
-  ring(news: Pick<BellItem, 'text' | 'about' | 'go'>) {
+  ring(news: Pick<BellItem, 'text' | 'about' | 'go' | 'task'>) {
     this.#add(news);
   }
   #add(news: Omit<BellItem, 'id' | 'at'>) {

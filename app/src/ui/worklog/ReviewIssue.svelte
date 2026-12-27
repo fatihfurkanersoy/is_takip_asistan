@@ -6,7 +6,7 @@
   import { fmtDay } from '../../core/dates.ts';
   import { bareIssue, DONE_NAMES, TIE_NAMES, type PoolIssue } from '../../core/match.ts';
   import type { Id, WorkEntry } from '../../core/model.ts';
-  import { markOf, sameWorks, shortSpan } from '../../core/work.ts';
+  import { sameWorks, shortSpan } from '../../core/work.ts';
   import { Adviser, drafts, hasProject, openBlankForm, opened, peopleOf, settle, titleOf, whyOf } from '../lib/advice.svelte.ts';
   import { a } from '../lib/app.svelte.ts';
   import { api } from '../lib/bridge.ts';
@@ -36,7 +36,7 @@
   /** Birlikte bağlanabilecek öbür kayıtlar: GitLab’a girilmemiş, aynı işe benzeyenler ve aynı çalışmanın başka günleri. Süreleri ayrı kalır. */
   const others = $derived([...new Set([...adviser.mates, ...(mine ? opened.ids : []), ...sameWorks(a.state, entry).map((e) => e.id)])].flatMap((id) => { const e = a.state.workEntries[id]; return e && !e.link && e.id !== entry.id ? [e] : []; }));
   /** Süresi GitLab’a girilmemiş kayıt. Bağlanmadan tiklenen de girilmemiştir. */
-  const isOut = (e: WorkEntry) => markOf(e) === 'open' || times.isLoose(e);
+  const isOut = (e: WorkEntry) => times.markOf(e) === 'open' || times.isLoose(e);
   /** Kullanıcının değiştirdiği işaretler. Dokunulmayan kayıt, GitLab’a girilmediyse işaretlidir. */
   let marks = $state<Record<Id, boolean>>({});
   const also = $derived(others.filter((e) => marks[e.id] ?? (mine ? opened.ids.includes(e.id) : isOut(e))).map((e) => e.id));

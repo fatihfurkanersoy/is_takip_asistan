@@ -2,10 +2,9 @@
 // Yalnız GitLab’a girilmemiş ve issue’su seçilmemiş olanlara bakılır. Buradan hiçbir kayıt değişmez: listeyi kullanıcı düzeltir, bağı o kurar.
 import { LIMITS } from './assist-limits.ts';
 import { diffDays, type Day } from './dates.ts';
-import { bareIssue, normalText, rank, type PoolIssue } from './match.ts';
+import { bareIssue, rank, titleKey, type PoolIssue } from './match.ts';
 import type { Id, Project, State, WorkEntry } from './model.ts';
-import { fold } from './text.ts';
-import { markOf } from './work.ts';
+import { isBacked } from './time-sync.ts';
 
 export interface Mate {
   id: Id; title: string; day: Day; project: string | null;
@@ -14,7 +13,6 @@ export interface Mate {
   /** Yazılanlar modele sorulmadan da aynı işi gösteriyor. */
   close: boolean;
 }
-const nameOf = (e: Pick<WorkEntry, 'title'>) => fold(normalText(e.title));
 
 /** Kayıt, sıralamada bir iş gibi durur: aynı ürün ve çalışma kuralları burada da geçer (match.ts). */
 const asIssue = (e: WorkEntry, at: number): PoolIssue => ({ ...bareIssue({ project: '', iid: at, url: e.id }, 'assigned'), title: e.title, projectId: e.projectId });
@@ -26,11 +24,11 @@ const isAlike = (text: string, projectId: Id | null, others: PoolIssue[], projec
  * Aynı adla ya da aynı görevle yazılan kayıt her zaman aynı iştir.
  */
 export function matesOf(s: State, entry: WorkEntry, most: number = LIMITS.mates): Mate[] {
-  const projects = Object.values(s.projects), name = nameOf(entry);
-  const open = Object.values(s.workEntries).filter((e) => e.id !== entry.id && !e.link && markOf(e) === 'open' && !(e.projectId && entry.projectId && e.projectId !== entry.projectId));
+  const projects = Object.values(s.projects), name = titleKey(entry.title);
+  const open = Object.values(s.workEntries).filter((e) => e.id !== entry.id && !e.link && e.markedAt === null && !isBacked(e) && !(e.projectId && entry.projectId && e.projectId !== entry.projectId));
   const issues = open.map(asIssue), toward = isAlike(entry.title, entry.projectId, issues, projects), self = [asIssue(entry, 0)];
   return open.flatMap((e) => {
-    const same = nameOf(e) === name || (!!e.taskId && e.taskId === entry.taskId), r = toward.get(e.id);
+    const same = titleKey(e.title) === name || (!!e.taskId && e.taskId === entry.taskId), r = toward.get(e.id);
     if (!same && !r) return [];
     // Kısa yazılan kayıt uzun olanı da anlatabilir, iki yönden biri yeter.
     const back = r?.near ? isAlike(e.title, e.projectId, self, projects).get(entry.id) : undefined, close = same || !!r?.strong || (!!r?.near && !!back?.strong);

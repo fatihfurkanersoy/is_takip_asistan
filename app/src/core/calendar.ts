@@ -1,5 +1,5 @@
 import { addDays, dateOf, daysInMonth, diffDays, makeDay, monthOf, weekday, weekOf, yearOf, type Day } from './dates.ts';
-import type { Meeting, Repeat, State } from './model.ts';
+import type { ChatLink, Meeting, Repeat, State } from './model.ts';
 import { fold } from './text.ts';
 
 /** Takvimde görünen tek bir toplantı günü. Tekrarlananlarda aynı kayıttan birden çok üretilir. */
@@ -17,7 +17,15 @@ function fits(repeat: Repeat | null, first: Day, day: Day): boolean {
     default: return false;
   }
 }
+/** Toplantının takvimdeki hâli. Kullanıcının onayladığı kayıt o arada değiştiyse bununla anlaşılır. */
+export const meetingSign = (m: Meeting) => JSON.stringify([m.day, m.start, m.duration, m.place, m.repeat, m.until, m.skips]);
 export const occursOn = (m: Meeting, day: Day) => fits(m.repeat, m.day, day) && !(m.until && day > m.until) && !m.skips.includes(day);
+
+/** Chat’ten alınan davetin takvimdeki günü. Serinin o günü silindiyse ya da kalmadıysa boştur, yerine başka bir gün tahmin edilmez. */
+export function inviteDay(m: Meeting, x: Pick<ChatLink, 'spot' | 'day'>): Day | null {
+  const day = x.spot ?? x.day;
+  return !m.repeat ? m.day : day && occursOn(m, day) ? day : null;
+}
 
 const monthsOf = (day: Day) => yearOf(day) * 12 + monthOf(day) - 1;
 function inMonth(months: number, date: number): Day {

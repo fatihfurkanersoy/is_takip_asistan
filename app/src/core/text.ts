@@ -12,9 +12,10 @@ function foldChar(c: string) {
 
 /** Büyük küçük harfi ve Türkçe işaretleri eşitler. Uzunluk korunur, bulunan yer özgün metne uyar. */
 export function fold(text: string) {
-  let out = '';
-  for (let i = 0; i < text.length; i++) out += foldChar(text[i]!);
-  return out;
+  // Harf harf eklenen metin bellekte parçalı durur. Chat arşivinin aranan kopyası on binlerce metindir, tek seferde birleştirilir.
+  const out = new Array<string>(text.length);
+  for (let i = 0; i < text.length; i++) out[i] = foldChar(text[i]!);
+  return out.join('');
 }
 
 export const escapeRegExp = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -23,7 +24,6 @@ export const wordIndex = (text: string, word: string) => {
   if (!needle) return -1;
   return fold(text).search(new RegExp(`(?<![\\p{L}\\p{N}])${escapeRegExp(needle)}(?![\\p{L}\\p{N}])`, 'u'));
 };
-export const hasWord = (text: string, word: string) => wordIndex(text, word) !== -1;
 
 export const clean = (text: string, max = Infinity) => {
   const tidy = text.replace(/\s+/g, ' ').trim();
@@ -41,3 +41,10 @@ export const capitalize = (text: string) => (text ? text[0]!.toLocaleUpperCase('
 /** Yapıştırılan listenin satırları, madde ve kutu işaretleri olmadan. “3.3V” ve “-40” işaret değildir, ardından boşluk aranır. */
 export const listLines = (text: string) =>
   text.split(/\r?\n/).map((l) => l.replace(/^\s*(?:(?:[-*]|\d+[.)])\s+|•\s*)?(?:\[[ x]\]\s*)?/i, '').trim()).filter(Boolean);
+
+/** Metnin kısa parmak izi. Güvenlik için değil, “aynı mı kaldı?” sorusu içindir. */
+export function hash(text: string) {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 0x01000193);
+  return (h >>> 0).toString(36);
+}

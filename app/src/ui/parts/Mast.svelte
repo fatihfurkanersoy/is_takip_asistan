@@ -3,7 +3,7 @@
   import { a, type Nav } from '../lib/app.svelte.ts';
   import Bell from './Bell.svelte';
   import Icon from './Icon.svelte';
-  const MENU = [['today', 'sun', 'Planım'], ['projects', 'layers', 'Projeler'], ['calendar', 'calendar', 'Takvim'], ['worklog', 'book', 'Çalışma Günlüğü'], ['gitlab', 'git', 'GitLab']] as const;
+  const MENU = [['today', 'sun', 'Planım'], ['projects', 'layers', 'Projeler'], ['calendar', 'calendar', 'Takvim'], ['worklog', 'book', 'Çalışma Günlüğü'], ['gitlab', 'git', 'GitLab'], ['chat', 'chat', 'Chat']] as const;
   const current = (id: Nav) => (a.nav === id ? 'page' : undefined);
 </script>
 

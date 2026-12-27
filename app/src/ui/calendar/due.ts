@@ -1,6 +1,6 @@
 // Takvimdeki teslimlerin ortak davranışı: ay hücresi, haftanın üstü ve alttaki listeler aynı adı, rengi ve tıklamayı kullanır.
 import { diffDays, fmtDay } from '../../core/dates.ts';
-import type { Delivery } from '../../core/my-issues.ts';
+import { dueTone, type Delivery } from '../../core/my-issues.ts';
 import type { Id } from '../../core/model.ts';
 import { kindOf } from '../../core/team.ts';
 import { a, nameOf } from '../lib/app.svelte.ts';
@@ -10,7 +10,7 @@ export const titleOf = (d: Delivery) => d.mine?.issue.title ?? d.tasks[0]!.title
 export const projectIdOf = (d: Delivery): Id | null => (d.mine ? d.mine.projectId : d.tasks[0]!.projectId);
 /** Projenin adı. Projesi bilinmeyen GitLab işinde etiketindeki tür, o da yoksa boş. */
 export const projectName = (d: Delivery) => (projectIdOf(d) ? nameOf(projectIdOf(d)) : d.mine ? kindOf(d.mine.issue.labels) : '');
-export const toneOf = (d: Delivery) => (d.day < a.today ? 'late' : d.day === a.today ? 'today' : 'later');
+export const toneOf = (d: Delivery) => dueTone(d.day, a.today);
 /** Ekran okuyucuya ve üzerine gelene söylenen tam metin. */
 export function spokenDue(d: Delivery): string {
   const late = diffDays(d.day, a.today);

@@ -10,7 +10,7 @@
 
   const kind = $derived(times.ask!.kind), e = $derived(a.state.workEntries[times.ask!.id]);
   const logs = $derived(e ? logsOf(a.state, e) : []), mates = $derived(e ? matesIn(a.state, e) : []);
-  const wipes = $derived(!!e && times.isMine(e));
+  const pool = $derived(e?.source?.pool), wipes = $derived(!!e && !pool && times.isMine(e));
   let box = $state<HTMLDialogElement>();
   $effect(() => box?.showModal());
   // Satır bu arada gittiyse sorulacak bir şey kalmamıştır.
@@ -37,10 +37,11 @@
       <div class="pair"><h2 id="soru-baslik">{kind === 'clear' ? 'GitLab’dan da silinsin mi?' : 'Silmek yerine gizlensin mi?'}</h2><button type="button" class="icon" aria-label="Kapat" onclick={() => box!.close()}><Icon name="x" /></button></div>
       <div class="askof">
         <p class="underof">{[`${fmtDay(e.day)} ${yearOf(e.day)}`, workProject(a.state, e)].filter(Boolean).join(' · ')} {#if e.link}<IssueChip link={e.link} plain />{/if}</p>
-        <p class="asktitle"><span>{e.title}</span><b>{shortSpan(e.source!.minutes)}</b></p>
-        {#each mates as m (m.id)}<p class="asktitle also"><span>{m.title}</span><b>{shortSpan(m.source!.minutes)}</b></p>{/each}
+        <p class="asktitle"><span>{e.title}</span><b>{pool ? '' : shortSpan(e.source!.minutes)}</b></p>
+        {#each mates as m (m.id)}<p class="asktitle also"><span>{m.title}</span><b>{pool ? '' : shortSpan(m.source!.minutes)}</b></p>{/each}
       </div>
-      {#if mates.length}<p>GitLab’daki {logs.length > 1 ? `${logs.length} kayıt` : 'tek kayıt'} bu çalışmaların ortak süresi. {wipes ? planText(clearPlan(a.state, e)) : ''}</p>
+      {#if pool}<p>GitLab’daki {shortSpan(pool.total)} bu çalışmaların ortak süresi, daha paylaştırılmadı. Oradan silmek için önce uyarılardan paylaştır.</p>
+      {:else if mates.length}<p>GitLab’daki {logs.length > 1 ? `${logs.length} kayıt` : 'tek kayıt'} bu çalışmaların ortak süresi. {wipes ? planText(clearPlan(a.state, e)) : ''}</p>
       {:else if logs.length > 1}<p>GitLab’da bu çalışmanın {logs.length} kaydı var: {logs.map((t) => shortSpan(Math.round(t.seconds / 60))).join(' ve ')}.</p>{/if}
       {#if kind === 'clear'}
         <p>Çalışma kaydı günlükte kalır. Yalnızca işareti kaldırırsan satırda <b>“GitLab’da kayıt var”</b> uyarısını görürsün.</p>

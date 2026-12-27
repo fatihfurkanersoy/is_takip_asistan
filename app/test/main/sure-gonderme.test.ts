@@ -44,6 +44,18 @@ test('dünkü iki saat bugün çift tıklanınca dünün gününe, günlükteki 
   assert.equal(yazilan().length, 1);
 });
 
+test('geri almadan önce etkisi yazar: gönderilmeden satır da gider, gönderildikten sonra süre iki yerde de kalır', async () => {
+  const k = await kur(), { own } = k.records, projectId = own.run({ type: 'project.add', name: 'Motor ECU', color: '#ff7a6b', icon: 'chip' }).created!;
+  assert.equal(own.undoInfo.undo!.effect, null, 'söylenecek bir şey yoksa yalnız işlemin adı durur');
+  const id = own.run({ type: 'task.add', title: 'Sayaçları sıfırla', projectId, link: { project: 'ekip/isler', iid: 31, url: `${s.url}/ekip/isler/-/issues/31` } } as never).created!;
+  own.run({ type: 'work.finish', id, day: DUN, minutes: 60 });
+  assert.equal(own.undoInfo.undo!.effect, 'Görev yeniden açılacak. Günlükteki satırı kaldırılacak (1 saat).');
+  await k.send.send(Object.keys(own.state.workEntries)[0]!);
+  assert.equal(own.undoInfo.undo!.effect, 'Görev yeniden açılacak. GitLab’a gönderilen 1 saat günlükte ve GitLab’da kalacak.');
+  own.undo();
+  assert.deepEqual([own.state.tasks[id]!.doneAt, Object.values(own.state.workEntries).map((e) => e.minutes), sunucuda().length], [null, [60], 1], 'yazdığı gibi oldu');
+});
+
 test('aynı işin iki satırı ayrı ayrı yazılır, art arda gönderirken gün yeniden okunmaz', async () => {
   const k = await kur(), [a, b] = [k.yaz(DUN, 'Test', 30), k.yaz(DUN, 'Rapor', 45)];
   assert.deepEqual(await Promise.all([k.send.send(a), k.send.send(b)]), ['sent', 'sent']);
@@ -198,7 +210,7 @@ test('günü değişen satır onayla eski gününden silinip yenisine yazılır'
   await k.send.send(id);
   degis(k, 'Test', { day: '2026-12-23' });
   await esitle(k);
-  assert.deepEqual([kisa(k), sunucuda().length], [[['Test', 60, 'done', 'moved']], 1]);
+  assert.deepEqual([kisa(k), sunucuda().length], [[['Test', 60, 'changed', 'moved']], 1]);
   await duzelt(k, 'Test');
   assert.deepEqual([sunucuda(), kisa(k)[0]![3]], [[[31, '2026-12-23', 60, 'Test']], null]);
 });

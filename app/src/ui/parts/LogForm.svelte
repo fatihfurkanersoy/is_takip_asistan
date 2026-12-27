@@ -3,6 +3,7 @@
   import { onMount, tick, untrack } from 'svelte';
   import { FIRST_DAY } from '../../core/commands.ts';
   import { addDays, dayName, fmtFar, isDay, SUNDAY, weekday, type Day } from '../../core/dates.ts';
+  import { issueOf } from '../../core/gitlab.ts';
   import { isAskable, type PoolIssue } from '../../core/match.ts';
   import type { Id, WorkLink } from '../../core/model.ts';
   import { fieldSpan, readSpan, shortSpan } from '../../core/work.ts';
@@ -56,7 +57,7 @@
   const task = untrack(() => (log.from ? undefined : a.state.tasks[log.id]));
   const adviser = new Adviser();
   let picked = $state.raw<{ id: Id; link: WorkLink } | null>(null), listing = $state(false);
-  const loose = $derived(!!task && !task.link && !a.state.sections[task.sectionId ?? '']?.link && !there?.link);
+  const loose = $derived(!!task && !issueOf(task, a.state.sections) && !there?.link);
   const advice = $derived(loose && !picked ? adviser.advice : null), link = $derived(loose ? (picked?.link ?? null) : null);
   $effect(() => {
     void adviser.ground;

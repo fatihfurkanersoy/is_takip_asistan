@@ -44,6 +44,8 @@ export interface Sahte {
   izinler: string[] | null;
   /** Projede süre yazma yetkisi. */
   yetki: boolean;
+  /** Projenin ve üst gruplarının milestone’ları. Null ise anahtar göremez. */
+  taslar: { id: number; due_date: string | null; updated_at: string }[] | null;
   /** İşin numarası → yorumları ve sistem notları. */
   yorumlar: Record<number, OrnekYorum[]>;
   /** Fotoğrafın yolu → içeriği. */
@@ -62,7 +64,7 @@ export interface Sahte {
 export async function sahteGitLab(): Promise<Sahte> {
   const s: Sahte = {
     url: '', istekler: [], isler: [], birlesenler: [], olaylar: [], projeler: { 7: 'ekip/isler', 8: 'gomulu/ecu' }, wikiler: {},
-    hesaplar: { [ANAHTAR]: deniz }, uyeler: [], etiketler: [], sablonlar: {}, depo: true, yayin: '17.4.2-ee', sureler: [], surum: '16.0', izinler: ['api'], yetki: true, yazmada: [], yorumlar: {}, fotograflar: {}, enCok: 0, gecikme: 0, araya: null,
+    hesaplar: { [ANAHTAR]: deniz }, uyeler: [], etiketler: [], sablonlar: {}, depo: true, yayin: '17.4.2-ee', sureler: [], surum: '16.0', izinler: ['api'], yetki: true, yazmada: [], taslar: [], yorumlar: {}, fotograflar: {}, enCok: 0, gecikme: 0, araya: null,
     kapat: () => new Promise((r) => { sunucu.closeAllConnections(); sunucu.close(() => r()); }),
   };
   let acik = 0;
@@ -123,13 +125,14 @@ export async function sahteGitLab(): Promise<Sahte> {
       if (!adi) return sayfala(Object.keys(s.sablonlar).map((name) => ({ key: name, name })));
       return adi in s.sablonlar ? gonder({ name: adi, content: s.sablonlar[adi] }) : gonder({ message: '404 Template Not Found' }, 404);
     }
-    const proje = /^\/api\/v4\/projects\/([^/]+)(\/issues(?:\/(\d+)\/notes)?|\/members\/all|\/labels)?$/.exec(u.pathname);
+    const proje = /^\/api\/v4\/projects\/([^/]+)(\/issues(?:\/(\d+)\/notes)?|\/members\/all|\/labels|\/milestones)?$/.exec(u.pathname);
     if (proje) {
       const ad = decodeURIComponent(proje[1]!), giris = Object.entries(s.projeler).find(([id, yol]) => id === ad || yol === ad);
       if (!giris) return gonder({ message: '404 Project Not Found' }, 404);
       if (!proje[2]) return gonder({ id: Number(giris[0]), name: giris[1].split('/').at(-1), path_with_namespace: giris[1], web_url: `${s.url}/${giris[1]}` });
       if (proje[2] === '/members/all') return s.uyeler ? sayfala(s.uyeler as unknown as Kayit[]) : gonder({ message: '403 Forbidden' }, 403);
       if (proje[2] === '/labels') return s.etiketler ? sayfala(s.etiketler.map((e, i) => ({ id: 500 + i, color: '#428BCA', ...e, ...(u.searchParams.get('with_counts') !== 'true' && { open_issues_count: undefined }) }))) : gonder({ message: '403 Forbidden' }, 403);
+      if (proje[2] === '/milestones') return s.taslar ? sayfala(s.taslar.filter((t) => t.updated_at >= (u.searchParams.get('updated_after') ?? ''))) : gonder({ message: '403 Forbidden' }, 403);
       // Eski sunucu gibi: yorum süzgecini tanımaz, sistem notlarını da gönderir.
       if (proje[3]) return sayfala((s.yorumlar[Number(proje[3])] ?? []) as unknown as Kayit[]);
       const iidler = u.searchParams.getAll('iids[]').map(Number), durum = u.searchParams.get('state'), kisisel = u.searchParams.get('scope') === 'assigned_to_me' && ben;
@@ -214,6 +217,6 @@ export const ekipIsi = (s: Sahte, i: OrnekIs): Kayit => ({
 });
 /** Sunucuyu deneme ekibiyle ya da verilen işlerle doldurur: anahtar Deniz’indir. */
 export function ekibiKur(s: Sahte, isler?: OrnekIs[]) {
-  Object.assign(s, { hesaplar: { [ANAHTAR]: deniz }, uyeler, yorumlar: isler ? {} : ornekYorumlar(), fotograflar: {}, etiketler: [], sablonlar: {}, depo: true, yayin: '17.4.2-ee', istekler: [], birlesenler: [], olaylar: [], sureler: [], surum: '16.0', izinler: ['api'], yetki: true, yazmada: [], araya: null, enCok: 0, gecikme: 0 });
+  Object.assign(s, { hesaplar: { [ANAHTAR]: deniz }, uyeler, yorumlar: isler ? {} : ornekYorumlar(), fotograflar: {}, etiketler: [], sablonlar: {}, depo: true, yayin: '17.4.2-ee', istekler: [], birlesenler: [], olaylar: [], sureler: [], surum: '16.0', izinler: ['api'], yetki: true, yazmada: [], taslar: [], araya: null, enCok: 0, gecikme: 0 });
   s.isler = (isler ?? ornekIsler()).map((i) => ekipIsi(s, i));
 }

@@ -3,7 +3,7 @@
   // Yalnız gösterir: listeye bakmak, süzmek ya da işi açmak görev, öneri veya süre kaydı üretmez.
   import { tick } from 'svelte';
   import { diffDays, fmtFar, fmtNear, type Day } from '../../core/dates.ts';
-  import type { MyIssue } from '../../core/my-issues.ts';
+  import { dueTone, type MyIssue } from '../../core/my-issues.ts';
   import { isLate, kindOf } from '../../core/team.ts';
   import { team } from '../gitlab/team.svelte.ts';
   import { a, colorOf, nameOf } from '../lib/app.svelte.ts';
@@ -41,7 +41,6 @@
 
   const projectOf = ({ projectId, issue }: MyIssue) => (projectId ? nameOf(projectId) : kindOf(issue.labels));
   const dayText = (due: Day | null) => (!due ? 'Tarihsiz' : due === a.today ? 'Bugün' : fmtNear(due, a.today));
-  const toneOf = (due: Day | null) => (!due ? 'none' : due < a.today ? 'late' : due === a.today ? 'today' : 'later');
   function spoken(x: MyIssue) {
     const { iid, title, due } = x.issue, project = projectOf(x);
     const when = !due ? 'son tarihi yok' : due === a.today ? 'son gün bugün' : due < a.today ? `son günü ${fmtFar(due, a.today)}, ${diffDays(due, a.today)} gün gecikti` : `son gün ${fmtFar(due, a.today)}`;
@@ -68,7 +67,7 @@
         <button
           type="button" class={['mine', { cut: !a.allMine && i >= fits }]} inert={!a.allMine && i >= fits} style:--pc={colorOf(x.projectId)} data-issue={x.issue.iid} aria-label={spoken(x)} title={spoken(x)}
           onclick={() => openLink(x.issue.url)} onfocus={seen} onblur={left}>
-          <span class="myno">#{x.issue.iid}</span><span class="myname">{x.issue.title}</span><span class={['myproject', { unknown: !x.projectId }]}>{projectOf(x)}</span><span class="myday" data-tone={toneOf(x.issue.due)}>{dayText(x.issue.due)}</span>
+          <span class="myno">#{x.issue.iid}</span><span class="myname">{x.issue.title}</span><span class={['myproject', { unknown: !x.projectId }]}>{projectOf(x)}</span><span class="myday" data-tone={dueTone(x.issue.due, a.today)}>{dayText(x.issue.due)}</span>
         </button>
       {/each}
     </div>

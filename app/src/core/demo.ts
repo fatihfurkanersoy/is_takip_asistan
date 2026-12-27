@@ -36,7 +36,7 @@ export function demoState(ctx: Context): State {
     });
     const [first, second] = sections.map((title, i) =>
       add('sections', { id: ctx.id(), projectId: id, title, pos: pos * 2 + i, link: null })) as [Id, Id];
-    add('messages', { id: ctx.id(), projectId: id, text: chat, author: 'Ahmet', day: day(-3), ref: null, createdAt: at(-3) });
+    add('messages', { id: ctx.id(), projectId: id, text: chat, author: 'Ahmet', day: day(-3), ref: null, reader: null, createdAt: at(-3) });
     return { id, name, first, second };
   };
   const motor = project(1, 'Motor ECU', 'chip', '#ff7b61', at(0, 552), 'Paket kaybı %3’ten %1’e düştü.',
@@ -56,7 +56,7 @@ export function demoState(ctx: Context): State {
   const task = (p: P, title: string, more: Partial<Tables['tasks']> = {}) =>
     add('tasks', {
       id: ctx.id(), projectId: p.id, sectionId: p.first, title, week, day: null, due: null, dueSetAt: null, autoDue: null, doneAt: null, pos: ++pos, memo: null,
-      steps: [], link: null, createdAt: at(-5), ...more,
+      steps: [], link: null, declined: null, createdAt: at(-5), ...more,
     });
   task(motor, 'Dünkü testin raporunu yaz', {
     day: today, link: issue(142),

@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { ac, bitir, dugme, grup, kayitlar, komut, satir, satirlar, sayi, type Uygulama } from './yardim.ts';
+import { cagir, ac, bitir, dugme, grup, kayitlar, komut, satir, satirlar, sayi, type Uygulama } from './yardim.ts';
 
 async function dene(ad: string, secenek: Parameters<typeof ac>[0], is: (u: Uygulama) => Promise<void>) {
   await test(ad, async () => {
@@ -129,6 +129,18 @@ await dene('yedek alınır, yedeğe dönülür', { ornek: false }, async (u) => 
     await satir(p, 'Yedekten önce').waitFor();
     assert.equal(await satir(p, 'Yedekten sonra').count(), 0);
     assert.deepEqual(Object.values((await kayitlar(p)).workEntries).map((e) => [e.title, e.minutes]), [['Yedekten önceki çalışma', 95]], 'günlük de yedekteki hâlinde');
+    // Seçilmiş yedek örnek verilerden uygulanamaz, kendi kayıtlarına dönünce yeniden seçilir.
+    await dugme(p, 'Ayarlar').click();
+    await dugme(p, 'Yedekten dön').click();
+    await p.getByText('GitLab’daki süreler ve Chat arşivi değişmez').waitFor();
+    await cagir(p, 'demo', true);
+    await dugme(p, 'Ayarlar').click();
+    await p.getByText('Veri klasörü').waitFor();
+    assert.deepEqual(await Promise.all(['Yedek al', 'Yedekten dön', 'Bu yedeğe dön'].map((ad) => dugme(p, ad).count())), [0, 0, 0]);
+    for (const is of ['backup', 'pickBackup', 'restore']) await assert.rejects(cagir(p, is as 'backup'), /kendi kayıtların/);
+    await dugme(p, 'Kendi kayıtlarıma dön').click();
+    await p.locator('.demobar').waitFor({ state: 'detached' });
+    await assert.rejects(cagir(p, 'restore'), /Önce bir yedek seç/);
     // Asistan yedeği olmayan dosya reddedilir.
     fs.writeFileSync(dosya, 'merhaba');
     await dugme(p, 'Ayarlar').click();

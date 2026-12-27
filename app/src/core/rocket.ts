@@ -1,10 +1,11 @@
 // Rocket.Chat mesajı: bağlantısının okunması ve sunucudan gelen yanıtın süzülmesi.
+import { row, str } from './chat/message.ts';
 import { dayAt, type Day } from './dates.ts';
 import { Draft, type Change, type Id, type Message, type State } from './model.ts';
 import { cleanLines, webUrl } from './text.ts';
 
-/** Kopyalanan mesaj bağlantısı: sunucunun adresi ve mesajın kimliği. */
-export interface MessageLink { url: string; id: string; href: string }
+/** Kopyalanan mesaj bağlantısı: sunucunun adresi, mesajın kimliği ve özel mesaj olup olmadığı. */
+export interface MessageLink { url: string; id: string; href: string; direct: boolean }
 /** Mesajdan alınanlar. Günü anlaşılmayan mesajın günü boştur. */
 export interface ChatMessage { text: string; author: string; day: Day | null }
 
@@ -16,7 +17,7 @@ const before = (u: URL, page: RegExp) => u.origin + u.pathname.slice(0, u.pathna
 
 export function messageLink(text: string): MessageLink | null {
   const href = text.trim(), u = /\s/.test(href) ? null : webUrl(href), id = u?.searchParams.get('msg') ?? '';
-  return u && ROOM.test(u.pathname) && /^[\w.-]{5,100}$/.test(id) ? { url: before(u, ROOM), id, href } : null;
+  return u && ROOM.test(u.pathname) && /^[\w.-]{5,100}$/.test(id) ? { url: before(u, ROOM), id, href, direct: ROOM.exec(u.pathname)![0] === '/direct/' } : null;
 }
 /** Yapıştırılandan mesaj bağlantısını ayırır. Bağlantı yoksa hepsi metindir. */
 export function splitMessage(typed: string): { text: string; ref: string | null } {
@@ -30,9 +31,6 @@ export function serverUrl(text: string): string | null {
 }
 export const messageName = (m: Pick<Message, 'text'>) => m.text || 'Rocket.Chat mesajı';
 
-type Row = Record<string, unknown>;
-const row = (x: unknown): Row => (typeof x === 'object' && x !== null && !Array.isArray(x) ? (x as Row) : {});
-const str = (x: unknown) => (typeof x === 'string' ? x.trim() : '');
 /** Sunucunun yanıtı güvenilmeyen veridir: yalnız beklenen alanlar alınır. Silinmiş ve şifreli mesajda boş döner. */
 export function toMessage(reply: unknown): ChatMessage | null {
   const m = row(row(reply).message), u = row(m.u), first = row(Array.isArray(m.attachments) ? m.attachments[0] : null);
@@ -52,8 +50,14 @@ export const unread = (s: State, url: string): { id: Id; msgId: string }[] =>
 /** En son saklanan mesajın sunucusu. Bağlanırken adres yeniden sorulmasın. */
 export const knownServer = (s: State): string =>
   Object.values(s.messages).sort((a, b) => b.createdAt - a.createdAt).map((m) => messageLink(m.ref ?? '')?.url).find(Boolean) ?? '';
-export function fillMessage(s: State, id: Id, { text, author, day }: ChatMessage): Change[] {
+/** Chat’te aranabilen kopyalar: yalnız bu hesabın okudukları. Kaynağı bilinmeyen kayıt saklandığı projede kalır. */
+export const readBy = (s: State, { url, user, dms }: { url: string; user: Id; dms: boolean }): { m: Message; msgId: string }[] =>
+  Object.values(s.messages).flatMap((m) => {
+    const link = m.reader === user && m.text ? messageLink(m.ref ?? '') : null;
+    return link?.url === url && (dms || !link.direct) ? [{ m, msgId: link.id }] : [];
+  });
+export function fillMessage(s: State, id: Id, { text, author, day }: ChatMessage, reader: Id): Change[] {
   const d = new Draft(s), m = d.get('messages', id);
-  if (m && !m.text) d.patch('messages', id, { text, author, day: day ?? m.day });
+  if (m && !m.text) d.patch('messages', id, { text, author, day: day ?? m.day, reader });
   return d.changes();
 }

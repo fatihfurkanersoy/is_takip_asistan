@@ -1,10 +1,9 @@
 // Çalışmaya uyan işin arandığı havuz: kayıtlar, kişisel okuma, ekip okuması ve havuzun kendi sınırlı okumaları birleşir.
 // Aynı iş için en yeni bilgi geçerlidir. Buradan kayıtlara, önerilere ya da ekibin önbelleğine bilgi dönmez.
-import { isDay, type Day } from './dates.ts';
-import { knownIssues, linkKey, pathOf, projectOfIssue, siteOf, type RawIssue } from './gitlab.ts';
-import { normalText, type Done, type Pool, type PoolIssue, type Tie } from './match.ts';
+import { knownIssues, linkKey, pathOf, projectOfIssue, siteOf, timeOf, type RawIssue } from './gitlab.ts';
+import { titleKey, type Done, type Pool, type PoolIssue, type Tie } from './match.ts';
 import type { IssueLink, State, WorkLink } from './model.ts';
-import { donePercent, mentionsIn, type Names, type RawPerson, type RawTeamIssue, type Team } from './team.ts';
+import { donePercent, issueDue, mentionsIn, type Names, type RawPerson, type RawTeamIssue, type Team } from './team.ts';
 import { clean, fold } from './text.ts';
 
 /** Okunan işin aramaya yeten özeti. Açıklaması okunurken değerlendirilir, bellekte tutulmaz. */
@@ -12,12 +11,10 @@ export interface SeenIssue extends Pick<PoolIssue, 'iid' | 'title' | 'labels' | 
   done: Exclude<Done, 'gone'> | null;
   mine: boolean; named: boolean;
 }
-const timeOf = (iso: string | null) => Date.parse(iso ?? '') || 0;
-const dayOf = (x: string | null | undefined): Day | null => (x && isDay(x) ? x : null);
 /** Kapatılmış iş ile GitLab’da açık duran ama açıklamasında %100 yazan iş ayrı söylenir. */
 const doneOf = (i: { state: string; description: string | null }): SeenIssue['done'] => (i.state !== 'opened' ? 'closed' : donePercent(i.description) === 100 ? 'finished' : null);
 export const seenIssue = (i: RawTeamIssue, me: RawPerson | null, names: Names): SeenIssue => ({
-  iid: i.iid, title: clean(i.title, 300), labels: i.labels, done: doneOf(i), at: timeOf(i.updated_at), due: dayOf(i.due_date),
+  iid: i.iid, title: clean(i.title, 300), labels: i.labels, done: doneOf(i), at: timeOf(i.updated_at), due: issueDue(i),
   people: i.assignees.map(({ username, name }) => ({ username, name })), mine: me !== null && i.assignees.some((p) => p.id === me.id),
   named: me !== null && [i.title, i.description].some((t) => mentionsIn(t, names).includes(me.id)),
 });
@@ -28,8 +25,8 @@ export interface Sources {
   home: { url: string; project: string } | null;
   /** Kayıtlardaki önerilerin okunduğu an ve okuyan hesap. `whole`, o okumanın bana atanmış işlerin tamamını gördüğünü söyler. */
   at: number | null; me: number | null; whole: boolean;
-  /** Aynı okumada son tarihi işin kendisinden gelenler (kayıttaki tarih milestone’un da olabilir) ile %100 tamamlanmış olanlar. */
-  dated: readonly number[]; ended: readonly number[];
+  /** Aynı okumada açıklamasında %100 yazan açık işler. */
+  ended: readonly number[];
   /** O okumanın gördüğü işler: bana atanmış olanlar ile görevlerime bağlı olanlar. */
   personal: { at: number; issues: RawIssue[]; linked: RawIssue[] } | null;
   /** Ekip okuması: projenin bütün açık işleri, yanında %100 tamamlananlar ve son tam okumadan sonra kapananlar. */
@@ -51,7 +48,7 @@ export interface FullPool extends Pool {
 }
 type Found = PoolIssue & { mine: boolean; named: boolean; linked: boolean };
 
-export function buildPool({ state, home, at, me, whole, dated, ended, personal, team, finished, listed, pages, closed }: Sources): FullPool {
+export function buildPool({ state, home, at, me, whole, ended, personal, team, finished, listed, pages, closed }: Sources): FullPool {
   const found = new Map<string, Found>(), projects = Object.values(state.projects), site = home && `${home.url}/${home.project}`;
   const placeOf = (title: string, labels: string[]) => projectOfIssue(projects, title, labels)?.id ?? null;
   const here = (iid: number): WorkLink => ({ project: home!.project, iid, url: `${site}/-/issues/${iid}` });
@@ -68,10 +65,9 @@ export function buildPool({ state, home, at, me, whole, dated, ended, personal, 
   /** Kişisel okuma tamsa, önceden benim olup artık gelmeyen iş kapanmış ya da başkasına geçmiştir. Yarım okumada gelmemesi bir şey söylemez. */
   const settleMine = (still: (i: Found) => boolean) => { if (whole) for (const i of found.values()) if (i.mine && isHere(i) && !still(i)) Object.assign(i, { mine: false, done: i.done ?? 'gone' }); };
   /** Kayıttaki bağlantının söyledikleri. */
-  const fromLink = (link: IssueLink): Pick<PoolIssue, 'done' | 'due' | 'at'> => {
-    const mine = isHere({ link });
-    return { done: link.state === 'closed' ? 'closed' : mine && ended.includes(link.iid) ? 'finished' : null, due: mine && dated.includes(link.iid) ? link.due : null, at: link.at ?? 0 };
-  };
+  const fromLink = (link: IssueLink): Pick<PoolIssue, 'done' | 'due' | 'at'> => ({
+    done: link.state === 'closed' ? 'closed' : isHere({ link }) && ended.includes(link.iid) ? 'finished' : null, due: link.due, at: link.at ?? 0,
+  });
 
   // Okumalar eskiden yeniye işlenir. Kayıtlar da son kişisel okumanın sonucudur, daha yeni bir ekip okumasını ezmez.
   const readings: { at: number; apply: () => void }[] = [{ at: at ?? 0, apply() {
@@ -103,7 +99,7 @@ export function buildPool({ state, home, at, me, whole, dated, ended, personal, 
     } });
   }
   if (home && personal) {
-    const named = (i: RawIssue) => ({ title: clean(i.title, 300), labels: i.labels, done: doneOf(i), due: dayOf(i.due_date), at: timeOf(i.updated_at) });
+    const named = (i: RawIssue) => ({ title: clean(i.title, 300), labels: i.labels, done: doneOf(i), due: issueDue(i), at: timeOf(i.updated_at) });
     readings.push({ at: personal.at, apply() {
       const seen = new Set(personal.issues.map((i) => i.iid));
       settleMine((i) => seen.has(i.iid));
@@ -139,7 +135,7 @@ const SKEW = 10 * 60_000;
  * başlık GitLab’da değiştirildiyse kullanıcının formdan sonra açtığı. Kimin açtığı bilinmiyorsa yalnız ada bakılır.
  */
 export function openedIssue({ title, since, known }: Watched, me: number | null, newest: readonly { issue: RawTeamIssue; by: number | null }[]): number | null {
-  const fresh = newest.filter((x) => !known.has(x.issue.iid) && (me === null || x.by === null || x.by === me)), nameOf = (t: string) => fold(normalText(t));
-  const same = fresh.find((x) => title && nameOf(x.issue.title) === nameOf(title)), mine = fresh.filter((x) => me !== null && x.by === me && timeOf(x.issue.created_at) >= since - SKEW);
+  const fresh = newest.filter((x) => !known.has(x.issue.iid) && (me === null || x.by === null || x.by === me));
+  const same = fresh.find((x) => title && titleKey(x.issue.title) === titleKey(title)), mine = fresh.filter((x) => me !== null && x.by === me && timeOf(x.issue.created_at) >= since - SKEW);
   return (same ?? mine.sort((a, b) => b.issue.iid - a.issue.iid)[0])?.issue.iid ?? null;
 }

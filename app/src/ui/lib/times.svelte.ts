@@ -6,10 +6,10 @@ import { addDays, clock, dayAt, fmtNear, fmtShort, minutesAt, type Day } from '.
 import { isHome } from '../../core/gitlab.ts';
 import type { Id, WorkEntry, WorkLink } from '../../core/model.ts';
 import { checkedAt, lastCheck } from '../../core/time-cover.ts';
-import { clearPlan, fixPlan, logsOf, planSign, planText } from '../../core/time-plan.ts';
+import { clearPlan, fixPlan, logsOf, matesIn, planSign, planText } from '../../core/time-plan.ts';
 import { isBacked, linkOf } from '../../core/time-sync.ts';
-import { askedOf, gapOf, isCalm, placeOf, troublesOf, type Gap } from '../../core/time-view.ts';
-import { markOf, shortSpan, type Mark } from '../../core/work.ts';
+import { askedOf, gapOf, hintsOf, markOf, placeOf, strayOf, troublesOf, writesTo, type Gap, type Mark } from '../../core/time-view.ts';
+import { shortSpan } from '../../core/work.ts';
 import type { Period } from '../../core/work-period.ts';
 import { a, attempt } from './app.svelte.ts';
 import { api } from './bridge.ts';
@@ -40,6 +40,8 @@ class Times {
   /** Üçgendeki sayı. “Böyle kalsın” denenler içinde değildir. */
   waiting = $derived(this.troubles.filter((t) => !t.calm));
   #asked = $derived(askedOf(this.troubles));
+  /** Farkı olan satır → paneldeki farkı. Ortak süresi değişen satırların hepsi aynı farktadır. */
+  #keys = $derived(new Map(this.troubles.flatMap((t) => (!('entry' in t) ? [] : t.kind === 'pool' ? t.rows : [t.entry]).map((e) => [e.id, t.key] as const))));
   /** Bekleyen tek şey aynısı başka günde de yazan çalışmalar: bunlar hata olmayabilir, üçgen ve kart turuncuya dönmez. */
   mild = $derived(this.waiting.length > 0 && this.waiting.every((t) => t.kind === 'twin'));
   /** Üçgenin adı ve karttaki satır. */
@@ -59,19 +61,19 @@ class Times {
   });
   #home = $derived(isHome(a.state, a.settings.gitlab.url, a.settings.gitlab.project));
   /** Süre yazılabiliyor. İzin eksikse düğmeler durur, basınca anahtarın yenilenmesi istenir. */
-  writes = $derived(this.on && (a.times.send === 'on' || a.times.send === 'scope'));
+  writes = $derived(this.on && writesTo(a.times.send));
+  #hints = $derived(hintsOf(a.state, a.settings.gitlab, this.on ? a.times.send : 'off', this.on ? a.times.working : {}));
 
   /** Tiki GitLab’a süre yazan satır: bağlı projenin bir işine bağlıdır. */
   sends = (link: WorkLink | null) => this.writes && !!link && this.#home(link);
   /** GitLab’daki kaydı şimdiki hesabın ve projenindir, oradan silinebilir. */
   isMine = (e: WorkEntry) => this.writes && isBacked(e) && (!e.source!.scope || e.source!.scope === a.times.scope);
   /** Süresinin gideceği bir GitLab işi olmayan satır: iş seçilmemiş ya da bağlı projenin değil. Tiki yeşile dönmez, kutusu kesik çizgilidir (K76). */
-  isLoose = (e: WorkEntry) => this.writes && !isBacked(e) && !this.#home(e.link);
-  /** Kutunun hâli. Bağlı olmayan satırın süresi GitLab’a yazılmadığı için sonradan değişmesi tiki bozmaz. */
-  markOf = (e: WorkEntry): Mark => {
-    const mark = markOf(e);
-    return mark === 'changed' && this.isLoose(e) ? 'done' : mark;
-  };
+  isLoose = (e: WorkEntry) => this.#hints.loose(e);
+  /** Kutunun hâli. Karttaki sayı, istatistik ve dışa aktarma da bunu okur. */
+  markOf = (e: WorkEntry): Mark => markOf(e, a.state.timeLogs, this.#hints);
+  /** Panelde farkı duran satır mı? */
+  isTrouble = (id: Id) => this.#keys.has(id);
   work = (id: Id) => a.times.working[id];
   gap = (e: WorkEntry) => gapOf(e, a.state.timeLogs);
   /** Satırın karşılığı belirsiz: panelde seçilmeden gönderilmez. */
@@ -83,11 +85,6 @@ class Times {
   };
   /** Kutusu seçim yapılmadan işlemeyen satır. Süresi GitLab’a gitmeyen satır, aynısı var diye bekletilmez: iki kez yazılacak bir süre yoktur. */
   isHeld = (e: WorkEntry) => this.#rivals.has(e.id) || (this.#twins.has(e.id) && !this.isLoose(e));
-  /** Kutunun görünen hâli. GitLab’daki süresi tutmayan işaret, yeşil değil kehribardır. */
-  boxOf(e: WorkEntry): Mark {
-    const mark = this.markOf(e), gap = this.gap(e);
-    return gap && gap !== 'kept' && !isCalm(e, gap) ? 'changed' : mark;
-  }
   /** “GitLab’a girilecekler” içinde mi? Kontrol bekleyenler üçgendedir, burada ikinci kez sayılmaz. */
   isDue = (e: WorkEntry) => {
     const mark = this.markOf(e);
@@ -98,10 +95,10 @@ class Times {
   async press(e: WorkEntry, edit: () => void) {
     const gap = this.gap(e), mark = this.markOf(e), local = (done: boolean) => a.run({ type: 'work.mark', id: e.id, done });
     if (this.work(e.id)) return;
-    if (this.troubles.some((t) => t.key === e.id) && gap !== 'kept') return this.open(e.id);
+    if (this.isTrouble(e.id) && gap !== 'kept') return this.open(e.id);
     if (this.isHeld(e)) return this.open(e.id);
     if (isBacked(e) && mark !== 'kept') return void (this.isMine(e) ? (this.ask = { kind: 'clear', id: e.id }) : await local(false));
-    if (mark === 'done') return void (await local(false));
+    if (mark === 'hand') return void (await local(false));
     if (!this.sends(e.link) || mark === 'changed') return void ((await local(true)) && this.isLoose(e) && this.warnLoose(e.link, e.title));
     if (e.minutes === null) {
       a.say('Önce süresini yaz, sonra GitLab’a gönder.', { warn: true, keep: false });
@@ -147,12 +144,17 @@ class Times {
     if (!plan.add.length && !plan.remove.length) return null;
     const run = async () => { if (!this.#lacks()) await attempt(() => api.fixTime(e.id, sign)); };
     if (!plan.remove.length) return { label: `${shortSpan(plan.add.reduce((n, x) => n + x.minutes, 0))} ekle`, confirm: null, run };
-    return { label: gap === 'moved' ? 'GitLab’da taşı' : `GitLab’ı ${shortSpan(e.minutes!)} yap`, confirm: planText(plan), run };
+    const whole = gap === 'pool' ? plan.add.reduce((n, x) => n + x.minutes, 0) : e.minutes!;
+    return { label: gap === 'moved' ? 'GitLab’da taşı' : `GitLab’ı ${shortSpan(whole)} yap`, confirm: planText(plan), run };
   }
   /** Farkı günlükte kapatan düzeltme. GitLab’a dokunmaz. */
   localOf(e: WorkEntry, gap: Gap): { label: string; command: Command } | null {
     const at = e.source!.minutes, type = 'work.edit', id = e.id;
+    if (gap === 'pool') return null;
     if (gap === 'moved') {
+      const stray = strayOf(e, a.state.timeLogs), logs = logsOf(a.state, e).filter((t) => t.seconds > 0);
+      // Kayıtları birkaç güne dağılmış satır tek güne alınamaz.
+      if (new Set(logs.map((t) => `${t.day}/${t.iid}`)).size > 1) return matesIn(a.state, e).length ? null : { label: stray.every((t) => t.iid === e.link?.iid) ? 'GitLab’daki günlerine ayır' : 'GitLab’daki gibi ayır', command: { type: 'time.spread', entry: id } };
       const { day, iid } = placeOf(e, a.state.timeLogs), log = logsOf(a.state, e)[0], other = iid !== null && iid !== e.link?.iid;
       if (!log) return null;
       return { label: other ? `Günlükte #${iid} yap` : `Günlüğü ${this.dayName(day)} gününe al`, command: { type, id, day, link: linkOf(log) } };
@@ -165,7 +167,7 @@ class Times {
 
   /** Uyarı panelini açar. Verilen satırın farkı ya da onun için sorulan kayıt öne gelir. */
   async open(id: Id | null = null) {
-    this.at = id && (this.#asked.get(id) ?? id);
+    this.at = id && (this.#asked.get(id) ?? this.#keys.get(id) ?? id);
     await tick();
     const panel = document.getElementById(PANEL);
     if (panel && !panel.matches(':popover-open')) panel.showPopover();

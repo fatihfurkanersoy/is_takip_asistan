@@ -39,6 +39,8 @@ export interface IssueLink {
   spent: number; estimate: number;
   /** GitLab’daki son değişiklik. 1.1.0’ın kaydettiği bağlantılarda bulunmaz. */
   at?: number;
+  /** İşin adı ile ürün, platform ve tür etiketleri. Okunduktan sonra bilinir. */
+  title?: string; labels?: string[];
 }
 export interface Task {
   id: Id; projectId: Id | null; sectionId: Id | null; title: string;
@@ -48,7 +50,10 @@ export interface Task {
   dueSetAt: number | null;
   /** Kullanıcı tarih vermeden ekledi: Asistan’ın koyduğu gün. İşi haftada tutar, son gün sayılmaz ve gecikme saydırmaz. Kullanıcı bir gün ya da son gün verince boşalır. */
   autoDue: Day | null;
-  doneAt: number | null; pos: number; memo: Note | null; steps: StepGroup[]; link: IssueLink | null; createdAt: number;
+  doneAt: number | null; pos: number; memo: Note | null; steps: StepGroup[]; link: IssueLink | null;
+  /** Kullanıcının bu görevden kaldırdığı ya da istemediği GitLab işleri, `linkKey` biçiminde. Kendiliğinden bağlanmaz, bir daha sorulmaz. */
+  declined: string[] | null;
+  createdAt: number;
 }
 export interface Wait { id: Id; projectId: Id | null; title: string; since: number; doneAt: number | null }
 
@@ -69,7 +74,12 @@ export interface NotePage {
   title: string; text: string; createdAt: number;
 }
 /** Rocket.Chat’ten elle saklanan mesaj. */
-export interface Message { id: Id; projectId: Id; text: string; author: string; day: Day; ref: string | null; createdAt: number }
+export interface Message {
+  id: Id; projectId: Id; text: string; author: string; day: Day; ref: string | null;
+  /** Metni hangi Rocket.Chat hesabının anahtarıyla okunduysa onun kimliği. Elle yazılmış ve eski kayıtlarda boştur, tahmin edilmez. */
+  reader: Id | null;
+  createdAt: number;
+}
 
 export interface Suggestion {
   id: Id; kind: 'task' | 'done'; source: 'gitlab' | 'ai'; projectId: Id | null; taskId: Id | null;
@@ -96,6 +106,7 @@ export type WorkLink = Pick<IssueLink, 'project' | 'iid' | 'url'>;
  * Satırın GitLab’daki karşılığı: sunucu, süre kayıtlarının numaraları, oradaki gün ve satırın payına düşen dakika.
  * Aynı numara iki satırda durursa o kayıt ikisini birlikte karşılar, dakikalar paylarıdır. Numarası olmayan kaynak, karşılığı bulunamamış işarettir.
  */
+export interface SharedTime { total: number; was: number; at: number }
 export interface WorkSource {
   site: string; ids: number[]; day: Day; minutes: number;
   /** Kayıtların projesi, sahibi ve işi. 1.10.0’a kadar alınanlarda yoktur, ilk okumada dolar. */
@@ -110,6 +121,11 @@ export interface WorkSource {
   half?: true;
   /** “Böyle kalsın” denen fark (`signOf`). Süreler değişince yeniden sorulur. */
   calm?: string;
+  /**
+   * Birkaç satırın ortak kaydı değişti ve hangisine kaç dakika düştüğü bilinmiyor. `total` GitLab’daki toplam, `was` öncekidir.
+   * Satırların payları (`minutes`) ile dağıtılmamış kalanın toplamı hep `total`dır.
+   */
+  pool?: SharedTime;
   /** GitLab’da süresi değişti ya da kaydı silindi (`gone`): oradaki önceki süre ve bunun görüldüğü an. */
   was?: { minutes: number; at: number };
 }
@@ -152,12 +168,26 @@ export interface TimeLog {
   /** Kullanıcı bu kaydı olduğu gibi bıraktı, artık sayılmaz. */
   leftAt: number | null;
 }
+/**
+ * Rocket.Chat’teki bir işin kullanıcının onayladığı kaydı. Kimliği hesap, oda, konuşma ve eylemdendir: aynı iş ikinci kez eklenmez.
+ * Mesaj metni taşımaz. Gün, saat ve yer kaynağın onaylandığı andaki hâlidir, sonraki değişiklik bunlarla karşılaştırılır.
+ */
+export interface ChatLink {
+  id: Id; kind: 'task' | 'meeting' | 'note'; record: Id;
+  day: Day | null; start: number | null; end: number | null; place: string | null;
+  /** Toplantının takvimdeki günü. Seri olduysa ya da taşındıysa hangi tekrarın bu davet olduğu bundan bilinir. */
+  spot: Day | null;
+  /** Onaylanan mesajların sürümü. */
+  version: string;
+  /** İptal edildiği hâlde kullanıcının kaydı tuttuğu an. */
+  keptAt: number | null; createdAt: number;
+}
 export interface AppRow { id: 'app'; focus: Id | null }
 
 export interface Tables {
   projects: Project; sections: Section; tasks: Task; waits: Wait; meetings: Meeting; messages: Message;
   notes: NotePage; suggestions: Suggestion; activities: Activity; workDays: WorkDay; workEntries: WorkEntry;
-  hiddenWorks: HiddenWork; timeLogs: TimeLog; app: AppRow;
+  hiddenWorks: HiddenWork; timeLogs: TimeLog; chatLinks: ChatLink; app: AppRow;
 }
 export type TableName = keyof Tables;
 export type State = { readonly [K in TableName]: Readonly<Record<Id, Tables[K]>> };
@@ -176,14 +206,14 @@ export const TABLES: { readonly [K in TableName]: Readonly<Record<keyof Tables[K
   sections: { id: 'text', projectId: 'text', title: 'text', pos: 'real', link: 'json?' },
   tasks: {
     id: 'text', projectId: 'text?', sectionId: 'text?', title: 'text', week: 'text?', day: 'text?', due: 'text?', dueSetAt: 'int?', autoDue: 'text?',
-    doneAt: 'int?', pos: 'real', memo: 'json?', steps: 'json', link: 'json?', createdAt: 'int',
+    doneAt: 'int?', pos: 'real', memo: 'json?', steps: 'json', link: 'json?', declined: 'json?', createdAt: 'int',
   },
   waits: { id: 'text', projectId: 'text?', title: 'text', since: 'int', doneAt: 'int?' },
   meetings: {
     id: 'text', projectId: 'text?', title: 'text', day: 'text', start: 'int', duration: 'int', repeat: 'text?',
     until: 'text?', skips: 'json', place: 'text?', attended: 'json?', createdAt: 'int',
   },
-  messages: { id: 'text', projectId: 'text', text: 'text', author: 'text', day: 'text', ref: 'text?', createdAt: 'int' },
+  messages: { id: 'text', projectId: 'text', text: 'text', author: 'text', day: 'text', ref: 'text?', reader: 'text?', createdAt: 'int' },
   notes: { id: 'text', projectId: 'text?', meetingId: 'text?', day: 'text', title: 'text', text: 'text', createdAt: 'int' },
   suggestions: {
     id: 'text', kind: 'text', source: 'text', projectId: 'text?', taskId: 'text?', title: 'text', reason: 'text',
@@ -197,12 +227,13 @@ export const TABLES: { readonly [K in TableName]: Readonly<Record<keyof Tables[K
     id: 'text', site: 'text', no: 'int', scope: 'text', day: 'text', iid: 'int', url: 'text', title: 'text', labels: 'json', seconds: 'int', summary: 'text',
     ask: 'json?', leftAt: 'int?',
   },
+  chatLinks: { id: 'text', kind: 'text', record: 'text', day: 'text?', start: 'int?', end: 'int?', place: 'text?', spot: 'text?', version: 'text', keptAt: 'int?', createdAt: 'int' },
   app: { id: 'text', focus: 'text?' },
 };
 export const TABLE_NAMES = Object.keys(TABLES) as TableName[];
 
 export const emptyState = (): State => ({
-  projects: {}, sections: {}, tasks: {}, waits: {}, meetings: {}, messages: {}, notes: {}, suggestions: {}, activities: {}, workDays: {}, workEntries: {}, hiddenWorks: {}, timeLogs: {},
+  projects: {}, sections: {}, tasks: {}, waits: {}, meetings: {}, messages: {}, notes: {}, suggestions: {}, activities: {}, workDays: {}, workEntries: {}, hiddenWorks: {}, timeLogs: {}, chatLinks: {},
   app: { app: { id: 'app', focus: null } },
 });
 

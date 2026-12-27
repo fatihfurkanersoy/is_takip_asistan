@@ -7,7 +7,7 @@
   import { matesIn } from '../../core/time-plan.ts';
   import { linkOf, minutesOf } from '../../core/time-sync.ts';
   import { gapText, type Trouble } from '../../core/time-view.ts';
-  import { shortSpan, workProject } from '../../core/work.ts';
+  import { shortSpan, sumOf, workProject } from '../../core/work.ts';
   import { a } from '../lib/app.svelte.ts';
   import { KEEP, times } from '../lib/times.svelte.ts';
   import Icon from '../parts/Icon.svelte';
@@ -17,7 +17,7 @@
   const id = $props.id();
   const e = $derived('entry' in t ? t.entry : null), log = $derived('log' in t ? t.log : null);
   const link = $derived(log ? linkOf(log) : e!.link), project = $derived(e ? workProject(a.state, e) : null);
-  const title = $derived(e ? e.title : log!.summary || log!.title);
+  const title = $derived(t.kind === 'pool' ? `${t.rows.length} çalışmanın ortak süresi` : e ? e.title : log!.summary || log!.title);
   const fix = $derived('entry' in t ? times.fixOf(t.entry, t.kind) : null), local = $derived('entry' in t ? times.localOf(t.entry, t.kind) : null);
   const work = $derived(e ? times.work(e.id) : undefined), span = (minutes: number | null) => (minutes === null ? 'Süre yok' : shortSpan(minutes));
   const lasting = (minutes: number) => (minutes % 60 ? `${shortSpan(minutes)}’lık` : `${minutes / 60} saatlik`);
@@ -26,6 +26,10 @@
   const note = $derived.by(() => {
     if (t.kind === 'kept') return `İşaret kaldırıldı. ${lasting(t.entry.source!.minutes)} kayıt GitLab’da duruyor.`;
     if (t.kind === 'gone') return 'İşaretli, ama GitLab’da karşılığı bulunamadı.';
+    if (t.kind === 'pool') {
+      const { was, total } = t.entry.source!.pool!, ends = (n: number, [hour, minute]: [string, string]) => `${shortSpan(n)}’${n % 60 ? minute : hour}`;
+      return `GitLab’daki toplam ${ends(was, ['ten', 'dan'])} ${ends(total, ['e', 'ya'])} ${total < was ? 'düştü' : 'çıktı'}. ${t.rows.length} çalışmanın süresi ve notu korundu.`;
+    }
     if (t.kind === 'half') return 'Eski kayıt silindi, yenisi yazılamadı.';
     if (t.kind === 'moved') return `${gapText(t.entry, t.kind, a.state.timeLogs, a.today)} duruyor.`;
     if (t.kind === 'long') return `${shortSpan(minutesOf([t.log]))} süren tek kayıt bir güne sığmıyor, günlüğe eklenmedi.`;
@@ -38,10 +42,12 @@
   });
   /** İki tarafın süresi. Gün ya da iş farkında da yazar: taşınan sürenin ne kadar olduğu görünsün. */
   const sides = $derived('entry' in t && t.kind !== 'kept' && (t.kind !== 'gone' || t.entry.minutes !== null)
-    ? [t.entry.minutes, t.entry.source!.ids.length ? t.entry.source!.minutes : 0] as const : null);
+    ? t.kind === 'pool' ? [sumOf(t.rows), t.entry.source!.pool!.total] as const : [t.entry.minutes, t.entry.source!.ids.length ? t.entry.source!.minutes : 0] as const : null);
+  /** Ortak süreyi alabilecek satırlar. */
+  const shared = $derived(t.kind === 'pool' ? t.rows : []);
 
   let confirming = $state(false), busy = $state(false), picked = $state<Id | null>(null);
-  const choice = $derived('rivals' in t ? (picked ?? (t.rivals.length === 1 ? t.rivals[0]!.id : null)) : null);
+  const choice = $derived(t.kind === 'pool' ? picked : 'rivals' in t ? (picked ?? (t.rivals.length === 1 ? t.rivals[0]!.id : null)) : null);
   async function repair() {
     if (fix!.confirm && !confirming) return void (confirming = true);
     busy = true;
@@ -81,10 +87,19 @@
     {:else if work}
       <p class="undernote" role="status">{work === 'unsure' ? 'Yanıt gelmedi. Yeniden kontrol edilince sonucu yazar.' : 'GitLab güncelleniyor…'}</p>
     {:else if confirming && fix?.confirm}
-      <p class="undernote sure" role="alert">{fix.confirm}{#if mates.length}{' '}Bu kayıt {mates.map((m) => `“${m.title}”`).join(', ')} ile ortak, onun süresi korunur.{/if}</p>
+      <p class="undernote sure" role="alert">{fix.confirm}{#if mates.length && !shared.length}{' '}Bu kayıt {mates.map((m) => `“${m.title}”`).join(', ')} ile ortak, onun süresi korunur.{/if}</p>
       <div class="underacts"><button type="button" class="soft" disabled={busy} onclick={repair}>Onayla</button><button type="button" class="link plain" onclick={() => (confirming = false)}>Vazgeç</button></div>
     {:else}
+      {#if shared.length}
+        <div class="matchbox" role="radiogroup" aria-label="GitLab’da kalan süre hangi çalışmanın?">
+          <p><span class="ell">Kalan süre hangisinin?</span></p>
+          {#each shared as r (r.id)}
+            <label><input type="radio" name="ortak-{id}" checked={choice === r.id} onchange={() => (picked = r.id)}><span class="ell" title={r.title}>{r.title}</span><b>{span(r.minutes)}</b></label>
+          {/each}
+        </div>
+      {/if}
       <div class="underacts">
+        {#if shared.length}<button type="button" class="link" disabled={!choice} title="Öbürleri yeniden gönderilebilir olur" onclick={() => a.run({ type: 'time.claim', entry: choice! })}><Icon name="link" />Seçilene yaz</button>{/if}
         {#if fix}<button type="button" class="soft" disabled={busy} onclick={repair}><Icon name={fix.confirm ? 'edit' : 'plus'} />{fix.label}</button>{/if}
         {#if local}<button type="button" class={fix ? 'link' : 'soft'} onclick={() => a.run(local.command)}>{local.label}</button>{/if}
         {#if t.kind === 'kept'}<button type="button" class="link" onclick={() => show(t.key)}>Günlükte gör<Icon name="right" /></button>{/if}

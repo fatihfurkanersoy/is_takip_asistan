@@ -459,6 +459,16 @@ export class GitLab {
   async changed(project: string, since: number, rest?: Rest): Promise<RawTeamIssue[]> {
     return this.#all(issuesOf(project), { updated_after: new Date(since).toISOString(), scope: 'all', order_by: 'created_at', sort: 'asc' }, toTeamIssue, (i) => i.iid, rest);
   }
+  /** `since` anından sonra değişen milestone’ların son günleri, gruptan gelenler de içinde. Anahtar göremiyorsa boştur, bilinen tarihler durur. */
+  async milestones(project: string, since: number, rest?: Rest): Promise<Map<number, string | null>> {
+    try {
+      const found = await this.#all(`projects/${encodeURIComponent(project)}/milestones`, { updated_after: new Date(since).toISOString(), include_parent_milestones: 'true' }, (x) => ({ id: number(x.id), due: textOrNull(x.due_date) }), (x) => x.id, rest);
+      return new Map(found.map(({ id, due }) => [id, due]));
+    } catch (error) {
+      if (isForbidden(error)) return new Map();
+      throw error;
+    }
+  }
   /** Gruptan gelen üyeler de içindedir. Engellenen hesaplar ve erişim anahtarlarının robotları kişi sayılmaz. Liste görünmüyorsa null. */
   async #members(project: string, rest?: Rest): Promise<RawPerson[] | null> {
     const isOut = (x: Row) => (x.state !== undefined && x.state !== 'active') || /^(?:project|group)_\d+_bot/.test(text(x.username));
@@ -558,7 +568,7 @@ const toTeamIssue = (x: Row): RawTeamIssue | null => {
   return Number.isInteger(iid) && iid > 0 ? {
     iid, title: text(x.title), description: textOrNull(x.description), state: text(x.state), labels: labelsOf(x),
     created_at: textOrNull(x.created_at), updated_at: textOrNull(x.updated_at), due_date: textOrNull(x.due_date),
-    assignees: ownersOf(x) ?? [], notes: typeof x.user_notes_count === 'number' ? x.user_notes_count : null,
+    milestone: isRow(x.milestone) ? { id: number(x.milestone.id), due_date: textOrNull(x.milestone.due_date) } : null, assignees: ownersOf(x) ?? [], notes: typeof x.user_notes_count === 'number' ? x.user_notes_count : null,
   } : null;
 };
 /** Numarası, günü ya da süresi okunamayan satır null olur ve sayılır. */

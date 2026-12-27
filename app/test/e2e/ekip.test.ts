@@ -15,8 +15,9 @@ const aralik = (p: Page) => p.locator('.gl-when b').innerText();
 const etiket = async (p: Page, ad: RegExp) => (await dugme(p, ad).innerText()).trim();
 const tarihsiz = (p: Page) => p.locator('.gl-pickers .gl-check').innerText();
 const odak = (p: Page) => p.evaluate(() => { const x = document.activeElement as HTMLElement; return x.ariaLabel ?? x.textContent!.trim(); });
-/** Çubuğun başı, sonu ve gecikmenin başladığı yer; sol kenardan gün olarak. */
-const yer = (p: Page, iid: number, ad?: string, gun = 21) => cubuk(p, iid, ad).first().evaluate((x, n) => {
+/** Çubuğun başı, sonu ve gecikmenin başladığı yer; sol kenardan gün olarak. Kaydırma çubuğu gelince genişlik ancak sıradaki çizimde oturur. */
+const yer = (p: Page, iid: number, ad?: string, gun = 21) => cubuk(p, iid, ad).first().evaluate(async (x, n) => {
+  await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
   const g = document.querySelector('.gl-days')!.getBoundingClientRect(), r = x.getBoundingClientRect(), lag = x.querySelector('.gl-lag')?.getBoundingClientRect();
   return [r.left, r.right, ...(lag ? [lag.left] : [])].map((px) => Math.round(((px - g.left) / g.width) * n * 10) / 10);
 }, gun);
@@ -34,7 +35,7 @@ await dene('iki görünüm aynı işleri doğru sırada, sayıda ve kişide gös
   await dugme(p, 'Planım').click();
   await p.keyboard.press('5');
   await p.locator('.gl-plan').waitFor();
-  assert.deepEqual(await p.locator('.navs button').allInnerTexts(), ['Planım', 'Projeler', 'Takvim', 'Çalışma Günlüğü', 'GitLab']);
+  assert.deepEqual(await p.locator('.navs button').allInnerTexts(), ['Planım', 'Projeler', 'Takvim', 'Çalışma Günlüğü', 'GitLab', 'Chat']);
   assert.equal(await dugme(p, 'GitLab').getAttribute('aria-current'), 'page');
   await p.locator('.gl-read').getByText('Son okuma 09:50').waitFor();
   // İlk giriş: Ekip planı ve Bana özel.

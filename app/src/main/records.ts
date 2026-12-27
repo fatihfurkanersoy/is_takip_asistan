@@ -36,6 +36,11 @@ export class Records {
   get demo() {
     return this.#demo !== null;
   }
+  /** Bağlı GitLab projesi. Örnek veriler gezilirken yoktur, gerçek işler karışmaz. */
+  get home(): { url: string; project: string } | null {
+    const { on, url, project } = this.settings.gitlab;
+    return on && url && project && !this.demo ? { url, project } : null;
+  }
   /** Örnek veriler yalnız bellekte durur, kullanıcının klasörüne dokunmaz. */
   setDemo(on: boolean) {
     this.#demo?.close();

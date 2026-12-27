@@ -137,7 +137,7 @@ await dene('kaydı olmayan günlükte neden yazılır, süresi değişen kayıt 
   const id = await komut(p, { type: 'work.add', day: CARSAMBA, title: 'Kart ölçümü', minutes: 120 });
   await komut(p, { type: 'work.mark', id, done: true });
   await sayim(p).getByText('1 gün · 1 çalışma').waitFor();
-  assert.match(await onizleme(p), /\n### Çarşamba · 23\.12\.2026 · Mesai girilmedi\n\n- \[x\] \(2 saat\) Kart ölçümü\n$/);
+  assert.match(await onizleme(p), /\n### Çarşamba · 23\.12\.2026 · Mesai girilmedi\n\n- \[x\] \(2 saat\) Kart ölçümü · elle işaretlendi\n$/);
   await komut(p, { type: 'work.edit', id, minutes: 300 });
   await p.locator('.mdview .open').waitFor();
   assert.match(await onizleme(p), /\n- \[ \] \(5 saat\) Kart ölçümü .*GitLab kontrolü gerekli, önceki işaret 2 saat/);
@@ -189,7 +189,7 @@ await dene('istatistikler örnekteki toplamları verir, tablo aynı sayıları y
     'Sensör kartı yerleşimi9 sa', 'Dayanım testi raporu7 sa 30 dk', 'Kayıt sunucusunu kurma5 sa 45 dk', 'Saha testine hazırlık · 2 gün5 sa',
   ]);
   const gitlab = await metin('section[aria-label="Projeler ve GitLab"] .statspart');
-  assert.match(gitlab, /Girdiğini işaretledin 55 sa 25 dk/);
+  assert.match(gitlab, /Elle işaretledin 55 sa 25 dk/);
   assert.match(gitlab, /Bekleyen 5 kayıt, 11 sa 15 dk/);
 
   // Her sütunun sayısı yazar, ekran okuyucu bütün bilgiyi alır.

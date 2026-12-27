@@ -5,6 +5,7 @@
   import { a } from '../lib/app.svelte.ts';
   import { api } from '../lib/bridge.ts';
   import Icon from '../parts/Icon.svelte';
+  import UndoButton from '../parts/UndoButton.svelte';
 
   const PAGE = 60;
   let list = $state.raw<HistoryEntry[]>([]);
@@ -28,14 +29,14 @@
     untrack(() => void load().then(findJumps));
   });
   const PREFIX = { do: '', restore: '', undo: 'Geri alındı: ', redo: 'Yinelendi: ' };
-  const { undo, redo } = $derived(a.undoInfo);
+  const { redo } = $derived(a.undoInfo);
 </script>
 
 <div class="pair wrap">
   <h1>Geçmiş</h1>
   <div class="row wrap">
     {#each jumps as j (j.label)}<button type="button" class="ghost" onclick={() => a.rewind(j.entry.id)}><Icon name="history" />{j.label}</button>{/each}
-    <button type="button" class="ghost" disabled={!undo} title={undo ? `${undo.text}: ${undo.about}` : undefined} onclick={() => a.undo()}><Icon name="undo" />Geri al</button>
+    <UndoButton ghost />
     <button type="button" class="ghost" disabled={!redo} title={redo ? `${redo.text}: ${redo.about}` : undefined} onclick={() => a.redo()}>Yinele</button>
   </div>
 </div>

@@ -8,6 +8,7 @@
   import { periodName, periodOf, type Period } from '../../core/work-period.ts';
   import { a, attempt } from '../lib/app.svelte.ts';
   import { api } from '../lib/bridge.ts';
+  import { times } from '../lib/times.svelte.ts';
   import Icon from '../parts/Icon.svelte';
 
   type Range = 'week' | 'month' | 'custom' | 'all';
@@ -32,7 +33,7 @@
   const problem = $derived(
     !isDay(period.from) || !isDay(period.to) || period.from < FIRST_DAY ? 'Başlangıç ve bitiş tarihini seç.'
     : period.from > period.to ? 'Bitiş, başlangıçtan önce olamaz.' : null);
-  const out = $derived(problem ? null : workMarkdown(a.state, period.from, period.to, whole ? Infinity : FIRST));
+  const out = $derived(problem ? null : workMarkdown(a.state, period.from, period.to, whole ? Infinity : FIRST, times.markOf));
   const count = $derived(out ? `${out.days} gün · ${out.works} çalışma` : '');
   const nothing = $derived(!recorded.length ? 'Günlükte henüz kayıt yok. Çalışma ya da mesai yazınca buradan aktarabilirsin.'
     : `Bu tarihlerde çalışma ya da mesai yazılmamış. Son kaydın ${fmtDay(recorded[0]!)} ${yearOf(recorded[0]!)} gününde.`);

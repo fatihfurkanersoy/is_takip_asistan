@@ -11,7 +11,10 @@
   import Icon from './Icon.svelte';
   import IssueChip from './IssueChip.svelte';
   import LogForm from './LogForm.svelte';
+  import Rival from './Rival.svelte';
+  import RivalMark from './RivalMark.svelte';
   import Stamp from './Stamp.svelte';
+  import TalkChip from './TalkChip.svelte';
   import Tick from './Tick.svelte';
   let { task, wait, ondropbefore }: {
     task?: Task; wait?: Wait;
@@ -50,6 +53,7 @@
         {#if t.due && t.due <= a.today}<span class="due"><Icon name="flag" />{t.due === a.today ? 'Bugün son gün' : 'Son günü geçti'}</span>{/if}
       </button>
       {#if ondropbefore && t.link}<IssueChip link={t.link} />{/if}
+      <RivalMark task={t} /><TalkChip task={t} />
       <button type="button" class="icon timebtn" aria-label="Süre yaz, {t.title}" title="Süre yaz, görev açık kalır" aria-expanded={logging && !a.logging!.finish} onclick={() => logTask(t.id, false)}><Icon name="clock" /></button>
       {#if t.week}
         <button
@@ -61,5 +65,5 @@
     {/if}
     {#if logging}<LogForm title={t.title} />{/if}
   </div>
-  {#if !t.doneAt && !logging}<Ask taskId={t.id} />{/if}
+  {#if !t.doneAt && !logging}<Ask taskId={t.id} /><Rival task={t} />{/if}
 {/snippet}

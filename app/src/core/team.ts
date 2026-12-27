@@ -10,6 +10,7 @@ export interface RawPerson { id: number; username: string; name: string; avatar:
 export interface RawTeamIssue {
   iid: number; title: string; description: string | null; state: string; labels: string[];
   created_at: string | null; updated_at: string | null; due_date: string | null;
+  milestone: { id: number; due_date: string | null } | null;
   assignees: RawPerson[];
   /** Kullanıcı yorumlarının sayısı. Sunucu söylemiyorsa null. */
   notes: number | null;
@@ -28,7 +29,7 @@ export interface TeamIssue {
   iid: number; title: string; url: string; labels: string[];
   /** Açıldığı yerel gün. Gelmediyse ya da bozuksa null, yerine başka gün konmaz. */
   opened: Day | null;
-  /** Yalnız işin kendi son tarihi. Milestone tarihi yerine geçmez. */
+  /** İşin kendi son tarihi, o boşsa milestone’unki (`issueDue`). */
   due: Day | null;
   assigned: number[];
   /** Atanmadan, yalnız `@` ile anılanlar. */
@@ -199,7 +200,7 @@ const others = (named: Iterable<number>, assigned: number[], names: Names) => {
 export function toTeamIssue(i: RawTeamIssue, url: string, names: Names): TeamIssue {
   const assigned = [...new Set(i.assignees.map((p) => p.id))];
   return {
-    iid: i.iid, title: clean(i.title, 300), url, labels: i.labels, opened: localDay(i.created_at), due: isDay(i.due_date) ? i.due_date : null,
+    iid: i.iid, title: clean(i.title, 300), url, labels: i.labels, opened: localDay(i.created_at), due: issueDue(i),
     assigned, mentioned: others([...mentionsIn(i.title, names), ...mentionsIn(i.description, names)], assigned, names),
   };
 }
@@ -207,6 +208,9 @@ export const withSaid = (i: TeamIssue, said: number[], names: Names): TeamIssue 
   (said.length ? { ...i, mentioned: others([...i.mentioned, ...said], i.assigned, names) } : i);
 
 // Son tarih
+
+/** İşin son günü: önce kendi tarihi, o boşsa bağlı olduğu milestone’unki. Öneriler, Hızlı ekle, Issues, Takvim ve GitLab sekmesi bunu kullanır. */
+export const issueDue = (i: { due_date: string | null; milestone: { due_date: string | null } | null }): Day | null => [i.due_date, i.milestone?.due_date].find(isDay) ?? null;
 
 export interface Deadline {
   day: Day;

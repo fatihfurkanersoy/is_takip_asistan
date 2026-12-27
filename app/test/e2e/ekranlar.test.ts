@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { Locator, Page } from 'playwright-core';
-import { ac, bitir, boyut, dugme, grup, komut, satir, satirlar, sayi, type Uygulama } from './yardim.ts';
+import { ac, bitir, boyut, buyudu, cagir, dugme, grup, komut, otur, satir, satirlar, sayi, type Uygulama } from './yardim.ts';
 
 const dene = (ad: string, is: (u: Uygulama) => Promise<void>) =>
   test(ad, async () => {
@@ -24,6 +24,31 @@ async function cek(p: Page, kutu: Locator, dx: number, dy: number, nereden: { x:
   await p.mouse.move(x + dx, y + dy, { steps: 4 });
   await p.mouse.up();
 }
+
+/** Üst çubuğun sığmadığı yer: pencere düğmelerine, menüye ya da pencerenin kenarına değen genişlikler. */
+const sigmayan = (p: Page) => p.evaluate(() => {
+  const r = (s: string) => document.querySelector(s)!.getBoundingClientRect(), olcek = document.createElement('i');
+  olcek.style.cssText = 'position:fixed;top:0;left:env(titlebar-area-x,0px);width:env(titlebar-area-width,100vw);height:1px';
+  document.body.append(olcek);
+  const bos = olcek.getBoundingClientRect().right, menu = r('.navs'), sag = r('.actions'), sol = Math.abs(menu.top - sag.top) < 30 ? menu : r('.brand');
+  olcek.remove();
+  return [r('.addnew').right > bos - 4 && 'pencere düğmeleri', sol.right > sag.left - 8 && 'soldaki', menu.right > innerWidth && 'kenar'].filter(Boolean);
+});
+dene('üst çubuk her genişlikte pencere düğmelerinin soluna sığar', async (u) => {
+  const { app, p } = u, kotu: string[] = [];
+  // Yazı küçüldükçe pencere düğmeleri daha çok yer tutar. En geniş yazı tipi Inter’dir.
+  for (const [yazi, fontId] of [[90, 'inter'], [110, 'dm-sans']] as const) {
+    await cagir(p, 'settings', { textSize: yazi, fontId });
+    await buyudu(u, p, yazi);
+    for (const en of [420, 500, 591, 640, 760, 905, 960, 1000, 1001, 1056, 1100, 1160, 1161, 1200, 1220, 1221, 1240, 1300, 1360, 1361, 1440]) {
+      await boyut(app, en, 700);
+      await otur(p);
+      const x = await sigmayan(p);
+      if (x.length) kotu.push(`%${yazi} ${en}: ${x.join(', ')}`);
+    }
+  }
+  assert.deepEqual(kotu, []);
+});
 
 dene('iş sürüklenerek güne alınır, başka güne ve haftaya taşınır', async ({ p }) => {
   await satir(p, TEST).dragTo(satirlar(p, 'day').nth(1));

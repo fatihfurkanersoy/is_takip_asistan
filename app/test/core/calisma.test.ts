@@ -5,9 +5,11 @@ import { addDays, type Day } from '../../src/core/dates.ts';
 import { applyChanges, emptyState, heal, revert, type State, type WorkEntry } from '../../src/core/model.ts';
 import { byPos } from '../../src/core/model.ts';
 import {
-  dayStatus, dayWork, entriesByDay, fieldSpan, hoursProblem, markNote, markOf, readClock, readSpan, recordedDays, sameWorks, shortSpan, signedSpan, spanRatio, usualOf, waitingOf, withWork,
+  dayStatus, dayWork, entriesByDay, fieldSpan, hoursProblem, markNote, readClock, readSpan, recordedDays, sameWorks, shortSpan, signedSpan, usualOf, withWork,
   worksBetween,
 } from '../../src/core/work.ts';
+import { markOf } from '../../src/core/time-view.ts';
+import { waitingOf } from '../../src/core/work-stats.ts';
 import { bul, ornek, projeId, PZT, sirala as pztSirala, yap as pztYap } from './yardim.ts';
 import { bag, cagi, CARSAMBA, onGun, projesi, satir } from './calisma-ornek.ts';
 
@@ -28,6 +30,8 @@ function gorevli() {
 
 // Süre
 
+/** Hiçbir süre GitLab’dan okunmadı: kutu yalnız kullanıcının beyanıdır. */
+const durum = (e: WorkEntry) => markOf(e, {});
 test('süre yazıldığı gibi okunur: virgül ile iki nokta karışmaz', () => {
   const oku = (metin: string) => readSpan(metin).minutes;
   for (const [metin, dakika] of [
@@ -74,7 +78,6 @@ test('giriş ve çıkış saati birkaç türlü yazılabilir, yanlış saat düz
 test('süre kısa yazılır, farkın işareti okunur', () => {
   assert.deepEqual([120, 150, 45, 0, -60].map(shortSpan), ['2 sa', '2 sa 30 dk', '45 dk', '0 sa', '−1 sa']);
   assert.deepEqual([180, -180, 0].map(signedSpan), ['+3 sa', '−3 sa', '0 sa']);
-  assert.deepEqual([spanRatio(360, 540), spanRatio(0, 300), spanRatio(390, 540), spanRatio(45, 90)], ['6 / 9 sa', '0 / 5 sa', '6 sa 30 dk / 9 sa', '45 dk / 1 sa 30 dk']);
 });
 
 // Mesai
@@ -183,7 +186,7 @@ test('görev bitirmek ve günlüğe yazmak tek işlemdir, birlikte geri alınır
   const { state: s, changes, notice, created } = yap(odakta, { type: 'work.finish', id: id!, day: CARSAMBA, minutes: 120 });
   assert.equal(notice, 'Görev tamamlandı. 23 Aralık günlüğüne 2 sa eklendi.');
   const e = s.workEntries[created!]!, w = gunluk(s, CARSAMBA);
-  assert.deepEqual([e.title, e.minutes, e.projectId, e.projectName, e.taskId, markOf(e)], ['Saha testine hazırlık', 120, projectId, 'Motor ECU', id, 'open']);
+  assert.deepEqual([e.title, e.minutes, e.projectId, e.projectName, e.taskId, durum(e)], ['Saha testine hazırlık', 120, projectId, 'Motor ECU', id, 'open']);
   assert.deepEqual([w.known, w.left, dayStatus(w).text, adlar(s, CARSAMBA)[0]], [360, 180, '3 sa eksik', 'Saha testine hazırlık']);
   assert.ok(s.tasks[id!]!.doneAt);
   assert.equal(s.app.app!.focus, null, 'biten iş odaktan çıkar');
@@ -289,7 +292,7 @@ test('bir görevin aynı günde iki satırı olmaz: çakışmada kullanıcı se�
 test('ikisi de girilmiş iki satır birleşince GitLab’a yeniden girilmesi istenmez', () => {
   const { s: s0, id } = gorevli(), a = yap(s0, { type: 'work.log', id, day: SALI, minutes: 180 }), b = yap(a.state, { type: 'work.log', id, day: CARSAMBA, minutes: 120 });
   const s = sirala(b.state, { type: 'work.mark', id: a.created!, done: true }, { type: 'work.mark', id: b.created!, done: true }, { type: 'work.edit', id: b.created!, day: SALI, merge: 'add' });
-  assert.deepEqual(satirlar(s).map((e) => [e.minutes, markOf(e)]), [[300, 'done']]);
+  assert.deepEqual(satirlar(s).map((e) => [e.minutes, durum(e)]), [[300, 'hand']]);
 });
 
 test('birleşen iki satırın notu kesilmez: sığmazsa nedeni söylenir, hiçbir şey değişmez', () => {
@@ -329,7 +332,7 @@ test('birkaç kayıt aynı işe tek adımda bağlanır: tarih, süre ve GitLab k
   assert.equal(yap(islem.state, { type: 'work.link', ids: [ids[0]!], link: null }).state.workEntries[ids[0]!]!.link, null);
   // Bağlanmadan tiklenmiş satırın süresi GitLab’a gitmemişti: bağlanınca yalnız onun tiki kalkar.
   const tikli = sirala(s0, ...ids.map((id): Command => ({ type: 'work.mark', id, done: true }))), bagli = yap(tikli, { type: 'work.link', ids, link: bag(18), unmark: [ids[0]!] });
-  assert.deepEqual(ids.map((id) => markOf(bagli.state.workEntries[id]!)), ['open', 'done']);
+  assert.deepEqual(ids.map((id) => durum(bagli.state.workEntries[id]!)), ['open', 'hand']);
   assert.deepEqual(applyChanges(bagli.state, revert(bagli.state, bagli.changes)), tikli);
   assert.throws(() => yap(s0, { type: 'work.link', ids: [], link: bag(18) }), Refusal);
   assert.throws(() => yap(s0, { type: 'work.link', ids: ['yok'], link: bag(18) }), Refusal);
@@ -359,12 +362,12 @@ test('aynı işin öbür günleri: görevi ya da adı aynı, işi seçilmemiş s
 
 test('kutu yalnız kullanıcının beyanıdır: görev, iş ve süre değişmez', () => {
   const { s: s0, id } = gorevli(), s1 = yap(s0, { type: 'work.finish', id, day: CARSAMBA, minutes: 120 }), e = s1.created!;
-  assert.equal(markOf(s1.state.workEntries[e]!), 'open', 'görev bitince kutu kendiliğinden işaretlenmez');
+  assert.equal(durum(s1.state.workEntries[e]!), 'open', 'görev bitince kutu kendiliğinden işaretlenmez');
   const { state: s, changes } = yap(s1.state, { type: 'work.mark', id: e, done: true });
   assert.deepEqual(changes.map((c) => [c.t, Object.keys(c.a!)]), [['workEntries', ['markedAt', 'markedMinutes']]]);
   const issuesuz = yap(onGun(), { type: 'work.add', day: CARSAMBA, title: 'Bağsız' });
-  assert.equal(markOf(sirala(issuesuz.state, { type: 'work.mark', id: issuesuz.created!, done: true }).workEntries[issuesuz.created!]!), 'done', 'iş, proje ve süre olmadan da işaretlenir');
-  assert.equal(markOf(sirala(s, { type: 'work.mark', id: e, done: false }).workEntries[e]!), 'open');
+  assert.equal(durum(sirala(issuesuz.state, { type: 'work.mark', id: issuesuz.created!, done: true }).workEntries[issuesuz.created!]!), 'hand', 'iş, proje ve süre olmadan da işaretlenir');
+  assert.equal(durum(sirala(s, { type: 'work.mark', id: e, done: false }).workEntries[e]!), 'open');
 });
 
 test('işaretlendikten sonra değişen süre yeniden kontrol ister, eski hâline dönünce uyarı kalmaz', () => {
@@ -379,16 +382,16 @@ test('işaretlendikten sonra değişen süre yeniden kontrol ister, eski hâline
   assert.equal(markNote(isaretli(null, 120).e), 'Süresizken işaretledin · Şimdi 2 sa · Süre değişti · GitLab’ı kontrol et', 'bilinmeyen süre sıfır sayılmaz');
   assert.equal(markNote(isaretli(120, null).e), '2 sa olarak işaretledin · Şimdi süresi yok · Süre değişti · GitLab’ı kontrol et');
   const onay = sirala(s, { type: 'work.mark', id, done: true }).workEntries[id]!;
-  assert.deepEqual([markOf(onay), onay.markedMinutes, markNote(onay)], ['done', 300, null]);
-  assert.equal(markOf(sirala(s, { type: 'work.edit', id, minutes: 120 }).workEntries[id]!), 'done');
+  assert.deepEqual([durum(onay), onay.markedMinutes, markNote(onay)], ['hand', 300, null]);
+  assert.equal(durum(sirala(s, { type: 'work.edit', id, minutes: 120 }).workEntries[id]!), 'hand');
 });
 
 test('kutu satırla birlikte düzeltilirse yeni süreyle işaretlenir, ikisi tek işlemdir', () => {
   const s = onGun(), id = satir(s, CARSAMBA, 'Saha testine hazırlık').id, islem = yap(s, { type: 'work.edit', id, minutes: 300, marked: true });
-  assert.deepEqual([markOf(islem.state.workEntries[id]!), islem.state.workEntries[id]!.markedMinutes], ['done', 300]);
+  assert.deepEqual([durum(islem.state.workEntries[id]!), islem.state.workEntries[id]!.markedMinutes], ['hand', 300]);
   assert.deepEqual(applyChanges(islem.state, revert(islem.state, islem.changes)), s);
   const kaldir = sirala(islem.state, { type: 'work.edit', id, marked: false });
-  assert.deepEqual([markOf(kaldir.workEntries[id]!), kaldir.workEntries[id]!.minutes], ['open', 300]);
+  assert.deepEqual([durum(kaldir.workEntries[id]!), kaldir.workEntries[id]!.minutes], ['open', 300]);
   // Süresi aynı kalan işaretin ne zaman konduğu korunur.
   const sonra = pztYap(islem.state, { type: 'work.edit', id, note: 'Fren hattı söküldü', marked: true }, cagi(CARSAMBA, '19:00')).state;
   assert.equal(sonra.workEntries[id]!.markedAt, islem.state.workEntries[id]!.markedAt);
@@ -396,10 +399,10 @@ test('kutu satırla birlikte düzeltilirse yeni süreyle işaretlenir, ikisi tek
 
 test('bekleyenlerin süresi değişmiş kaydı içermez, süresizler ayrı sayılır', () => {
   const s0 = onGun();
-  assert.deepEqual(waitingOf(satirlar(s0)), { count: 5, known: 675, unknown: 1, changed: 0 });
+  assert.deepEqual(waitingOf(s0, satirlar(s0), durum), { count: 5, known: 675, unknown: 1, changed: 0 });
   const id = satir(s0, CARSAMBA, 'Saha testine hazırlık').id;
   const s = sirala(s0, { type: 'work.mark', id, done: true }, { type: 'work.edit', id, minutes: 300 });
-  assert.deepEqual(waitingOf(satirlar(s)), { count: 4, known: 555, unknown: 1, changed: 1 });
+  assert.deepEqual(waitingOf(s, satirlar(s), durum), { count: 4, known: 555, unknown: 1, changed: 1 });
   assert.equal(dayStatus(gunluk(s, CARSAMBA)).text, 'Tamam');
 });
 
@@ -410,7 +413,7 @@ test('atanmamış iki günlük iş ve farklı günlerin işaretleri birbirinden 
   const ikinci = satirlar(s).filter((e) => e.link!.iid === 2);
   assert.deepEqual([ikinci.map((e) => e.day), shortSpan(ikinci.reduce((n, e) => n + e.minutes!, 0)), shortSpan(satirlar(s).reduce((n, e) => n + e.minutes!, 0))], [['2026-12-15', PZT], '4 sa 40 dk', '10 sa 25 dk']);
   s = sirala(s, { type: 'work.mark', id: ikinci[0]!.id, done: true });
-  assert.deepEqual(ikinci.map((e) => markOf(s.workEntries[e.id]!)), ['done', 'open']);
+  assert.deepEqual(ikinci.map((e) => durum(s.workEntries[e.id]!)), ['hand', 'open']);
 });
 
 // Toplantı

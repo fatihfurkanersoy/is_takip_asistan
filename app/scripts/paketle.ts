@@ -19,7 +19,7 @@ const ayar = (windows: 'dir' | 'nsis' | 'zip'): Configuration => ({
   productName: 'Asistan',
   copyright: 'Asistan',
   directories: { output: cikti, buildResources: 'assets' },
-  files: ['out/**/*', 'assets/tepsi.*', 'package.json'],
+  files: ['out/**/*', 'assets/tepsi.*', 'assets/ornek-gosterge.jpg', 'package.json'],
   // Asistan’ın, arayüze derlenen Svelte’in ve programla gelen yazı tiplerinin lisansı. Electron kendininkini zaten getirir.
   extraFiles: [
     { from: '../LICENSE', to: 'LICENSE.txt' }, { from: 'node_modules/svelte/LICENSE.md', to: 'LICENSE.svelte.txt' },
