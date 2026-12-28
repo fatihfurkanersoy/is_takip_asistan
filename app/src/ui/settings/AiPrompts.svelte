@@ -153,7 +153,7 @@
           {#if system}{@render shownText('Sistem metni', system)}{/if}
           {@render shownText('Kullanıcı metni', user)}
           {#if filled.length}
-            <h4>Dolan yerler</h4>
+            <h4>Doldurulan yerler</h4>
             <dl class="promptfilled">{#each filled as [name, value] (name)}<div><dt>{name}</dt><dd>{value}</dd></div>{/each}</dl>
           {/if}
           {@render shownText('İsteğin ayarları ve yanıt şeması', body)}

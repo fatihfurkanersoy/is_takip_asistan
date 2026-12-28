@@ -222,7 +222,7 @@ await dene('sunucuya ulaşılamazken son bilgi saatiyle durur, bağlantı kesili
   git.araya = null;
 
   await cagir(u.p, 'leaveGitLab');
-  await panel(u.p, 'Bu ayın teslimleri').getByText('GitLab bağlanınca issue’ların son günlerine göre burada durur.').waitFor();
+  await panel(u.p, 'Bu ayın teslimleri').getByText('GitLab bağlanınca sana atanan açık işler son günlerine göre burada durur.').waitFor();
   assert.deepEqual([await teslimler(panel(u.p, 'Bu ayın teslimleri')), (await teslimler(u.p.locator('.daypanel'))).sort()], [[], ['40 A sınırını doğrula', 'CAN hata kaydını incele · 22 Ara', 'Eda ile şemayı incele']]);
   assert.deepEqual(await u.p.locator('.month .calbar[data-tone] .chip').allTextContents().then((x) => x.filter((y) => y.includes('#'))), [], 'hücrelerde de yalnız görevler kalır');
   assert.equal(await u.p.locator('.mynote').count(), 0);

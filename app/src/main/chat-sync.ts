@@ -272,7 +272,7 @@ export class ChatSync {
       return this.#failed(r, error);
     }
     const now = archive.rooms.get(id)!.sync, { next, rows, stuck } = found, whole = !next && !stuck;
-    const sync: RoomSync = { ...now, scan: next, problem: stuck ? 'Sunucu bu konuşmanın sayfalarını ilerletmedi, eskisi eksik kaldı.' : null };
+    const sync: RoomSync = { ...now, scan: next, problem: stuck ? 'Sunucu bu konuşmanın eski mesajlarını göndermedi, o bölüm eksik kaldı.' : null };
     if (whole || stuck) {
       sync.done = scan.to;
       sync.scan = null;

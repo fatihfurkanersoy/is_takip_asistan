@@ -1,7 +1,9 @@
-import { addDays, diffDays, isDay, makeDay, weekday, weekOf, yearOf, type Day } from './dates.ts';
+import { addDays, type Day } from './dates.ts';
 import { isProductName, labelName } from './match.ts';
 import type { Id, IssueLink, Project } from './model.ts';
+import { quickTime } from './quick-time.ts';
 import { capitalize, clean, escapeRegExp, fold, wordIndex } from './text.ts';
+import { AP, blank, capsIn, E as END, quotesIn } from './turkish.ts';
 
 /** Cümlenin tanınan parçası. Her tür formda kendi rengiyle görünür. */
 export interface Mark {
@@ -22,32 +24,14 @@ export interface Quick {
 /** Etiketleri, kullanıcının o projeye eşlediği GitLab adlarıdır. */
 type Place = Pick<Project, 'id' | 'name'> & Partial<Pick<Project, 'labels'>>;
 
-// Desenler fold() sonrası metne göredir: küçük harf, Türkçe işaretsiz.
-const START = '(?<![\\p{L}\\p{N}.,:/#])', END = '(?![\\p{L}\\p{N}])';
-const AP = "['’]", LOC = '(?:[dt][ae])';
-const DAY_NAMES = ['pazartesi', 'sali', 'carsamba', 'persembe', 'cuma', 'cumartesi', 'pazar'];
-const MONTH_STEMS = ['oca[kg]', 'subat', 'mart', 'nisan', 'mayis', 'haziran', 'temmuz', 'agustos', 'eylul', 'ekim', 'kasim', 'arali[kg]'];
-const NEXT_WEEK = '(?:haftaya|gelecek hafta|onumuzdeki hafta)';
-/** Yaklaşma ve bulunma ekleri: cumaya, yarına, 24 Aralık’a, salıda. */
-const SUFFIX = `(?:${AP}?(?:[yn]?[aei]|[dt][ae]))?`;
-const DAY = [
-  '(?<rel>bugun|yarin|obur ?gun)',
-  `(?:(?<next>${NEXT_WEEK}) )?(?<name>pazartesi|sali|carsamba|persembe|cumartesi|cuma|pazar)(?<named> gunu(?:n[ae])?|${SUFFIX})`,
-  `(?<date>\\d{1,2}) (?<month>${MONTH_STEMS.join('|')})(?: (?<year>\\d{4}))?`,
-  '(?<d>\\d{1,2})[./](?<m>\\d{1,2})[./](?<y>\\d{4})',
-  '(?<ds>\\d{1,2})/(?<ms>\\d{1,2})',
-].join('|');
+// Desenler fold() sonrası metne göredir: küçük harf, Türkçe işaretsiz. Günü ve saati `quick-time.ts` seçer.
+const START = '(?<![\\p{L}\\p{N}.,:/#])';
 const re = (source: string) => new RegExp(source, 'u');
-
-const TIME_RANGE = re(`${START}(?:saat )?(\\d{1,2})[:.](\\d{2}) ?[-–—] ?(\\d{1,2})[:.](\\d{2})(?:${AP}?${LOC})?${END}`);
-const TIME_EXACT = re(`${START}(?:saat )?(\\d{1,2}):(\\d{2})(?: ?${AP}?${LOC})?${END}`);
-const TIME_SPOKEN = re(`(?<!\\d ?)${START}saat (\\d{1,2})(?:[.:](\\d{2})|(?<half> bucuk))?(?: ?${AP}?${LOC})?${END}(?![.,:]\\d)`);
-const TIME_SUFFIX = re(`${START}(\\d{1,2})(?:[.:](\\d{2})${AP}${LOC}|${AP}${LOC}|(?<half> bucuk)${LOC})${END}`);
+/** Cümlenin sonundaki zaman çıkınca geride kalan bağlaç: “toplantı için yarın 14:00”. */
+const LEFT_OVER = /(?: (?:icin|ve|ile|veya|ya da))+$/;
 const NUMBER = '(\\d+(?:[.,]\\d+)?|yarim|bir bucuk|bir|iki|uc)';
 const HOURS = re(`${START}${NUMBER} ?(?:saat|sa)(?: (\\d{1,2}) ?(?:dakika|dk))?(?:lik)?${END}`);
 const MINUTES = re(`${START}(\\d{1,3}) ?(?:dakika|dak|dk)(?:lik)?${END}`);
-/** Toplantıda yılsız ya da iki haneli yılla yazılan tarih: 24.12, 24.12.26. Görevde “24.12 mm” ölçü olabilir, orada aranmaz. */
-const DAY_SHORT = re(`${START}(?<ds>\\d{1,2})[./](?<ms>\\d{1,2})(?:[./](?<yy>\\d{2}))?(?:${AP}[dt][ae])?${END}(?![.,:]\\d)`);
 /** Açıkça yazılan konum: “@Toplantı odası”, “yer: 2. kat”. Virgüle ya da tanınan başka bir parçaya kadar sürer. */
 const PLACE_TAG = new RegExp(
   '(?<=^|[\\s\\u0000])(?:@ ?|(?:yeri?|konumu?) ?: ?)(?:["“](?<quoted>[^"”\\u0000]+)["”]|(?<open>[^\\s,;\\u0000][^,;\\u0000]*))', 'du');
@@ -65,21 +49,6 @@ const ISSUE = /(?<=^|\s)(?:https?:\/\/\S+\/-\/(?:issues|work_items)\/\d+\S*|#\d+
 const WAIT_START = /^\s*bekle(?:yen)?\s*:\s*/u;
 const WAIT_END = /\s+(?:bekliyorum|bekliyoruz|bekleniyor)[.!]?\s*$/u;
 const WORD_NUMBERS: Record<string, number> = { yarim: 0.5, bir: 1, 'bir bucuk': 1.5, iki: 2, uc: 3 };
-
-function resolveDay(g: Record<string, string | undefined>, today: Day): Day | null {
-  if (g.rel) return addDays(today, g.rel === 'bugun' ? 0 : g.rel === 'yarin' ? 1 : 2);
-  if (g.name) {
-    const i = DAY_NAMES.indexOf(g.name);
-    return g.next ? addDays(weekOf(today), 7 + i) : addDays(today, (i - weekday(today) + 7) % 7);
-  }
-  const month = g.month ? MONTH_STEMS.findIndex((m) => new RegExp(`^${m}$`).test(g.month!)) + 1 : Number(g.m ?? g.ms);
-  const date = Number(g.date ?? g.d ?? g.ds), year = Number(g.year ?? g.y ?? (g.yy ? '20' + g.yy : yearOf(today)));
-  let day = makeDay(year, month, date);
-  if (!isDay(day)) return null;
-  // Yıl yazılmadıysa epey geride kalan tarih gelecek yıla aittir.
-  if (!g.year && !g.y && !g.yy && diffDays(day, today) > 60) day = makeDay(year + 1, month, date);
-  return isDay(day) ? day : null;
-}
 
 export interface QuickContext {
   today: Day; projects: readonly Place[];
@@ -138,8 +107,10 @@ export function parseQuick(text: string, ctx: QuickContext): Quick {
   const inside = q.projectId ? undefined : projects.find((p) => wordIndex(text, p.name) >= 0);
   if (inside) q.projectId = inside.id;
 
-  readTime();
-  readDays();
+  // Tırnak içindeki söz ve “DA” gibi büyük yazılmış ad zaman anlatmaz.
+  const { cuts, ...time } = quickTime(blank(rest, [...quotesIn(rest), ...capsIn(text)], '\u0001'), ctx.today, ctx.meeting);
+  Object.assign(q, time);
+  for (const c of cuts) if (c.stays) q.marks.push(c); else cover(c.from, c.to, c.kind);
   if (q.start !== null) {
     q.kind = 'meeting';
     readDuration();
@@ -159,70 +130,15 @@ export function parseQuick(text: string, ctx: QuickContext): Quick {
     title += text.slice(at, m.from) + ' ';
     at = m.to;
   }
-  title = clean(title + text.slice(at)).replace(/^[\s,;:–—-]+|[\s,;:–—-]+$/gu, '').replace(/\s+([,.;:])/g, '$1');
+  const last = taken.at(-1), tidy = (x: string) => clean(x).replace(/^[\s,;:–—-]+|[\s,;:–—-]+$/gu, '').replace(/\s+([,.;:])/g, '$1');
+  title = tidy(title + text.slice(at));
+  // Cümlenin sonundaki zaman çıkınca “Toplantı için” kalmasın.
+  if (last && !/[\p{L}\p{N}]/u.test(text.slice(last.to))) title = tidy(title.slice(0, title.length - (LEFT_OVER.exec(fold(title))?.[0].length ?? 0)));
   q.title = taken.length ? capitalize(title) : title;
   return q;
 
   function isMeeting() {
     return ctx.meeting ?? q.start !== null;
-  }
-
-  function readTime() {
-    const range = TIME_RANGE.exec(rest);
-    if (range) {
-      const from = minutes(range[1], range[2]), to = minutes(range[3], range[4]);
-      if (from !== null && to !== null && to > from) {
-        q.start = from;
-        q.duration = to - from;
-        return take(range, 'time');
-      }
-    }
-    for (const pattern of [TIME_EXACT, TIME_SPOKEN, TIME_SUFFIX]) {
-      const m = pattern.exec(rest);
-      if (!m) continue;
-      let start = minutes(m[1], m.groups?.half ? '30' : (m[2] ?? '00'));
-      if (start === null) continue;
-      // “saat 3’te” günlük dilde öğleden sonradır.
-      if (!m[2] && start >= 60 && start < 7 * 60 && !m[1]!.startsWith('0')) start += 12 * 60;
-      q.start = start;
-      return take(m, 'time');
-    }
-  }
-
-  function readDays() {
-    const due = re(`${START}(?:(?:${DAY})(?:${SUFFIX}) kadar|(?:son gun|teslim):? (?:${DAY.replaceAll('?<', '?<x')})(?:${SUFFIX}))${END}`).exec(rest);
-    if (due) {
-      const groups = Object.fromEntries(Object.entries(due.groups!).map(([k, v]) => [k.replace(/^x/, ''), v] as const).filter(([, v]) => v));
-      const day = resolveDay(groups, ctx.today);
-      if (day) {
-        q.due = day;
-        take(due, 'day');
-      }
-    }
-    const byNextWeek = re(`${START}${NEXT_WEEK} kadar${END}`).exec(rest);
-    if (!q.due && byNextWeek) {
-      q.due = addDays(ctx.today, 7);
-      take(byNextWeek, 'day');
-    }
-    for (const m of rest.matchAll(new RegExp(`${START}(?:${DAY})(?:${SUFFIX})${END}`, 'gu'))) {
-      const g = m.groups!;
-      // “Pazar araştırması” gün değildir: tek başına “pazar” için ek, “günü”, “haftaya” ya da saat gerekir.
-      if (g.name === 'pazar' && !g.named && !g.next && q.start === null) continue;
-      const day = resolveDay(g, ctx.today);
-      if (!day) continue;
-      q.day = day;
-      return take(m as unknown as RegExpExecArray, 'day');
-    }
-    const short = isMeeting() ? DAY_SHORT.exec(rest) : null, day = short && resolveDay(short.groups!, ctx.today);
-    if (day) {
-      q.day = day;
-      return take(short, 'day');
-    }
-    const week = re(`${START}${NEXT_WEEK}${END}`).exec(rest);
-    if (week) {
-      q.week = addDays(weekOf(ctx.today), 7);
-      take(week, 'day');
-    }
   }
 
   function readDuration() {
@@ -269,9 +185,4 @@ export function parseQuick(text: string, ctx: QuickContext): Quick {
     const known = (ctx.places ?? []).filter((p) => re(`^${escapeRegExp(fold(p))}${END}`).test(run)).map((p) => p.length);
     return known.length ? Math.max(...known) : (PLACE_HEAD.exec(run) ?? /^\S+/.exec(run))![0].length;
   }
-}
-
-function minutes(h: string | undefined, m: string | undefined) {
-  const hour = Number(h), minute = Number(m);
-  return hour < 24 && minute < 60 ? hour * 60 + minute : null;
 }

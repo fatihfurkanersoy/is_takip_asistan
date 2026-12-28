@@ -6,6 +6,8 @@ import { addDays, dayAt, dayName, instant, type Day } from './dates.ts';
 import { activeProjects, allSteps, Draft, type Change, type Id, type Project, type State } from './model.ts';
 import { nextStep, nextTask } from './plan.ts';
 import { clean, fold, hash } from './text.ts';
+import { sentencesOf } from './turkish.ts';
+import { isUnwanted } from './unwanted.ts';
 
 /** Açık bölümler ve kullanıcının düzenlediği yönergeler. */
 export interface Allowed extends PromptBook { status: boolean; day: boolean; tasks: boolean }
@@ -102,7 +104,7 @@ function aboutIdeas(s: State, p: Project, ctx: Context, book: PromptBook): Quest
       const { is, kaynak } = (answer ?? {}) as { is?: unknown; kaynak?: unknown }, source = sources[Number(kaynak) - 1];
       if (typeof is !== 'string' || !source || now.suggestions[idOf(source.text)] || !now.projects[p.id]) return [];
       const title = clean(is.replace(/["“”*`]/g, ''), 200).replace(/[.!…]+$/, '');
-      if (title.length < 4 || title.length > 80 || !grounded(title, source.text) || !related(title, source.text)) return [];
+      if (title.length < 4 || title.length > 80 || !grounded(title, source.text) || !related(title, source.text) || isUnwanted(title, source.text)) return [];
       if (Object.values(now.tasks).some((t) => fold(t.title) === fold(title))) return [];
       const d = new Draft(now), quote = clean(source.text, 60);
       d.put('suggestions', {
@@ -152,7 +154,7 @@ export function parseAnswer(raw: string): unknown {
 export function oneSentence(answer: unknown): string | null {
   if (typeof answer !== 'string') return null;
   let text = clean(answer.replace(/^[#>\-•\s]+/, '').replace(/\*\*|__|`/g, '')).replace(/^["“'«]+|["”'»]+$/g, '');
-  text = text.split(/(?<=[.!?…])\s+(?=[\p{Lu}“"])/u)[0]!.trim();
+  text = sentencesOf(text)[0]!.trim();
   if (text.length < 4 || text.length > LONGEST || /yapay zek|dil modeli|üzgünüm|yardımcı olabilir/i.test(text)) return null;
   return /[.!?…]$/.test(text) ? text : `${text}.`;
 }

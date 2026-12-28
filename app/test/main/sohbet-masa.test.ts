@@ -210,11 +210,15 @@ test('projeye saklanan mesaj yalnız okuyan hesabın aramasındadır, arşivle i
   await m.basla();
   const projectId = m.own.run({ type: 'project.add', name: 'Batarya', color: '#ff7a6b', icon: 'chip' }).created!;
   const sakla = (ref: string, text = '') => m.own.run({ type: 'message.add', projectId, text, author: '', day: '2026-10-01', ref });
-  sakla(r.bag('eski1')); sakla(r.bag('eski2', 'direct/DX')); sakla(r.bag('yeni1'));
+  sakla(r.bag('eski1', 'channel/motor-test')); sakla(r.bag('eski2', 'direct/DX')); sakla(r.bag('yeni1', 'channel/motor-test'));
   sakla(r.bag('eski3'), 'zambak elle yazıldı');
   await m.gecsin(60_000);
   const ara = async (text: string) => (await m.chat.search({ ...noQuery, text }, {})).hits.map((h) => (h.kind === 'saved' ? h.text : h.post.id)).sort();
   assert.deepEqual([await ara('zambak'), await ara('lale')], [['zambak ölçümü kanalda', 'zambak ölçümü özelde'], ['yeni1']]);
+  const kanalda = async (rooms: string[], notRooms: string[]) => (await m.chat.search({ ...noQuery, text: 'zambak', rooms, notRooms }, {})).hits.map((h) => h.kind === 'saved' ? h.text : h.post.id).sort();
+  assert.deepEqual(await kanalda([], ['R01']), ['zambak ölçümü özelde'], 'motor-test hariç denince kanaldan saklanan kopya geri gelmez');
+  assert.deepEqual(await kanalda(['R01'], []), ['zambak ölçümü kanalda'], 'aynı kanal istenince yalnız o kanaldaki kopya çıkar');
+  assert.deepEqual(await kanalda([], ['R02']), await ara('zambak'), 'başka bir kanalın dışlanması iki kopyayı da korur');
   m.chat.savePrefs({ ...(await m.chat.box()).prefs, dms: false });
   assert.deepEqual(await ara('zambak'), ['zambak ölçümü kanalda']);
   await m.rc.connect(r.url, BASKA, BASKA_JETON);

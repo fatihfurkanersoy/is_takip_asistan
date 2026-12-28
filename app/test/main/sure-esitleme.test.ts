@@ -335,7 +335,7 @@ test('ilk alma yarıda kesilirse günlük değişmez, sonraki deneme kaldığı 
   await k.bitsin();
   assert.deepEqual([okunan().length, kisa(k), k.times.view.first], [4, [], { read: 300, total: 450 }]);
   assert.match(k.times.view.problem!, /yanıt vermiyor/);
-  await assert.rejects(k.send.send(k.yaz('2026-12-24', 'İş', 60)), /Önce GitLab’daki sürelerin alınmalı/);
+  await assert.rejects(k.send.send(k.yaz('2026-12-24', 'İş', 60)), /GitLab’daki sürelerin henüz alınamadı, gelince gönderebilirsin\. .*yanıt vermiyor/);
   k.times.tick();
   await k.bitsin();
   assert.equal(okunan().length, 4, 'hemen yeniden denenmez');

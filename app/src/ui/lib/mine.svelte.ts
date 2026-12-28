@@ -20,7 +20,7 @@ class Mine {
   ].filter((x) => x).join(' '));
   /** Takvimde GitLab işleri eksikse nedeni. Bağlı değilken ve her şey okunmuşken boştur. */
   note = $derived(
-    this.state === 'reading' ? 'GitLab işlerin okunuyor…' : this.state === 'failed' ? team.status.problem! : this.state === 'unknown' ? 'Bağlı hesabın kim olduğu anlaşılamadı, GitLab işlerin burada görünmüyor.' : this.warning);
+    this.state === 'reading' ? 'GitLab işlerin okunuyor…' : this.state === 'failed' ? team.status.problem! : this.state === 'unknown' ? 'Bağlı hesabın kime ait olduğu anlaşılamadı, GitLab işlerin burada görünmüyor.' : this.warning);
   /** İki gün arasındaki teslimler: GitLab’daki işlerim ile Asistan’daki görevler. */
   between = (from: Day, to: Day) => deliveries(a.state, this.all, from, to);
   /** Yalnız GitLab işleri. Görevler ayın listesinde değil, gününün altındadır. */

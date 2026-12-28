@@ -5,6 +5,7 @@ import type { Day } from './dates.ts';
 import type { NotePage, State } from './model.ts';
 import { parseQuick } from './quick.ts';
 import { clean, fold, listLines } from './text.ts';
+import { isUnwanted } from './unwanted.ts';
 
 /** Nottan çıkarılabilecek iş. */
 export interface NoteTask {
@@ -39,10 +40,10 @@ function fresh(s: State, note: NotePage) {
   const seen = new Set(Object.values(s.tasks).filter((t) => t.projectId === note.projectId).map((t) => fold(t.title)));
   return ({ title }: NoteTask) => !seen.has(fold(title)) && !!seen.add(fold(title));
 }
-/** Satırdaki gün, notun yazıldığı güne göre okunur. Saat yazılıysa cümle olduğu gibi kalır. */
+/** Satırdaki gün, notun yazıldığı güne göre okunur ve son gün olur. Adayda yeri olmayan bir söz varsa (saat, “haftaya”, “bekle:”) cümle olduğu gibi kalır. */
 function readLine(line: string, day: Day) {
-  const q = parseQuick(line, { today: day, projects: [] });
-  return { title: tidyTitle(q.start === null ? q.title : line), due: q.due ?? q.day };
+  const q = parseQuick(line, { today: day, projects: [] }), due = q.due ?? q.day;
+  return { title: tidyTitle(q.kind || (q.week && !due) ? line : q.title), due };
 }
 
 /** Elle seçilecek adaylar: notun her satırı. */
@@ -91,6 +92,6 @@ function candidate(x: { is?: unknown; satir?: unknown; kim?: unknown } | null, a
   const quote = all[Number(x?.satir) - 1];
   if (typeof x?.is !== 'string' || !quote) return null;
   const title = tidyTitle(x.is), who = typeof x.kim === 'string' ? clean(x.kim, 40) : '';
-  if (title.length < 4 || title.length > 120 || !grounded(title, quote) || !related(title, quote)) return null;
+  if (title.length < 4 || title.length > 120 || !grounded(title, quote) || !related(title, quote) || isUnwanted(title, quote)) return null;
   return { title, due: readLine(quote, note.day).due, who: who && fold(quote).includes(fold(who)) ? who : null, quote };
 }

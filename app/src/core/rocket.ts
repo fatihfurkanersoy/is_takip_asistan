@@ -19,6 +19,14 @@ export function messageLink(text: string): MessageLink | null {
   const href = text.trim(), u = /\s/.test(href) ? null : webUrl(href), id = u?.searchParams.get('msg') ?? '';
   return u && ROOM.test(u.pathname) && /^[\w.-]{5,100}$/.test(id) ? { url: before(u, ROOM), id, href, direct: ROOM.exec(u.pathname)![0] === '/direct/' } : null;
 }
+/** Bağlantının oda yolu. Özel mesaj ile aynı adlı kanal ayrı kalır. */
+export function roomPath(ref: string): string | null {
+  const path = webUrl(ref)?.pathname ?? '', part = ROOM.exec(path);
+  if (!part) return null;
+  const name = path.slice(part.index + part[0].length).split('/')[0];
+  if (!name) return null;
+  try { return part[0] + decodeURIComponent(name); } catch { return null; }
+}
 /** Yapıştırılandan mesaj bağlantısını ayırır. Bağlantı yoksa hepsi metindir. */
 export function splitMessage(typed: string): { text: string; ref: string | null } {
   const ref = typed.match(/https?:\/\/\S+/gi)?.find(messageLink) ?? null;

@@ -179,6 +179,22 @@ await dene('filtreler birlikte uygulanır, çelişen seçim açıklanır ve tek 
   await kart(p, 'Batarya testi').waitFor();
 });
 
+await dene('seçenekler ve hariç tutulan söz ayrı görünür, biri kaldırılınca öbürü çalışmaya devam eder', async ({ p }) => {
+  await dugme(p, 'AI ile bul').click();
+  const soru = p.getByRole('textbox', { name: 'AI ile bul' });
+  await soru.fill('sadece sıcaklık veya sadece sayaç ama ECU hariç');
+  await soru.press('Enter');
+  const secenek = p.locator('.ch-chip', { hasText: '“sıcaklık” ya da “sayaç”' });
+  await secenek.waitFor();
+  await p.getByText('2 mesaj', { exact: true }).waitFor();
+  assert.equal(await sonuclar(p).filter({ hasText: 'Motor ECU sayaç' }).count(), 0);
+  await p.locator('.ch-chip', { hasText: 'Hariç: “ECU”' }).click();
+  await p.getByText('3 mesaj', { exact: true }).waitFor();
+  await sonuclar(p).filter({ hasText: 'Motor ECU sayaç' }).waitFor();
+  await secenek.click();
+  await p.getByText('Tüm mesajlar · 55').waitFor();
+});
+
 await dene('AI ile bul cümleyi görünür koşullara çevirir, son sürümü gerekçesiyle gösterir', async ({ p }) => {
   await dugme(p, 'AI ile bul').click();
   const soru = p.getByRole('textbox', { name: 'AI ile bul' });

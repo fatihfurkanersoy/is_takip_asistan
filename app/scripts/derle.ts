@@ -17,6 +17,8 @@ export const arayuz = (): InlineConfig => ({
     target: 'chrome150',
     assetsInlineLimit: 0,
     modulePreload: { polyfill: false },
+    // Uyarının sınırı ağdan inen sayfalar içindir, bu dosyalar bilgisayardan okunur. Ekranları ayrı dosyalara bölmek açılışı hızlandırmadı (Docs/Teknoloji.md). Sınır kalkmaz: beklenmedik bir büyüme yine görünür.
+    chunkSizeWarningLimit: 700,
     rolldownOptions: { input: ['index', 'quick', 'reminder'].map((ad) => path.join(kok, 'src/ui', ad + '.html')) },
   },
 });

@@ -89,7 +89,7 @@
         <p>{team.status.problem}</p>
         <button type="button" class="ghost" onclick={() => team.refresh()}>Yeniden dene</button>
       {:else if mine.state === 'unknown'}
-        <p>Bağlı hesabın kim olduğu anlaşılamadı, işlerin ayrılamıyor.</p>
+        <p>Bağlı hesabın kime ait olduğu anlaşılamadı, işlerin ayrılamıyor.</p>
       {/if}
     </div>
   {/if}

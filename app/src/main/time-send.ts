@@ -23,7 +23,7 @@ interface Op { id: Id; kind: Kind; entry: Id; mates: Id[]; days: Day[]; scope: s
 const OPS = 'timeOps', SCOPE = 'api';
 export const NO_SCOPE = 'GitLab anahtarının süre yazma izni yok. Ayarlar’dan `api` izinli bir anahtar yaz.';
 const UNSURE = 'GitLab’dan yanıt gelmedi. Süre yazılmış olabilir, yeniden kontrol edilene kadar gönderilmez.';
-const FIRST = 'GitLab’daki sürelerin ilk kez alınıyor. Bitince gönderebilirsin.', NOT_YET = 'Önce GitLab’daki sürelerin alınmalı, alınamadı.';
+const FIRST = 'GitLab’daki sürelerin ilk kez alınıyor. Bitince gönderebilirsin.', NOT_YET = 'GitLab’daki sürelerin henüz alınamadı, gelince gönderebilirsin.';
 const CHANGED = 'GitLab’daki süreler ya da günlük bu arada değişti. Farka yeniden bak.';
 
 export class TimeSend {

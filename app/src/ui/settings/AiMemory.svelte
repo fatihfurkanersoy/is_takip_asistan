@@ -92,7 +92,7 @@
             {#each [...new Set([50, 60, 70, 80, 90, 95, s.shortenAt])].sort((x, y) => x - y) as k (k)}<option value={String(k)}>%{k}</option>{/each}
           </select>
         </Row>
-        <Row title="Geçici bağlamı temizle" hint="Bekleyen incelemeleri ve bellekteki {context.answers ? `${context.answers} öneriyi` : 'önerileri'} bırakır.">
+        <Row title="Geçici bağlamı temizle" hint="Bekleyen incelemeleri ve bellekteki {context.answers ? `${context.answers} öneriyi` : 'önerileri'} siler.">
           <button type="button" class="ghost" aria-label="Geçici bağlamı temizle" onclick={clear}>Temizle</button>
         </Row>
       </div>

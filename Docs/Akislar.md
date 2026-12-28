@@ -37,7 +37,7 @@ Kullanıcının adımları ve kabul senaryoları buradadır, kuralların gerekç
 - **Issues**, bağlı projede kullanıcıya atanan ve onu etiketleyen açık işleri tek listede, son güne göre gösterir. **Etiketlenenleri göster** kapatılınca yalnız atananlar kalır. İşe basınca tarayıcı açılır, görev oluşmaz (A50).
 - Liste uzayınca kendi içinde kayar, Kaldığın yer kartları ekranda kalır. Kaç işin görüneceği Ayarlar’da değiştirilir.
 - Tarih seçimi planı, toplantıları ve sağdaki akışı birlikte değiştirir. Bir günün seçilmesi hiçbir görev kaydını kendiliğinden değiştirmez.
-- **Bugüne al** ya da seçili güne taşıma oku, mevcut görevin plan gününü değiştirir. **Günü kaldır** görevi aynı hafta içinde esnek bırakır, planlanan günden sayılan gecikme de kalkar. Son günü o gün olan işte bu düğme yoktur. Son günü ileri alınan iş gecikenlerden çıkar, yeni tarih geçince yeniden gecikir (K56). İş sürüklenerek de sıralanır, sağdaki bir güne ya da hafta oklarına bırakılır. Klavyede `Alt` ile yukarı ve aşağı ok sıralar. Sağ tık öteki seçenekleri açar.
+- **Bugüne al** ya da seçili güne taşıma oku, mevcut görevin plan gününü değiştirir. **Günü kaldır** görevi aynı hafta içinde esnek bırakır, planlanan günden sayılan gecikme de kalkar. Son günü o gün olan işte bu düğme yoktur. Son günü ileri alınan iş gecikenlerden çıkar, yeni tarih geçince yeniden gecikir. Gelecek haftaya bırakılmış işin son günü öne alınınca iş de öne gelir: bugün yapılırsa Bugün’de görünür, bitmezse ertesi gün gecikir (K56). İş sürüklenerek de sıralanır, sağdaki bir güne ya da hafta oklarına bırakılır. Klavyede `Alt` ile yukarı ve aşağı ok sıralar. Sağ tık öteki seçenekleri açar.
 - **Sol halka** görevin altında süre formunu açar, **saat simgesi** aynı formu görevi bitirmeden açar ([Çalışma Günlüğü](#çalışma-günlüğü)). **İş adı veya hedef simgesi** odağı açar. **Proje adı** proje ayrıntısına gider. Tamamlanan işler ayrı açılır listede tutulur.
 - **Bekleyenler** dışarıdan yanıt beklenen konuları gösterir. Bir yanıtı kapatmak ilgili projeyi veya başka bir görevi kapatmaz.
 - **Diğer işler** gelecek haftaların, planlanmamış ve bu haftanın son günü olmayan işlerini gösterir (K55). **Bu haftaya al** işi haftanın listesine geçirir.
@@ -71,6 +71,22 @@ Tarih yazılmadıysa günü uygulama koyar (A43). 15 Aralık 2025 Pazartesi gün
 
 Pazar günü eklenen göreve bugün konur. GitLab’daki tarih değişmez.
 
+Cümledeki gün ve saat, neyi anlattığına göre okunur. 28 Aralık 2026 Pazartesi günü yazılınca:
+
+| Yazılan | Olan |
+|---|---|
+| `Pazar günü de ölçüm yap` | “Ölçüm yap”, 3 Ocak. Bağlaç ve ek başlıkta kalmaz. |
+| `yarın 14.00’teki toplantı` | “Toplantı”, 29 Aralık 14.00 |
+| `Toplantı 24/12/26 saat 14:00` | “Toplantı”, 24 Aralık 14.00. “Tarih:” ve “Saat:” diye yazılan davet de böyle okunur. |
+| `cuma toplantısı 14:00` | “Cuma toplantısı”, 1 Ocak 14.00. Adın parçası olan gün başlıkta da durur. |
+| `cuma raporunu yarın gönder` | “Cuma raporunu gönder”, 29 Aralık |
+| `yarın 14:00 değil cuma 10:00 toplantı` | “Toplantı”, 1 Ocak 10.00 |
+| `raporu en geç 14:00’te gönder` | Toplantı değil görev, son günü bugün. Başlık bütün kalır. |
+| `yarınki toplantının sunumunu hazırla` | Toplantı değil görev, 29 Aralık. Başlık bütün kalır. |
+| `14:00 3.8 sürümünü konuş` | “3.8 sürümünü konuş”, 14.00. Sürüm, ölçü ve IP adresi tarih ya da saat sayılmaz. |
+
+“Yarın ya da cuma” gibi hangisi olduğu belli olmayan cümleye dokunulmaz, günü kullanıcı seçer.
+
 ### Odak
 
 ![Batarya’nın renginde açılan odak, kaydedilen ilerleme ve iş değiştirme](Tasarim/Ekranlar/odak.png)
@@ -93,7 +109,7 @@ Pazar günü eklenen göreve bugün konur. GitLab’daki tarih değişmez.
 
 Proje kartı son durumu ve sıradaki işi gösterir. Ayrıntı projenin renginde açılır. Son durum düzenlenebilir, iş başlıkları açılabilir ve henüz planlanmamış bir görev bu haftaya alınabilir. Görevler ve GitLab önerileri başlıkların arasında sürüklenir. Yaklaşan toplantı, notlar, ekibin wiki’si, GitLab ve Rocket.Chat bilgileri aynı projeye bağlanır.
 
-**Notlar** toplantıda konuşulanları ve projeye yazılan notları tutar, yazdıkça kaydedilir. **Satırlardan görev seç** notun satırlarını, **AI ile görev çıkar** modelin bulduğu işleri listeler. Seçilenler tek adımda göreve dönüşür.
+**Notlar** toplantıda konuşulanları ve projeye yazılan notları tutar, yazdıkça kaydedilir. **Satırlardan görev seç** notun satırlarını, **AI ile görev çıkar** modelin bulduğu işleri listeler. Notta “raporu göndermeyin” yazıyorsa “Raporu gönder” önerilmez. Seçilenler tek adımda göreve dönüşür.
 
 Rocket.Chat mesajının bağlantısı proje sayfasında `Ctrl V` ile yapıştırılınca mesaj saklanır, metni kendiliğinden gelir ([nasıl bağlanır](Veri-ve-entegrasyonlar.md#rocketchat)).
 
@@ -179,7 +195,7 @@ Uyan GitLab işi, GitLab bağlıysa yapay zekâ olmadan da önerilir (K48). Yapa
 | İşin numarası, adı ve kimin olduğu, **Bağla** | Yazılana açıkça tek bir iş uyuyor. Açık değilse durumu yazar. | İş satıra seçilir, **Ekle** ile kaydedilir. |
 | “2 yakın iş”, **İncele** | Birden çok iş yakın. | En çok üç iş listelenir, hangisi olduğunu kullanıcı seçer. |
 | “Yeni issue önerisi”, **İncele** | Değerlendirme bitti, güçlü bir iş çıkmadı. | Başlığı, etiketleri ve şablonu olan [taslak](Uygulama/gunluk-taslak.png) açılır. |
-| Düzeltilmiş metin, **Uygula** | Daha öncelikli bir öneri yok. | Yazılan metin düzelir. |
+| Düzeltilmiş metin, **Uygula** | Daha öncelikli bir öneri yok ve düzeltme yalnız yazımı değiştiriyor (A36). | Yazılan metin düzelir. |
 
 | Eylem | Sonuç |
 |---|---|
@@ -265,7 +281,15 @@ Rocket.Chat’te üye olunan kanalların, grupların ve özel mesajların konula
 
 **Mesajlarda ara** arşivin tamamına bakar, bir harf yazmak yeter ve çevrimdışıyken de çalışır. `v3.8`, `#428`, `.blf` ve tırnak içindeki ifade olduğu gibi aranır. **Filtreler** gönderen, konuşulan kişi, etiketlenen, kanal, proje, tarih ve dosya türüdür, hepsi birlikte geçerlidir. Sonuç çıkmazsa hangi koşul kaldırılınca çıkacağı yazar.
 
-**AI ile bul** “Ece’nin gönderdiği son filo raporu hangisi?” gibi bir soruyu görünür filtrelere çevirir ve son sürümü nedeniyle gösterir. “Eski mesajları da tara” ya da “üç ay önce…” gibi açık bir istek, ilk okumadan önceki dönemi Rocket.Chat’te arar. “3.8 sürümü” ve “ölçüm raporu” böyle bir istek değildir, olduğu gibi arşivde aranır. Şeritte ilerleme ve **Durdur** durur, bulunanlar arşive eklenir. Aynı soru ikinci kez istek göndermez.
+**AI ile bul** “Ece’nin gönderdiği son filo raporu hangisi?” gibi bir soruyu görünür filtrelere çevirir ve son sürümü nedeniyle gösterir. Bağlaçlar anlamına göre okunur (A85):
+
+| Sorulan | Aranan |
+|---|---|
+| “fren ve batarya”, “hem fren hem de batarya” | İkisi de geçen mesaj |
+| “fren veya batarya”, “fren ya da batarya” | En az biri geçen mesaj |
+| “fren ama batarya değil”, “batarya hariç fren raporları” | Batarya geçmeyen mesaj. Sonuçların üstünde **Hariç: “batarya”** yazar, basınca kalkar. |
+
+“Eski mesajları da tara” denince Rocket.Chat’te geçmiş aranır. “Üç ay önceki raporu bul” denince yalnız eksik dönemler taranır. “Geçmişi tarama, üç ay önceki raporu bul” denince tarih filtresi korunur ve yalnız bu bilgisayarda aranır. “Eskiye bakma”, “sunucuya gitmeden” ve “yalnız bu bilgisayarda ara” da aynı anlama gelir. “Sunucuya bağlanma hatasını bul” ise bir yasak değildir, sözcükler aranır. Tırnak içindeki “eski mesajları da tara” ifadesi, “eski motorun bakım raporu”, “3.8 sürümü” ve “ölçüm raporu” geçmiş taraması başlatmaz. Tarama sırasında ilerleme ve **Durdur** görünür. Bulunanlar arşive eklenir. Aynı soru ikinci kez istek göndermez.
 
 #### Chat’i özelleştirmek
 
@@ -370,7 +394,7 @@ Yalnız sahte GitLab’a bağlı gerçek pencerede denenir: [sureler](../app/tes
 
 ## Günlükte yapay zekânın kabul kontrolü
 
-[Örnek işlerle](../app/test/oneri-ornek.ts), sahte modele ve sahte GitLab’a bağlı gerçek pencerede denenir: [gunluk-ai](../app/test/e2e/gunluk-ai.test.ts) ve [ai-ayar](../app/test/e2e/ai-ayar.test.ts). İstekler ve beklemeler, denemenin ilerlettiği bir saatle sayılır: [oneri](../app/test/main/oneri.test.ts), [is-havuzu](../app/test/main/is-havuzu.test.ts) ve [ekip](../app/test/main/ekip.test.ts). Kurallar: [eslestirme](../app/test/core/eslestirme.test.ts), [oneri](../app/test/core/oneri.test.ts), [havuz](../app/test/core/havuz.test.ts), [issue-duzeni](../app/test/core/issue-duzeni.test.ts), [ortak-kayit](../app/test/core/ortak-kayit.test.ts), [ai-hafiza](../app/test/core/ai-hafiza.test.ts) ve [ai-gecmis](../app/test/core/ai-gecmis.test.ts).
+[Örnek işlerle](../app/test/oneri-ornek.ts), sahte modele ve sahte GitLab’a bağlı gerçek pencerede denenir: [gunluk-ai](../app/test/e2e/gunluk-ai.test.ts) ve [ai-ayar](../app/test/e2e/ai-ayar.test.ts). İstekler ve beklemeler, denemenin ilerlettiği bir saatle sayılır: [oneri](../app/test/main/oneri.test.ts), [is-havuzu](../app/test/main/is-havuzu.test.ts) ve [ekip](../app/test/main/ekip.test.ts). Kurallar: [eslestirme](../app/test/core/eslestirme.test.ts), [oneri](../app/test/core/oneri.test.ts), [havuz](../app/test/core/havuz.test.ts), [issue-duzeni](../app/test/core/issue-duzeni.test.ts), [ortak-kayit](../app/test/core/ortak-kayit.test.ts), [yazim](../app/test/core/yazim.test.ts), [istenmeyen](../app/test/core/istenmeyen.test.ts), [ai-hafiza](../app/test/core/ai-hafiza.test.ts) ve [ai-gecmis](../app/test/core/ai-gecmis.test.ts).
 
 | No | Deneme | Beklenen sonuç |
 |---|---|---|
@@ -394,10 +418,12 @@ Yalnız sahte GitLab’a bağlı gerçek pencerede denenir: [sureler](../app/tes
 | S73 | Taslakta işin türünü ve platformu değiştir, **GitLab’da aç** de | Şablon türe göre değişir, öbür etiketler yerinde kalır. Şablonda bulunan etiket yeniden eklenmez, eksikler en alta yazılır. |
 | S96 | **Etiket düzeni**’nde bir ürüne platform ekle, birini çıkar, türe açıklama yaz | Taslak yeni düzene göre seçer, tek kalan platform sorulmaz. Elle seçilen şablon hatırlanır ve unutulabilir. |
 | S97 | Projeyi bağla, on saat açık bırak, kapatıp aç, gece tepside bırak | İlk okumadan sonra yalnız değişen işler istenir, yorumlar baştan okunmaz. Tam okuma 04.00–06.00 arasında bir kez yapılır. |
+| S127 | Model “gönderme” yerine “gönder”, “ölçüm yok” yerine “ölçüm var”, “ve” yerine “veya”, “Ayşe” yerine “Ayça”, “tamir” yerine “demir” ya da “kartı da” yerine “kartı de” önersin. Sonra “ölcüm yapdım”, “hazır misin” ve “hemde ölçtüm” yaz | İlk altı öneri gösterilmez. Son üçü için “ölçüm yaptım”, “hazır mısın” ve “hem de ölçtüm” önerilebilir. |
+| S128 | “Raporu göndermeyin, taslağı iletin” yazan nottan, mesajdan ve proje özetinden modele iş çıkart | “Raporu gönder” hiçbirinde önerilmez, taslak önerilir. |
 
 ## Hızlı ekle’nin ve kurulumun kabul kontrolü
 
-Sahte modele ve sahte GitLab’a bağlı gerçek pencerede denenir: [hizli-ekle](../app/test/e2e/hizli-ekle.test.ts) ve [ilk-kurulum](../app/test/e2e/ilk-kurulum.test.ts). Kurallar: [plan](../app/test/core/plan.test.ts) ve [etiket-proje](../app/test/core/etiket-proje.test.ts).
+Sahte modele ve sahte GitLab’a bağlı gerçek pencerede denenir: [hizli-ekle](../app/test/e2e/hizli-ekle.test.ts) ve [ilk-kurulum](../app/test/e2e/ilk-kurulum.test.ts). Kurallar: [hizli](../app/test/core/hizli.test.ts), [turkce](../app/test/core/turkce.test.ts), [plan](../app/test/core/plan.test.ts) ve [etiket-proje](../app/test/core/etiket-proje.test.ts).
 
 | No | Deneme | Beklenen sonuç |
 |---|---|---|
@@ -411,6 +437,7 @@ Sahte modele ve sahte GitLab’a bağlı gerçek pencerede denenir: [hizli-ekle]
 | S59 | S3 etiketlerini ekle, aynı adla ve etiketle yeniden ekle, geri al | Proje bir kez açılır, etiketi durur, işler yerini bulur. Hepsi tek adımda geri alınır. |
 | S60 | GitLab’a bağlanıp kurulumu bitir, günlüğü aç | Eski sürelerin hepsi sorulmadan kendi günlerinde, işaretli ve etiketinden bulunan projesinde durur. Kurulumda süre adımı yoktur. |
 | S61 | Süreleri vermeyen sürüme, izni eksik anahtara ve başka hesaba bağlan | Nedeni yazar, günlük değişmez. Önceki hesabın farkları görünmez. |
+| S125 | “Pazar günü de ölçüm yap”, “yarın 14.00’teki toplantı”, “14:00 3.8 sürümünü konuş”, “14:00 3.3 V testi” ve “Toplantı 24/12/26 saat 14:00” yaz; aynılarını büyük harfle ve Türkçe karakter kullanmadan dene | Başlıkta bağlaç, ek, yıl ya da “saat” sözü kalmaz. Gün ve saat doğrudur, sürüm ile ölçü tarih olmaz. |
 
 ## Planım, Çalışma Günlüğü ve Takvim’in kabul kontrolü
 
@@ -431,6 +458,7 @@ Sahte modele ve sahte GitLab’a bağlı gerçek pencerede denenir: [hizli-ekle]
 | S114 | GitLab’da işi milestone’a bağla, sonra kendi tarihini gir, milestone’un gününü değiştir, işin tarihini ve milestone’u kaldır | Geçerli son gün sırayla milestone’unki, işin kendisininki, yine işinki, yeni milestone günü ve boş olur. GitLab sekmesi, Issues, öneri, Hızlı ekle ve Takvim aynı günü gösterir, iş takvimde bir kez durur. |
 | S120 | Tarihsiz iki işe GitLab’da son gün ver, birinin tarihini milestone’dan getir, birkaç kez yenile, sonra tarihi kaldırıp yeniden koy | Zilde tek haber çıkar, iki işi de günüyle yazar. Yenilemek, tarihi değiştirmek ve yeniden koymak yeni haber getirmez. |
 | S115 | Pazartesi eklenen işin son gününü salı günü cumaya al, cumartesi Planım’ı aç, geri al | Salı günü Gecikenler’den çıkar. Cumartesi bir gün gecikmiştir. Elle seçilmiş plan günü durur. |
+| S126 | “Haftaya raporu yaz” ekle, son gününü bugün yap, ertesi gün Planım’ı aç; bir de son günü ileri al, kaldır ve geri al | Bugün’e gelir, ertesi gün Gecikenler’dedir. İleri alınca ve kaldırınca bulunduğu haftada kalır, geri alınca gelecek haftaya döner. Elle seçilmiş plan günü durur. |
 
 ## Tema ve yazı tipinin kabul kontrolü
 
@@ -468,6 +496,13 @@ Gerçek pencerede denenir: [gorunum](../app/test/e2e/gorunum.test.ts) ve [okunur
 | S122 | “Yarın 14.00’teki toplantıda 2.10 sürümünü konuşacağız” diye bir davet al, sonra “3.8 sürümünün ölçüm raporu hangisi?” diye sor | Davet yarın 14.00’tür, “Saat belirsiz” yazmaz. Soru “3.8” ile “ölçüm”ü arşivde arar, tarih filtresi koymaz ve Rocket.Chat’e gitmez. |
 | S123 | Özel bir gruptan çıkarıl, ertesi gün geri alın; önceden bir dönemi temizlemiş ol | Çıkınca grubun mesajları arşivden gider. Dönünce eskileri de gelir, yalnız temizlenen dönem gelmez. |
 | S124 | Bugünkü toplantının konusunu takip et, toplantı bitince ve üç gün sonra özete bak | Bitince üst karttan ve haftanın tarihlerinden iner, konu tablodaki satırında durur. |
+| S129 | Yarınki toplantının altına “iptal edilmedi”, “iptal mi?”, “ne toplantı ne de eğitim iptal edildi”, “iptal edilmiş olabilir”, “cuma toplantısı iptal” ve “sevkiyat 15.00’e alındı” yaz. Ardından “iptal edildi ama tekrar yapılacak”, en son “müşterinin isteğiyle cuma 10.00’a alındı” yaz | İlk altı yanıtta toplantı yerinde durur. Yedincide “Saat belirsiz” yazar, sonuncuda toplantı cuma 10.00’a taşınır. |
+| S130 | “Yarın 14.00 toplantı var ama saat kesin değil”, “yarın öğleden önce toplantı var” ve “yarın öğleden sonra saat 3’te toplantı var” diye üç davet al | İlk ikisinde “Saat belirsiz” yazar, üçüncüsü 15.00’tir. |
+| S131 | **AI ile bul**’a “eski mesajları da tara” sözünü tırnak içinde, sonra “eski motorun bakım raporunu bul”, “fren veya batarya” ve “fren ama batarya değil” yaz | Hiçbirinde Rocket.Chat’e istek gitmez. Tırnak içi olduğu gibi aranır. “Veya”da bir söz yeter, “değil”de batarya geçen mesaj çıkmaz. |
+| S132 | “Geçmişi tarama, üç ay önceki fren raporunu bul” yaz, aynısını “sunucuya gitmeden” ve “yalnız bu bilgisayarda” diye de sor. Ardından “sunucuya bağlanma hatasını bul”, en son “Eski mesajlarda fren ara” de | İlk üçünde tarih ve fren koşulları kalır, dönemin bir bölümü eksik olsa bile sunucuya ve modele istek gitmez. Dördüncüsünde “bağlanma” ve “hata” aranır, geçmiş taranmaz. Sonuncusunda eksik dönem taranır. |
+| S133 | Örnek verilerde “sadece sıcaklık veya sadece sayaç ama ECU hariç” yaz, önce hariç tutma koşulunu sonra seçenekleri kaldır | İlkinde iki mesaj çıkar. Ardından Motor ECU mesajı eklenir. Son koşul da kalkınca 55 mesaj görünür. |
+| S134 | Arşivde olmayan iki “zambak” mesajını bağlantılarıyla projeye kaydet. Biri motor-test kanalında, diğeri özel konuşmada olsun. Özel mesajlar açıkken önce motor-test kanalını hariç tut, sonra yalnız o kanalı seç | İlkinde yalnız özel mesaj, ikincisinde yalnız kanaldaki mesaj çıkar. Kanal filtresi kaldırılınca ikisi de görünür. |
+| S135 | Yarınki toplantının altına “toplantıyı iptal ettik belki haftaya yaparız”, başka birinin altına “iptal oldu ama belki yeniden yapılacak” yaz. Üçüncü bir davet “muhtemelen yarın 14.00’te toplantı var” desin | İlk ikisi iptal görünür. Üçüncüsünde “Saat belirsiz” yazar, saat kesinleşene kadar takvime eklenemez. |
 
 ## Uygulamada ayrıca doğrulananlar
 

@@ -91,7 +91,7 @@ export class RocketClient {
         redirect: 'manual', credentials: 'omit', cache: 'no-store', signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(CHAT.timeout)]) : AbortSignal.timeout(CHAT.timeout),
       });
     } catch (error) {
-      if (signal?.aborted) throw new RocketError('İstek bırakıldı.', 'message');
+      if (signal?.aborted) throw new RocketError('İstek iptal edildi.', 'message');
       const cause = failure(error);
       if (cause === 'network' || cause === 'timeout') queue.strike(url, null, 'lost');
       throw new RocketError(cause === 'redirect' ? REDIRECTS : cause === 'certificate' ? BAD_CERTIFICATE : `${RESTS.lost}.`);

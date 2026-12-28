@@ -75,6 +75,14 @@ test('notun satırları görev adayı olur: işaretler ayıklanır, gün son gü
   assert.equal(adaylar[2]!.quote, 'Rapor cuma gününe kadar gönderilecek');
 });
 
+test('günü olmayan hafta ve bekleme sözü adaydan düşmez, satır olduğu gibi kalır', () => {
+  const { s, not } = projeNotu(['Haftaya raporu yaz', 'SAHAYA GELECEK HAFTA GİT', 'Bekle: tedarikçiden yanıt', 'Tedarikçiden fiyat bekleniyor', 'Haftaya salı kabloyu değiştir', 'Haftaya kadar çizimi bitir', 'Cuma toplantısında alınan karar: hız 250 kbit'].join('\n'));
+  assert.deepEqual(noteLines(s, not).map((x) => [x.title, x.due]), [
+    ['Haftaya raporu yaz', null], ['SAHAYA GELECEK HAFTA GİT', null], ['Bekle: tedarikçiden yanıt', null], ['Tedarikçiden fiyat bekleniyor', null],
+    ['Kabloyu değiştir', gun(8)], ['Çizimi bitir', gun(7)], ['Cuma toplantısında alınan karar: hız 250 kbit', gun(4)],
+  ]);
+});
+
 test('uzun paragraf cümlelerine bölünür', () => {
   const uzun = 'Ölçümler bitti ve sonuçlar beklenen aralıkta çıktı, ekip memnun kaldı ve devam kararı alındı. Rapor yazılacak. Eğri 3.3V ile yeniden çizilecek.';
   const { s, not } = projeNotu(uzun);
@@ -103,6 +111,18 @@ test('modele notun satırları numarasıyla sorulur, cevap satırına dayanıyor
     ['Raporu gönder', gun(4), null], ['Kablo siparişini takip et', null, 'Ahmet'], ['Raporu Mehmet’e gönder', gun(4), null],
   ], 'uydurma sayı, ilgisiz iş, yinelenen ve listede olan iş gelmez');
   assert.deepEqual([soru!.read({ isler: [] }), soru!.read('Notta iş yok.'), soru!.read(null)], [[], null, null]);
+});
+
+test('notta istenmeyen işi model “yap” diye öneremez; yapılmamış ya da unutulmaması istenen iş önerilebilir', () => {
+  const dene = (satir: string, is: string) => { const { s, not } = projeNotu(satir); return noteQuestions(s, not)[0]!.read({ isler: [{ is, satir: 1, kim: null }] })!.length === 1; };
+  for (const [satir, is] of [
+    ['Raporu göndermeyin', 'Raporu gönder'], ['RAPORU GÖNDERMEYİN', 'Raporu gönder'], ['raporu gondermeyin', 'Raporu gönder'], ['Rapor cuma gönderilmeyecek', 'Raporu gönder'], ['Raporu müşteriye gönderme.', 'Raporu müşteriye gönder'], ['Raporu göndermemize gerek yok', 'Raporu gönder'], ['Raporu göndermemeliyiz', 'Raporun gönderilmesi'],
+    ['Kartları değiştirmeyelim, ölçüm yeter', 'Kartları değiştir'], ['Test etmeyin', 'Test et'], ['Saha testi yapılmasın', 'Saha testini yap'], ['Raporu hazırlayın ama müşteriye göndermeyin', 'Raporu gönder'],
+  ] as const) assert.equal(dene(satir, is), false, `${satir} → ${is}`);
+  for (const [satir, is] of [
+    ['Ölçüm yapılmadı', 'Ölçümü yap'], ['Raporu hâlâ göndermedik', 'Raporu gönder'], ['Raporu göndermeyi unutmayın', 'Raporu gönder'], ['Raporu göndermeden önce kontrol edin', 'Raporu kontrol et'], ['Raporu bugün göndermeyin, yarın gönderin', 'Raporu gönder'], ['Ahmet çizimi göndermesin, ben göndereceğim', 'Çizimi gönder'],
+    ['Raporu hazırlayın ama müşteriye göndermeyin', 'Raporu hazırla'], ['Kabloyu sökmeyin, etiketini yapıştırın', 'Kablo etiketini yapıştır'], ['Raporu göndermeyin', 'Raporu gönderme'], ['Deneme kartını hazırla', 'Deneme kartını hazırla'],
+  ] as const) assert.equal(dene(satir, is), true, `${satir} → ${is}`);
 });
 
 test('çok uzun not parça parça sorulur, hiçbir satırı atlanmaz', () => {

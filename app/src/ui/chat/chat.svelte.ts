@@ -196,7 +196,7 @@ class ChatScreen {
     this.asking = true;
     try {
       // Elle yapılan aramadan sonra “eski mesajları da tara” denirse ekrandaki koşullar sürer.
-      const { query, finding } = a.chat, last = a.chat.asked?.asked ?? { choices: [], past: false, again: false, latest: false, period: null };
+      const { query, finding } = a.chat, last = a.chat.asked?.asked ?? { choices: [], past: false, told: false, again: false, latest: false, period: null };
       const { asked, problem } = await api.askChat(said, finding && !isEmpty(query) ? { ...last, query } : null);
       if (!a.chat.finding) this.keepTop();
       this.set({ query: asked.query, finding: true, count: PAGE, open: null, asked: { said, asked, problem } });

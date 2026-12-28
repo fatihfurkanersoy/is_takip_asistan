@@ -33,6 +33,7 @@ Dağıtılan programda üçüncü taraf çalışma zamanı paketi yoktur, arayü
 | Açılış | İlk sefer 3–6 saniye, sonrakiler yaklaşık 0,35 saniye |
 | Bellek | 1.3.2’de aynı koşulda, ekran dışında duran deneme penceresiyle 1.3.1’e göre ölçüldü (süreçlerin kendine ait belleği). Pencere açıkken ikisi de 107 MB. Tepside 105 MB yerine 70 MB, çünkü beş dakika sonra arayüzün süreci kapanır ([A15](Kararlar.md)). 40 aç-kapa sonrasında 84 MB, artış 20. turdan sonra duruyor. Gerçek ekranda büyütülmüş pencereyle 121 MB’tan 83 MB’a indi. |
 | Tepsiden açılma | Pencere bellekteyken yaklaşık 65 milisaniye, bırakılmışken yaklaşık 115 milisaniye. Pencere içeriğiyle birlikte görünür. |
+| Tek arayüz dosyası | Arayüzün ana dosyası 552 kB, derleyicinin uyarı sınırı 500 kB. 28 Aralık 2026’da ekranlar ayrı dosyalara bölünerek denendi (yedişer açılış, ortanca): ilk çizim 556 milisaniye yerine 552–556, Ayarlar’ın açılması 16 yerine 22–24 milisaniye. Dosyalar ağdan inmediği için kazanç yok, tek dosya kaldı. Uyarı sınırı 700 kB yapıldı. |
 | Arama | 5000 görev ve 1000 toplantıyla harf başına 2–7 milisaniye |
 | Hatırlatma | Pencere kapalıyken, gerçek saatle, dakikası gelince 0,1 saniye içinde tek uyarı |
 | Ani kapanma | Süreç zorla sonlandırıldı, son yazılan iş ve toplantı yerindeydi. |

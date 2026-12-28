@@ -65,7 +65,7 @@
         <option value="">Tüm ekranlar</option>{#each present(keys(PLACE_NAMES), (r) => r.place, f.place) as x (x)}<option value={x}>{PLACE_NAMES[x]}</option>{/each}
       </select>
       <select class="field" aria-label="Süre" value={f.speed ?? ''} onchange={(e) => set({ speed: (valueOf(e) || null) as LogFilter['speed'] })}>
-        <option value="">Her süre</option><option value="fast">{SPEED.fast / 1000} sn’den kısa</option><option value="slow">{SPEED.slow / 1000} sn’den uzun</option>
+        <option value="">Tüm süreler</option><option value="fast">{SPEED.fast / 1000} sn’den kısa</option><option value="slow">{SPEED.slow / 1000} sn’den uzun</option>
       </select>
       <select class="field" aria-label="Sonuç" value={f.end ?? ''} onchange={(e) => set({ end: (valueOf(e) || null) as LogFilter['end'] })}>
         <option value="">Tüm sonuçlar</option>{#if f.end === 'failed' || log.rows.some((r) => FAILED.includes(r.end))}<option value="failed">Yanıt alınamayanlar</option>{/if}
@@ -83,7 +83,7 @@
           </button>
         {/each}
       </div>
-    {:else}<p class="stub">{log.rows.length ? 'Süzgece uyan işlem yok.' : 'Henüz işlem yok. Öneri ve özet istekleri burada görünür.'}</p>{/each}
+    {:else}<p class="stub">{log.rows.length ? 'Filtrelere uyan işlem yok.' : 'Henüz işlem yok. Öneri ve özet istekleri burada görünür.'}</p>{/each}
     {#if found.length > most}<button type="button" class="link" onclick={() => (most += PAGE)}>Daha eski işlemler<Icon name="fold" /></button>{/if}
   </div>
   {#if row}

@@ -10,7 +10,7 @@ import type { Head, Person, Post, Room, Topic, TopicChoice } from '../core/chat/
 import { Refusal } from '../core/commands.ts';
 import type { Vault } from './outside.ts';
 
-export const NO_GUARD = 'Windows bu bilgisayarda şifreli saklamaya izin vermiyor. Mesajlar açık metin olarak yazılmaz, bu yüzden Chat takibi başlayamadı.';
+export const NO_GUARD = 'Windows bu bilgisayarda şifreli saklamaya izin vermiyor. Mesajlar şifresiz saklanmadığı için Chat takibi başlayamadı.';
 export const LOST_KEY = 'Mesaj arşivi başka bir Windows kullanıcısında ya da bilgisayarda oluşturulmuş, burada açılamıyor.';
 
 /** Metni açan ve kapatan şifre. Yeri değişen satır açılmaz. */

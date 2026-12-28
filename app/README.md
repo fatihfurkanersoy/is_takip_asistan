@@ -44,6 +44,8 @@ GitLab, Rocket.Chat ve yapay zekâdan gelen bilgi `Store.external` ile yazılır
 
 ## Değiştirirken
 
+- Ortak Türkçe kuralları `turkish.ts`, gün ve saatlerin yazılışları `spoken.ts` içindedir. Hızlı ekle `quick-time.ts`, Chat `chat/when.ts` ve `chat/verdict.ts` ile cümlenin bağlamını değerlendirir. Yazım önerisini `wording.ts` ve `spelling.ts` denetler. Yapılmaması istenen işi `unwanted.ts` ayıklar.
+- **AI ile bul** için `chat/ask.ts` önce alıntıları ayırır. Sunucuya gitme isteği ve yasağı `chat/wish.ts`, sözcüklerin nasıl birlikte aranacağı `chat/terms.ts` içindedir. `chat/search.ts` bu koşulları arşive ve saklanan mesajlara uygular. Normal arama cümleyi yorumlamaz. [S131–S133](../Docs/Akislar.md#chatin-kabul-kontrolü) için istek sayısı da [sahte sunucuyla](test/main/sohbet-gecmis.test.ts) sınanır.
 - Yeni bir alan `model.ts` içindeki `TABLES` tablosuna, veritabanı adımı `database.ts` içindeki `MIGRATIONS` listesinin sonuna eklenir. Yayımlanan adım değiştirilmez.
 - Çalışma Günlüğü `workDays` ve `workEntries` tablolarındadır. SQLite’taki `journal` geri alma ve geçmiş içindir, ikisi ayrıdır.
 - Boş süre `null` olarak kalır, sıfıra çevrilmez ([A17](../Docs/Kararlar.md)). Toplamlar `core/work.ts` içinden alınır. Günlük, istatistik ve Obsidian metni aynı işlevleri kullanır.

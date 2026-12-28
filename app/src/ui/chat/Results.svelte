@@ -3,7 +3,7 @@
   import type { ChatHit } from '../../core/chat/box.ts';
   import { rangeText } from '../../core/chat/ask.ts';
   import { isImage, piecesOf } from '../../core/chat/message.ts';
-  import { isEmpty, marksIn, wordsOf, type Part } from '../../core/chat/search.ts';
+  import { isEmpty, marksIn, soughtIn, type Part } from '../../core/chat/search.ts';
   import { dayAt, fmtFar } from '../../core/dates.ts';
   import { a } from '../lib/app.svelte.ts';
   import Icon from '../parts/Icon.svelte';
@@ -16,17 +16,20 @@
     /** Geçmişi taratacak cümleyi hazırlar, göndermek kullanıcıya kalır. */
     onretry: () => void;
   } = $props();
-  const q = $derived(desk.query), found = $derived(desk.found), words = $derived(wordsOf(q.text)), asked = $derived(desk.asked), best = $derived(found?.best ?? null);
+  const q = $derived(desk.query), found = $derived(desk.found), words = $derived(soughtIn(q)), asked = $derived(desk.asked), best = $derived(found?.best ?? null);
   const names = (ids: string[], name: (id: string) => string) => ids.map(name).join(' ya da ');
+  /** Aranan söz tırnak içinde yazılır. Kullanıcının tırnağı ikinci kez eklenmez. */
+  const quoted = (words: string) => (/["“”]/.test(words) ? words.replace(/["“”]([^"“”]*)["“”]?/g, '“$1”') : `“${words}”`);
   /** Uygulanan koşullar. Her biri tek başına kalkar. */
   const parts = $derived(([
-    q.quick && ['quick', q.quick === 'me' ? '@ben' : q.quick === 'all' ? '@all' : 'Özel'], q.text.trim() && ['text', `“${q.text.trim().replace(/^"|"$/g, '')}”`], q.from.length && ['from', `Gönderen: ${names(q.from, (x) => desk.nameOf(x))}`], q.with.length && ['with', `Konuştuğum: ${names(q.with, (x) => desk.nameOf(x))}`],
+    q.quick && ['quick', q.quick === 'me' ? '@ben' : q.quick === 'all' ? '@all' : 'Özel'], q.text.trim() && ['text', quoted(q.text.trim())], q.any.length && ['any', q.any.map((g) => names(g, quoted)).join(' · ')],
+    (q.not.length || q.notFrom.length || q.notRooms.length) && ['not', `Hariç: ${[...q.not.map(quoted), ...q.notFrom.map((x) => desk.nameOf(x)), ...q.notRooms.map((x) => desk.roomOf(x))].join(', ')}`], q.from.length && ['from', `Gönderen: ${names(q.from, (x) => desk.nameOf(x))}`], q.with.length && ['with', `Konuştuğum: ${names(q.with, (x) => desk.nameOf(x))}`],
     q.tagged.length && ['tagged', `Etiketlenen: ${names(q.tagged, (x) => desk.nameOf(x))}`], q.rooms.length && ['rooms', names(q.rooms, (x) => desk.roomOf(x))], q.heads.length && ['heads', `Başlık: ${names(q.heads, (x) => desk.book.get(x).name)}`],
     q.projects.length && ['projects', `Asistan: ${names(q.projects, (x) => a.project(x)?.name ?? 'Projesiz')}`], (q.since || q.until) && ['dates', q.since && q.until ? rangeText(q.since, q.until) : q.since ? `${fmtFar(q.since, desk.today)} ve sonrası` : `${fmtFar(q.until!, desk.today)} ve öncesi`],
     q.kept && ['kept', 'Yalnız sakladıklarım'],
     q.file && ['file', FILES.find(([id]) => id === q.file)?.[1] ?? `.${q.file.replace(/^\./, '')}`],
   ] as ([Part, string] | false | null | '' | 0)[]).filter((x) => !!x));
-  const CLASH: Record<Part, string> = { quick: '', text: 'Yazılan metni kaldır', from: 'Göndereni kaldır', with: 'Konuştuğum kişiyi kaldır', tagged: 'Etiketleneni kaldır', rooms: 'Kanalı kaldır', heads: 'Başlığı kaldır', projects: 'Projeyi kaldır', dates: 'Tarihi kaldır', file: 'Ek türünü kaldır', kept: 'Saklananlar koşulunu kaldır' };
+  const CLASH: Record<Part, string> = { quick: '', text: 'Yazılan metni kaldır', any: 'Seçenekleri kaldır', not: 'Hariç tutulanları kaldır', from: 'Göndereni kaldır', with: 'Konuştuğum kişiyi kaldır', tagged: 'Etiketleneni kaldır', rooms: 'Kanalı kaldır', heads: 'Başlığı kaldır', projects: 'Projeyi kaldır', dates: 'Tarihi kaldır', file: 'Ek türünü kaldır', kept: 'Saklananlar koşulunu kaldır' };
   const loosen = $derived(found?.clash ? (found.clash === 'quick' ? `${q.quick === 'me' ? '@ben' : q.quick === 'all' ? '@all' : 'Özel'} filtresini kaldır` : CLASH[found.clash]) : '');
   const idOf = (h: Extract<ChatHit, { kind: 'post' }>) => `${h.post.room}/${h.post.id}`;
   let why = $state(false);

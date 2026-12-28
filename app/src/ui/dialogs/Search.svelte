@@ -65,7 +65,7 @@
 <div class="panel spaced">
   <div class="row">
     <input
-      bind:this={input} bind:value={query} class="field flex" aria-label="Ara" placeholder="Proje, görev veya toplantı ara…" autocomplete="off" role="combobox"
+      bind:this={input} bind:value={query} class="field flex" aria-label="Ara" placeholder="Proje, görev ya da toplantı ara…" autocomplete="off" role="combobox"
       aria-expanded="true" aria-controls="sonuclar" aria-activedescendant="sonuc-{active}" oninput={() => (active = 0)} onkeydown={key}>
     <button type="button" class="icon" aria-label="Kapat" onclick={() => a.close()}><Icon name="x" /></button>
   </div>

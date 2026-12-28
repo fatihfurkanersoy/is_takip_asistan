@@ -1,80 +1,72 @@
-// Mesajda geçen günler ve saatler. “Yarın” ve “cuma”, mesajın gönderildiği güne göre çözülür. Saat gibi görünen ölçü, sürüm ve numara alınmaz.
-import { addDays, diffDays, isDay, makeDay, weekday, weekOf, yearOf, type Day } from '../dates.ts';
+// Mesajda geçen günler ve saatler. “Yarın” ve “cuma”, mesajın gönderildiği güne göre çözülür. Kurallar `spoken.ts` içindedir, burada konuşma diline göre seçilir.
+import type { Day } from '../dates.ts';
+import { beside, besideMeeting, clocksIn, datesIn, dayOfNumber, isDue, isNamed, joined, labelAt, MEETING, refusalOf, refusedIn, type Clock, type NumberDate } from '../spoken.ts';
 import { fold } from '../text.ts';
+import { blank, capsIn, clauseSpans, overlaps, type Span } from '../turkish.ts';
 
 export interface Said {
   /** Yalnız saat yazıyorsa boştur, günü konuşmanın önceki mesajından gelir. */
   day: Day | null; start: number | null; end: number | null;
   /** “… kadar”, “son gün …”. */
   until: boolean;
+  /** “14.00 ya da 15.00”, “yarın ve cuma”: tek bir zaman söylenmemiş. */
+  option: boolean;
   from: number; to: number;
 }
-const START = '(?<![\\p{L}\\p{N}.,:/#_-])', END = '(?![\\p{L}\\p{N}])', AP = "['’`´]?";
-const NAMES = ['pazartesi', 'sali', 'carsamba', 'persembe', 'cuma', 'cumartesi', 'pazar'];
-const MONTHS = ['oca[kg]', 'subat', 'mart', 'nisan', 'mayis', 'haziran', 'temmuz', 'agustos', 'eylul', 'ekim', 'kasim', 'arali[kg]'];
-const SHORT = ['oca', 'sub', 'mar', 'nis', 'may', 'haz', 'tem', 'agu', 'eyl', 'eki', 'kas', 'ara'];
-const TAIL = `(?:${AP}(?:[yn]?[aeiu]|[dt][ae]n?|n?[iu]n|l[iu]k|ki))?`;
-const DAY = new RegExp(`${START}(?:${[
-  '(?<rel>bugun(?:ku)?|bu (?:sabah|aksam|gece|ogleden sonra)|yarin(?:ki)?|obur ?gun|dun(?:ku)?)',
-  `(?:(?<turn>haftaya|(?:gelecek|onumuzdeki) hafta|gelecek|onumuzdeki|gecen(?: hafta)?|bu) )?(?<name>pazartesi|sali|carsamba|persembe|cumartesi|cuma|pazar)(?: gunu)?`,
-  `(?<date>\\d{1,2}) (?<month>${MONTHS.join('|')}|${SHORT.join('|')})(?: (?<year>\\d{4}))?`,
-  '(?<d>\\d{1,2})[./](?<m>\\d{1,2})[./](?<y>\\d{4})',
-].join('|')})${TAIL}${END}`, 'gu');
-/** Ardından ölçü birimi ya da yüzde gelen sayı saat ve tarih değildir: “12.50 V”, “12.50 voltluk”. */
-export const UNIT = '(?! ?(?:%|°|mv|v|ma|a|mm|cm|m|km|nm|kg|gr?|sn|ms|hz|khz|mhz|ghz|gb|mb|kb|w|kw|(?:derece|bar|volt|amper|watt|metre|saniye|inc)(?:l[iu]k)?)(?![\\p{L}]))';
-export const RELEASE = '(?:surum|versiyon)';
-const RELEASED = new RegExp(`^ ?${RELEASE}(\\p{L}*)`, 'u'), RELEASING = new RegExp(`${RELEASE}(?: \\d{1,2}\\.\\d\\d${TAIL}|[iu] \\d{1,2}\\.\\d\\d)$`, 'u'), WORKTIME = /^(?:0?[7-9]|1\d)\.(?:00|15|30|45)/;
-/** “2.10 sürümünü” ve “sürüm 2.10” saat değildir. İş saatine benzeyen sayı yalın “sürüm” sözünün yanında da saattir: “14.00 sürüm toplantısı”. */
-function isRelease(t: string, from: number, to: number) {
-  const said = t.slice(from, to), next = /^\d{1,2}\.\d\d$/.test(said) ? RELEASED.exec(t.slice(to)) : null;
-  return !!next?.[1] || (!WORKTIME.test(said) && (!!next || RELEASING.test(t.slice(0, to))));
-}
-const HOUR = '([01]?\\d|2[0-3])[.:]([0-5]\\d)';
-const TIME = new RegExp(`${START}(?:saat )?(?:${HOUR}(?: ?[-–—] ?${HOUR})?|(?<noon>ogle(?:n|ne|ye|den once)?)|(?<spoken>(?<=saat )(?:[01]?\\d|2[0-3])))(?![.:]?\\d)${TAIL}${END}${UNIT}`, 'gu');
-const BETWEEN = /^[\s,]*(?:gunu|saat|sabahi?|aksami?|ogleden sonra|icin)?[\s,]*$/;
-const TILL = new RegExp(`^ ?(?:mesai (?:bitimine|sonuna) |gun sonuna |aksama )?kadar${END}|^ ?(?:\\p{L}+ )?yetis`, 'u');
-const DUE = /(?:son (?:gun|tarih|teslim)|teslim(?: tarihi| gunu)?|termin|deadline)\p{L}* ?:? ?$/u;
-
-function dayOf(g: Record<string, string | undefined>, said: Day): Day | null {
-  if (g.rel) return addDays(said, /^dun/.test(g.rel) ? -1 : /^(?:bugun|bu )/.test(g.rel) ? 0 : /^yarin/.test(g.rel) ? 1 : 2);
-  if (g.name) {
-    const i = NAMES.indexOf(g.name), ahead = addDays(said, (i - weekday(said) + 7) % 7), turn = g.turn ?? '';
-    if (turn.startsWith('gecen')) return turn === 'gecen' ? addDays(ahead, -7) : addDays(weekOf(said), i - 7);
-    return turn.includes('hafta') ? addDays(weekOf(said), 7 + i) : ahead;
-  }
-  const month = g.month ? Math.max(MONTHS.findIndex((x) => new RegExp(`^${x}$`).test(g.month!)), SHORT.indexOf(g.month)) + 1 : Number(g.m);
-  const date = Number(g.date ?? g.d), year = Number(g.year ?? g.y ?? yearOf(said));
-  let day = makeDay(year, month, date);
-  if (!isDay(day)) return null;
-  // Yıl yazılmadıysa aralıkta söylenen “6 Ocak” gelecek yılındır, ocakta söylenen “28 Aralık” geçen yılın.
-  if (!g.year && !g.y) {
-    const gap = diffDays(said, day);
-    if (gap < -180) day = makeDay(year + 1, month, date);
-    else if (gap > 180) day = makeDay(year - 1, month, date);
-  }
-  return isDay(day) ? day : null;
-}
 /** Kod parçaları ve bağlantılar saat taşımaz. Uzunluk korunur. */
-const masked = (text: string) => fold(text).replace(/```[\s\S]*?(?:```|$)|`[^`\n]*`|https?:\/\/\S+/g, (x) => '\u0000'.repeat(x.length)).replace(/\s/g, ' ');
+const masked = (text: string) => blank(fold(text).replace(/```[\s\S]*?(?:```|$)|`[^`\n]*`|https?:\/\/\S+/g, (x) => '\u0000'.repeat(x.length)).replace(/[^\S\n]/g, ' '), capsIn(text), '\u0001');
+/** “16.20” saat gibi yazılmıştır, “12.47” ölçülen bir değer de olabilir. */
+const isTidy = (c: Clock) => c.start % 5 === 0 && c.start >= 6 * 60;
 
+/** “24.12” tarihtir. “15.10” saat, “3.8” sürüm de olabilir: onlarda ek ya da ardından gelen saat aranır. */
+function isDate(t: string, n: NumberDate, clocks: readonly Clock[]) {
+  if (n.year !== null || n.named || clocks.some((c) => /^ $/.test(t.slice(n.to, c.from)))) return true;
+  return n.ratio ? n.cased : (n.full || n.cased) && (n.slash || !clocks.some((c) => overlaps(c, n) && c.start % 5 === 0 && (!n.full || isTidy(c))));
+}
+/** Saat olduğu yazımından ya da yanındaki günden belli olanlar. Hiçbiri yoksa “16.20 olsun” gibi yalın yazılanlar da sayılır. */
+function timesOf(t: string, clocks: readonly Clock[], days: readonly Span[]): Clock[] {
+  const near = (c: Clock) => days.some((d) => beside(t, d, c));
+  const clear = clocks.filter((c) => c.form === 'sure' || (c.form === 'noon' ? near(c) : near(c) || besideMeeting(t, c) || (c.form === 'dotted' && (c.office || (c.cased && c.end === null)))));
+  return clear.length ? clear : clocks.filter((c) => c.form === 'dotted' && c.end === null && isTidy(c));
+}
+const inside = (x: Span, y: Span) => x.from >= y.from && x.to <= y.to;
+
+/** Mesajdaki günler ve saatler, reddedilenler ayrılmış olarak. */
+function heardIn(text: string, said: Day) {
+  const t = masked(text), heard = clocksIn(t).filter((c) => !c.away), { days: words, numbers: written } = datesIn(t, said, 'near', true), numbers = written.filter((n) => !n.away && isDate(t, n, heard));
+  const spoken: (Span & { day: Day })[] = [...words.filter((d) => !d.away), ...numbers.flatMap((n) => { const day = dayOfNumber(n, said, 'near'); return day ? [{ from: n.from, to: n.to, day }] : []; })].sort((a, b) => a.from - b.from);
+  const no = refusedIn(t, spoken, heard), days = spoken.filter((d) => !no.has(d));
+  return { t, no, days, clocks: timesOf(t, heard.filter((c) => !no.has(c) && !numbers.some((n) => !no.has(n) && overlaps(n, c))), days) };
+}
+/** Toplantının başlığında durmayacak sözler: söylenen gün ve saatler, reddedilenler (“yarın değil”, “cumaya kalmasın”). Bir adın parçası olan durur: “cuma toplantısı”. */
+export function timeWords(text: string, said: Day): Span[] {
+  const { t, no, days, clocks } = heardIn(text, said), times = [...days, ...clocks];
+  return [...times.filter((x) => !isNamed(t, x, times)).map((x) => ({ from: labelAt(t, x.from), to: x.to })), ...[...no].map((x) => ({ from: x.from, to: x.to + refusalOf(t, x).length }))];
+}
 /** `said` mesajın gönderildiği gün. Metindeki sırayla döner. */
 export function whens(text: string, said: Day): Said[] {
-  const t = masked(text), out: Said[] = [];
-  for (const m of t.matchAll(DAY)) {
-    const day = dayOf(m.groups!, said);
-    if (day) out.push({ day, start: null, end: null, until: false, from: m.index, to: m.index + m[0].length });
+  const { t, clocks, days } = heardIn(text, said);
+  const out: Said[] = days.map(({ day, from, to }) => ({ day, start: null, end: null, until: false, option: false, from, to }));
+  for (const c of clocks) {
+    const near = out.find((x) => x.start === null && (overlaps(x, c) || x.to <= c.from) && beside(t, x, c)) ?? out.find((x) => x.start === null && x.from >= c.to && /^\s*$/.test(t.slice(c.to, x.from)));
+    if (near) Object.assign(near, { start: c.start, end: c.end, until: c.until, from: Math.min(near.from, c.from), to: Math.max(near.to, c.to) });
+    else out.push({ day: null, start: c.start, end: c.end, until: c.until, option: false, from: c.from, to: c.to });
   }
-  for (const m of t.matchAll(TIME)) {
-    const from = m.index, to = from + m[0].length, noon = m.groups!.noon !== undefined;
-    if (isRelease(t, from, to)) continue;
-    const start = noon ? 720 : m.groups!.spoken ? Number(m.groups!.spoken) * 60 : Number(m[1]) * 60 + Number(m[2]);
-    let end = m[3] === undefined ? null : Number(m[3]) * 60 + Number(m[4]);
-    if (end !== null && end <= start) end = null;
-    const near = out.find((x) => x.start === null && x.day && ((x.to <= from && BETWEEN.test(t.slice(x.to, from))) || (to <= x.from && /^\s*$/.test(t.slice(to, x.from)))));
-    if (near) Object.assign(near, { start, end, from: Math.min(near.from, from), to: Math.max(near.to, to) });
-    // Günü yanında yazmayan “öğlen” tek başına bir saat söylemez.
-    else if (!noon) out.push({ day: null, start, end, until: false, from, to });
+  out.sort((a, b) => a.from - b.from);
+  for (const x of out) x.until ||= isDue(t, x);
+  for (const [i, b] of out.entries()) {
+    const a = out[i - 1];
+    if (!a || !joined(t, a, b)) continue;
+    b.day ??= a.day;
+    if (a.day !== b.day || (a.start !== null && b.start !== null && a.start !== b.start)) a.option = b.option = true;
   }
-  for (const x of out) x.until = TILL.test(t.slice(x.to)) || DUE.test(t.slice(0, x.from));
-  return out.sort((a, b) => a.from - b.from);
+  // “Yarın toplantı 14.00’te” ve “Yarın toplantı var, saat 14.00”: gün ile saat ayrı yazılmış. “Yarınki 14.00 toplantısı 15.00’e alındı”: yeni saat de o günündür.
+  const clauses = clauseSpans(t);
+  for (const x of out) {
+    if (x.day) continue;
+    const i = clauses.findIndex((c) => inside(x, c)), at = clauses[i], before = clauses[i - 1];
+    const dayIn = (c: Span, timed = false) => { const all = new Set(out.filter((d) => d.day && (d.start !== null) === timed && d.day >= said && inside(d, c)).map((d) => d.day!)); return all.size === 1 ? [...all][0]! : null; };
+    x.day = (at && (dayIn(at) || dayIn(at, true))) || (at && before && !x.until && !t.slice(at.from, x.from).trim() && new RegExp(MEETING).test(t.slice(before.from, before.to)) ? dayIn(before) : null);
+  }
+  return out;
 }

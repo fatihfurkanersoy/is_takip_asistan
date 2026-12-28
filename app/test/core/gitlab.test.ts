@@ -278,6 +278,16 @@ test('teslim, kullanıcı elle değiştirmediyse GitLab’ı izler', () => {
   const s3 = sirala(s2, { type: 'task.edit', id: is.id, due: gun(1) });
   assert.equal(oku(s3, yeni).tasks[is.id]!.due, gun(1));
 });
+test('gelecek haftaya konan görevin GitLab’daki teslimi bu haftaya çekilince görev de öne gelir, kullanıcının seçtiği gün durur', () => {
+  const is = (due_date: string | null) => ({ issues: [isKaydi(300, 'Batarya — Hücre dengeleme', { due_date })] }), s1 = oku(ornek(), is(null));
+  const alinan = sirala(s1, { type: 'suggestion.take', id: oneriler(s1)[0]!.id }), id = bul(alinan, 'Hücre dengeleme').id;
+  const sonraya = sirala(alinan, { type: 'task.plan', id, week: gun(7) }), gunlu = sirala(alinan, { type: 'task.plan', id, day: gun(9) });
+  const yeri = (s: State, due: string | null) => { const t = oku(s, is(due)).tasks[id]!; return [t.due, t.day, t.week]; };
+  assert.deepEqual(yeri(sonraya, gun(2)), [gun(2), null, PZT]);
+  assert.deepEqual(yeri(sonraya, gun(-3)), [gun(-3), null, PZT], 'günü geçmiş teslim de gelecek haftada saklanmaz');
+  assert.deepEqual(yeri(sonraya, gun(9)), [gun(9), null, gun(7)]);
+  assert.deepEqual(yeri(gunlu, gun(2)), [gun(2), gun(9), gun(7)], 'gün kullanıcınındır');
+});
 
 test('Asistan’da belirlenen ya da kaldırılan son günü GitLab okuması değiştirmez, adı aynı işe bağlanınca da geri gelmez', () => {
   const ev = { url: SUNUCU, project: 'ekip/isler' }, link = parseIssue('#300', ornek(), ev)!, okunan = { issues: [isKaydi(300, 'Batarya — Hücre dengeleme', { due_date: gun(2) })] };

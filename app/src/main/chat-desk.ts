@@ -2,7 +2,7 @@
 // Hesap değişince, bağlantı kesilince, örnek verilere geçince ve yedeğe dönünce süren her iş bırakılır; geç gelen yanıt yeni hesaba yazılmaz.
 import { randomBytes } from 'node:crypto';
 import fs from 'node:fs';
-import { mergeAsk, readAsk, type Asked, type AskWorld } from '../core/chat/ask.ts';
+import { mergeAsk, pastRange, readAsk, type Asked, type AskWorld } from '../core/chat/ask.ts';
 import { findQuestion, mergeTopic, readFind, settleTopic } from '../core/chat/ai.ts';
 import { emptyBox, noSync, type ChatAnswer, type ChatArchiveView, type ChatBox, type ChatFound, type ChatMind, type ChatNews, type ChatPhase, type ChatRoom, type ChatSource, type ChatSpan, type ChatSyncView, type Held } from '../core/chat/box.ts';
 import { demoChat, DEMO_PHOTO } from '../core/chat/demo.ts';
@@ -423,8 +423,8 @@ export class ChatDesk {
   async ask(text: string, before: Asked | null): Promise<ChatAnswer> {
     const s = this.#need(), epoch = this.#epoch, world = this.#world(s);
     let asked = readAsk(text, world, before), by: ChatAnswer['by'] = 'rule', problem: string | null = null;
-    const follows = !!before && asked.query.text === before.query.text && JSON.stringify(asked.query.from) === JSON.stringify(before.query.from);
-    if (!follows && s.brain && this.#thinks(s)) {
+    const sought = ({ query: { text, any, not, from, notFrom } }: Asked) => JSON.stringify([text, any, not, from, notFrom]), follows = !!before && sought(asked) === sought(before);
+    if (!asked.rulesOnly && !follows && s.brain && this.#thinks(s)) {
       const q = findQuestion(text, before?.query.text || null, this.#o.clock.now(), this.#o.ai()), tokens = guessTokens(q.system + q.user), most = longAnswer(this.#o.capacity(), tokens);
       if (most) {
         const row: Spec['row'] = { job: () => ({ job: 'chatFind', end: 'ready', iid: null }), place: 'chat', parts: ['chatFind'], prompts: this.#o.ai(), scanned: 0, sent: 0, labels: 0, prefs: 0, shortened: false };
@@ -438,8 +438,13 @@ export class ChatDesk {
     }
     if (epoch !== this.#epoch || this.#session !== s) throw new Refusal('Bu arada hesap değişti.');
     asked = await s.search.settle(asked);
-    if (asked.past) this.#scan(s, asked);
+    // Yalnız dönem yazıldıysa bu bilgisayarda zaten duran mesajlar yeniden istenmez.
+    if (asked.told || (asked.past && s.sync && this.#lacks(s, asked))) this.#scan(s, asked);
     return { asked, by, problem };
+  }
+  #lacks(s: Session, { query }: Asked) {
+    const { from, to } = pastRange(query, dayAt(this.#o.clock.now()), s.prefs.past);
+    return s.search.lacks(query, from, to);
   }
   #scan(s: Session, asked: Asked) {
     if (!s.sync) throw new Refusal('Örnek verilerde Rocket.Chat’e bağlanılmaz, eski mesaj taranamaz.');

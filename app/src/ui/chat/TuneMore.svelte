@@ -54,7 +54,7 @@
     <p class="small muted">Kanalın amacını Gruplar ve projeler’de kanalın <b>⋯</b> düğmesinden yazarsın.</p>
   {:else if page === 'find'}
     <h2>Arama</h2>
-    <div><Row title="AI’a tarih vermeden geçmişi taratınca" hint="Normal arama ve filtreler hiçbir zaman Rocket.Chat’e gitmez" long><select class="field" aria-label="Taranacak dönem" value={String(p.past)} onchange={(e) => draft.set({ past: Number(e.currentTarget.value) as ChatPrefs['past'] })}><option value="1">Son 1 ay</option><option value="3">Son 3 ay</option><option value="6">Son 6 ay</option></select></Row></div>
+    <div><Row title="Geçmişi taratırken tarih yazmazsan" hint="Normal arama ve filtreler hiçbir zaman Rocket.Chat’e gitmez" long><select class="field" aria-label="Taranacak dönem" value={String(p.past)} onchange={(e) => draft.set({ past: Number(e.currentTarget.value) as ChatPrefs['past'] })}><option value="1">Son 1 ay</option><option value="3">Son 3 ay</option><option value="6">Son 6 ay</option></select></Row></div>
     <h3>Kayıtlı aramalar</h3>
     {#each p.saved as s (s.id)}
       <div class="ch-savedrow"><input class="field" aria-label="Kayıtlı aramanın adı" maxlength="80" value={s.name} onchange={(e) => draft.set({ saved: p.saved.map((x) => (x.id === s.id ? { ...x, name: e.currentTarget.value.trim() || s.name } : x)) })}><span class="ch-dim">{desk.describe(s.query)}</span>

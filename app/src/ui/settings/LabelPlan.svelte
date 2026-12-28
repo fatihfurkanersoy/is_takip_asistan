@@ -90,7 +90,7 @@
 
   <section class="plansection">
     <h2>Şablonlar</h2>
-    <p class="small">{desk.templates.length ? `Projede ${desk.templates.length} şablon var. Uygun olan etiketlere bakılarak seçilir, taslakta elle seçtiğin hatırlanır.` : reading ? 'Şablonlar okunuyor…' : 'Projede şablon bulunamadı.'}</p>
+    <p class="small">{desk.templates.length ? `Projede ${desk.templates.length} şablon var. Uygun olanı etiketlere bakılarak seçilir, taslakta elle seçtiğin hatırlanır.` : reading ? 'Şablonlar okunuyor…' : 'Projede şablon bulunamadı.'}</p>
     {#if savedTemplates.length}
       <ul class="pairlist" aria-label="Hatırlanan şablonlar">
         {#each savedTemplates as [key, name] (key)}

@@ -86,7 +86,7 @@
       <Row title="Yazarken öner" hint="Çalışma eklerken ve görevin süresini yazarken.">{@render flag('typing', 'Yazarken öner')}</Row>
       <Row title="Hızlı eklerken otomatik doldur" hint={FILL_HELP} long>{@render flag('fill', 'Hızlı eklerken otomatik doldur')}</Row>
       <Row title="Yeni issue önerisi" hint="Yalnız günlükte, güçlü bir eşleşme yoksa.">{@render flag('drafts', 'Yeni issue önerisi')}</Row>
-      <Row title="Yazım düzeltmesi" hint="Sadece günlükte, onayınla uygulanır.">{@render flag('wording', 'Yazım düzeltmesi')}</Row>
+      <Row title="Yazım düzeltmesi" hint="Yalnız günlükte, onayınla uygulanır.">{@render flag('wording', 'Yazım düzeltmesi')}</Row>
     </div>
   </div>
   <div class="panel spaced">

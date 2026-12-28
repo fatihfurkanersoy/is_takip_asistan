@@ -12,7 +12,7 @@ import type { ChatArchive, TopicRow } from './chat-archive.ts';
 /** Yeni mesajın bağlanabileceği eski konuşmalar en çok bu kadar geridedir. */
 const NEAR = 3 * 86_400_000;
 /** Okuma kuralları değişince artırılır: güncelleyende özetteki konular bir kez yeni kurallarla okunur. */
-export const RULES = 2;
+export const RULES = 4;
 
 export interface TopicsOptions {
   archive: ChatArchive; now: () => number; me: string;

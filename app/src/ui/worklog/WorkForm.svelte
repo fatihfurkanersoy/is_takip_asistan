@@ -370,7 +370,7 @@
     {/if}
     {#if more.issue}
       <div class="issuerow">
-        <IssueSearch bind:this={search} bind:text={() => f.issue ?? '', (v) => set({ issue: v.trim() ? v : null })} label="GitLab işi" placeholder="GitLab işi · #142 veya bağlantı" floating {near} onpick={(i) => choose(i.link)} />
+        <IssueSearch bind:this={search} bind:text={() => f.issue ?? '', (v) => set({ issue: v.trim() ? v : null })} label="GitLab işi" placeholder="GitLab işi · #142 ya da bağlantı" floating {near} onpick={(i) => choose(i.link)} />
         <button type="button" class="ghost" onclick={linkTyped}>Bağla</button>
         {#if hasProject()}<button type="button" class="link" onclick={newIssue}>Yeni issue aç{#if !drafts()}<Icon name="out" />{/if}</button>{/if}
       </div>

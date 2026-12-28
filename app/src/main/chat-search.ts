@@ -1,12 +1,13 @@
 // Arama. Yazarken yalnız bu bilgisayardaki arşive bakılır. Daha eski bir dönem ancak kullanıcı “AI ile bul”da açıkça isteyince Rocket.Chat’ten okunur.
 // Önce arşivin kapsamına bakılır, yalnız eksik bölüm istenir. Düzenli eşitlemenin kaldığı yer değişmez.
-import { bestVersion, pastRange, stemOf, type Asked } from '../core/chat/ask.ts';
+import { pastRange, stemOf, type Asked } from '../core/chat/ask.ts';
+import { bestVersion } from '../core/chat/latest.ts';
 import type { ChatFound, ChatHit, ChatPast } from '../core/chat/box.ts';
 import { list, row } from '../core/chat/message.ts';
-import { clash, isEmpty, matcher, wordsOf, type Indexed, type SearchContext } from '../core/chat/search.ts';
+import { clash, isEmpty, matcher, soughtIn, wordTest, type Indexed, type SearchContext } from '../core/chat/search.ts';
 import type { ChatQuery, Post } from '../core/chat/types.ts';
 import { dayAt, instant } from '../core/dates.ts';
-import type { readBy } from '../core/rocket.ts';
+import { type readBy, roomPath } from '../core/rocket.ts';
 import { fold } from '../core/text.ts';
 import type { ChatArchive, RoomRow } from './chat-archive.ts';
 import { HISTORY, postsIn, readPage } from './chat-sync.ts';
@@ -24,6 +25,9 @@ export interface SearchOptions {
 }
 /** Dönemin bu bilgisayarda olmayan bölümleri. Son kontrolden sonrası düzenli eşitlemenin işidir, eksik sayılmaz. */
 export const gapsOf = (archive: ChatArchive, r: RoomRow, from: number, to: number) => archive.missing(r.room.id, from, Math.min(to, r.sync.done ?? archive.start!.floor));
+/** Sorunun bakabileceği konuşmalar: okunabilen odalardan seçilen kanala, kişiye ve özel mesaj koşuluna uyanlar. */
+const roomsFor = (archive: ChatArchive, visible: (room: string) => boolean, q: ChatQuery) =>
+  [...archive.rooms.values()].filter(({ room: r, sync }) => sync.state === 'ok' && visible(r.id) && (!q.rooms.length || q.rooms.includes(r.id)) && !q.notRooms.includes(r.id) && (r.kind === 'dm' || (!q.with.length && q.quick !== 'dm')) && (!q.with.length || r.people.some((p) => q.with.includes(p))));
 /** Arşivin hepsinde arama. Ağa çıkmaz, modele sormaz. */
 export class ChatSearch {
   #o: SearchOptions;
@@ -37,12 +41,17 @@ export class ChatSearch {
     const ok = matcher(q, this.#o.ctx);
     return (await this.#all()).filter(ok).map((x) => x.post);
   }
-  /** Ek almış sözcük arşivde hiç geçmiyorsa kökü aranır. */
+  /** Ek almış sözcük arşivde hiç geçmiyorsa kökü aranır. Tırnak içi olduğu gibi kalır. */
   async settle(asked: Asked): Promise<Asked> {
-    const { text } = asked.query;
-    if (!text || text.includes('"')) return asked;
+    const { text, any } = asked.query;
+    if (!text && !any.length) return asked;
     const all = await this.#all(), known = (w: string) => { const f = fold(w); return all.some((x) => x.text.includes(f) || x.names.includes(f)); };
-    return { ...asked, query: { ...asked.query, text: text.split(' ').map((w) => (stemOf(fold(w)) === fold(w) || known(w) ? w : w.slice(0, stemOf(fold(w)).length))).join(' ') } };
+    const root = (term: string) => term.replace(/"[^"]*"|[^\s"]+/g, (w) => (w.startsWith('"') || stemOf(w) === w || known(w) ? w : stemOf(w)));
+    return { ...asked, query: { ...asked.query, text: root(text), any: any.map((g) => g.map(root)) } };
+  }
+  /** Sorulan dönemin Rocket.Chat’ten okunabilecek eksik bir bölümü var mı? */
+  lacks(q: ChatQuery, from: number, to: number): boolean {
+    return roomsFor(this.#o.archive, this.#o.visible, q).some((r) => gapsOf(this.#o.archive, r, from, to).length > 0);
   }
   async find(q: ChatQuery, { offset = 0, limit = 50, latest = false } = {}): Promise<ChatFound> {
     const { archive, ctx } = this.#o, all = await this.#all(), hits = all.filter(matcher(q, ctx)), saved = await this.#kept(q);
@@ -63,11 +72,21 @@ export class ChatSearch {
   }
   /** Bağlantısı yapıştırılarak saklanmış iletiler. Arşivde de varsa kopyası sayılmaz: bir kez görünür, odası görünmüyorsa hiç görünmez. */
   async #kept(q: ChatQuery): Promise<ChatHit[]> {
-    if (q.quick || q.with.length || q.tagged.length || q.rooms.length || q.heads.length || q.file || q.kept || isEmpty(q)) return [];
-    const words = wordsOf(q.text), names = q.from.map((id) => this.#o.archive.people.get(id)?.name).filter((x) => x !== undefined).map(fold), known = new Set((await this.#o.archive.posts()).map((x) => x.post.id));
+    if (q.quick || q.with.length || q.tagged.length || q.heads.length || q.file || q.kept || isEmpty(q)) return [];
+    const paths = (ids: string[]) => new Set(ids.flatMap((id) => {
+      const room = this.#o.archive.rooms.get(id)?.room;
+      if (!room || !this.#o.visible(id)) return [];
+      return room.kind === 'dm' ? ['/direct/' + id] : ['/' + room.kind + '/' + room.name];
+    }));
+    const include = paths(q.rooms), exclude = paths(q.notRooms);
+    const said = wordTest(q), namesOf = (ids: string[]) => ids.map((id) => this.#o.archive.people.get(id)?.name).filter((x) => x !== undefined).map(fold), from = namesOf(q.from), out = namesOf(q.notFrom), known = new Set((await this.#o.archive.posts()).map((x) => x.post.id));
     return this.#o.saved().filter(({ m, msgId }) => {
-      const t = fold(m.text);
-      return !known.has(msgId) && (!q.from.length || names.includes(fold(m.author))) && (!q.projects.length || q.projects.includes(m.projectId)) && (!q.since || m.day >= q.since) && (!q.until || m.day <= q.until) && words.every((w) => t.includes(w));
+      if (q.rooms.length || exclude.size) {
+        const path = roomPath(m.ref ?? '') ?? '';
+        if ((q.rooms.length && !include.has(path)) || exclude.has(path)) return false;
+      }
+      const author = fold(m.author);
+      return !known.has(msgId) && (!q.from.length || from.includes(author)) && !out.includes(author) && (!q.projects.length || q.projects.includes(m.projectId)) && (!q.since || m.day >= q.since) && (!q.until || m.day <= q.until) && said({ text: fold(m.text), names: '' });
     }).map(({ m }) => ({ kind: 'saved', id: m.id, text: m.text, author: m.author, day: m.day, projectId: m.projectId, ref: m.ref }));
   }
 }
@@ -111,8 +130,7 @@ export class PastSearch {
   }
   /** Seçili oda ya da kişi kapsamı sınırlar. Yoksa kişinin yazdığı ve sorudaki adlara yakın odalar önce gelir. */
   #rooms(): RoomRow[] {
-    const { archive, visible } = this.#o, { query: q } = this.#asked, words = wordsOf(q.text);
-    const all = [...archive.rooms.values()].filter((r) => r.sync.state === 'ok' && visible(r.room.id) && (!q.rooms.length || q.rooms.includes(r.room.id)) && (r.room.kind === 'dm' || (!q.with.length && q.quick !== 'dm')) && (!q.with.length || r.room.people.some((p) => q.with.includes(p))));
+    const { archive, visible } = this.#o, { query: q } = this.#asked, words = soughtIn(q), all = roomsFor(archive, visible, q);
     const wrote = new Set<string>();
     for (const id of q.from) for (const r of all) if (r.room.people.includes(id) || archive.wrote(r.room.id, id)) wrote.add(r.room.id);
     const near = (r: RoomRow) => (wrote.has(r.room.id) ? 0 : 2) + (words.some((w) => fold(r.room.name).includes(w)) ? 0 : 1);
@@ -122,25 +140,26 @@ export class PastSearch {
     await Promise.resolve();
     const { archive, search } = this.#o, { query, again } = this.#asked, { from, to } = this.#range, access = await this.#o.access();
     if (!access) throw new RocketError('Rocket.Chat’e yeniden bağlan.', 'key');
-    const within: ChatQuery = { ...query, since: dayAt(from), until: dayAt(to), kept: false }, term = termOf(query.text), found = () => search.matches(within);
+    const within: ChatQuery = { ...query, since: dayAt(from), until: dayAt(to), kept: false }, terms = termsOf(query), found = () => search.matches(within);
     let rooms = this.#rooms();
     // Son hâli sorulan sonuç zaten arşivdeyse yalnız onun odası yeniden okunur.
     const known = again ? await search.matches(query) : [];
     if (known.length) rooms = rooms.filter((r) => known.some((p) => p.room === r.room.id));
     this.#report({ total: rooms.length });
     for (const p of known.slice(0, TALKS)) await this.#talk(access, p, true);
-    if (term) for (const [i, r] of rooms.entries()) {
+    if (terms.length) for (const [i, r] of rooms.entries()) {
       this.#report({ rooms: i });
       const gaps = gapsOf(archive, r, from, to), least = again ? from : gaps[0]?.from, most = again ? to : gaps.at(-1)?.to;
-      if (least === undefined || most === undefined || (!again && archive.askedWords({ room: r.room.id, words: fold(term), from: least, to: most }))) continue;
-      await this.#aside(r, () => this.#words(access, r, term, least, most));
+      if (least === undefined || most === undefined) continue;
+      const rest = terms.filter((term) => again || !archive.askedWords({ room: r.room.id, words: fold(term), from: least, to: most }));
+      if (rest.length) await this.#aside(r, async () => { for (const term of rest) await this.#words(access, r, term, least, most); });
     }
     const hits = await found();
     for (const p of hits.slice(0, TALKS)) await this.#talk(access, p, again);
     // Sunucunun sözcük araması eklerin adına bakmayabilir. Aranan bulunmadıysa o dönem sayfa sayfa okunur.
     if (!again) for (const [i, r] of rooms.entries()) {
       this.#report({ rooms: i });
-      if (term && (await found()).length) break;
+      if (terms.length && (await found()).length) break;
       for (const gap of gapsOf(archive, r, from, to)) await this.#aside(r, () => this.#pages(access, r, gap.from, gap.to));
     }
     this.#report({ rooms: rooms.length });
@@ -197,8 +216,12 @@ export class PastSearch {
     });
   }
 }
-/** Sunucuya giden tek kısa sözcük: varsa kod, yoksa en uzunu. Kullanıcının cümlesi gönderilmez. */
-function termOf(text: string): string {
-  const quoted = /"([^"]+)"/.exec(text)?.[1], words = (quoted ?? text).replace(/["/]/g, ' ').split(/\s+/).filter((w) => w.length > 1);
-  return words.find((w) => /\d/.test(w)) ?? words.sort((a, b) => b.length - a.length)[0] ?? '';
+/** Sunucuya giden kısa sözcükler, kullanıcının cümlesi gönderilmez. Birlikte geçecek sözlerden biri yeter: varsa kod, yoksa en uzunu. En az biri geçecekse her seçenek ayrı sorulur. Hariç tutulan söz hiç gitmez, bu bilgisayarda süzülür. */
+function termsOf(q: ChatQuery): string[] {
+  const best = (text: string) => {
+    const quoted = /"([^"]+)"/.exec(text)?.[1], words = (quoted ?? text).replace(/["/]/g, ' ').split(/\s+/).filter((w) => w.length > 1);
+    return words.find((w) => /\d/.test(w)) ?? words.sort((a, b) => b.length - a.length)[0] ?? '';
+  };
+  const one = best(q.text), fewest = q.any.reduce<string[] | null>((a, g) => (a && a.length <= g.length ? a : g), null) ?? [];
+  return one ? [one] : [...new Set(fewest.map(best))].filter(Boolean);
 }

@@ -56,13 +56,14 @@ export function slotOf(today: Day, { own, said, day, week, issueDue }: Wish): Sl
 /**
  * Son günü değişen görev. Listedeki günü eski tarihten geliyorsa, yani Asistan koyduysa ya da son günün kendisiyse, onunla birlikte kalkar:
  * yoksa ertelenen iş eski gününden gecikmeye devam ederdi. Kullanıcının ayrıca seçtiği gün durur.
+ * Günü seçilmemiş iş de son gününden sonraki bir haftada bekletilmez: “haftaya” diye eklenen işin son günü bugün olunca iş bugün görünür.
  */
 export function withDue<T extends Pick<Task, 'week' | 'day' | 'due' | 'autoDue'>>(t: T, due: Day | null, today: Day): T {
   const next = { ...t, due, autoDue: null };
-  if (!t.day || t.day === due || (t.day !== t.autoDue && t.day !== t.due)) return next;
-  // Tarih haftasından önceye çekildiyse iş de öne gelir, ileri atıldıysa bulunduğu haftada bekler.
-  const now = weekOf(today), week = due && t.week && weekOf(due) < t.week ? (weekOf(due) > now ? weekOf(due) : now) : t.week;
-  return { ...next, day: null, week };
+  if (t.day && (t.day === due || (t.day !== t.autoDue && t.day !== t.due))) return next;
+  // Tarih haftasından önceye çekildiyse iş de öne gelir, ileri atıldıysa bulunduğu haftada bekler. Haftası gelmiş ya da geçmiş iş zaten listededir.
+  const now = weekOf(today), early = due && t.week && t.week > now && weekOf(due) < t.week;
+  return { ...next, day: null, week: early ? (weekOf(due) > now ? weekOf(due) : now) : t.week };
 }
 
 /** Rafa kaldırılan projenin kayıtları durur, planda görünmez. */

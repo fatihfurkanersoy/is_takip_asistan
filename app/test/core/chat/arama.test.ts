@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { clash, describe, isEmpty, marksIn, matcher, searchable, without, wordsOf, type SearchContext } from '../../../src/core/chat/search.ts';
+import { readQuery } from '../../../src/core/chat/prefs.ts';
+import { clash, describe, isEmpty, marksIn, matcher, searchable, soughtIn, without, wordsOf, type SearchContext } from '../../../src/core/chat/search.ts';
 import { noQuery, type ChatQuery, type Post } from '../../../src/core/chat/types.ts';
 import { ornek } from './ornek.ts';
 
@@ -31,6 +32,37 @@ test('Türkçe harf, büyük harf, tırnak ve özel yazımlar', () => {
   assert.ok(eslesir('ektedir', 'T-38 fren', { files: [{ id: 'f', name: 'T38_fren_v2.pdf', type: 'application/pdf', size: 1, path: null }] }));
   assert.deepEqual(wordsOf('“fren raporu” v2 v2'), ['fren raporu', 'v2']);
   assert.deepEqual(marksIn('Fren ve FREN', ['fren']), [[0, 4], [8, 12]]);
+});
+test('en az biri geçmeli ve geçmemeli koşulları; düz metin ve tırnak eskisi gibi aranır', () => {
+  const tek = (metin: string, q: Partial<ChatQuery>, ek: Partial<Post> = {}) => matcher({ ...noQuery, ...q }, ctx)(searchable({ ...ornek.posts[0]!, id: metin, text: metin, files: [], ...ek }));
+  const dosya = [{ id: 'f', name: 'T38_batarya_v2.pdf', type: 'application/pdf', size: 1, path: null }];
+  assert.deepEqual(['Fren hazır', 'BATARYA hazır', 'Motor hazır'].map((m) => tek(m, { any: [['fren', 'batarya']] })), [true, true, false]);
+  assert.deepEqual(['Fren testi', 'Batarya testi', 'Fren hazır'].map((m) => tek(m, { text: 'testi', any: [['fren', 'batarya']] })), [true, true, false], 'öbür sözcükler yine geçmelidir');
+  assert.deepEqual(['Fren testi bitti', 'Test edilen fren', 'Balata bitti'].map((m) => tek(m, { any: [['fren testi', 'balata']] })), [true, false, true], 'iki sözcüklü seçenekte ikisi de geçmelidir');
+  assert.deepEqual(['Fren testi', 'testi yapılan fren'].map((m) => tek(m, { any: [['"fren testi"', 'balata']] })), [true, false], 'tırnaklı seçenek birebirdir');
+  assert.deepEqual(['Motor hazır', 'Motorun bataryası', 'Motor'].map((m) => tek(m, { text: 'motor', not: ['batarya'] })), [true, false, true]);
+  assert.equal(tek('Motor raporu ektedir', { text: 'motor', not: ['batarya'] }, { files: dosya }), false, 'dosyanın adında geçen de hariçtir');
+  assert.deepEqual([tek('Rapor', { not: ['T-38'] }, { files: dosya }), tek('Rapor', { any: [['T-38', 'fren']] }, { files: dosya })], [false, true], 'kod dosya adında çizgisiz de yazılır');
+  assert.deepEqual(['Fren testi', 'Fren hazır'].map((m) => tek(m, { not: ['fren testi'] })), [false, true]);
+  assert.deepEqual([tek('Merhaba', { notFrom: [ornek.posts[0]!.from] }), tek('Merhaba', { notFrom: ['yok'] }), tek('Merhaba', { notRooms: [ornek.posts[0]!.room] }), tek('Merhaba', { notRooms: ['yok'] })], [false, true, false, true]);
+  // Arama kutusuna yazılan bağlaç sözcüktür, koşul değildir.
+  assert.deepEqual(['fren veya batarya', 'fren', 'batarya'].map((m) => tek(m, { text: 'fren veya batarya' })), [true, false, false]);
+  assert.ok(tek('batarya hariç hepsi', { text: 'batarya hariç' }) && !tek('motor', { text: 'batarya hariç' }) && tek('motor değil', { text: '"motor değil"' }));
+});
+test('bağlaç koşulları tek tek kaldırılır, çelişki bulunur, adı yazılır, kayıttan bozulmadan döner', () => {
+  const q: ChatQuery = { ...noQuery, text: 'rapor', any: [['fren testi', 'batarya'], ['v1', 'v2']], not: ['balata'], notFrom: [kim('Ece')], notRooms: ['R01'] };
+  assert.deepEqual([without(q, 'any').any, without(q, 'any').not], [[], ['balata']]);
+  assert.deepEqual([without(q, 'not')].map((x) => [x.not, x.notFrom, x.notRooms, x.any.length]), [[[], [], [], 2]]);
+  assert.deepEqual(['any', 'not', 'notFrom', 'notRooms'].map((k) => isEmpty({ ...noQuery, [k]: q[k as 'not'] })), [false, false, false, false]);
+  assert.deepEqual(soughtIn(q), ['rapor', 'fren', 'testi', 'batarya', 'v1', 'v2'], 'hariç tutulan sözcük sonuçta işaretlenmez');
+  const ad = (kind: string, id: string) => (kind === 'person' ? ornek.people.find((p) => p.id === id)!.name : '#motor');
+  assert.equal(describe(q, ad, (d) => d), 'rapor + fren testi ya da batarya + v1 ya da v2 + balata, Ece, #motor hariç');
+  assert.deepEqual(readQuery(JSON.parse(JSON.stringify(q))), q);
+  assert.deepEqual(readQuery({ text: 'eski sürümde saklanan arama' }), { ...noQuery, text: 'eski sürümde saklanan arama' });
+  assert.deepEqual([readQuery({ any: [['a', 5, ''], 'x', ['tek'], []], not: [7, ' b '], notFrom: 'U1' })].map((x) => [x.any, x.not, x.notFrom]), [[[['tek']], ['b'], []]], 'bozuk koşul atılır');
+  const dar: ChatQuery = { ...noQuery, from: [kim('Mert')], any: [['hiçbiryerdeolmayan', 'buda']] };
+  assert.equal(clash(hepsi, dar, ctx), 'any');
+  assert.equal(clash(hepsi, { ...noQuery, from: [kim('Mert')], notFrom: [kim('Mert')] }, ctx), 'not');
 });
 test('gün sınırları İstanbul gününe göredir', () => {
   const gun = (d: string) => bul({ since: d, until: d }).length;

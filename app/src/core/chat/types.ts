@@ -135,7 +135,12 @@ export interface ChatPrefs {
 export type Quick = 'me' | 'all' | 'dm';
 /** Arama koşulları. Farklı alanlar birlikte, aynı alandaki değerler ayrı ayrı yeter. Hepsi aynı mesajda aranır. */
 export interface ChatQuery {
+  /** Her sözcüğü geçmeli, tırnak içi birebir aranır. */
   text: string;
+  /** Her kümeden en az biri geçmeli: “fren ya da batarya”. */
+  any: string[][];
+  /** Hiçbiri geçmemeli: “batarya hariç”. */
+  not: string[];
   quick: Quick | null;
   from: string[];
   /** Konuştuğum kişi: özel konuşmanın iki yönü. */
@@ -143,10 +148,12 @@ export interface ChatQuery {
   /** Etiketlenen kişi, `all` ya da `here`. */
   tagged: string[];
   rooms: string[]; heads: string[]; projects: Id[];
+  /** Yazdıkları ve konuşulanları gösterilmeyecek kişiler ve kanallar. */
+  notFrom: string[]; notRooms: string[];
   since: Day | null; until: Day | null;
   /** Ek türü: uzantı, `image` ya da `any`. */
   file: string | null;
   /** Yalnız kaynak olarak saklanan konuşmalar. */
   kept: boolean;
 }
-export const noQuery: ChatQuery = { text: '', quick: null, from: [], with: [], tagged: [], rooms: [], heads: [], projects: [], since: null, until: null, file: null, kept: false };
+export const noQuery: ChatQuery = { text: '', any: [], not: [], quick: null, from: [], with: [], tagged: [], rooms: [], heads: [], projects: [], notFrom: [], notRooms: [], since: null, until: null, file: null, kept: false };

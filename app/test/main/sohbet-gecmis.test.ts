@@ -117,3 +117,61 @@ test('başka sözcük, daha geniş tarih, durdurma ve temizleme önceki taramay�
   assert.ok(yeni() > 0, 'temizlenen dönem tam sayılmaz');
   assert.equal(await say(m), 1, 'açık istek geri getirir');
 });
+test('tırnak içindeki komut ve başka bir şeyi anlatan “eski” sunucuya istek göndermez, istenen yalnız arşivde aranır', async () => {
+  const m = await kur(), ts = new Date(m.saat.simdi).toISOString();
+  r.mesajlar.YAZI = sahteMesaj('YAZI', 'Ayşe “eski mesajları da tara” yazınca program ne yapıyor?', { rid: 'R02', ts, _updatedAt: ts, u: ECE });
+  await m.gecsin(20 * DK);
+  const once = r.istekler.length;
+  for (const [soru, soz] of [
+    ['“eski mesajları da tara” yazan mesajı bul', '"eski mesajları da tara"'], ['“tekrar sor” yazan mesajı bul', '"tekrar sor"'], ['“üç ay önce” ifadesini bul', '"üç ay önce"'], ['"SUNUCUDA ARA" diyen mesaj hangisi?', '"SUNUCUDA ARA"'],
+    ['Eski motorun bakım raporunu bul', 'motorun bakım'], ['eski mesajları taramadan freni bul', 'freni'], ['sunucudaki hatayı bul', 'hatayı'],
+  ] as const) {
+    const y = await m.tarama(soru);
+    assert.deepEqual([y.asked.past, y.asked.again, y.asked.query.since, y.asked.query.until, (await m.chat.box()).past], [false, false, null, null, null], soru);
+    assert.ok(soz.startsWith(y.asked.query.text.split(' ')[0]!), `${soru}: ${y.asked.query.text}`);
+  }
+  assert.equal(r.istekler.length, once, 'hiçbiri istek göndermez');
+  const { asked } = await m.tarama('“eski mesajları da tara” yazan mesajı bul');
+  assert.deepEqual((await m.chat.search(asked.query, {})).hits.map((h) => h.kind === 'post' && h.post.id), ['YAZI']);
+});
+test('geçmişi tarama denince eksik ay için bile ağ isteği çıkmaz, sonradan açıkça istenirse taranır', async () => {
+  const m = await kur(), once = r.istekler.length, sorular = m.sorulan.length;
+  for (const soru of ['Geçmişi tarama, üç ay önceki fren raporunu bul', 'Sadece bu bilgisayarda eski mesajlarda fren veya batarya ara']) {
+    const { asked } = await m.tarama(soru);
+    assert.deepEqual([asked.past, asked.again, (await m.chat.box()).past, r.istekler.length, m.sorulan.length], [false, false, null, once, sorular]);
+  }
+  await m.tarama('Eski mesajlarda fren ara');
+  assert.ok(aranan() > 0);
+});
+test('bu bilgisayarda bütünüyle duran dönem sunucuya sorulmaz, eksik dönem sorulur', async () => {
+  const m = await kur(), once = r.istekler.length;
+  for (const soru of ['Bugün Ece’nin gönderdiği raporu bul', 'dün yazılan fren mesajını bul', 'geçen hafta gönderilen fren mesajını göster']) {
+    const { asked } = await m.tarama(soru);
+    assert.deepEqual([asked.past, (await m.chat.box()).past, r.istekler.length], [true, null, once], soru);
+  }
+  await m.tarama('3 ay önce gönderilen fren mesajını bul');
+  assert.ok(r.istekler.length > once && (await gecmis(m)).state === 'done');
+  // Örnek verilerde dönem yazan soru reddedilmez, arşivdeki yanıt gelir.
+  m.records.setDemo(true);
+  m.chat.demo();
+  const son = r.istekler.length;
+  for (const soru of ['Bugün Ece’nin gönderdiği son filo raporu hangisiydi?', 'üç ay önce gönderilen fren raporunu bul']) await m.tarama(soru);
+  assert.equal(r.istekler.length, son);
+});
+test('“fren ya da batarya” geçmişte ikisi için de aranır, hariç tutulan sözcük sunucuya gitmez', async () => {
+  const m = await kur();
+  koy('E2', 'R02', 'Eski batarya ölçümü.', '2026-10-06');
+  koy('E3', 'R02', 'Eski fren ve balata ölçümü.', '2026-10-07');
+  const once = r.istekler.length, { asked } = await m.tarama('Eski mesajlarda fren ya da batarya ara, balata hariç');
+  assert.deepEqual([asked.query.text, asked.query.any, asked.query.not], ['', [['fren', 'batarya']], ['balata']]);
+  const aranan = r.istekler.slice(once).filter((x) => x.yol.includes('chat.search')).map((x) => new URL(x.yol, 'http://x').searchParams.get('searchText'));
+  assert.deepEqual([[...new Set(aranan)].sort(), aranan.length], [['batarya', 'fren'], 48]);
+  assert.deepEqual((await m.chat.search({ ...asked.query, since: '2026-10-01', until: '2026-10-31' }, {})).hits.map((h) => h.kind === 'post' && h.post.id), ['E2', 'E1']);
+  const son = r.istekler.length;
+  await m.tarama('Eski mesajlarda fren ya da batarya ara, balata hariç');
+  assert.equal(r.istekler.length, son, 'aynı soru yeniden sorulmaz');
+  // Birlikte geçmesi gerekenlerde tek sözcük yeter, sonuç bu bilgisayarda süzülür.
+  const iki = aranan.length;
+  await m.tarama('Eski mesajlarda disk ve motorin ara');
+  assert.equal(r.istekler.slice(son).filter((x) => x.yol.includes('chat.search')).length, iki / 2);
+});

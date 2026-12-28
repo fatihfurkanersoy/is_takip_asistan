@@ -245,7 +245,7 @@ await dene('son isteğin tüketimi ölçümse sayı, değilse tahminidir; kapasi
   assert.match((await kutu.innerText()).replace(/\s+/g, ' '), /^1\.280 \/ 32\.768 token Son istek · %3,9 Girdi 1\.200 · Yanıt 80 · Toplam 1\.280 · 18:0\d$/);
 
   const once = [await kayitlar(p), await tercihler(p), await gecmis(p)];
-  await p.getByText('Bekleyen incelemeleri ve bellekteki 1 öneriyi bırakır.').waitFor();
+  await p.getByText('Bekleyen incelemeleri ve bellekteki 1 öneriyi siler.').waitFor();
   await dugme(p, 'Geçici bağlamı temizle').click();
   await p.getByText('Geçici bağlam temizlendi. Tercihlerin, kayıtların ve işlem geçmişi duruyor.').waitFor();
   assert.deepEqual([await kayitlar(p), await tercihler(p), await gecmis(p)], once);
@@ -306,7 +306,7 @@ await dene('işlem geçmişi: Bağlandı yalnız kaydedilene yazılır, süzül�
   await suz('Sonuç', 'Yanıt alınamayanlar');
   assert.deepEqual(await liste(), ['Issue eşleştirme, Çalışma Günlüğü, Hata']);
   await suz('İşlem türü', 'Yeni issue önerisi');
-  await p.getByText('Süzgece uyan işlem yok.').waitFor();
+  await p.getByText('Filtrelere uyan işlem yok.').waitFor();
   await suz('Sonuç', 'Tüm sonuçlar');
   await suz('Tarih', 'Bugün');
   await suz('Süre', '2 sn’den kısa');

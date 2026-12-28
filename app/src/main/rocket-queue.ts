@@ -24,7 +24,7 @@ export interface Pressure { route?: number; after?: number }
 
 export class Stopped extends Refusal {
   constructor() {
-    super('İstek bırakıldı.');
+    super('İstek iptal edildi.');
   }
 }
 export class Resting extends Refusal {

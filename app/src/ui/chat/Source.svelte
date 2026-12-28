@@ -1,7 +1,7 @@
 <script lang="ts">
   // Bir konunun kaynağı: solda ana mesaj, sağda yanıtları. Yalnız bu bilgisayardaki metin gösterilir, Rocket.Chat’te okundu sayılmaz.
   import type { ChatSource } from '../../core/chat/box.ts';
-  import { wordsOf } from '../../core/chat/search.ts';
+  import { soughtIn } from '../../core/chat/search.ts';
   import type { Post } from '../../core/chat/types.ts';
   import { a, attempt } from '../lib/app.svelte.ts';
   import { api } from '../lib/bridge.ts';
@@ -42,7 +42,7 @@
   const replies = $derived(source?.posts.filter((p) => p !== main) ?? []);
   const items = $derived(source?.items.filter((i) => !only || i.ref === only) ?? []);
   /** Yeniden adlandırma ve taşıma hemen görünsün diye başlık özetten okunur. */
-  const head = $derived(desk.itemsIn(key)[0]?.head ?? source?.head ?? ''), words = $derived(a.chat.finding ? wordsOf(a.chat.query.text) : []);
+  const head = $derived(desk.itemsIn(key)[0]?.head ?? source?.head ?? ''), words = $derived(a.chat.finding ? soughtIn(a.chat.query) : []);
   const keys = $derived(new Set([...(source?.items.flatMap((i) => i.sources) ?? []), ...replies.slice(-2).map((p) => p.id), ...(post ? [post] : [])]));
   const shown = $derived(all || replies.length <= LONG ? replies : replies.filter((p, n) => keys.has(p.id) || n < FEW - 2));
   const tie = $derived(source && desk.tieOf(room, source.choice, source.project, head));

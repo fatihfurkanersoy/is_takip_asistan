@@ -56,6 +56,10 @@ test('modelin süslemeleri atılır, yalnız ilk cümle kalır', () => {
   assert.equal(oneSentence('**Filtre** düzeldi. Bundan sonra şunu öneririm: …'), 'Filtre düzeldi.');
   assert.equal(oneSentence('- Filtre düzeldi'), 'Filtre düzeldi.');
   assert.equal(oneSentence('Sürüm 2.4 hazır, saat 14.30’da denenecek.'), 'Sürüm 2.4 hazır, saat 14.30’da denenecek.');
+  // Sıra sayısındaki nokta cümleyi bitirmez.
+  assert.equal(oneSentence('Batarya testinin 2. Fazı bitti, rapor kaldı.'), 'Batarya testinin 2. Fazı bitti, rapor kaldı.');
+  assert.equal(oneSentence('1. Kart tamam. 2. Kart kaldı.'), '1. Kart tamam.');
+  assert.equal(oneSentence('Sürüm 2.4. 3 test kaldı.'), 'Sürüm 2.4.');
 });
 
 test('ham cevaptan düşünme metni ve kod çerçevesi ayıklanır', () => {
@@ -92,6 +96,12 @@ test('iş fikri yalnız yazılmış bir cümleye dayanıyorsa öneri olur, onays
     { is: null, kaynak: 1 }, { is: 'Bütçe toplantısı ayarla', kaynak: Number(kaynak) }, { is: 'Teklifi iste', kaynak: 99 },
     { is: 'Anten seçeneklerini karşılaştır', kaynak: Number(kaynak) }, { is: 'Teklifi 3 gün içinde iste', kaynak: Number(kaynak) },
   ]) assert.deepEqual(kabul(s, q!, kotu), [], JSON.stringify(kotu));
+});
+
+test('yazılanın tersini söyleyen iş fikri öneri olmaz', () => {
+  const s0 = ornek(), id = projeId(s0, 'Batarya'), s = yap(s0, { type: 'project.note', id, text: 'Teklifi göndermeyin, fiyatı bekliyoruz.' }, baglam(PZT, '14:00')).state;
+  const q = sor(s, { tasks: true }).find((x) => x.user.includes('Teklifi göndermeyin'))!, kaynak = Number(/(\d+)\. .*Teklifi göndermeyin/.exec(q.user)![1]);
+  assert.deepEqual([kabul(s, q, { is: 'Teklifi gönder', kaynak }), kabul(s, q, { is: 'Teklif fiyatını iste', kaynak }).length], [[], 1]);
 });
 
 test('kapatılan bölümün yazdıkları silinir', () => {

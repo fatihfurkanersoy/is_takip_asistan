@@ -21,7 +21,7 @@
   }));
   const own = $derived(a.month ? mine.on(a.day) : []), dues = $derived(a.month ? [] : mine.between(week, addDays(week, 6)));
   /** Ayın listesi neden boş? Okunamadıysa ya da okunuyorsa nedeni ilk listenin üstünde yazar. */
-  const empty = (none: string) => (mine.state === 'ok' ? `${none} teslimi olan issue yok.` : mine.state === 'off' ? 'GitLab bağlanınca issue’ların son günlerine göre burada durur.' : mine.state === 'demo' ? 'Örnek verilerde GitLab bağlı değildir.' : '');
+  const empty = (none: string) => (mine.state === 'ok' ? `${none} teslimi olan issue yok.` : mine.state === 'off' ? 'GitLab bağlanınca sana atanan açık işler son günlerine göre burada durur.' : mine.state === 'demo' ? 'Örnek verilerde GitLab bağlı değildir.' : '');
   /** Teslimlerinin tamamı açılan hafta. Başka haftaya geçince kısa hâli gelir. */
   let whole = $state<Day | null>(null);
   const all = $derived(whole === week), toggle = () => (whole = all ? null : week);

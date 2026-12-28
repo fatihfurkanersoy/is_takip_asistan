@@ -4,7 +4,8 @@ import { systemOf, type PromptBook } from '../ai-prompts.ts';
 import { grounded } from '../brief.ts';
 import { clock, dayAt, dayName, fmtDay, isDay, minutesAt, parseClock, type Day } from '../dates.ts';
 import { clean, fold } from '../text.ts';
-import { FREE, readTopic, TAKES, titleFrom, upper } from './read.ts';
+import { isUnwanted } from '../unwanted.ts';
+import { isFree, readTopic, takesOn, titleFrom, upper } from './read.ts';
 import type { Action, Post, Reading, RoomKind, When } from './types.ts';
 import { whens } from './when.ts';
 
@@ -68,7 +69,7 @@ export interface Merged {
   /** Kuralların bulmadığı, yalnız modelin söylediği eylemler. Doğrulanmadan kullanılmaz. */
   alone: string[];
 }
-interface Said { kind: 'task' | 'meeting' | 'note'; title: string | null; summary: string | null; state: string; mine: boolean; waits: boolean; when: When | null; place: string | null; sources: Post[] }
+interface Said { kind: 'task' | 'meeting' | 'note'; title: string | null; summary: string | null; state: string; unwanted: boolean; mine: boolean; waits: boolean; when: When | null; place: string | null; sources: Post[] }
 
 const spoken = (w: When) => `${w.day} ${dayName(w.day)}${w.start === null ? '' : ` ${clock(w.start)}${w.end === null ? '' : `–${clock(w.end)}`}`}`;
 /** Ad ve özet mesajlardaki bilgiye dayanmalı: uydurulmuş sayı, tarih ya da kod taşıyamaz. */
@@ -91,10 +92,10 @@ export function mergeTopic(answer: unknown, posts: readonly Post[], rule: Readin
     const from = (Array.isArray(row.kaynak) ? row.kaynak : []).map((n) => posts[Number(n) - 1]).filter((p) => p !== undefined);
     if (!KINDS.includes(String(row.tur)) || !STATES.includes(String(row.durum)) || !from.length) continue;
     const time = (v: unknown) => (typeof v === 'string' ? parseClock(v) : null), start = time(row.saat);
-    const place = typeof row.yer === 'string' ? clean(row.yer, 80) : '', told = fold(posts.map((p) => p.text).join('\n'));
+    const text = posts.map((p) => p.text).join('\n'), place = typeof row.yer === 'string' ? clean(row.yer, 80) : '', title = tidy(row.ad, 72, source), unwanted = row.tur === 'gorev' && !!title && isUnwanted(title, text);
     said.push({
-      kind: row.tur === 'gorev' ? 'task' : row.tur === 'toplanti' ? 'meeting' : 'note', state: String(row.durum), title: tidy(row.ad, 72, source), summary: tidy(row.ozet, 260, source),
-      mine: row.bana === true, waits: row.yanit === true, when: isDay(row.gun) ? { day: row.gun, start, end: start === null ? null : time(row.bitis) } : null, place: place && told.includes(fold(place)) ? place : null, sources: from,
+      kind: row.tur === 'gorev' ? 'task' : row.tur === 'toplanti' ? 'meeting' : 'note', state: String(row.durum), title: unwanted ? null : title, unwanted, summary: tidy(row.ozet, 260, source),
+      mine: row.bana === true, waits: row.yanit === true, when: isDay(row.gun) ? { day: row.gun, start, end: start === null ? null : time(row.bitis) } : null, place: place && fold(text).includes(fold(place)) ? place : null, sources: from,
     });
   }
   // İş listesi boş olamaz: okunabilir hiçbir satır yoksa yanıt kullanılmaz, “iş yok” sayılmaz.
@@ -113,9 +114,9 @@ export function mergeTopic(answer: unknown, posts: readonly Post[], rule: Readin
     return next;
   });
   for (const s of said) {
-    if (used.has(s) || s.kind === 'note' || ['bitti', 'iptal'].includes(s.state)) continue;
+    if (used.has(s) || s.kind === 'note' || s.unwanted || ['bitti', 'iptal'].includes(s.state)) continue;
     // Bana yazılmamış, etiketlenmediğim ve üstlenmediğim bir şey kişisel iş olamaz.
-    const mine = s.sources.find((p) => (p.from !== x.me ? (x.kind === 'dm' || p.mentions.includes(x.me)) && !FREE.test(fold(p.text)) : TAKES.test(fold(p.text))));
+    const mine = s.sources.find((p) => (p.from !== x.me ? (x.kind === 'dm' || p.mentions.includes(x.me)) && !isFree(fold(p.text)) : takesOn(fold(p.text))));
     if (!s.mine || !mine) continue;
     const found = s.when && dates.findLast(({ p, w }) => s.sources.includes(p) && w.day === s.when!.day && w.start === s.when!.start && (s.kind === 'meeting' ? !w.until : w.until));
     if (s.kind === 'meeting') {

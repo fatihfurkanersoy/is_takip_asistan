@@ -19,8 +19,12 @@ const among = <T>(x: unknown, all: readonly T[], or: T) => (all.includes(x as T)
 const whole = (x: unknown, least: number, most: number, or: number) => (Number.isInteger(x) ? Math.min(most, Math.max(least, x as number)) : or);
 export function readQuery(saved: unknown): ChatQuery {
   const q = (typeof saved === 'object' && saved ? saved : {}) as Partial<ChatQuery>, day = (d: unknown) => (typeof d === 'string' && /^\d{4}-\d\d-\d\d$/.test(d) ? d : null);
+  const terms = (x: unknown) => ids(x, 6).map((w) => clean(w, 60)).filter(Boolean);
   return {
-    ...noQuery, text: typeof q.text === 'string' ? q.text.slice(0, 300) : '', quick: among(q.quick, ['me', 'all', 'dm', null] as const, null), from: ids(q.from), with: ids(q.with), tagged: ids(q.tagged),
+    ...noQuery, text: typeof q.text === 'string' ? q.text.slice(0, 300) : '', not: terms(q.not), notFrom: ids(q.notFrom), notRooms: ids(q.notRooms),
+    // Bozuk bir seçenek atılsaydı kalanı aramayı sessizce daraltırdı, kümenin tamamı bırakılır.
+    any: (Array.isArray(q.any) ? q.any : []).filter((x) => Array.isArray(x) && x.length > 0 && x.every((w) => typeof w === 'string' && clean(w))).slice(0, 3).map(terms),
+    quick: among(q.quick, ['me', 'all', 'dm', null] as const, null), from: ids(q.from), with: ids(q.with), tagged: ids(q.tagged),
     rooms: ids(q.rooms), heads: ids(q.heads), projects: ids(q.projects), since: day(q.since), until: day(q.until), file: typeof q.file === 'string' && q.file ? q.file.slice(0, 20) : null, kept: q.kept === true,
   };
 }

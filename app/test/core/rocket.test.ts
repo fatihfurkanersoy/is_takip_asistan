@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Refusal } from '../../src/core/commands.ts';
 import { applyChanges } from '../../src/core/model.ts';
-import { fillMessage, knownServer, messageLink, serverUrl, splitMessage, toMessage, unread } from '../../src/core/rocket.ts';
+import { fillMessage, knownServer, messageLink, roomPath, serverUrl, splitMessage, toMessage, unread } from '../../src/core/rocket.ts';
 import { search } from '../../src/core/search.ts';
 import { an, ornek, projeId, PZT, sirala, yap } from './yardim.ts';
 
@@ -18,6 +18,13 @@ test('kopyalanan mesaj bağlantısından sunucu ve mesajın kimliği ayrılır',
   for (const metin of ['', 'Test düzeneği hazır.', `${SUNUCU}/channel/genel`, `https://git.firma.test/ekip/isler/-/issues/3?msg=${KIMLIK}`, `javascript:alert(1)//channel/x?msg=${KIMLIK}`, `${BAG} hazır`]) {
     assert.equal(messageLink(metin), null, metin);
   }
+});
+
+test('saklanan mesajın oda yolu Türkçe adı çözer, sunucu alt klasörünü ve yanıt yolunu almaz', () => {
+  assert.equal(roomPath(BAG), '/channel/motor-ekibi');
+  assert.equal(roomPath(SUNUCU + '/sohbet/group/ara%C3%A7-testleri/thread/123?msg=45678'), '/group/araç-testleri');
+  assert.equal(roomPath(SUNUCU + '/direct/motor-ekibi?msg=45678'), '/direct/motor-ekibi');
+  for (const ref of ['', SUNUCU + '/channel/', SUNUCU + '/channel/%FF?msg=45678']) assert.equal(roomPath(ref), null);
 });
 
 test('metinle birlikte yapıştırılan bağlantı ayrılır', () => {

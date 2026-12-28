@@ -191,7 +191,7 @@
   {/if}
   {#if stage !== 'linked' || changing}
     <div class={{ divided: stage !== 'pick' }}>
-      <IssueSearch bind:text={query} label="GitLab işi ara" placeholder="Issue ara veya bağlantı yapıştır" recent={stage === 'pick'} {near} onpick={pick} />
+      <IssueSearch bind:text={query} label="GitLab işi ara" placeholder="Issue ara ya da bağlantı yapıştır" recent={stage === 'pick'} {near} onpick={pick} />
     </div>
   {/if}
   {#if (stage === 'pick' || stage === 'draft') && hasProject()}

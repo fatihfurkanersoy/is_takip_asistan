@@ -151,6 +151,90 @@ test('yazım düzeltmesi: anlamı, kodu, sayıyı ya da adı değiştiren göste
   assert.deepEqual(changedIn('Masada ki vidaları değiştirdm', 'Masadaki vidaları değiştirdim'), [{ text: 'Masadaki', changed: true }, { text: 'vidaları', changed: false }, { text: 'değiştirdim', changed: true }]);
 });
 
+test('yazım düzeltmesi olumsuzluğu, kişiyi, zamanı, bağlacı, yönü ve sayıyı çevirmez', () => {
+  const ayri = (ciftler: string) => ciftler.split('\n').map((x) => x.split('→').map((y) => y.trim()) as [string, string]);
+  for (const [once, sonra] of ayri(`Gönderme → Gönder
+    Ölçüm yok → Ölçüm var
+    Raporu göndermem → Raporu gönderirim
+    Kartları yeniden test etme → Kartları yeniden test et
+    Ayşe raporu yazdı → Ayça raporu yazdı
+    Test ettim ve gönderdim → Test ettim veya gönderdim
+    RAPORU GÖNDERME → RAPORU GÖNDER
+    raporu gonderme → raporu gönder
+    Raporu göndermeyin → Raporu gönderin
+    Raporu gönder → Raporu gönderme
+    Sensör çalışmıyor → Sensör çalışıyor
+    Sensör çalışıyor → Sensör çalışmıyor
+    Raporu yazamadım → Raporu yazdım
+    Raporu yazmadım → Raporu yazamadım
+    Kartı takmadan ölçtüm → Kartı takarak ölçtüm
+    Toplantı iptal değil → Toplantı iptal
+    Kablolu bağlantıyı denedim → Kablosuz bağlantıyı denedim
+    Raporu ayşe yazdı → Raporu ayça yazdı
+    Selin raporu yazdı → Selim raporu yazdı
+    raporu selin yazdı → raporu Selim yazdı
+    Tuna kartı söktü → Tuana kartı söktü
+    Ölçtüm ama yazmadım → Ölçtüm ve yazmadım
+    Kartı ya da kabloyu değiştir → Kartı ve kabloyu değiştir
+    Fren hariç hepsini test ettim → Fren dahil hepsini test ettim
+    Testten önce ölçtüm → Testten sonra ölçtüm
+    Yarın test edeceğim → Bugün test edeceğim
+    Cuma günü ölçtüm → Cumartesi günü ölçtüm
+    Test ettim → Test edeceğim
+    Test ediyorum → Test ediyordum
+    Raporu gönderirim → Raporu gönderdim
+    Kartı test etti → Kartı test ettim
+    Kartı test ettik → Kartı test ettim
+    Rapor gönderildi → Rapor gönderdi
+    İki kartı test ettim → Üç kartı test ettim
+    On kartı test ettim → Ön kartı test ettim
+    Kartları test ettim → Kartı test ettim
+    Kartınızı test ettim → Kartımızı test ettim
+    Kabloyu sensöre bağladım → Kabloyu sensörde bağladım
+    Kabloyu kartta denedim → Kabloyu karta denedim
+    Kabloyu sensörden söktüm → Kabloyu sensöre söktüm
+    Akım ölçümü yaptım → Akış ölçümü yaptım
+    Kabloyu güncelledim → Tabloyu güncelledim
+    Motoru söktüm → Rotoru söktüm
+    Sensörü soktum → Sensörü söktüm
+    Yazılımı yükledim → Yazılımı yükseldim
+    Raporu gönderin → Raporu gönderen
+    Masada vidaları değiştirdim → Masa da vidaları değiştirdim
+    Saha da ölçüm yaptım → Sahada ölçüm yaptım
+    Test bitti → Test bitti mi
+    Raporu yazdım → Raporu hemen yazdım
+    Raporu hemen yazdım → Raporu yazdım
+    Toplantı iptal → Toplantı iptal?`)) assert.equal(safeFix(once, sonra), null, `${once} → ${sonra}`);
+  // Gerçek yazım hataları düzelmeye devam eder.
+  for (const [once, sonra] of ayri(`Raporun notlarnı yazdım → Raporun notlarını yazdım
+    Kabloyu kaydetim → Kabloyu kaydettim
+    herşeyi test ettim → her şeyi test ettim
+    Yanlız kartı test ettim → Yalnız kartı test ettim
+    Klibrasyon yaptım → Kalibrasyon yaptım
+    toplatıya katıldım → toplantıya katıldım
+    raporu hazıladım → raporu hazırladım
+    ölçümelri tamamladım → ölçümleri tamamladım
+    kontorl kartını taktım → kontrol kartını taktım
+    kartın tesitni yaptım → kartın testini yaptım
+    Raporu gondermedim → Raporu göndermedim
+    Sensör çalışmyor → Sensör çalışmıyor
+    Kartı yarın denicem → Kartı yarın deneyeceğim
+    Raporu yarın yapıcam → Raporu yarın yapacağım
+    Kapağı açdım → Kapağı açtım
+    Sözlükü güncelledim → Sözlüğü güncelledim
+    sensdörü bağladım → sensörü bağladım
+    bende test ettim → ben de test ettim
+    Test bittimi → Test bitti mi
+    Raporu yada notu yaz → Raporu ya da notu yaz
+    aysel raporu yazdi → Aysel raporu yazdı
+    Kartı test test ettim → Kartı test ettim
+    Ankarada test ettim → Ankara’da test ettim
+    Toplantı iptal degil → Toplantı iptal değil
+    uc kartı test ettim → üç kartı test ettim
+    KARTI TEST ETTIM VE GÖNDERDİM → KARTI TEST ETTİM VE GÖNDERDİM
+    masada ki kartın testni yaptım → masadaki kartın testini yaptım`)) assert.equal(safeFix(once, sonra), sonra, `${once} → ${sonra}`);
+});
+
 test('ortak kayıtlar: numarayla sorulur, kimlik gitmez; bilinmeyen numara atılır, başlık onlara da dayanabilir', () => {
   const mates = [{ title: 'KTR şarj devresini çizdim', day: '2026-12-21', project: 'KTR' }, { title: 'KTR haftalık toplantısı', day: '2026-12-20', project: null }], P: Part[] = ['match', 'group', 'issue'];
   const veri = JSON.parse(compose(P, konu({ mates, notes: { 'S1::Donanım': 'kart, devre', 'S1::Silinmiş': 'x' } }), undefined, GENIS).user);
